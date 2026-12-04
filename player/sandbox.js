@@ -56,6 +56,9 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
 import { createViewmodel } from './engine/viewmodel.js';
 import { RoofLootSystem } from './engine/roofLoot.js';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
+import { GhostSystem } from './engine/ghostSystem.js';
+import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -84,7 +87,7 @@ import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
 import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
 import { SeasonClock, SEASONS, seasonFromDayTime } from './engine/seasons.js';
-import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './engine/nahual.js';
+import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './engine/nahual.js?v=20261210';
 import { createWeather } from './engine/weather.js';
 import { TorchSystem } from './engine/torchSystem.js';
 import { FlashlightSystem } from './engine/flashlight.js';
@@ -170,6 +173,9 @@ const state = {
   photoMode: false,
   photoFov: 62,
   galleryOpen: false,
+  realEstateOpen: false,
+  collectionsOpen: false,
+  tutorialOpen: false,
   recording: false,
   recordTime: 0,
   recordSeconds: 20,
@@ -332,6 +338,13 @@ let batterySystem = null;
 let playerRoads = null;
 let roofLoot = null;
 let viewmodel = null;
+let realEstate = null;
+let ghostSystem = null;
+let rallyPortal = null;
+let realEstateNpc = null;
+let selectedRealEstatePhotoId = null;
+let tutorialSystem = null;
+let tutorialAutoShown = false;
 let buildPreview = null;
 let recIndicator = null;
 let photoOverlay = null;
@@ -464,6 +477,7 @@ function initCore() {
   gamepad = createGamepadManager();
   uiNav = createUiNav();
   mirrors = new MirrorSystem(renderer);
+  tutorialSystem = new TutorialSystem();
   bindEvents();
   setupMobileHud();
   resize();
@@ -916,6 +930,44 @@ async function buildWorld(opts = {}) {
     world,
     terrain
   });
+  realEstate = new RealEstateSystem({
+    seed: state.seedText || terrain.seedText || 'hikland',
+    onChange: () => {
+      refreshRallyPortal();
+    },
+    onSale: (sale) => {
+      awardDraccoins(player, sale.price);
+      showClueToast('Casa vendida', sale.house.name + ' vendida a ' + sale.npc.name + ' por ' + sale.price + ' Draccoins.');
+      updateHUD();
+      refreshRallyPortal();
+    },
+    onUnlock: () => {
+      refreshRallyPortal();
+      showClueToast('Rally desbloqueado', 'La pista Villa Hikland te espera en el portal de la plaza.');
+    }
+  });
+  if (ghostSystem) ghostSystem.dispose();
+  ghostSystem = new GhostSystem(scene, {
+    seed: state.seedText || terrain.seedText || 'hikland',
+    world,
+    terrain,
+    player,
+    isNight: () => state.dayTime < 0.2 || state.dayTime >= 0.8,
+    getAim: () => ({
+      origin: new THREE.Vector3(player.x, player.y + 1.5, player.z),
+      dir: getAimDirection()
+    }),
+    isFlashlightOn: () => !!(flashlight && flashlight.isOn),
+    getHouses: () => (playerRoads && playerRoads.houseList ? playerRoads.houseList() : []),
+    onCapture: (ghost) => {
+      if (realEstate) realEstate.addGhost(ghost);
+      completeTutorialStep('ghost');
+    },
+    onState: (captureState) => updateGhostCaptureUI(captureState),
+    onToast: (title, text) => showClueToast(title, text)
+  });
+  buildRallyPortal();
+  refreshRallyPortal();
   const fxBudget = particleBudgetFor(state.graphics, 70);
   destructibles = new DestructibleSystem(scene, world, terrain, {
     maxProps: 34,
@@ -2372,7 +2424,7 @@ function setupMobileHud() {
     const fire = (event) => {
       if (event) event.preventDefault();
       const code = btn.dataset.keyCode;
-      const keyMap = { KeyE: 'e', KeyL: 'l', KeyR: 'r' };
+      const keyMap = { KeyE: 'e', KeyL: 'l', KeyR: 'r', KeyK: 'k' };
       window.dispatchEvent(new KeyboardEvent('keydown', {
         code,
         key: keyMap[code] || '',
@@ -2399,6 +2451,31 @@ function bindEvents() {
   if (codexBtn) codexBtn.addEventListener('click', openCodex);
   const codexClose = $('codex-close');
   if (codexClose) codexClose.addEventListener('click', closeCodex);
+  const collectionsBtn = $('pause-collections');
+  if (collectionsBtn) collectionsBtn.addEventListener('click', openCollections);
+  const reCloseBtn = $('re-close-btn');
+  if (reCloseBtn) reCloseBtn.addEventListener('click', closeRealEstateModal);
+  const colCloseBtn = $('col-close-btn');
+  if (colCloseBtn) colCloseBtn.addEventListener('click', closeCollections);
+  const reModal = $('realestate-modal');
+  if (reModal) reModal.addEventListener('click', (e) => { if (e.target.id === 'realestate-modal') closeRealEstateModal(); });
+  const colModal = $('collections-modal');
+  if (colModal) {
+    colModal.addEventListener('click', (e) => { if (e.target.id === 'collections-modal') closeCollections(); });
+    colModal.querySelectorAll('[data-col-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => renderCollections(btn.dataset.colTab));
+    });
+  }
+  const pauseTutorialBtn = $('pause-tutorial');
+  if (pauseTutorialBtn) pauseTutorialBtn.addEventListener('click', () => { hidePause(); openTutorial(); });
+  const tutorialSkip = $('tutorial-skip');
+  if (tutorialSkip) tutorialSkip.addEventListener('click', skipTutorial);
+  const tutorialClose = $('tutorial-close');
+  if (tutorialClose) tutorialClose.addEventListener('click', closeTutorial);
+  const tutorialNextBtn = $('tutorial-next');
+  if (tutorialNextBtn) tutorialNextBtn.addEventListener('click', tutorialNext);
+  const tutorialChip = $('tutorial-chip');
+  if (tutorialChip) tutorialChip.addEventListener('click', openTutorial);
   const arrowBtn = $('pause-arrow');
   if (arrowBtn) {
     arrowBtn.textContent = 'Flecha de misión: ' + (missionArrowOn ? 'ON' : 'OFF');
@@ -2564,7 +2641,7 @@ function bindEvents() {
   }, { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
-    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen) requestLock();
+    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen) requestLock();
   });
 
   window.addEventListener('keydown', e => {
@@ -2582,6 +2659,14 @@ function bindEvents() {
     }
     if (state.codexOpen) {
       if (e.code === 'KeyC' || e.code === 'Escape') { e.preventDefault(); closeCodex(); }
+      return;
+    }
+    if (state.realEstateOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeRealEstateModal(); }
+      return;
+    }
+    if (state.collectionsOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeCollections(); }
       return;
     }
     if (e.code === 'KeyC' && state.started && !state.dialogueState && !state.chatOpen && !state.inventoryOpen) {
@@ -2630,6 +2715,7 @@ function bindEvents() {
     if (e.code === 'KeyV') { e.preventDefault(); startRecording(); return; }
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleFirstPerson(); return; }
+    if (e.code === 'KeyK') { e.preventDefault(); tryNegotiateHouse(); return; }
     if (e.code === 'KeyY') { e.preventDefault(); toggleBuildMode(); return; }
     if (e.code === 'KeyF') { meleeAttack(); return; }
     if (e.code === 'KeyZ') { kickAttack(); return; }
@@ -2871,7 +2957,8 @@ function renderViewmodel(dt, now) {
   if (!viewmodel || !state.started) return;
   const paused = $('pause').classList.contains('show')
     || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen
-    || state.inventoryOpen || state.codexOpen || state.galleryOpen;
+    || state.inventoryOpen || state.codexOpen || state.galleryOpen
+    || state.realEstateOpen || state.collectionsOpen;
   const visible = state.firstPerson
     && state.mode === 'foot'
     && !state.photoMode
@@ -2927,7 +3014,10 @@ function loop() {
     if (state.reloadTimer <= 0) finishReload();
   }
 
-  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen;
+  maybeAutoOpenTutorial();
+  updateTutorialVisibility();
+  if (state.playerMotionSpeed > 0.5) completeTutorialStep('move');
   const gp = state.gp && state.gp.connected ? state.gp : null;
   if (gp) {
     if (state.galleryOpen) {
@@ -3142,6 +3232,7 @@ function loop() {
   if (player.attackPoseT > 0) player.attackPoseT = Math.max(0, player.attackPoseT - dt);
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
+  if (ghostSystem) ghostSystem.update(dt, performance.now());
   if (draccoinSystem) {
     draccoinSystem.update(dt);
     if (!paused) {
@@ -3418,6 +3509,9 @@ function updatePlayerOnFoot(dt) {
   let speed = (player.parachuteActive
     ? 4.6
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;
+  if (nahualInfo && nahualInfo.jumpForward && performance.now() < (player.jumpBoostUntil || 0)) {
+    speed *= nahualInfo.jumpForward;
+  }
   if (state.swimming || waterAtStart) {
     speed *= 0.55;
     if (moving) state.stamina = Math.max(0, state.stamina - 0.1 * dt);
@@ -3488,6 +3582,9 @@ function updatePlayerOnFoot(dt) {
     const newGround = world.getGround(player.x, player.z, player.y);
     if (!player.parachuteActive && jumpHeld && player.onGround) {
       player.velY = 6.4 * (nahualInfo && nahualInfo.jump ? nahualInfo.jump : 1);
+      if (nahualInfo && nahualInfo.jumpForward) {
+        player.jumpBoostUntil = performance.now() + 520;
+      }
       player.onGround = false;
     }
     if (player.parachuteActive) {
@@ -4109,7 +4206,7 @@ function deployParachute() {
 }
 
 function interact() {
-  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen) return;
+  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen) return;
   if (state.respawning) {
     cancelRescue();
     if (state.mode === 'drive') exitVehicle();
@@ -4117,6 +4214,11 @@ function interact() {
   }
   if (state.mode === 'drive') { exitVehicle(); return; }
   if (state.mode === 'talk') return;
+
+  if (state.mode === 'foot' && nearRallyPortal()) {
+    enterRallyPortal();
+    return;
+  }
 
   if (state.mode === 'foot' && hasGrapple() && grapple) {
     if (grapple.attached) {
@@ -4139,6 +4241,7 @@ function interact() {
         player.onGround = false;
         player.velY = 0;
         grapple.startRetract();
+        completeTutorialStep('grapple');
         showClueToast('Gancho', 'Enganchado: te lleva al punto · Espacio suelta.');
         return;
       }
@@ -4153,9 +4256,17 @@ function interact() {
     return;
   }
 
+  if (realEstate && realEstate.getCapturedCount() > 0) {
+    const house = findNearestHouseForDelivery(12);
+    if (house) {
+      deliverGhostToHouse(house);
+      return;
+    }
+  }
+
   if (ammoSystem && ammoSystem.getNear()) {
     const result = ammoSystem.pickup(player, player.loadout);
-    if (result && result.full) showClueToast('Munici��n completa', 'No puedes llevar m��s de ese tipo.');
+    if (result && result.full) showClueToast('Munición completa', 'No puedes llevar más de ese tipo.');
     syncWeaponState();
     updateHUD();
     return;
@@ -4283,6 +4394,7 @@ function enterVehicle(car) {
   if (grapple) grapple.release();
   state.mode = 'drive';
   state.driving = true;
+  completeTutorialStep('car');
   state.aiming = false;
   state.mouseAiming = false;
   state.stoleCar = true;
@@ -4408,6 +4520,7 @@ function fireWeapon() {
   }
   state.fireCooldown = weapon.cooldown;
   if (viewmodel) viewmodel.kick();
+  completeTutorialStep('shoot');
   consumeRound(player.loadout);
   syncWeaponState();
   state.lastAction = 'shot_fired';
@@ -5113,6 +5226,7 @@ function switchPlayerWeapon(indexOrId) {
   if (state.mode !== 'foot') return;
   const weapon = switchWeapon(player.loadout, indexOrId);
   if (!weapon) return;
+  completeTutorialStep('switch');
   state.reloadTimer = 0;
   syncWeaponState();
   updateHUD();
@@ -5724,8 +5838,10 @@ function updateDashboard() {
 
 function updatePrompt() {
   const prompt = $('prompt');
+  const touchHouse = $('touch-house');
+  if (touchHouse) touchHouse.hidden = true;
   let text = '';
-  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen) {
+  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen) {
     if (state.mode === 'drive' && vehicles.active) {
       if (vehicles.active.flight) {
         text = 'Espacio: subir · Ctrl: bajar · Shift: boost · E: saltar';
@@ -5739,6 +5855,11 @@ function updatePrompt() {
       const artifact = loreArtifacts ? loreArtifacts.nearest(player) : null;
       const car = vehicles.findNearest({ x: player.x, z: player.z }, 4.4);
       const npc = findNearestNpc(3.4);
+      if (touchHouse) touchHouse.hidden = !npc;
+      const portalNear = nearRallyPortal();
+      const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
+        ? findNearestHouseForDelivery(12)
+        : null;
       if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'
@@ -5747,6 +5868,12 @@ function updatePrompt() {
         text = grapple.retracting ? 'Gancho: te lleva al punto · Espacio/E suelta' : 'Gancho enganchado · Espacio: soltar';
       } else if (!player.onGround && !player.parachuteActive) {
         text = 'E / Salto: abrir paracaídas';
+      } else if (portalNear) {
+        text = 'E: entrar al rally Villa Hikland';
+      } else if (roofPrompt) {
+        text = roofPrompt;
+      } else if (deliverHouse) {
+        text = 'E: liberar fantasma en esta casa (' + realEstate.getCapturedCount() + ')';
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -5754,15 +5881,13 @@ function updatePrompt() {
         const target = grapple.findTarget(origin, dir);
         if (target) text = 'E: lanzar gancho (' + Math.round(target.t) + ' m)';
         else if (artifact) text = loreArtifacts.prompt(artifact);
-        else if (roofPrompt) text = roofPrompt;
         else if (ammoPrompt) text = ammoPrompt;
         else if (car) text = 'E: subir al auto';
-        else if (npc) text = 'E: hablar con ' + npc.name;
+        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: negociar casa';
       } else if (artifact) text = loreArtifacts.prompt(artifact);
-      else if (roofPrompt) text = roofPrompt;
       else if (ammoPrompt) text = ammoPrompt;
       else if (car) text = 'E: subir al auto';
-      else if (npc) text = 'E: hablar con ' + npc.name;
+      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: negociar casa';
       else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
         if (d < state.gasRadius) text = 'Gasolinera: sube a un auto para recargar';
@@ -5780,7 +5905,7 @@ function compactPrompt(text) {
   if (!text) return '';
   let out = text
     .replace(/\bE\s*\/\s*Salto\s*:\s*/g, '')
-    .replace(/\b(?:E|G|F|L|X|N|B|P|V|I|J|C|M|R)\s*:\s*/g, '')
+    .replace(/\b(?:E|G|F|L|X|N|B|P|V|I|J|C|M|R|K)\s*:\s*/g, '')
     .replace(/\b(?:Espacio|Ctrl|Shift|Esc|Tab)\s*:\s*/g, '')
     .replace(/\s*\|\s*/g, ' · ')
     .replace(/\s*·\s*·\s*/g, ' · ')
@@ -7017,6 +7142,7 @@ function useTorch() {
 function toggleFlashlight() {
   if (!flashlight || state.mode !== 'foot') return;
   const res = flashlight.toggle();
+  if (res.ok && res.enabled) completeTutorialStep('flashlight');
   if (!res.ok) {
     showClueToast('Linterna sin carga', 'Recoge pilas por el mapa o compra en el inventario (I).');
   } else if (res.enabled) {
@@ -7118,9 +7244,14 @@ function capturePhoto() {
       height: renderer.domElement.height,
       dataUrl
     };
+    const taggedHouse = realEstate ? realEstate.tagPhoto(item, player.x, player.z) : null;
     mediaStore.put('photos', item);
     flashPhoto();
-    showClueToast('Foto guardada', 'B abre la galería. Compártela o descárgala.');
+    showClueToast(
+      taggedHouse ? 'Foto de casa' : 'Foto guardada',
+      taggedHouse ? 'Foto de ' + taggedHouse.name + ' guardada. Llévala al comprador.' : 'B abre la galería.'
+    );
+    completeTutorialStep('photo');
   } catch (e) {
     showClueToast('Foto', 'No se pudo capturar la imagen.');
   }
@@ -7134,6 +7265,7 @@ function toggleGallery() {
   if (state.journalOpen) toggleJournal(false);
   if (state.mapOpen) toggleMap(false);
   state.galleryOpen = true;
+  completeTutorialStep('gallery');
   if (document.exitPointerLock) document.exitPointerLock();
   openGallery({
     onClose: () => {
@@ -7321,6 +7453,445 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>]/g, m => (m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'));
 }
 
+// ---------- INMOBILIARIA / FANTASMAS / COLECCIONES ----------
+function updateGhostCaptureUI(captureState) {
+  const box = $('ghost-capture');
+  if (!box) return;
+  if (!captureState || !captureState.visible) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  const name = box.querySelector('.gc-name');
+  const hint = box.querySelector('.gc-hint');
+  const bar = box.querySelector('.gc-bar i');
+  if (name) name.textContent = captureState.name || 'Fantasma';
+  if (hint) hint.textContent = captureState.message || '';
+  if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, captureState.progress || 0)) * 100) + '%';
+}
+
+function findNearestHouseForDelivery(radius = 12) {
+  if (!realEstate || !playerRoads || !playerRoads.houseList) return null;
+  const houses = playerRoads.houseList();
+  let best = null;
+  let bestDistance = radius;
+  for (const house of houses) {
+    if (!realEstate.canClearHouse(house.key)) continue;
+    const distance = Math.hypot(player.x - house.x, player.z - house.z);
+    if (distance < bestDistance) {
+      best = house;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+function deliverGhostToHouse(house) {
+  if (!realEstate || !house || !realEstate.canClearHouse(house.key)) return false;
+  const ghost = realEstate.consumeCapturedGhost();
+  if (!ghost) {
+    showClueToast('Fantasmas', 'No llevas fantasmas capturados.');
+    return false;
+  }
+  const record = realEstate.registerHouse(house, ghost);
+  if (!record) {
+    showClueToast('Casa', 'No se pudo registrar la casa.');
+    return false;
+  }
+  showClueToast('Casa despejada', record.name + ' lista para vender. Habla con un NPC (K).');
+  updateGhostCaptureUI(null);
+  return true;
+}
+
+function tryNegotiateHouse() {
+  if (!realEstate) {
+    showClueToast('Inmobiliaria', 'El sistema inmobiliario aun no esta listo.');
+    return;
+  }
+  if (state.realEstateOpen || state.collectionsOpen) return;
+  const npc = findNearestNpc(3.6);
+  if (!npc) {
+    showClueToast('Inmobiliaria', 'Acercate a un NPC para negociar una casa.');
+    return;
+  }
+  openRealEstateModal(npc);
+}
+
+function openRealEstateModal(npc) {
+  if (!realEstate || !npc) return;
+  const record = realEstate.registerNpc(npc);
+  if (!record) {
+    showClueToast('Inmobiliaria', 'Ya hay 100 compradores registrados.');
+    return;
+  }
+  realEstateNpc = { npc, record };
+  selectedRealEstatePhotoId = null;
+  state.realEstateOpen = true;
+  const modal = $('realestate-modal');
+  if (modal) modal.classList.remove('hidden');
+  document.exitPointerLock();
+  if (uiNav) uiNav.open(modal, { onBack: closeRealEstateModal, hint: '<b>Esc</b> CERRAR' });
+  renderRealEstateModal();
+}
+
+async function renderRealEstateModal() {
+  const body = $('re-body');
+  if (!body || !realEstateNpc || !realEstate) return;
+  const { record } = realEstateNpc;
+  const house = realEstate.getNpcHouse(record.id);
+  const summary = realEstate.getSummary();
+  if (!house) {
+    body.innerHTML = `<div class="re-empty">
+      <h3>${escapeHtml(record.name)}</h3>
+      <p>No hay casas despejadas disponibles. Captura un fantasma de noche con la linterna, libéralo en una casa y vuelve a hablar conmigo.</p>
+      <p class="re-meta">Casas despejadas: ${summary.cleared} / ${MAX_HOUSES} · Compradores: ${summary.npcs} / 100</p>
+      <button type="button" class="btn ghost" data-re-close>Cerrar</button>
+    </div>`;
+    const closeBtn = body.querySelector('[data-re-close]');
+    if (closeBtn) closeBtn.addEventListener('click', closeRealEstateModal);
+    return;
+  }
+  if (house.status === 'sold') {
+    body.innerHTML = `<div class="re-empty">
+      <h3>${escapeHtml(record.name)}</h3>
+      <p>Ya compré ${escapeHtml(house.name)}. Gracias por la venta.</p>
+      <button type="button" class="btn ghost" data-re-close>Cerrar</button>
+    </div>`;
+    const closeBtn = body.querySelector('[data-re-close]');
+    if (closeBtn) closeBtn.addEventListener('click', closeRealEstateModal);
+    return;
+  }
+
+  const photos = await mediaStore.list('photos');
+  const housePhotos = photos.filter((photo) => photo && photo.houseId === house.id);
+  if (!selectedRealEstatePhotoId || !housePhotos.some((photo) => photo.id === selectedRealEstatePhotoId)) {
+    selectedRealEstatePhotoId = housePhotos.length ? housePhotos[0].id : null;
+  }
+  const distance = Math.round(Math.hypot(house.x - player.x, house.z - player.z));
+  const photoHtml = housePhotos.length
+    ? `<div class="re-photos">${housePhotos.map((photo) => `
+        <button type="button" class="re-photo ${photo.id === selectedRealEstatePhotoId ? 'selected' : ''}" data-photo-id="${photo.id}">
+          <img src="${photo.dataUrl}" alt="${escapeHtml(house.name)}" />
+        </button>`).join('')}</div>`
+    : '<p class="re-warning">No tienes fotos de esta casa. Toma una con el modo foto (P) cerca de ella.</p>';
+
+  body.innerHTML = `
+    <div class="re-headline">
+      <div>
+        <small>COMPRADOR</small>
+        <h3>${escapeHtml(record.name)}</h3>
+        <span>${escapeHtml(record.role || 'Vecino')} · interesado en ${escapeHtml(house.name)}</span>
+      </div>
+      <div class="re-house-meta">
+        <b>${escapeHtml(house.name)}</b>
+        <span>X ${Math.round(house.x)} · Z ${Math.round(house.z)} · ${distance} m</span>
+      </div>
+    </div>
+    <div class="re-actions">
+      <button type="button" class="btn ghost" data-re-map>Marcar casa en el mapa</button>
+      <button type="button" class="btn ghost" data-re-close>Cerrar</button>
+    </div>
+    <div class="re-section">
+      <b>1. Foto de la casa</b>
+      ${photoHtml}
+    </div>
+    <div class="re-section">
+      <b>2. Reseña</b>
+      <textarea id="re-review" rows="5" placeholder="Escribe una reseña sincera de la casa...">${escapeHtml(house.review || '')}</textarea>
+      <small class="re-hint">La reseña debe mencionar la casa y tener al menos 20 caracteres.</small>
+    </div>
+    <div id="re-response" class="re-response"></div>
+    <button type="button" class="btn primary" id="re-submit">Enviar reseña</button>
+  `;
+
+  body.querySelectorAll('[data-photo-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedRealEstatePhotoId = btn.dataset.photoId;
+      body.querySelectorAll('[data-photo-id]').forEach((other) => other.classList.toggle('selected', other === btn));
+    });
+  });
+  const mapBtn = body.querySelector('[data-re-map]');
+  if (mapBtn) mapBtn.addEventListener('click', () => {
+    setWaypoint(house.x, house.z, house.name, false);
+    showClueToast('Mapa', house.name + ' marcada como destino.');
+    closeRealEstateModal();
+    requestLock();
+  });
+  body.querySelectorAll('[data-re-close]').forEach((btn) => btn.addEventListener('click', closeRealEstateModal));
+  const submit = body.querySelector('#re-submit');
+  if (submit) submit.addEventListener('click', submitRealEstateReview);
+}
+
+function closeRealEstateModal() {
+  state.realEstateOpen = false;
+  realEstateNpc = null;
+  selectedRealEstatePhotoId = null;
+  const modal = $('realestate-modal');
+  if (modal) modal.classList.add('hidden');
+  if (uiNav) uiNav.close(modal);
+  if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.inventoryOpen && !state.codexOpen && !state.galleryOpen && !state.collectionsOpen) {
+    requestLock();
+  }
+}
+
+function submitRealEstateReview() {
+  if (!realEstate || !realEstateNpc) return;
+  const body = $('re-body');
+  const review = body && body.querySelector('#re-review') ? body.querySelector('#re-review').value : '';
+  const response = body && body.querySelector('#re-response') ? body.querySelector('#re-response') : null;
+  const { record } = realEstateNpc;
+  const house = realEstate.getNpcHouse(record.id);
+  if (!house) return;
+  const result = realEstate.evaluate(record.id, house.id, review, selectedRealEstatePhotoId);
+  if (response) {
+    response.className = 're-response ' + (result.ok ? 'ok' : 'error');
+    response.textContent = result.ok
+      ? '¡Trato hecho! ' + house.name + ' vendida por ' + result.price + ' Draccoins.'
+      : (result.reason || 'No me convence la reseña.');
+  }
+  if (result.ok) {
+    const submit = body ? body.querySelector('#re-submit') : null;
+    if (submit) {
+      submit.textContent = 'Cerrar';
+      submit.onclick = closeRealEstateModal;
+    }
+    realEstateNpc = null;
+  }
+}
+
+function openCollections() {
+  if (!realEstate) return;
+  if ($('pause').classList.contains('show')) hidePause();
+  state.collectionsOpen = true;
+  const modal = $('collections-modal');
+  if (modal) modal.classList.remove('hidden');
+  document.exitPointerLock();
+  renderCollections('houses');
+  if (uiNav) uiNav.open(modal, { onBack: closeCollections, hint: '<b>Esc</b> CERRAR' });
+}
+
+function closeCollections() {
+  state.collectionsOpen = false;
+  const modal = $('collections-modal');
+  if (modal) modal.classList.add('hidden');
+  if (uiNav) uiNav.close(modal);
+  if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.inventoryOpen && !state.codexOpen && !state.galleryOpen && !state.realEstateOpen) {
+    requestLock();
+  }
+}
+
+function ghostIconSvg() {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10a7 7 0 0 1 14 0v10l-2.5-2-2.5 2-2-2-2.5 2L7 18l-2 2Z"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>';
+}
+
+async function renderCollections(tab = 'houses') {
+  const body = $('col-body');
+  if (!body || !realEstate) return;
+  const summary = realEstate.getSummary();
+  const collections = realEstate.getCollections();
+  const modal = $('collections-modal');
+  if (modal) {
+    modal.querySelectorAll('[data-col-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.colTab === tab);
+    });
+  }
+  const counts = `<div class="col-counts">
+    <span><b>${summary.sold}</b> / ${summary.totalHouses} vendidas</span>
+    <span><b>${summary.available}</b> despejadas sin vender</span>
+    <span><b>${collections.ghosts.length}</b> fantasmas</span>
+    <span><b>${summary.captured}</b> en inventario</span>
+    <span><b>${summary.npcs}</b> / ${summary.totalNpcs} compradores</span>
+  </div>`;
+
+  if (tab === 'ghosts') {
+    const ghosts = collections.ghosts;
+    body.innerHTML = counts + (ghosts.length
+      ? `<div class="col-grid">${ghosts.map((ghost) => {
+          const house = ghost.deliveredTo ? realEstate.getHouse(ghost.deliveredTo) : null;
+          return `<article class="col-card ghost">
+            <div class="col-ghost-icon">${ghostIconSvg()}</div>
+            <h4>${escapeHtml(ghost.latinName)}</h4>
+            <span>${ghost.status === 'delivered' ? 'Liberado en ' + escapeHtml(house ? house.name : 'una casa') : 'Capturado'}</span>
+            <small>${new Date(ghost.capturedAt || Date.now()).toLocaleDateString()}</small>
+          </article>`;
+        }).join('')}</div>`
+      : '<p class="re-empty">Aún no has capturado fantasmas. Sal de noche y usa la linterna.</p>');
+    return;
+  }
+
+  const houses = collections.houses;
+  const cards = houses.map((house) => {
+    const sold = house.status === 'sold';
+    const buyer = house.buyerNpcId ? realEstate.getNpcRecord(house.buyerNpcId) : null;
+    return `<article class="col-card house ${sold ? 'sold' : 'available'}">
+      <div class="col-photo" data-photo="${house.photoId || ''}">${sold ? 'Foto' : 'Disponible'}</div>
+      <h4>${escapeHtml(house.name)}</h4>
+      <span>${sold ? 'Vendida a ' + escapeHtml(buyer ? buyer.name : 'comprador') : 'Despejada · sin vender'}</span>
+      <small>X ${Math.round(house.x)} · Z ${Math.round(house.z)}</small>
+    </article>`;
+  }).join('');
+  const pending = Math.max(0, summary.totalHouses - houses.length);
+  body.innerHTML = counts
+    + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas despejadas. Captura fantasmas y libéralos en casas.</p>')
+    + `<p class="col-pending">Faltan ${pending} casas por despejar para completar la villa.</p>`;
+
+  const photoCards = body.querySelectorAll('[data-photo]');
+  for (const card of photoCards) {
+    const id = card.dataset.photo;
+    if (!id) continue;
+    mediaStore.get('photos', id).then((photo) => {
+      if (photo && photo.dataUrl) {
+        const title = card.parentElement && card.parentElement.querySelector('h4');
+        card.innerHTML = `<img src="${photo.dataUrl}" alt="${escapeHtml(title ? title.textContent : 'Casa')}" />`;
+      }
+    });
+  }
+}
+
+function buildRallyPortal() {
+  if (!scene || !terrain) return;
+  if (rallyPortal && rallyPortal.parent) rallyPortal.parent.remove(rallyPortal);
+  rallyPortal = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(2.2, 0.12, 10, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 })
+  );
+  ring.position.y = 2.2;
+  rallyPortal.add(ring);
+  const inner = new THREE.Mesh(
+    new THREE.CircleGeometry(2.05, 32),
+    new THREE.MeshBasicMaterial({ color: 0x3ddcff, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+  );
+  inner.position.y = 2.2;
+  rallyPortal.add(inner);
+  const base = new THREE.Mesh(
+    new THREE.RingGeometry(2.6, 2.8, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+  );
+  base.rotation.x = -Math.PI / 2;
+  base.position.y = 0.05;
+  rallyPortal.add(base);
+  const x = 6;
+  const z = -20;
+  const y = world && world.getGround ? world.getGround(x, z, 5) : terrain.heightAt(x, z);
+  rallyPortal.position.set(x, y, z);
+  state.rallyPortalPos = { x, y, z };
+  scene.add(rallyPortal);
+  refreshRallyPortal();
+}
+
+function refreshRallyPortal() {
+  if (!rallyPortal) return;
+  rallyPortal.visible = !!(realEstate && realEstate.progress.rallyUnlocked);
+}
+
+function nearRallyPortal() {
+  if (!rallyPortal || !rallyPortal.visible || !state.rallyPortalPos) return false;
+  return Math.hypot(player.x - state.rallyPortalPos.x, player.z - state.rallyPortalPos.z) < 5;
+}
+
+function enterRallyPortal() {
+  if (!nearRallyPortal()) return false;
+  location.href = '../rally/index.html?track=villa_hikland';
+  return true;
+}
+
+// ---------- GUÍA INTERACTIVA ----------
+function renderTutorial() {
+  if (!tutorialSystem) return;
+  const steps = $('tutorial-steps');
+  const count = $('tutorial-count');
+  const chip = $('tutorial-chip');
+  if (!steps) return;
+  const current = tutorialSystem.currentStep();
+  const checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>';
+  steps.innerHTML = TUTORIAL_STEPS.map((step, index) => {
+    const done = tutorialSystem.isDone(step.id);
+    const isCurrent = !!current && current.id === step.id;
+    return `<div class="tut-step ${done ? 'done' : ''} ${isCurrent ? 'current' : ''}">
+      <span class="tut-check">${done ? checkSvg : (index + 1)}</span>
+      <div class="tut-body"><b>${escapeHtml(step.title)}</b><p>${escapeHtml(step.text)}</p></div>
+    </div>`;
+  }).join('');
+  if (count) count.textContent = tutorialSystem.progressCount + '/' + tutorialSystem.total;
+  if (chip) chip.innerHTML = 'Guía · <b>' + tutorialSystem.progressCount + '/' + tutorialSystem.total + '</b>';
+}
+
+function updateTutorialVisibility() {
+  if (!tutorialSystem) return;
+  const panel = $('tutorial-panel');
+  const chip = $('tutorial-chip');
+  if (!panel || !chip) return;
+  const suppress = state.photoMode || state.galleryOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || state.inventoryOpen
+    || state.codexOpen || state.controlsOpen || state.dialogueState || state.chatOpen
+    || $('pause').classList.contains('show');
+  const showPanel = state.tutorialOpen && !suppress;
+  const showChip = !state.tutorialOpen && !suppress && !tutorialSystem.skipped && !tutorialSystem.allDone;
+  panel.classList.toggle('hidden', !showPanel);
+  chip.classList.toggle('hidden', !showChip);
+}
+
+function openTutorial() {
+  if (!tutorialSystem) return;
+  if ($('pause').classList.contains('show')) hidePause();
+  state.tutorialOpen = true;
+  renderTutorial();
+  updateTutorialVisibility();
+}
+
+function closeTutorial() {
+  state.tutorialOpen = false;
+  updateTutorialVisibility();
+}
+
+function skipTutorial() {
+  if (!tutorialSystem) return;
+  tutorialSystem.skip();
+  state.tutorialOpen = false;
+  renderTutorial();
+  updateTutorialVisibility();
+  showClueToast('Guía', 'Guía saltada. Puedes volver a abrirla en Pausa > Guía / Tutorial.');
+}
+
+function tutorialNext() {
+  if (!tutorialSystem) return;
+  const current = tutorialSystem.currentStep();
+  if (!current) {
+    closeTutorial();
+    return;
+  }
+  completeTutorialStep(current.id);
+}
+
+function completeTutorialStep(id) {
+  if (!tutorialSystem) return false;
+  if (tutorialSystem.isDone(id)) return false;
+  const step = TUTORIAL_STEPS.find((item) => item.id === id);
+  const ok = tutorialSystem.complete(id);
+  if (!ok) return false;
+  renderTutorial();
+  if (!tutorialSystem.skipped) {
+    showClueToast('Guía completada', step ? step.title : id);
+  }
+  if (tutorialSystem.allDone && !tutorialSystem.skipped) {
+    showClueToast('Guía completa', 'Ya conoces los controles básicos de Hikland.');
+  }
+  updateTutorialVisibility();
+  return true;
+}
+
+function maybeAutoOpenTutorial() {
+  if (!tutorialSystem || tutorialAutoShown) return;
+  if (!state.started || state.questMode) return;
+  tutorialAutoShown = true;
+  if (!tutorialSystem.skipped && !tutorialSystem.allDone) {
+    window.setTimeout(() => {
+      if (state.started && !tutorialSystem.skipped && !tutorialSystem.allDone) openTutorial();
+    }, 900);
+  }
+}
+
 // ---------- DEBUG LOCAL ----------
 window.__hiklandSandbox = {
   state, player, cam, keys, THREE,
@@ -7442,6 +8013,105 @@ window.__hiklandSandbox = {
   },
   viewmodelVisible() {
     return !!(viewmodel && viewmodel.group.visible);
+  },
+  realEstateSummary() {
+    return realEstate ? realEstate.getSummary() : null;
+  },
+  realEstateCollections() {
+    return realEstate ? realEstate.getCollections() : null;
+  },
+  rallyInfo() {
+    return {
+      unlocked: !!(realEstate && realEstate.progress.rallyUnlocked),
+      visible: !!(rallyPortal && rallyPortal.visible),
+      pos: state.rallyPortalPos || null
+    };
+  },
+  ghostInfo() {
+    return ghostSystem ? ghostSystem.debug() : null;
+  },
+  tutorialInfo() {
+    return tutorialSystem
+      ? {
+        progress: tutorialSystem.progressCount,
+        total: tutorialSystem.total,
+        skipped: tutorialSystem.skipped,
+        current: tutorialSystem.currentStep()
+      }
+      : null;
+  },
+  tutorialComplete(id) {
+    return completeTutorialStep(id);
+  },
+  setNight(on = true) {
+    state.dayTime = on ? 0.9 : 0.45;
+    return state.dayTime;
+  },
+  spawnGhostNear() {
+    if (!ghostSystem) return false;
+    ghostSystem.spawnGhost(performance.now());
+    return true;
+  },
+  spawnGhostInFront() {
+    if (!ghostSystem) return false;
+    const direction = getAimDirection();
+    const x = player.x + direction.x * 6;
+    const z = player.z + direction.z * 6;
+    ghostSystem.spawnAt(x, z, player.y, null);
+    return true;
+  },
+  captureGhostNow() {
+    if (!ghostSystem || !ghostSystem.ghosts.length) return false;
+    ghostSystem.captureGhost(ghostSystem.ghosts[0]);
+    return true;
+  },
+  houseDeliveryInfo() {
+    const houses = playerRoads && playerRoads.houseList ? playerRoads.houseList() : [];
+    const nearest = houses
+      .map((house) => ({
+        key: house.key,
+        x: Math.round(house.x),
+        z: Math.round(house.z),
+        d: Math.round(Math.hypot(house.x - player.x, house.z - player.z)),
+        clearable: realEstate ? realEstate.canClearHouse(house.key) : null
+      }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 6);
+    return {
+      px: Math.round(player.x),
+      pz: Math.round(player.z),
+      py: Math.round(player.y * 10) / 10,
+      mode: state.mode,
+      onGround: player.onGround,
+      captured: realEstate ? realEstate.getCapturedCount() : 0,
+      houses: houses.length,
+      nearest
+    };
+  },
+  teleportToNearestHouse() {
+    if (!playerRoads) return false;
+    const houses = playerRoads.houseList();
+    if (!houses.length) return false;
+    let best = houses[0];
+    let bestDistance = Infinity;
+    for (const house of houses) {
+      const distance = Math.hypot(house.x - player.x, house.z - player.z);
+      if (distance < bestDistance) {
+        best = house;
+        bestDistance = distance;
+      }
+    }
+    player.x = best.x + (best.w || 4) / 2 + 2.5;
+    player.z = best.z;
+    player.y = world.getGround(player.x, player.z, player.y);
+    player.velY = 0;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  showCollections() {
+    openCollections();
+    return true;
   },
   teleport(x, z) {
     player.x = x; player.z = z;

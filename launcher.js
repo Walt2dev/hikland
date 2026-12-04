@@ -200,7 +200,9 @@ const Data = {
     return data;
   },
   async tracks() {
-    const index = await this.json('rally/content/tracks/index.json');
+    const unlocked = localStorage.getItem('hikland_rally_villa_unlocked') === '1';
+    const index = (await this.json('rally/content/tracks/index.json'))
+      .filter(it => !it.locked || unlocked);
     const configs = await Promise.all(index.map(it => this.json('rally/content/tracks/' + it.file)));
     return configs;
   },

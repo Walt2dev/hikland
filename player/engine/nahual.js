@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export const NAHUAL_FORMS = ['perro', 'gato', 'aguila'];
 
 export const NAHUAL_INFO = {
-  perro: { name: 'Perro', icon: '🐕', speed: 1.25, jump: 1.0, radius: 0.42 },
+  perro: { name: 'Perro', icon: '🐕', speed: 1.25, jump: 1.55, jumpForward: 1.45, radius: 0.42 },
   gato: { name: 'Gato', icon: '🐈', speed: 1.6, jump: 1.3, radius: 0.3 },
   aguila: { name: 'Aguila', icon: '🦅', speed: 1.5, jump: 1.6, radius: 0.5, fly: true }
 };

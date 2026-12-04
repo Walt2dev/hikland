@@ -40,5 +40,13 @@
     "theme": "bosque",
     "file": "bosque_luciernagas.json",
     "thumbnail": { "col": 1, "row": 2 }
+  },
+  {
+    "id": "villa_hikland",
+    "name": "Villa Hikland",
+    "theme": "pradera",
+    "file": "villa_hikland.json",
+    "thumbnail": { "col": 0, "row": 3 },
+    "locked": true
   }
 ]

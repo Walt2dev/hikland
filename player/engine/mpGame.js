@@ -31,7 +31,7 @@ import { AntSystem } from './ants.js';
 import { createSky } from './sky.js';
 import { dampAngle } from './cameraFollow.js';
 import { SeasonClock, seasonFromDayTime } from './seasons.js';
-import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './nahual.js';
+import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './nahual.js?v=20261210';
 import { createWeather } from './weather.js';
 import { mediaStore } from './mediaStore.js';
 import { SacredGarden } from './sacredGarden.js';

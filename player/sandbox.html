@@ -749,6 +749,130 @@
       }
       .touch-btn:active { transform: scale(.94); }
     }
+
+    /* Captura de fantasmas */
+    #ghost-capture {
+      position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%);
+      z-index: 124; min-width: 210px; padding: 7px 12px 8px;
+      border-radius: 14px; border: 1px solid rgba(61,220,255,.35);
+      background: rgba(4,10,20,.78); color: #dffaff; text-align: center;
+      backdrop-filter: blur(8px); pointer-events: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    body.photo-mode #ghost-capture { display: none !important; }
+    #ghost-capture.hidden { display: none; }
+    #ghost-capture .gc-name { font: 700 .68rem monospace; letter-spacing: .08em; color: #8df4ff; }
+    #ghost-capture .gc-bar { height: 6px; margin: 5px 0 3px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+    #ghost-capture .gc-bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg,#3ddcff,#7dffae); transition: width .08s linear; }
+    #ghost-capture .gc-hint { font-size: .58rem; color: #9fb0d0; }
+
+    .touch-btn[hidden] { display: none; }
+
+    /* Modales inmobiliarios y colecciones */
+    .realestate-modal, .collections-modal {
+      position: fixed; inset: 0; z-index: 1800; display: flex; align-items: center; justify-content: center;
+      padding: 18px; background: rgba(3,7,14,.82); backdrop-filter: blur(8px);
+    }
+    .realestate-modal.hidden, .collections-modal.hidden { display: none; }
+    .re-panel, .col-panel {
+      width: min(94vw, 780px); max-height: 92vh; display: flex; flex-direction: column;
+      border-radius: 18px; border: 1px solid rgba(255,190,96,.35);
+      background: linear-gradient(150deg, rgba(12,20,34,.98), rgba(6,11,20,.98));
+      box-shadow: 0 26px 80px rgba(0,0,0,.6); overflow: hidden;
+    }
+    .re-head, .col-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 18px; border-bottom: 1px solid rgba(255,190,96,.18);
+    }
+    .re-head small, .col-head small { display: block; color: #8df4ff; font: 700 .52rem monospace; letter-spacing: .22em; }
+    .re-head h2, .col-head h2 { margin: 3px 0 0; color: #ffe4a8; font-size: 1.05rem; }
+    #re-body, #col-body { padding: 16px 18px 20px; overflow-y: auto; }
+    .re-headline { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+    .re-headline small { color: #8fa2c4; font: 700 .52rem monospace; letter-spacing: .18em; }
+    .re-headline h3 { margin: 3px 0 2px; color: #eaf2ff; font-size: 1.1rem; }
+    .re-headline span { color: #9fb0d0; font-size: .72rem; }
+    .re-house-meta { text-align: right; color: #9fb0d0; font: .62rem monospace; }
+    .re-house-meta b { display: block; color: #ffd966; font-size: .9rem; }
+    .re-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .re-section { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(142,172,220,.14); }
+    .re-section > b { display: block; color: #8df4ff; font: 700 .6rem monospace; letter-spacing: .16em; margin-bottom: 8px; }
+    .re-photos { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .re-photo { flex: 0 0 120px; padding: 0; border: 2px solid transparent; border-radius: 10px; background: #05070f; cursor: pointer; overflow: hidden; }
+    .re-photo img { display: block; width: 100%; height: 76px; object-fit: cover; }
+    .re-photo.selected { border-color: #ffd966; }
+    .re-warning { color: #ffb3b3; font-size: .7rem; }
+    #re-review {
+      width: 100%; min-height: 110px; resize: vertical; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(142,172,220,.25); background: rgba(0,0,0,.32); color: #eaf2ff;
+      font: .8rem 'Segoe UI', system-ui, sans-serif;
+    }
+    .re-hint { display: block; margin-top: 5px; color: #8493a8; font-size: .62rem; }
+    .re-response { min-height: 18px; margin: 10px 0; font-size: .78rem; }
+    .re-response.ok { color: #7dffae; }
+    .re-response.error { color: #ff9a9a; }
+    .re-empty { color: #b9cbe6; font-size: .82rem; line-height: 1.6; }
+    .re-meta { color: #8fa2c4; font-size: .65rem; }
+    .re-empty .btn { margin-top: 12px; }
+    .col-tabs { display: flex; gap: 8px; padding: 0 18px 12px; }
+    .col-tab { padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(142,172,220,.2); background: rgba(255,255,255,.03); color: #9fb0d0; font: 700 .66rem monospace; cursor: pointer; }
+    .col-tab.active { border-color: #ffd966; color: #ffd966; background: rgba(255,209,102,.1); }
+    .col-counts { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px; color: #9fb0d0; font-size: .68rem; }
+    .col-counts b { color: #ffd966; }
+    .col-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .col-card { padding: 10px; border-radius: 12px; border: 1px solid rgba(142,172,220,.18); background: rgba(8,14,24,.6); min-width: 0; }
+    .col-card.sold { border-color: rgba(125,255,174,.35); }
+    .col-card.available { border-color: rgba(255,209,102,.3); }
+    .col-photo { display: grid; place-items: center; height: 86px; margin-bottom: 8px; border-radius: 8px; background: rgba(0,0,0,.35); color: #8fa2c4; font: .6rem monospace; overflow: hidden; }
+    .col-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .col-card h4 { margin: 0 0 3px; color: #eaf2ff; font-size: .82rem; }
+    .col-card span { display: block; color: #9fb0d0; font-size: .64rem; }
+    .col-card small { display: block; margin-top: 4px; color: #8493a8; font: .58rem monospace; }
+    .col-ghost-icon { display: grid; place-items: center; height: 86px; margin-bottom: 8px; border-radius: 8px; background: rgba(61,220,255,.08); color: #8df4ff; }
+    .col-ghost-icon svg { width: 44px; height: 44px; }
+    .col-pending { margin-top: 14px; color: #8fa2c4; font-size: .68rem; }
+    @media (max-width: 760px) {
+      #ghost-capture { bottom: 180px; min-width: 170px; }
+      .re-panel, .col-panel { width: 100%; max-height: 90vh; }
+      .re-headline { flex-direction: column; }
+      .re-house-meta { text-align: left; }
+      .col-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Guía interactiva */
+    .tutorial-panel {
+      position: fixed; left: 16px; top: 180px; z-index: 132;
+      width: min(330px, 34vw); max-height: 54vh; display: flex; flex-direction: column;
+      border-radius: 16px; border: 1px solid rgba(255,190,96,.35);
+      background: linear-gradient(150deg, rgba(12,20,34,.96), rgba(6,11,20,.96));
+      box-shadow: 0 20px 50px rgba(0,0,0,.5); backdrop-filter: blur(10px);
+      pointer-events: auto; overflow: hidden;
+    }
+    .tutorial-panel.hidden, .tutorial-chip.hidden { display: none; }
+    .tut-head { display: flex; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,190,96,.16); }
+    .tut-head small { display: block; color: #8df4ff; font: 700 .5rem monospace; letter-spacing: .2em; }
+    .tut-head h3 { margin: 2px 0 0; color: #ffe4a8; font-size: .92rem; }
+    .tut-head-actions { display: flex; align-items: center; gap: 6px; }
+    .tut-link { border: none; background: none; color: #9fb0d0; font: 700 .54rem monospace; text-decoration: underline; cursor: pointer; }
+    .tut-link:hover { color: #ffd966; }
+    .tut-close { width: 24px; height: 24px; border-radius: 7px; border: 1px solid rgba(142,172,220,.25); background: rgba(0,0,0,.3); color: #cfe0fb; cursor: pointer; }
+    .tut-steps { padding: 8px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .tut-step { display: flex; gap: 8px; padding: 7px 8px; border-radius: 10px; border: 1px solid transparent; }
+    .tut-step.current { border-color: rgba(255,209,102,.35); background: rgba(255,209,102,.07); }
+    .tut-step.done { opacity: .62; }
+    .tut-check { flex: 0 0 20px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(142,172,220,.35); color: #9fb0d0; font: 700 .58rem monospace; }
+    .tut-step.done .tut-check { border-color: #7dffae; color: #7dffae; }
+    .tut-step.current .tut-check { border-color: #ffd966; color: #ffd966; }
+    .tut-check svg { width: 12px; height: 12px; }
+    .tut-body b { display: block; color: #eaf2ff; font-size: .72rem; }
+    .tut-body p { margin: 2px 0 0; color: #9fb0d0; font-size: .62rem; line-height: 1.35; }
+    .tut-footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 10px; border-top: 1px solid rgba(255,190,96,.14); color: #8fa2c4; font: 700 .58rem monospace; }
+    .tutorial-chip { position: fixed; left: 16px; bottom: 190px; z-index: 131; padding: 7px 11px; border-radius: 999px; border: 1px solid rgba(255,209,102,.4); background: rgba(6,12,20,.8); color: #cfe0fb; font: 700 .62rem monospace; cursor: pointer; pointer-events: auto; backdrop-filter: blur(8px); }
+    .tutorial-chip b { color: #ffd966; }
+    body.photo-mode .tutorial-panel, body.photo-mode .tutorial-chip { display: none !important; }
+    @media (max-width: 760px) {
+      .tutorial-panel { left: 8px; right: 8px; top: auto; bottom: 170px; width: auto; max-height: 42vh; }
+      .tutorial-chip { left: 8px; bottom: 160px; }
+    }
   </style>
 </head>
 <body>
@@ -858,6 +982,11 @@
     </div>
     <div id="crosshair"></div>
     <div id="prompt"></div>
+    <div id="ghost-capture" class="hidden">
+      <div class="gc-name">Fantasma</div>
+      <div class="gc-bar"><i></i></div>
+      <div class="gc-hint">Mantén la linterna apuntando</div>
+    </div>
     <div id="equipped-widget" class="equipped-widget" aria-live="polite">
       <div class="equip-icon" id="equip-icon"></div>
       <div class="equip-text">
@@ -876,7 +1005,28 @@
       <button type="button" class="touch-btn" data-key-code="KeyR" aria-label="Recargar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
       </button>
+      <button type="button" class="touch-btn" id="touch-house" data-key-code="KeyK" aria-label="Negociar casa" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      </button>
     </div>
+    <div id="tutorial-panel" class="tutorial-panel hidden">
+      <div class="tut-head">
+        <div>
+          <small>GUÍA DE HIKLAND</small>
+          <h3>Primeros pasos</h3>
+        </div>
+        <div class="tut-head-actions">
+          <button type="button" id="tutorial-skip" class="tut-link">Saltar guía</button>
+          <button type="button" id="tutorial-close" class="tut-close" aria-label="Minimizar guía">×</button>
+        </div>
+      </div>
+      <div id="tutorial-steps" class="tut-steps"></div>
+      <div class="tut-footer">
+        <span id="tutorial-count">0/9</span>
+        <button type="button" id="tutorial-next" class="btn small ghost">Siguiente</button>
+      </div>
+    </div>
+    <button type="button" id="tutorial-chip" class="tutorial-chip hidden">Guía · <b>0/9</b></button>
   <div id="clue-toast"></div>
   <div id="damage-flash"></div>
   <div id="respawn-flash"></div>
@@ -945,6 +1095,8 @@
       <button class="btn ghost" id="pause-load">Cargar partida (.hik)</button>
       <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
+      <button class="btn ghost" id="pause-collections">Colecciones · Casas y Fantasmas</button>
+      <button class="btn ghost" id="pause-tutorial">Guía / Tutorial</button>
       <button class="btn ghost" id="pause-arrow">Flecha de misión: ON</button>
       <button class="btn ghost" id="pause-controls">Controles / Mando</button>
       <button class="btn ghost" id="pause-graphics">Configuración gráfica</button>
@@ -995,6 +1147,36 @@
     </div>
   </div>
 
+  <div id="realestate-modal" class="realestate-modal hidden">
+    <div class="re-panel">
+      <div class="re-head">
+        <div>
+          <small>INMOBILIARIA · VILLA HIKLAND</small>
+          <h2>Negociar casa</h2>
+        </div>
+        <button type="button" class="btn small ghost" id="re-close-btn">Cerrar (Esc)</button>
+      </div>
+      <div id="re-body"></div>
+    </div>
+  </div>
+
+  <div id="collections-modal" class="collections-modal hidden">
+    <div class="col-panel">
+      <div class="col-head">
+        <div>
+          <small>LOGROS · VILLA HIKLAND</small>
+          <h2>Colecciones</h2>
+        </div>
+        <button type="button" class="btn small ghost" id="col-close-btn">Cerrar (Esc)</button>
+      </div>
+      <div class="col-tabs">
+        <button type="button" class="col-tab active" data-col-tab="houses">Casas</button>
+        <button type="button" class="col-tab" data-col-tab="ghosts">Fantasmas</button>
+      </div>
+      <div id="col-body"></div>
+    </div>
+  </div>
+
   <div id="quest-complete">
     <div class="panel">
       <h2 style="color:#66e08a;">Quest completada</h2>
@@ -1019,6 +1201,6 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261208"></script>
+  <script type="module" src="./sandbox.js?v=20261210"></script>
 </body>
 </html>

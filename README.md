@@ -29,6 +29,9 @@ archivo descargado desde este repositorio.
 - Launcher de escritorio para Windows disponible como instalador y version portable.
 - Landing publica en hikland.xyz con acceso al juego web y un editor de avatar (ojos, cabello, ropa y zapatos).
 - Primera persona con modelo simple de brazos/arma y armas o municion aleatorias en techos.
+- Modo inmobiliario: fantasmas nocturnos capturables con la linterna, casas despejadas, fotos, resenas y venta a NPCs (meta de 100 casas y 100 compradores).
+- Guia interactiva opcional de controles, con progreso guardado y boton para saltarla o retomarla.
+- El nahual perro tiene saltos mas altos y mas largos que el jugador humano.
 - Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API local.
 - En desarrollo: guardado online con cuentas para la version web.
 

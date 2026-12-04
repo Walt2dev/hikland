@@ -1,0 +1,97 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "villa_hikland",
+  "name": "Villa Hikland",
+  "description": "Circuito de medianoche entre casas vendidas, techos iluminados y fantasmas que miran desde las esquinas.",
+  "theme": "pradera",
+  "laps": 3,
+  "width": 14,
+  "surface": "asphalt",
+  "thumbnail": { "col": 0, "row": 3 },
+  "terrain": {
+    "seed": 20262,
+    "amplitude": 4.2,
+    "hillsScale": 0.0048,
+    "octaves": 4,
+    "corridor": 16,
+    "influence": 0.65
+  },
+  "routeJitter": 2,
+  "particles": {
+    "type": "leaves",
+    "count": 220
+  },
+  "decor": {
+    "density": 1,
+    "rocks": 38,
+    "trees": 64,
+    "lamps": 24,
+    "ruins": 4
+  },
+  "route": [
+    [-120, 80, 3],
+    [-20, 120, 5],
+    [80, 105, 2],
+    [140, 45, 4],
+    [125, -45, 3],
+    [60, -110, 6],
+    [-30, -125, 2],
+    [-110, -70, 4],
+    [-140, 10, 3]
+  ],
+  "checkpoints": [
+    { "id": "cp01", "name": "CP-01", "offset": 0.18, "required": true },
+    { "id": "cp02", "name": "CP-02", "offset": 0.42, "required": true },
+    { "id": "cp03", "name": "CP-03", "offset": 0.65, "required": true },
+    { "id": "cp04", "name": "CP-04", "offset": 0.86, "required": true }
+  ],
+  "barrierGaps": [
+    [0.28, 0.48],
+    [0.62, 0.8]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    { "id": "item_01", "offset": 0.1, "lateral": 0 },
+    { "id": "item_02", "offset": 0.3, "lateral": 0 },
+    { "id": "item_03", "offset": 0.52, "lateral": 0 },
+    { "id": "item_04", "offset": 0.72, "lateral": 0 },
+    { "id": "item_05", "offset": 0.9, "lateral": 0 }
+  ],
+  "shortcuts": [
+    {
+      "id": "callejon_embrujado",
+      "name": "Callejón Embrujado",
+      "entryOffset": 0.3,
+      "exitOffset": 0.46,
+      "bend": 0,
+      "width": 9,
+      "surface": "asphalt",
+      "difficulty": 2,
+      "risk": 0.4
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.58,
+      "length": 0.045,
+      "height": 3
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.4,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.78,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    }
+  ]
+}

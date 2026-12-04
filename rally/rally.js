@@ -132,7 +132,9 @@ async function loadData() {
     fetch('./content/rally-config.json', { cache: 'no-store' }).then(res => res.ok ? res.json() : null)
   ]);
   if (results[0].status !== 'fulfilled') throw new Error('No se pudo cargar el índice de pistas');
-  state.tracks = results[0].value;
+  const villaUnlocked = localStorage.getItem('hikland_rally_villa_unlocked') === '1';
+  state.tracks = (Array.isArray(results[0].value) ? results[0].value : [])
+    .filter(item => !item.locked || villaUnlocked);
   state.presets = results[1].status === 'fulfilled' && Array.isArray(results[1].value) ? results[1].value : [];
   state.garage = results[2].status === 'fulfilled' && Array.isArray(results[2].value.vehicles) ? results[2].value.vehicles : [];
   state.rallyConfig = results[3].status === 'fulfilled' ? results[3].value : null;
