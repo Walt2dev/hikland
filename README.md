@@ -6,15 +6,27 @@ version clasica por biomas.
 
 Este repositorio contiene unicamente el codigo y los assets necesarios para jugar, junto con la
 API local. Los editores de desarrollo, ejemplos, documentos personales y material no usado por
-el runtime se mantienen fuera del repositorio. El launcher de escritorio para Windows y el
-sitio publico se iran integrando por fases.
+el runtime se mantienen fuera del repositorio. Incluye un launcher de escritorio para Windows
+basado en Electron y el juego se puede ejecutar tambien desde el navegador.
+
+## Descargar para Windows
+
+La ultima version esta disponible en
+[GitHub Releases](https://github.com/Walt2dev/hikland/releases/latest):
+
+- `Hikland-Setup-1.0.0.exe`: instalador para Windows x64.
+- `Hikland-Portable-1.0.0.exe`: version portable, sin instalacion.
+
+El ejecutable no esta firmado digitalmente, por lo que Windows SmartScreen puede mostrar un
+aviso la primera vez. Elige "Mas informacion" y "Ejecutar de todas formas" si confias en el
+archivo descargado desde este repositorio.
 
 ## Estado
 
 - Juego web jugable en local mediante XAMPP/Apache o cualquier servidor estatico con PHP.
-- Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API PHP.
-- En desarrollo: launcher Electron con guardado en `%APPDATA%\Hikland` y autoactualizaciones.
-- En desarrollo: landing publica en hikland.xyz con acceso a "Jugar en linea" y descarga.
+- Launcher de escritorio para Windows disponible como instalador y version portable.
+- Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API local.
+- En desarrollo: version online en hikland.xyz con guardado en el navegador.
 
 ## Requisitos para ejecutar en local
 
@@ -49,12 +61,25 @@ cielo/               Assets de cielo
 portada/             Imagenes de portada usadas por el juego
 ```
 
+## Launcher de escritorio
+
+El launcher empaqueta el juego con Electron y lo sirve desde un puerto local. No necesita
+XAMPP, PHP ni conexion a Internet.
+
+- Instalar dependencias: `npm install`
+- Ejecutar en desarrollo: `npm start`
+- Generar instalador y version portable: `npm run dist`
+
+Los archivos generados quedan en `dist/` y no se versionan. La aplicacion guarda su
+configuracion en `%APPDATA%\Hikland`.
+
 ## Datos y guardado
 
 - El progreso del navegador se guarda en `localStorage` e IndexedDB.
 - La API PHP escribe avatares, vehiculos, quests y mundos dentro de las carpetas del proyecto.
+- El launcher de escritorio escribe los datos en `%APPDATA%\Hikland\data` y guarda las
+  partidas y descargas `.hik` en `%APPDATA%\Hikland\saves`.
 - Las partidas exportadas usan la extension `.hik`.
-- El launcher de escritorio usara una ruta fija: `%APPDATA%\Hikland`.
 
 ## Nota de seguridad
 
