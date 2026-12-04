@@ -7965,7 +7965,11 @@ function renderTutorial() {
     </div>`;
   }).join('');
   if (count) count.textContent = tutorialSystem.progressCount + '/' + tutorialSystem.total;
-  if (chip) chip.innerHTML = 'Guía · <b>' + tutorialSystem.progressCount + '/' + tutorialSystem.total + '</b>';
+  if (chip) {
+    const title = current ? current.title : 'Completada';
+    chip.innerHTML = '<span class="tut-chip-mark">!</span> Guía · <b>'
+      + tutorialSystem.progressCount + '/' + tutorialSystem.total + '</b> · ' + escapeHtml(title);
+  }
 }
 
 function updateTutorialVisibility() {
@@ -8049,11 +8053,16 @@ function maybeAutoOpenTutorial() {
   if (!tutorialSystem || tutorialAutoShown) return;
   if (!state.started || state.questMode) return;
   tutorialAutoShown = true;
-  if (!tutorialSystem.skipped && !tutorialSystem.allDone) {
-    window.setTimeout(() => {
-      if (state.started && !tutorialSystem.skipped && !tutorialSystem.allDone) openTutorial();
-    }, 900);
+  if (tutorialSystem.skipped || tutorialSystem.allDone) return;
+  if (state.touchControlsActive) {
+    state.tutorialOpen = false;
+    renderTutorial();
+    updateTutorialVisibility();
+    return;
   }
+  window.setTimeout(() => {
+    if (state.started && !tutorialSystem.skipped && !tutorialSystem.allDone) openTutorial();
+  }, 900);
 }
 
 // ---------- DEBUG LOCAL ----------

@@ -884,7 +884,8 @@
       left: 16px; top: 70px; bottom: auto; width: min(330px, 34vw);
       max-height: calc(100vh - 100px);
     }
-    .tutorial-chip { left: 16px; top: 70px; bottom: auto; }
+    .tutorial-chip { left: 16px; top: 70px; bottom: auto; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tut-chip-mark { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 4px; border-radius: 50%; background: #ffd166; color: #1b1200; font: 900 .6rem monospace; }
     #equip-percent { display: none; }
     @media (max-width: 760px) {
       .tutorial-panel {
@@ -1264,6 +1265,6 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261211"></script>
+  <script type="module" src="./sandbox.js?v=20261212"></script>
 </body>
 </html>
