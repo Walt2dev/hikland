@@ -104,6 +104,7 @@ const wantsAutoStart = params.get('autostart') === '1'
 const SENS = 0.0021;
 const LOOK_X_SIGN = -1;
 const LOOK_Y_SIGN = 1;
+const COMPACT_HUD_MQ = window.matchMedia('(max-width: 760px), (pointer: coarse)');
 
 const hudTextCache = new Map();
 function setHudText(id, value) {
@@ -457,6 +458,7 @@ function initCore() {
   uiNav = createUiNav();
   mirrors = new MirrorSystem(renderer);
   bindEvents();
+  setupMobileHud();
   resize();
   requestAnimationFrame(loop);
 }
@@ -2310,6 +2312,60 @@ function openWorkshop() {
 
 function openMultiplayer() {
   window.open('./multiplayer.html', '_blank');
+}
+
+function setupMobileHud() {
+  const hud = $('hud');
+  const moneyCard = $('money-card');
+  const topRight = $('top-right-stack');
+  const lore = $('lore-tracker');
+  const loreToggle = $('lore-toggle');
+  let loreUserSet = false;
+
+  const applyLayout = () => {
+    if (!hud || !moneyCard) return;
+    if (COMPACT_HUD_MQ.matches) {
+      if (moneyCard.parentElement !== hud) hud.appendChild(moneyCard);
+      moneyCard.classList.add('hud-money');
+      if (lore && !loreUserSet) lore.classList.add('is-collapsed');
+    } else {
+      if (topRight && moneyCard.parentElement !== topRight) topRight.appendChild(moneyCard);
+      moneyCard.classList.remove('hud-money');
+      if (lore) lore.classList.remove('is-collapsed');
+    }
+    if (loreToggle && lore) {
+      const collapsed = lore.classList.contains('is-collapsed');
+      loreToggle.setAttribute('aria-expanded', String(!collapsed));
+      loreToggle.title = collapsed ? 'Expandir misión' : 'Colapsar misión';
+    }
+  };
+
+  applyLayout();
+  if (COMPACT_HUD_MQ.addEventListener) COMPACT_HUD_MQ.addEventListener('change', applyLayout);
+
+  if (loreToggle && lore) {
+    loreToggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      loreUserSet = true;
+      const collapsed = lore.classList.toggle('is-collapsed');
+      loreToggle.setAttribute('aria-expanded', String(!collapsed));
+      loreToggle.title = collapsed ? 'Expandir misión' : 'Colapsar misión';
+    });
+  }
+
+  document.querySelectorAll('#touch-actions .touch-btn').forEach((btn) => {
+    const fire = (event) => {
+      if (event) event.preventDefault();
+      const code = btn.dataset.keyCode;
+      const keyMap = { KeyE: 'e', KeyL: 'l', KeyR: 'r' };
+      window.dispatchEvent(new KeyboardEvent('keydown', {
+        code,
+        key: keyMap[code] || '',
+        bubbles: true
+      }));
+    };
+    btn.addEventListener('pointerdown', fire);
+  });
 }
 
 function bindEvents() {
@@ -5441,6 +5497,10 @@ function updateHUD() {
     document.body.classList.toggle('hud-foot', modeClass === 'hud-foot');
     state._hudModeClass = modeClass;
   }
+  const minimapWrap = $('minimap-wrap');
+  if (minimapWrap) {
+    minimapWrap.classList.toggle('minimap-active', (state.playerMotionSpeed || 0) > 0.6);
+  }
   const hud = weaponHudState(player.loadout);
   setHudText('hp-val', Math.round(player.hp));
   setHudText('ammo-val', hud.mag + '/' + hud.reserve);
@@ -5625,8 +5685,24 @@ function updatePrompt() {
       }
     }
   }
+  if (COMPACT_HUD_MQ.matches) text = compactPrompt(text);
   prompt.textContent = text;
   prompt.classList.toggle('show', !!text);
+  const touchInteract = $('touch-interact');
+  if (touchInteract) touchInteract.classList.toggle('is-ready', !!text);
+}
+
+function compactPrompt(text) {
+  if (!text) return '';
+  let out = text
+    .replace(/\bE\s*\/\s*Salto\s*:\s*/g, '')
+    .replace(/\b(?:E|G|F|L|X|N|B|P|V|I|J|C|M|R)\s*:\s*/g, '')
+    .replace(/\b(?:Espacio|Ctrl|Shift|Esc|Tab)\s*:\s*/g, '')
+    .replace(/\s*\|\s*/g, ' · ')
+    .replace(/\s*·\s*·\s*/g, ' · ')
+    .trim();
+  if (out) out = out.charAt(0).toUpperCase() + out.slice(1);
+  return out;
 }
 
 function computeZoneLabel() {

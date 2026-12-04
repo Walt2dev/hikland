@@ -628,6 +628,127 @@
       background: rgba(6,12,20,.8); border: 1px solid rgba(125,255,174,.35);
       border-radius: 14px; padding: 3px 10px; white-space: nowrap;
     }
+
+    /* Panel de misión colapsable */
+    #lore-tracker { pointer-events: auto; padding-right: 34px; }
+    .lt-toggle {
+      position: absolute; top: 5px; right: 5px;
+      width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
+      border-radius: 7px; border: 1px solid rgba(125,255,174,.3);
+      background: rgba(0,0,0,.35); color: #7dffae; cursor: pointer;
+    }
+    .lt-toggle svg { width: 14px; height: 14px; transition: transform .2s ease; }
+    #lore-tracker.is-collapsed .lt-toggle svg { transform: rotate(180deg); }
+    #lore-tracker.is-collapsed .lt-act,
+    #lore-tracker.is-collapsed .lt-title,
+    #lore-tracker.is-collapsed .lt-foot { display: none; }
+    #lore-tracker.is-collapsed .lt-obj {
+      margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      color: #d9ffe9; font-size: .66rem;
+    }
+
+    /* Acciones táctiles (solo pantallas táctiles) */
+    .touch-actions { display: none; }
+    body.photo-mode .touch-actions { display: none !important; }
+
+    @media (max-width: 760px), (pointer: coarse) {
+      #hud-left-stack { top: 8px; left: 8px; right: 8px; align-items: stretch; }
+      #hud {
+        width: 100%; max-width: none; flex-wrap: nowrap; gap: 6px;
+        padding: 6px 8px; border-radius: 14px; font-size: .72rem;
+        background: rgba(6,12,20,.72); border-color: rgba(255,190,96,.32);
+        backdrop-filter: blur(10px); overflow: hidden;
+      }
+      #hud .hud-extra,
+      #hud #ammo-type,
+      #hud #weapon-name,
+      #hud .hud-combat { display: none !important; }
+      #hud > span { gap: 3px; min-width: 0; }
+      #hud b { font-size: .72rem; }
+      .hud-ic, .hud-ic svg { width: 14px; height: 14px; }
+      #stamina-track { width: 42px; height: 6px; }
+      .money-card.hud-money {
+        min-width: 0; gap: 5px; margin-left: auto; padding: 3px 5px;
+        border: none; background: transparent; box-shadow: none; backdrop-filter: none;
+      }
+      .money-card.hud-money .money-symbol {
+        width: 20px; height: 20px; flex-basis: 20px; font-size: .72rem; border-radius: 6px;
+      }
+      .money-card.hud-money .money-body small { display: none; }
+      .money-card.hud-money .money-body b { font-size: .82rem; }
+      #wanted-stars { font-size: .78rem; padding: 4px 10px; }
+      #weapon-slots { display: none !important; }
+
+      #minimap-wrap {
+        top: 56px; right: 8px; width: 128px; height: 128px;
+        border-width: 1px; opacity: .78; transition: opacity .22s ease;
+        border-color: rgba(255,190,96,.45);
+      }
+      #minimap-wrap.minimap-active,
+      #minimap-wrap:active { opacity: 1; }
+      #minimap-n { font-size: .5rem; }
+      #zone-info {
+        top: 190px; right: 8px; width: 128px;
+        padding: 4px 8px; font-size: .6rem; opacity: .82;
+        background: rgba(6,12,20,.65); border-color: rgba(255,190,96,.22);
+        backdrop-filter: blur(6px);
+      }
+      #zone-info b { font-size: .72rem; }
+      #waypoint-chip {
+        top: 228px; right: 8px; width: 128px; font-size: .54rem;
+        background: rgba(6,12,20,.72); border-color: rgba(255,190,96,.28);
+        backdrop-filter: blur(6px);
+      }
+      #landmark-distances { display: none !important; }
+      #clue-toast { top: 268px; right: 8px; max-width: 150px; }
+      #clue-toast .clue-item { font-size: .62rem; padding: 6px 8px; }
+
+      #lore-tracker {
+        top: 56px; left: 8px; max-width: min(210px, 52vw);
+        padding: 7px 30px 7px 9px;
+        background: rgba(6,12,20,.7); border-color: rgba(255,190,96,.3);
+        backdrop-filter: blur(8px);
+      }
+      #lore-tracker .lt-act { font-size: .5rem; }
+      #lore-tracker .lt-title { font-size: .72rem; margin: 2px 0; }
+      #lore-tracker .lt-obj { font-size: .58rem; line-height: 1.35; }
+      #lore-tracker .lt-foot { margin-top: 4px; font-size: .5rem; }
+      #lore-tracker.is-collapsed { max-width: min(210px, 52vw); }
+
+      #prompt {
+        left: 8px; right: 166px; bottom: 84px; transform: none;
+        max-width: none; padding: 6px 10px; font-size: .68rem; text-align: center;
+        background: rgba(6,12,20,.76); border-color: rgba(255,190,96,.32);
+        backdrop-filter: blur(8px);
+      }
+      #equipped-widget {
+        width: min(170px, 44vw); padding: 6px 8px;
+        background: rgba(8,14,24,.72); border-color: rgba(255,190,96,.28);
+        backdrop-filter: blur(8px);
+      }
+      #equipped-widget .equip-text span { display: none; }
+      #equipped-widget .equip-text b { font-size: .74rem; }
+      #equipped-widget .equip-icon { width: 34px; height: 34px; flex-basis: 34px; }
+      #equipped-widget .equip-icon svg { width: 22px; height: 22px; }
+
+      .touch-actions {
+        display: flex; position: absolute; right: 10px; bottom: 82px; z-index: 125;
+        flex-direction: row; gap: 8px; pointer-events: auto;
+      }
+      .touch-btn {
+        width: 44px; height: 44px; display: grid; place-items: center;
+        border-radius: 50%; border: 1px solid rgba(255,209,102,.4);
+        background: rgba(8,14,24,.78); color: #ffd966;
+        backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(0,0,0,.35);
+        transition: transform .1s ease, border-color .15s ease, color .15s ease;
+      }
+      .touch-btn svg { width: 22px; height: 22px; }
+      .touch-btn.is-ready {
+        border-color: #7dffae; color: #7dffae;
+        box-shadow: 0 0 16px rgba(125,255,174,.4);
+      }
+      .touch-btn:active { transform: scale(.94); }
+    }
   </style>
 </head>
 <body>
@@ -670,18 +791,18 @@
   <div id="game-ui" class="hidden">
     <div id="hud-left-stack">
       <div id="hud">
-        <span title="Salud"><span class="hud-ic hp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 5.7 5.5 5.5 0 0 1 21.5 12C19 16.4 12 21 12 21z"/></svg></span><b id="hp-val">100</b></span>
-        <span id="stamina-wrap" title="Resistencia"><span class="hud-ic stamina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span><span id="stamina-track"><i id="stamina-bar"></i></span></span>
-        <span id="season-info" title="Primavera"><span class="hud-ic season" id="season-icon"></span></span>
-        <span title="Arma equipada"><span class="hud-ic weapon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h8l2 2h4V8h4v6h-3l-1 2h-3l-2 4H8l1-4H3z"/><path d="M6 9V6h4"/><circle cx="18" cy="11" r=".7" fill="currentColor"/></svg></span><b id="weapon-name">Pistola</b></span>
-        <span title="Munición"><span class="hud-ic ammo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 21V9l2-6 2 6v12z"/><path d="M10 17h4"/></svg></span><b id="ammo-val">12/60</b> <em id="ammo-type">LIGERA</em></span>
-        <span id="ammo-pools">L 60 · M 90 · P 24</span>
-        <span title="Orbes"><span class="hud-ic orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><b id="orb-val">0</b></span>
-        <span title="Vidas extra"><span class="hud-ic life"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-6.5-4.2-8.7-8.2A4.8 4.8 0 0 1 12 6.2a4.8 4.8 0 0 1 8.7 5.6C18.5 15.8 12 20 12 20z"/><path d="M12 9.5v5M9.5 12h5"/></svg></span><b id="extra-life-val">0</b></span>
-        <span title="Gancho"><span class="hud-ic hook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3v9a4 4 0 0 0 8 0"/><path d="m16 9 3 3 3-3"/><path d="M8 3h6"/></svg></span><b id="grapple-status">SIN GANCHO</b></span>
-        <span title="Linterna"><span class="hud-ic flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v11H10V10L8 8z"/><path d="M9 3h6"/><path d="M10 13h4"/></svg></span><b id="flashlight-val">OFF 100% · 2P</b></span>
-        <span title="Pistas"><span class="hud-ic clue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a2 2 0 0 1 0 4H8v10a2 2 0 0 1-4 0z"/><path d="M8 8h9"/><path d="M8 12h7"/><path d="M8 16h7"/></svg></span><b id="clue-count">0</b></span>
-        <span id="combat-indicator" style="display:none;color:#ff6b6b;font-weight:bold;">EN COMBATE</span>
+        <span class="hud-stat hud-hp" title="Salud"><span class="hud-ic hp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0 1 12 5.7 5.5 5.5 0 0 1 21.5 12C19 16.4 12 21 12 21z"/></svg></span><b id="hp-val">100</b></span>
+        <span id="stamina-wrap" class="hud-stat hud-stamina" title="Resistencia"><span class="hud-ic stamina"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span><span id="stamina-track"><i id="stamina-bar"></i></span></span>
+        <span id="season-info" class="hud-stat hud-season hud-extra" title="Primavera"><span class="hud-ic season" id="season-icon"></span></span>
+        <span class="hud-stat hud-weapon" title="Arma equipada"><span class="hud-ic weapon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h8l2 2h4V8h4v6h-3l-1 2h-3l-2 4H8l1-4H3z"/><path d="M6 9V6h4"/><circle cx="18" cy="11" r=".7" fill="currentColor"/></svg></span><b id="weapon-name">Pistola</b></span>
+        <span class="hud-stat hud-ammo" title="Munición"><span class="hud-ic ammo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 21V9l2-6 2 6v12z"/><path d="M10 17h4"/></svg></span><b id="ammo-val">12/60</b> <em id="ammo-type">LIGERA</em></span>
+        <span id="ammo-pools" class="hud-extra">L 60 · M 90 · P 24</span>
+        <span class="hud-stat hud-orb hud-extra" title="Orbes"><span class="hud-ic orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></span><b id="orb-val">0</b></span>
+        <span class="hud-stat hud-life hud-extra" title="Vidas extra"><span class="hud-ic life"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-6.5-4.2-8.7-8.2A4.8 4.8 0 0 1 12 6.2a4.8 4.8 0 0 1 8.7 5.6C18.5 15.8 12 20 12 20z"/><path d="M12 9.5v5M9.5 12h5"/></svg></span><b id="extra-life-val">0</b></span>
+        <span class="hud-stat hud-hook hud-extra" title="Gancho"><span class="hud-ic hook"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3v9a4 4 0 0 0 8 0"/><path d="m16 9 3 3 3-3"/><path d="M8 3h6"/></svg></span><b id="grapple-status">SIN GANCHO</b></span>
+        <span class="hud-stat hud-flashlight hud-extra" title="Linterna"><span class="hud-ic flashlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v11H10V10L8 8z"/><path d="M9 3h6"/><path d="M10 13h4"/></svg></span><b id="flashlight-val">OFF 100% · 2P</b></span>
+        <span class="hud-stat hud-clue hud-extra" title="Pistas"><span class="hud-ic clue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a2 2 0 0 1 0 4H8v10a2 2 0 0 1-4 0z"/><path d="M8 8h9"/><path d="M8 12h7"/><path d="M8 16h7"/></svg></span><b id="clue-count">0</b></span>
+        <span id="combat-indicator" class="hud-combat" style="display:none;color:#ff6b6b;font-weight:bold;">EN COMBATE</span>
       </div>
       <div id="wanted-stars" class="hidden">☆☆☆☆☆☆</div>
       <div id="weapon-slots" class="hk-quick-slots"></div>
@@ -704,6 +825,9 @@
     </div>
     <div id="eclipse-banner" class="hidden"><b>ECLIPSE</b><span>0%</span></div>
     <div id="lore-tracker" class="hidden">
+      <button id="lore-toggle" class="lt-toggle" type="button" aria-expanded="true" title="Colapsar misión">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
       <div class="lt-act">ACTO</div>
       <div class="lt-title">—</div>
       <div class="lt-obj">—</div>
@@ -741,6 +865,17 @@
         <b id="equip-name">—</b>
         <span id="equip-hint"></span>
       </div>
+    </div>
+    <div id="touch-actions" class="touch-actions" aria-label="Acciones táctiles">
+      <button type="button" class="touch-btn" id="touch-interact" data-key-code="KeyE" aria-label="Interactuar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V6a2 2 0 0 1 4 0v5"/><path d="M13 11V5a2 2 0 0 1 4 0v6"/><path d="M17 11V8a2 2 0 0 1 4 0v7a6 6 0 0 1-6 6h-3a6 6 0 0 1-4.8-2.4L5 15a2 2 0 0 1 3.2-2.4L9 14"/></svg>
+      </button>
+      <button type="button" class="touch-btn" data-key-code="KeyL" aria-label="Linterna">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v11H10V10L8 8z"/><path d="M9 3h6"/><path d="M10 13h4"/></svg>
+      </button>
+      <button type="button" class="touch-btn" data-key-code="KeyR" aria-label="Recargar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+      </button>
     </div>
   <div id="clue-toast"></div>
   <div id="damage-flash"></div>
@@ -884,6 +1019,6 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261203pack4"></script>
+  <script type="module" src="./sandbox.js?v=20261207"></script>
 </body>
 </html>
