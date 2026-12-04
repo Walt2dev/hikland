@@ -95,7 +95,7 @@ export class GhostSystem {
     this.world = options.world || null;
     this.terrain = options.terrain || null;
     this.player = options.player || null;
-    this.seed = options.seed || 'torre-roja';
+    this.seed = options.seed || 'marcopolo';
     this.isNight = options.isNight || (() => false);
     this.getAim = options.getAim || null;
     this.isFlashlightOn = options.isFlashlightOn || (() => false);

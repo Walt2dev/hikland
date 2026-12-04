@@ -301,7 +301,7 @@ let mapRefreshTimer = null;
 function refreshLobbyMap() {
   const canvas = $('mp-lobby-map');
   if (!canvas) return;
-  const seed = ($('mp-seed').value || '').trim() || 'torre-roja';
+  const seed = ($('mp-seed').value || '').trim() || 'marcopolo';
   try {
     state.previewTerrain = createTerrain(seed);
     const map = new MultiplayerMap(canvas, state.previewTerrain);
@@ -428,7 +428,7 @@ function showFullMap() {
   renderMpMapDestinations();
   updateMpMapTabs();
   const title = $('mp-map-title');
-  if (title) title.textContent = (terrain.seedText || ($('mp-seed').value || 'torre-roja')) + ' · Mapa completo';
+  if (title) title.textContent = (terrain.seedText || ($('mp-seed').value || 'marcopolo')) + ' · Mapa completo';
   state.mapOpen = true;
   $('mp-full-map').classList.remove('hidden');
   if (uiNav) uiNav.open($('mp-full-map'), { onBack: hideFullMap, hint: '<b>B</b> CERRAR MAPA' });
@@ -462,7 +462,7 @@ async function startGame() {
     const specs = [await buildSpec(0), await buildSpec(1)];
     const game = new MultiplayerGame({
       container: $('mp-game'),
-      seed: ($('mp-seed').value || '').trim() || 'torre-roja',
+      seed: ($('mp-seed').value || '').trim() || 'marcopolo',
       orientation: state.orientation,
       mode: state.mode,
       timeLimit: Number($('mp-time').value) || 180,

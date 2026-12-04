@@ -265,6 +265,11 @@ export function createCustomHumanoid(texture, opts = {}) {
         legL.rotation.x = lerpAngle(legL.rotation.x, 0.2, dt * 12);
       }
 
+      if (motion.weapon && !aiming && state !== 'punch' && state !== 'kick' && state !== 'fly') {
+        armR.rotation.x = lerpAngle(armR.rotation.x, armSwing * 0.2 - 0.55, dt * 10);
+        armR.rotation.z = lerpAngle(armR.rotation.z, -0.32, dt * 10);
+      }
+
       motionRoot.position.y = lerpAngle(motionRoot.position.y, baseY + bob, dt * 12);
       motionRoot.rotation.x = lerpAngle(motionRoot.rotation.x, lean, dt * 8);
       motionRoot.rotation.z = lerpAngle(motionRoot.rotation.z, roll, dt * 8);

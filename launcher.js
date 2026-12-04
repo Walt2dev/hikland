@@ -99,7 +99,7 @@ function defaultState() {
       innerTab: 'circuitos'
     },
     sandbox: {
-      seed: LS.get('hikland_sandbox_last_seed') || 'torre-roja',
+      seed: LS.get('hikland_sandbox_last_seed') || 'marcopolo',
       biome: 'bosque',
       charId: 'custom',
       avatarId: LS.get('hikland_active_avatar') || '',
@@ -107,7 +107,7 @@ function defaultState() {
       worldId: '',
       mode: 'clasico'
     },
-    mp: { seed: 'torre-roja', cyprex: false }
+    mp: { seed: 'marcopolo', cyprex: false }
   };
 }
 
@@ -136,7 +136,7 @@ function persist() {
 
 function sandboxLaunchUrl(extra = {}) {
   const p = new URLSearchParams();
-  p.set('seed', extra.seed || state.sandbox.seed || 'torre-roja');
+  p.set('seed', extra.seed || state.sandbox.seed || 'marcopolo');
   const charId = extra.charId != null ? extra.charId : state.sandbox.charId;
   if (charId) p.set('char', charId);
   const avatarId = extra.avatarId != null ? extra.avatarId : state.sandbox.avatarId;
@@ -606,7 +606,7 @@ function updateCoverContinue(root) {
   const btn = root.querySelector('#cv-continue');
   if (!btn) return;
   const a = (state.avatars || []).find(x => x.id === state.sandbox.avatarId);
-  const seed = state.sandbox.seed || 'torre-roja';
+  const seed = state.sandbox.seed || 'marcopolo';
   const meta = btn.querySelector('.cp-copy small');
   if (meta) meta.textContent = `Semilla ${seed} · ${a ? a.name : 'Sin avatar'} · Continúa donde lo dejaste`;
   const thumb = btn.querySelector('.cp-thumb');
@@ -942,7 +942,7 @@ Views.sandbox = () => {
         <div class="preview-stage" id="sb-world-stage"></div>
         <span class="map-seed" id="sb-map-seed"></span>
       </div>
-      <div class="sel-field"><label>Semilla del mundo</label><input id="sb-seed" value="${esc(state.sandbox.seed)}" placeholder="torre-roja" autocomplete="off" /></div>
+      <div class="sel-field"><label>Semilla del mundo</label><input id="sb-seed" value="${esc(state.sandbox.seed)}" placeholder="marcopolo" autocomplete="off" /></div>
       <div class="sel-field"><label>Modo de juego</label><select id="sb-mode">
         <option value="clasico">Clásico</option><option value="cyprex">Cyprex · 4 estaciones + nahuales</option>
       </select></div>
@@ -967,7 +967,7 @@ Views.sandbox = () => {
   const mapSeed = root.querySelector('#sb-map-seed');
   const skinPreview = root.querySelector('#sb-skin-preview');
   const worldStage = root.querySelector('#sb-world-stage');
-  const SEEDS = ['torre-roja', 'costa-dorada', 'valle-verde', 'puerto-neon', 'bosque-ancestral'];
+  const SEEDS = ['marcopolo', 'torre-roja', 'costa-dorada', 'valle-verde', 'puerto-neon', 'bosque-ancestral'];
   let worldTimer = 0;
 
   modeSel.value = state.sandbox.mode || 'clasico';
@@ -978,10 +978,10 @@ Views.sandbox = () => {
 
   const updateWorldLabel = () => {
     const world = (state.worlds || []).find(w => w.id === state.sandbox.worldId);
-    mapSeed.textContent = 'SEED · ' + (state.sandbox.seed || 'torre-roja') + (world ? ' · ' + (world.name || world.id) : '');
+    mapSeed.textContent = 'SEED · ' + (state.sandbox.seed || 'marcopolo') + (world ? ' · ' + (world.name || world.id) : '');
   };
   const renderWorldPreview = () => {
-    const seed = state.sandbox.seed || 'torre-roja';
+    const seed = state.sandbox.seed || 'marcopolo';
     Preview3D.attach(worldStage);
     Preview3D.setScene('terrain', { seed, preview: true, static: true }, 'sb-preview:' + seed);
   };
@@ -1076,7 +1076,7 @@ Views.sandbox = () => {
     const veh = vehicleItems().find(v => v.id === (state.sandbox.vehicleId || ''));
     prep.innerHTML = '';
     const summary = el('<div class="summary"></div>');
-    summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.sandbox.seed || 'torre-roja')}</b></span>`));
+    summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.sandbox.seed || 'marcopolo')}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">PERSONAJE <b>${esc(charName ? charName.name : 'Personalizado')}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">AVATAR <b>${esc(avName ? avName.name : 'Ninguno')}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">VEHÍCULO <b>${esc(veh ? veh.name : 'A pie')}</b></span>`));
@@ -1205,13 +1205,13 @@ Views.multijugador = () => {
     prep.innerHTML = '';
     const summary = el('<div class="summary"></div>');
     summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>2 JUGADORES</b></span>`));
-    summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.mp.seed || 'torre-roja')}</b></span>`));
+    summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.mp.seed || 'marcopolo')}</b></span>`));
     if (state.mp.cyprex) summary.appendChild(el(`<span class="lk-sum-chip">CYPREX <b>SI</b></span>`));
     const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
-        location.href = 'player/multiplayer.html?seed=' + encodeURIComponent(state.mp.seed || 'torre-roja') + (state.mp.cyprex ? '&cyprex=1' : '');
+        location.href = 'player/multiplayer.html?seed=' + encodeURIComponent(state.mp.seed || 'marcopolo') + (state.mp.cyprex ? '&cyprex=1' : '');
       }, 350);
     });
     prep.append(summary, btn);
@@ -1783,7 +1783,7 @@ Views.estado = () => {
         <div class="lk-sys-row"><span>Servir con</span><b>http://localhost (XAMPP/PHP)</b></div>
         <div class="lk-sys-row"><span>Three.js</span><b>vendorizado en libs/three</b></div>
         <div class="lk-sys-row"><span>Mandos</span><b>Gamepad API · 2 jugadores</b></div>
-        <div class="lk-sys-row"><span>Semillas</span><b>torre-roja (ciudad) · libres</b></div>
+        <div class="lk-sys-row"><span>Semillas</span><b>marcopolo / torre-roja (ciudad)</b></div>
         <div class="lk-sys-row"><span>Menús</span><b>Mando + teclado</b></div>
         <p style="color:var(--gray-tech);font-size:.68rem;margin-top:10px;line-height:1.6">DRACXGAMES · HIKLAND. Todo se ejecuta localmente: mundos, garaje, avatares y misiones viven en tu disco.</p>
       </div>

@@ -1,14 +1,14 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261211';
 import { World, CHUNK_SIZE } from './engine/world.js';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261211';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -54,11 +54,12 @@ import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
-import { createViewmodel } from './engine/viewmodel.js';
+import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
 import { GhostSystem } from './engine/ghostSystem.js';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
+import { createTouchControls } from './engine/touchControls.js';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -158,7 +159,7 @@ const state = {
   starting: false,
   mode: 'menu',
   pointerLocked: false,
-  seedText: params.get('seed') || 'torre-roja',
+  seedText: params.get('seed') || 'marcopolo',
   dayTime: (() => {
     const v = parseFloat(params.get('t'));
     return Number.isFinite(v) ? Math.max(0, Math.min(0.999, v)) : 0.38;
@@ -176,6 +177,16 @@ const state = {
   realEstateOpen: false,
   collectionsOpen: false,
   tutorialOpen: false,
+  touchControlsActive: false,
+  touchMoveX: 0,
+  touchMoveY: 0,
+  touchLookX: 0,
+  touchLookY: 0,
+  touchJump: false,
+  touchFire: false,
+  touchAiming: false,
+  touchSprint: false,
+  touchCrouch: false,
   recording: false,
   recordTime: 0,
   recordSeconds: 20,
@@ -345,6 +356,7 @@ let realEstateNpc = null;
 let selectedRealEstatePhotoId = null;
 let tutorialSystem = null;
 let tutorialAutoShown = false;
+let touchControls = null;
 let buildPreview = null;
 let recIndicator = null;
 let photoOverlay = null;
@@ -480,6 +492,33 @@ function initCore() {
   tutorialSystem = new TutorialSystem();
   bindEvents();
   setupMobileHud();
+  const touchParam = params.get('touch');
+  const touchDevice = touchParam === '1'
+    || (touchParam !== '0' && ((navigator.maxTouchPoints || 0) > 0 || window.matchMedia('(pointer: coarse)').matches));
+  state.touchControlsActive = touchDevice;
+  if (touchDevice) {
+    document.body.classList.add('touch-mode');
+    const tutorialResumeBtn = $('tutorial-resume');
+    if (tutorialResumeBtn) tutorialResumeBtn.textContent = 'Volver al juego';
+    touchControls = createTouchControls({
+      state,
+      callbacks: {
+        onFireDown: () => { if (state.photoMode) capturePhoto(); },
+        interact: () => { if (state.dialogueState) advanceDialogue(); else interact(); },
+        reload: () => reloadWeapon(),
+        switch: () => switchPlayerWeapon('next'),
+        flashlight: () => toggleFlashlight(),
+        photo: () => togglePhotoMode(),
+        gallery: () => toggleGallery(),
+        melee: () => meleeAttack(),
+        kick: () => kickAttack(),
+        pause: () => showPause(),
+        inventory: () => toggleInventory(),
+        map: () => toggleMap(true),
+        house: () => tryNegotiateHouse()
+      }
+    });
+  }
   resize();
   requestAnimationFrame(loop);
 }
@@ -512,7 +551,7 @@ async function initMenu() {
   const savedChar = params.get('char') || localStorage.getItem('hikland_sandbox_char') || 'custom';
   if (charactersManifest.some(c => c.id === savedChar)) sel.value = savedChar;
 
-  const seed = params.get('seed') || localStorage.getItem('hikland_sandbox_last_seed') || 'torre-roja';
+  const seed = params.get('seed') || localStorage.getItem('hikland_sandbox_last_seed') || 'marcopolo';
   $('seed').value = seed;
 
   state.cyprex = params.get('cyprex') === '1' || localStorage.getItem('hikland_sandbox_cyprex') === '1';
@@ -747,7 +786,7 @@ async function startGame() {
   if (uiNav) uiNav.close($('menu'));
 
   try {
-    state.seedText = ($('seed').value || '').trim() || 'torre-roja';
+    state.seedText = ($('seed').value || '').trim() || 'marcopolo';
     localStorage.setItem('hikland_sandbox_last_seed', state.seedText);
     const charId = $('character').value || 'custom';
     localStorage.setItem('hikland_sandbox_char', charId);
@@ -1101,7 +1140,7 @@ async function startQuest() {
       placePlayerAtSlideSpawn(slide);
     } else {
       await buildWorld({
-        seed: slide.world?.seed || 'torre-roja',
+        seed: slide.world?.seed || 'marcopolo',
         storyData,
         storageId: 'quest_' + state.questId,
         spawn: slide.player?.spawn
@@ -1682,7 +1721,61 @@ function buildLandmarks() {
   });
 }
 
+function attachPlayerWeapon() {
+  if (!player.characterApi) return;
+  if (player.weaponHolder && player.weaponHolder.parent) player.weaponHolder.parent.remove(player.weaponHolder);
+  player.weaponHolder = null;
+  player.weaponModels = null;
+
+  const holder = new THREE.Group();
+  const models = {
+    pistol: createWeaponMesh('pistol'),
+    rifle: createWeaponMesh('rifle'),
+    shotgun: createWeaponMesh('shotgun')
+  };
+  for (const model of Object.values(models)) {
+    model.scale.setScalar(0.85);
+    model.rotation.set(0.1, Math.PI, 0);
+    model.visible = false;
+    model.traverse((child) => {
+      if (child.isMesh && child.material && child.material.isMeshStandardMaterial) {
+        child.material = child.material.clone();
+        child.material.emissive = new THREE.Color(0x1c1c1c);
+        child.material.emissiveIntensity = 0.35;
+      }
+    });
+    holder.add(model);
+  }
+  holder.position.set(0.34, -0.72, 0.34);
+
+  const parts = player.characterApi.parts;
+  if (parts && parts.armR) {
+    parts.armR.add(holder);
+  } else {
+    holder.position.set(0.5, 1.15, 0.28);
+    player.characterApi.group.add(holder);
+  }
+  player.weaponHolder = holder;
+  player.weaponModels = models;
+  updatePlayerWeaponModel();
+}
+
+function updatePlayerWeaponModel() {
+  if (!player.weaponModels) return;
+  const id = player.loadout && player.loadout.currentId;
+  for (const [name, model] of Object.entries(player.weaponModels)) {
+    model.visible = name === id;
+  }
+}
+
 async function createPlayerCharacter(entry, texture) {
+  if (!texture && entry && entry.id === 'custom') {
+    try {
+      texture = await loadPngTextureFromUrl('./content/skins/uv_base_64.png');
+    } catch (e) {
+      texture = null;
+    }
+  }
   if (player.group) {
     scene.remove(player.group);
     if (player.characterApi && player.characterApi.dispose) player.characterApi.dispose();
@@ -1697,6 +1790,7 @@ async function createPlayerCharacter(entry, texture) {
   player.group.position.set(player.x, player.y, player.z);
   player.group.rotation.y = player.yaw;
   scene.add(player.group);
+  attachPlayerWeapon();
 }
 
 function buildGasStation() {
@@ -2345,6 +2439,7 @@ function setMissionArrow(on) {
 
 // ---------- INPUT ----------
 function requestLock() {
+  if (state.tutorialOpen || state.touchControlsActive) return;
   try { renderer.domElement.requestPointerLock(); } catch (e) { /* sin pointer lock */ }
 }
 
@@ -2390,16 +2485,11 @@ function setupMobileHud() {
   let loreUserSet = false;
 
   const applyLayout = () => {
-    if (!hud || !moneyCard) return;
-    if (COMPACT_HUD_MQ.matches) {
-      if (moneyCard.parentElement !== hud) hud.appendChild(moneyCard);
-      moneyCard.classList.add('hud-money');
-      if (lore && !loreUserSet) lore.classList.add('is-collapsed');
-    } else {
-      if (topRight && moneyCard.parentElement !== topRight) topRight.appendChild(moneyCard);
-      moneyCard.classList.remove('hud-money');
-      if (lore) lore.classList.remove('is-collapsed');
-    }
+    if (!moneyCard) return;
+    if (topRight && moneyCard.parentElement !== topRight) topRight.appendChild(moneyCard);
+    moneyCard.classList.toggle('hud-money', COMPACT_HUD_MQ.matches);
+    if (lore && COMPACT_HUD_MQ.matches && !loreUserSet) lore.classList.add('is-collapsed');
+    if (lore && !COMPACT_HUD_MQ.matches) lore.classList.remove('is-collapsed');
     if (loreToggle && lore) {
       const collapsed = lore.classList.contains('is-collapsed');
       loreToggle.setAttribute('aria-expanded', String(!collapsed));
@@ -2433,6 +2523,16 @@ function setupMobileHud() {
     };
     btn.addEventListener('pointerdown', fire);
   });
+}
+
+function updateTouchControls() {
+  if (!touchControls) return;
+  const hide = !state.touchControlsActive || !state.started
+    || state.realEstateOpen || state.collectionsOpen || state.mapOpen
+    || state.inventoryOpen || state.codexOpen || state.galleryOpen
+    || state.controlsOpen || $('pause').classList.contains('show');
+  touchControls.setVisible(!hide);
+  if (!hide) touchControls.update({ nearNpc: !!findNearestNpc(3.6) });
 }
 
 function bindEvents() {
@@ -2474,8 +2574,14 @@ function bindEvents() {
   if (tutorialClose) tutorialClose.addEventListener('click', closeTutorial);
   const tutorialNextBtn = $('tutorial-next');
   if (tutorialNextBtn) tutorialNextBtn.addEventListener('click', tutorialNext);
+  const tutorialResume = $('tutorial-resume');
+  if (tutorialResume) tutorialResume.addEventListener('click', closeTutorial);
   const tutorialChip = $('tutorial-chip');
   if (tutorialChip) tutorialChip.addEventListener('click', openTutorial);
+  const equipWidget = $('equipped-widget');
+  if (equipWidget) equipWidget.addEventListener('click', () => {
+    if (equipWidget.dataset.mode === 'flashlight') toggleFlashlight();
+  });
   const arrowBtn = $('pause-arrow');
   if (arrowBtn) {
     arrowBtn.textContent = 'Flecha de misión: ' + (missionArrowOn ? 'ON' : 'OFF');
@@ -2578,7 +2684,7 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -2605,6 +2711,7 @@ function bindEvents() {
       if (e.button === 0) { e.preventDefault(); capturePhoto(); }
       return;
     }
+    if (state.tutorialOpen || state.touchControlsActive) return;
     if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || $('pause').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip')) return;
     if (state.buildMode && state.mode === 'foot') {
@@ -2641,7 +2748,7 @@ function bindEvents() {
   }, { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
-    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen) requestLock();
+    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
   });
 
   window.addEventListener('keydown', e => {
@@ -2679,6 +2786,10 @@ function bindEvents() {
       return;
     }
     if (!state.started) return;
+    if (state.tutorialOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeTutorial(); return; }
+      if (e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); tutorialNext(); return; }
+    }
     if (state.dialogueState) {
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advanceDialogue(); }
       else if (e.code === 'Escape') closeDialogue(false);
@@ -3017,6 +3128,7 @@ function loop() {
   const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
+  updateTouchControls();
   if (state.playerMotionSpeed > 0.5) completeTutorialStep('move');
   const gp = state.gp && state.gp.connected ? state.gp : null;
   if (gp) {
@@ -3047,11 +3159,19 @@ function loop() {
     cam.pitch = clamp(cam.pitch + gp.lookY * sens * dt, limits.min, limits.max);
     if (Math.abs(gp.lookX) > 0.05 || Math.abs(gp.lookY) > 0.05) state.lastLookAt = performance.now();
   }
+  if (!paused && state.touchControlsActive && state.mode !== 'talk') {
+    const touchSens = 2.35;
+    const limits = cameraPitchLimits();
+    cam.yaw += state.touchLookX * touchSens * dt * LOOK_X_SIGN;
+    cam.pitch = clamp(cam.pitch + state.touchLookY * touchSens * dt, limits.min, limits.max);
+    if (Math.abs(state.touchLookX) + Math.abs(state.touchLookY) > 0.05) state.lastLookAt = performance.now();
+  }
   if (state.mode === 'foot') {
-    state.aiming = !!(state.nahual === 'none' && (state.mouseAiming || (gp && gp.buttons.aim)));
+    state.aiming = !!(state.nahual === 'none' && (state.mouseAiming || state.touchAiming || (gp && gp.buttons.aim)));
   } else if (state.mode !== 'talk') {
     state.aiming = false;
   }
+  if (!paused && state.touchControlsActive && state.touchFire && !state.photoMode) fireWeapon();
 
   const wasOnGround = player.onGround;
   if (!paused && !state.respawning) {
@@ -3294,8 +3414,19 @@ function loop() {
       state: poseState,
       speed: state.playerMotionSpeed,
       aiming: state.aiming,
-      fly: state.flyMode
+      fly: state.flyMode,
+      weapon: !!player.weaponModels
     });
+  }
+  if (player.weaponHolder) {
+    player.weaponHolder.visible = state.mode === 'foot'
+      && !state.firstPerson && !state.photoMode && state.nahual === 'none';
+  }
+  updatePlayerWeaponModel();
+  if (player.weaponRecoil > 0) {
+    const armR = player.characterApi && player.characterApi.parts && player.characterApi.parts.armR;
+    if (armR) armR.rotation.x -= player.weaponRecoil * 0.35;
+    player.weaponRecoil = Math.max(0, player.weaponRecoil - dt * 7);
   }
   if (state.cyprex) {
     if (state.nahual !== 'none' && state.mode === 'drive') {
@@ -3416,11 +3547,16 @@ function updatePlayerOnFoot(dt) {
     f += -gp.moveY;
     r += gp.moveX;
   }
+  if (state.touchControlsActive) {
+    f += state.touchMoveY;
+    r += state.touchMoveX;
+  }
   state.playerInputF = f;
   state.playerInputR = r;
 
   if (state.autopilotActive) {
     const manual = keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD || keys.Space
+      || (state.touchControlsActive && (Math.abs(state.touchMoveX) > 0.2 || Math.abs(state.touchMoveY) > 0.2))
       || (gp && (Math.abs(gp.moveX) > 0.2 || Math.abs(gp.moveY) > 0.2 || gp.buttons.jump));
     if (manual) {
       stopAutopilot('manual');
@@ -3454,7 +3590,7 @@ function updatePlayerOnFoot(dt) {
     }
   }
 
-  const jumpHeld = keys.Space || (gp && gp.buttons.jump);
+  const jumpHeld = keys.Space || state.touchJump || (gp && gp.buttons.jump);
   const ladder = world.getClimbZoneAt ? world.getClimbZoneAt(player.x, player.z, player.y) : null;
   if (ladder) {
     const climbUp = !!(keys.KeyW || jumpHeld || (gp && -gp.moveY > 0.3));
@@ -3491,7 +3627,7 @@ function updatePlayerOnFoot(dt) {
   const moving = move.lengthSq() > 0;
   if (moving) move.normalize();
 
-  const wantsSprint = moving && !player.parachuteActive && !!(keys.ShiftLeft || keys.ShiftRight || (gp && gp.buttons.sprint));
+  const wantsSprint = moving && !player.parachuteActive && !!(keys.ShiftLeft || keys.ShiftRight || state.touchSprint || (gp && gp.buttons.sprint));
   if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
   if (wantsSprint && !state.exhausted && state.stamina > 0) {
     state.sprinting = true;
@@ -3505,7 +3641,7 @@ function updatePlayerOnFoot(dt) {
   const nahualInfo = state.nahual !== 'none' ? NAHUAL_INFO[state.nahual] : null;
   const nahualSpeed = nahualInfo ? nahualInfo.speed : 1;
   const waterAtStart = world.terrain.heightAt(player.x, player.z) < SEA_LEVEL - 0.35;
-  player.crouch = !!(keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.crouch)) && !player.parachuteActive;
+  player.crouch = !!(keys.ControlLeft || keys.ControlRight || state.touchCrouch || (gp && gp.buttons.crouch)) && !player.parachuteActive;
   let speed = (player.parachuteActive
     ? 4.6
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;
@@ -3677,7 +3813,11 @@ function updateFlight(dt) {
     f += -gp.moveY;
     r += gp.moveX;
   }
-  if (keys.Space || (gp && gp.buttons.jump)) v += 1;
+  if (state.touchControlsActive) {
+    f += state.touchMoveY;
+    r += state.touchMoveX;
+  }
+  if (keys.Space || state.touchJump || (gp && gp.buttons.jump)) v += 1;
   if (keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.handbrake)) v -= 1;
 
   const move = new THREE.Vector3();
@@ -4520,6 +4660,7 @@ function fireWeapon() {
   }
   state.fireCooldown = weapon.cooldown;
   if (viewmodel) viewmodel.kick();
+  player.weaponRecoil = 1;
   completeTutorialStep('shoot');
   consumeRound(player.loadout);
   syncWeaponState();
@@ -5229,6 +5370,7 @@ function switchPlayerWeapon(indexOrId) {
   completeTutorialStep('switch');
   state.reloadTimer = 0;
   syncWeaponState();
+  updatePlayerWeaponModel();
   updateHUD();
   showClueToast('Arma equipada', weapon.name + ' · ' + getCurrentAmmo(player.loadout).mag + '/' + getCurrentAmmo(player.loadout).reserve);
 }
@@ -5696,6 +5838,13 @@ function updateHUD() {
   if (minimapWrap) {
     minimapWrap.classList.toggle('minimap-active', (state.playerMotionSpeed || 0) > 0.6);
   }
+  let urbanZone = state.currentZone === 'Ciudad';
+  if (terrain && terrain.isRegionWorld && terrain.regionAt) {
+    const region = terrain.regionAt(player.x, player.z);
+    urbanZone = !!(region && (region.biome === 'sacred' || region.biome === 'urban_coast'));
+  }
+  const cityNight = (state.dayTime < 0.2 || state.dayTime >= 0.8) && urbanZone;
+  document.body.classList.toggle('city-night', cityNight);
   const hud = weaponHudState(player.loadout);
   setHudText('hp-val', Math.round(player.hp));
   setHudText('ammo-val', hud.mag + '/' + hud.reserve);
@@ -5808,9 +5957,11 @@ function updateEquippedWidget() {
     iconEl.innerHTML = EQUIP_ICONS[mode] || EQUIP_ICONS.weapon;
     iconEl.dataset.mode = mode;
   }
+  widget.dataset.mode = mode;
   setHudText('equip-label', label);
   setHudText('equip-name', name);
   setHudText('equip-hint', hint);
+  setHudText('equip-percent', flashlight ? flashlight.percent + '%' : '');
 }
 
 function updateDashboard() {
@@ -7832,10 +7983,21 @@ function updateTutorialVisibility() {
   chip.classList.toggle('hidden', !showChip);
 }
 
+function resumePointerAfterTutorial() {
+  if (state.started && !state.touchControlsActive
+    && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen
+    && !state.inventoryOpen && !state.codexOpen && !state.galleryOpen
+    && !state.realEstateOpen && !state.collectionsOpen
+    && !$('pause').classList.contains('show')) {
+    requestLock();
+  }
+}
+
 function openTutorial() {
   if (!tutorialSystem) return;
   if ($('pause').classList.contains('show')) hidePause();
   state.tutorialOpen = true;
+  if (document.pointerLockElement) document.exitPointerLock();
   renderTutorial();
   updateTutorialVisibility();
 }
@@ -7843,6 +8005,7 @@ function openTutorial() {
 function closeTutorial() {
   state.tutorialOpen = false;
   updateTutorialVisibility();
+  resumePointerAfterTutorial();
 }
 
 function skipTutorial() {
@@ -7851,6 +8014,7 @@ function skipTutorial() {
   state.tutorialOpen = false;
   renderTutorial();
   updateTutorialVisibility();
+  resumePointerAfterTutorial();
   showClueToast('Guía', 'Guía saltada. Puedes volver a abrirla en Pausa > Guía / Tutorial.');
 }
 

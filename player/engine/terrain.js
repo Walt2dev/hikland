@@ -146,9 +146,9 @@ export function roadMask(x, z) {
   return Math.max(mx, mz);
 }
 
-function isTorreRojaSeed(seedText) {
+function isRegionalSeed(seedText) {
   const s = String(seedText == null ? '' : seedText).trim().toLowerCase().replace(/_/g, '-');
-  return s === 'torre-roja';
+  return s === 'torre-roja' || s === 'marcopolo';
 }
 
 function createRegionTerrain(seedText) {
@@ -262,7 +262,7 @@ function createRegionTerrain(seedText) {
   function caveByIndex(i) { return caves[clamp(i | 0, 0, caves.length - 1)]; }
 
   return {
-    seedText: String(seedText == null ? '' : seedText).trim() || 'torre-roja',
+    seedText: String(seedText == null ? '' : seedText).trim() || 'marcopolo',
     seedHash,
     noise,
     villages,
@@ -290,7 +290,7 @@ function createRegionTerrain(seedText) {
 }
 
 export function createTerrain(seedText) {
-  if (isTorreRojaSeed(seedText)) return createRegionTerrain(seedText);
+  if (isRegionalSeed(seedText)) return createRegionTerrain(seedText);
   const seedHash = hashSeed(seedText);
   const noise = new SimplexNoise(seedHash);
   const rng = mulberry32(seedHash ^ 0x9E3779B9);

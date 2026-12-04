@@ -20,7 +20,7 @@ export function buildSavePayload(input = {}) {
     schema: SAVE_SCHEMA,
     version: SAVE_VERSION,
     createdAt: new Date().toISOString(),
-    seed: input.seed || 'torre-roja',
+    seed: input.seed || 'marcopolo',
     mode: input.mode || 'clasico',
     charId: input.charId || 'custom',
     avatarId: input.avatarId || '',

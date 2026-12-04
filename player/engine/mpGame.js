@@ -78,7 +78,7 @@ function formatTime(seconds) {
 export class MultiplayerGame {
   constructor(options) {
     this.container = options.container;
-    this.seed = options.seed || 'torre-roja';
+    this.seed = options.seed || 'marcopolo';
     this.orientation = options.orientation || 'horizontal';
     this.mode = options.mode || 'lives';
     this.timeLimit = options.timeLimit || 180;

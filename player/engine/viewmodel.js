@@ -45,6 +45,23 @@ function makeLimb(start, end, radius, material) {
   return mesh;
 }
 
+function addMuzzleFlash(group, x, y, z) {
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 6, 6),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd966,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  flash.position.set(x, y, z);
+  flash.visible = false;
+  group.add(flash);
+  group.userData.flash = flash;
+}
+
 export function createWeaponMesh(id) {
   const group = new THREE.Group();
   const metal = makeMaterial(COLORS.metal, { metalness: 0.25, roughness: 0.45 });
@@ -61,6 +78,7 @@ export function createWeaponMesh(id) {
     addBox(group, 0.035, 0.06, 0.2, lightMetal, 0, 0.1, -0.1);
     addBox(group, 0.12, 0.035, 0.16, wood, 0, -0.17, -0.06);
     addBox(group, 0.02, 0.02, 0.16, accent, 0, 0.075, -0.36);
+    addMuzzleFlash(group, 0, 0.005, -0.84);
   } else if (id === 'shotgun') {
     addBox(group, 0.1, 0.12, 0.5, metal, 0, 0, -0.06);
     addCylinder(group, 0.035, 0.62, lightMetal, 0, 0.025, -0.55, 8).rotation.x = Math.PI / 2;
@@ -68,12 +86,14 @@ export function createWeaponMesh(id) {
     addBox(group, 0.07, 0.07, 0.28, wood, 0, -0.03, 0.44);
     addBox(group, 0.1, 0.1, 0.2, wood, 0, -0.11, -0.18);
     addBox(group, 0.02, 0.02, 0.04, accent, 0, 0.07, -0.86);
+    addMuzzleFlash(group, 0, 0.025, -0.9);
   } else {
     addBox(group, 0.1, 0.1, 0.34, metal, 0, 0.025, -0.08);
     addBox(group, 0.08, 0.2, 0.12, grip, 0, -0.13, 0.06);
     addBox(group, 0.055, 0.055, 0.18, lightMetal, 0, 0.005, -0.3);
     addBox(group, 0.025, 0.03, 0.06, lightMetal, 0, 0.085, 0.12);
     addBox(group, 0.018, 0.018, 0.1, accent, 0, 0.082, -0.1);
+    addMuzzleFlash(group, 0, 0.005, -0.42);
   }
 
   return group;
@@ -138,6 +158,7 @@ export function createViewmodel() {
     weapon: '',
     visible: false,
     recoil: 0,
+    flash: 0,
     reload: 0,
     reloadTotal: 0,
     aiming: false,
@@ -167,7 +188,8 @@ export function createViewmodel() {
   }
 
   function kick() {
-    state.recoil = Math.min(1, state.recoil + 0.85);
+    state.recoil = Math.min(1.4, state.recoil + 1.15);
+    state.flash = 0.07;
   }
 
   function startReload(duration) {
@@ -188,6 +210,7 @@ export function createViewmodel() {
     state.phase += dt;
 
     state.recoil = Math.max(0, state.recoil - dt * 5.5);
+    state.flash = Math.max(0, state.flash - dt);
     if (state.reload > 0) state.reload = Math.max(0, state.reload - dt);
 
     const moving = state.speed > 0.6;
@@ -198,13 +221,19 @@ export function createViewmodel() {
 
     group.position.copy(basePosition);
     group.position.x += sway + (state.aiming ? -0.02 : 0);
-    group.position.y += bob - reloadArc * 0.09 - (state.crouch ? 0.03 : 0);
-    group.position.z += state.recoil * 0.07;
+    group.position.y += bob - reloadArc * 0.09 - (state.crouch ? 0.03 : 0) - state.recoil * 0.025;
+    group.position.z += state.recoil * 0.13;
 
     group.rotation.copy(baseRotation);
-    group.rotation.x += -state.recoil * 0.14 + reloadArc * 0.16;
+    group.rotation.x += -state.recoil * 0.26 + reloadArc * 0.16;
     group.rotation.z += reloadArc * 0.45 + sway * 0.6;
     group.rotation.y += state.aiming ? 0.015 : 0;
+
+    for (const model of Object.values(models)) {
+      if (model.userData.flash) model.userData.flash.visible = false;
+    }
+    const active = models[state.weapon];
+    if (active && active.userData.flash) active.userData.flash.visible = state.flash > 0;
   }
 
   setWeapon('pistol');

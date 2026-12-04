@@ -7,13 +7,13 @@
   <meta name="color-scheme" content="dark" />
 
   <title>Hikland — Mundo abierto, aventura y rally</title>
-  <meta name="description" content="Explora Hikland, un mundo abierto procedural con aventura, rally, sandbox y multijugador local. Juega en línea y crea tu avatar." />
+  <meta name="description" content="Explora Hikland, un mundo abierto procedural con aventura, rally, sandbox y multijugador local. Juega en línea." />
   <link rel="canonical" href="https://hikland.xyz/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Hikland" />
   <meta property="og:title" content="Hikland — Mundo abierto, aventura y rally" />
-  <meta property="og:description" content="Explora un mundo abierto procedural con aventura, rally, sandbox y multijugador local. Juega en línea y crea tu avatar." />
+  <meta property="og:description" content="Explora un mundo abierto procedural con aventura, rally, sandbox y multijugador local. Juega en línea." />
   <meta property="og:url" content="https://hikland.xyz/" />
   <meta property="og:image" content="https://hikland.xyz/portada/og-hikland.jpg" />
   <meta property="og:image:width" content="1200" />
@@ -82,7 +82,6 @@
       <nav class="primary-nav" id="primary-nav" aria-label="Principal">
         <a href="#mundo">El mundo</a>
         <a href="#rally">Rally</a>
-        <a href="#avatar">Avatar</a>
         <a class="nav-github" href="https://github.com/Walt2dev/hikland" target="_blank" rel="noopener">
           GitHub
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -106,8 +105,7 @@
       </div>
       <div class="hero-overlay" aria-hidden="true"></div>
 
-      <div class="container hero-layout">
-        <div class="hero-content">
+      <div class="container hero-content">
           <p class="eyebrow">
             <span class="status-dot" aria-hidden="true"></span>
             Mundo abierto · Aventura · Rally
@@ -132,47 +130,8 @@
           </ul>
         </div>
 
-        <aside class="avatar-card reveal" id="avatar" aria-labelledby="avatar-title">
-          <div class="avatar-card-head">
-            <div>
-              <p class="eyebrow" id="avatar-title">Tu avatar</p>
-              <p class="avatar-sub">Ojos, cabello, ropa y zapatos</p>
-            </div>
-            <span class="avatar-badge">LOCAL</span>
-          </div>
 
-          <div class="avatar-editor-body">
-            <div class="avatar-preview-wrap">
-              <canvas id="avatar-preview" width="192" height="408" aria-label="Vista previa del avatar"></canvas>
-              <canvas id="avatar-atlas" class="avatar-atlas" width="256" height="256" aria-hidden="true"></canvas>
-            </div>
-
-            <div class="avatar-controls">
-              <label class="avatar-name">
-                <span>Nombre</span>
-                <input id="avatar-name" type="text" maxlength="24" placeholder="Mi avatar" autocomplete="off" />
-              </label>
-
-              <div class="avatar-fields" id="avatar-fields"></div>
-            </div>
-          </div>
-
-          <div class="avatar-tools">
-            <button type="button" class="btn-mini" id="avatar-random">Aleatorio</button>
-            <button type="button" class="btn-mini" id="avatar-reset">Restablecer</button>
-            <button type="button" class="btn-mini" id="avatar-save">Guardar</button>
-          </div>
-
-          <button type="button" class="btn btn-primary avatar-continue" id="avatar-continue">
-            Continuar
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6" />
-            </svg>
-          </button>
-
-          <p class="avatar-note" id="avatar-note">Se guarda en este navegador. Continuar abre el sandbox con Cyprex.</p>
-        </aside>
-      </div>
+      
 
       <a class="scroll-cue" href="#mundo" aria-label="Descubrir más">
         <span></span>
@@ -327,12 +286,10 @@
       <nav class="footer-links" aria-label="Enlaces del pie">
         <a href="https://github.com/Walt2dev/hikland/blob/main/CREDITS.md" target="_blank" rel="noopener">Créditos</a>
         <a href="https://github.com/Walt2dev/hikland" target="_blank" rel="noopener">GitHub</a>
-        <a href="#avatar">Avatar</a>
       </nav>
     </div>
   </footer>
 
-  <script src="./avatar-editor.js?v=20261206" type="module"></script>
   <script src="./landing.js?v=20261206" defer></script>
 </body>
 </html>

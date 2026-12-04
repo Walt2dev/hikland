@@ -39,7 +39,7 @@ function defaultProgress() {
 
 export class RealEstateSystem {
   constructor(options = {}) {
-    this.seed = options.seed || 'torre-roja';
+    this.seed = options.seed || 'marcopolo';
     this.onSale = options.onSale || null;
     this.onChange = options.onChange || null;
     this.onUnlock = options.onUnlock || null;

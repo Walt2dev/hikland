@@ -25,7 +25,7 @@ function houseKey(feature) {
 export class RoofLootSystem {
   constructor(scene, options = {}) {
     this.scene = scene;
-    this.seed = options.seed || 'torre-roja';
+    this.seed = options.seed || 'marcopolo';
     this.world = options.world || null;
     this.terrain = options.terrain || null;
     this.items = [];
