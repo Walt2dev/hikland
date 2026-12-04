@@ -27,9 +27,12 @@ archivo descargado desde este repositorio.
 
 - Juego web jugable en local mediante XAMPP/Apache o cualquier servidor estatico con PHP.
 - Launcher de escritorio para Windows disponible como instalador y version portable.
-- Landing publica en hikland.xyz con acceso al juego web y a las descargas.
+- Landing publica en hikland.xyz con acceso al juego web y un editor de avatar por partes.
 - Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API local.
 - En desarrollo: guardado online con cuentas para la version web.
+
+La landing muestra el acceso al juego en linea y el editor de avatar. El launcher de Windows
+sigue disponible en los Releases de GitHub.
 
 ## Requisitos para ejecutar en local
 
@@ -48,7 +51,8 @@ La raiz muestra la landing publica. El juego se abre desde `launcher.html`.
 ## Estructura
 
 ```
-index.html           Landing publica (hikland.xyz)
+index.html           Landing publica (hikland.xyz) con editor de avatar
+avatar-editor.js     Editor de avatar por partes (color o PNG)
 launcher.html        Launcher web del juego
 api/                 Endpoints PHP locales (avatares, garaje, quests, mundos)
 audio/               Efectos de sonido del juego

@@ -7,7 +7,7 @@ import { createTerrain } from './player/engine/terrain.js';
 import {
   listAvatars, saveAvatar, renameAvatar, deleteAvatar,
   setActiveAvatarId, downloadSkinTemplate
-} from './player/engine/avatars.js';
+} from './player/engine/avatars.js?v=20261205';
 import { createGamepadManager } from './player/engine/gamepad.js';
 import { loadProfile } from './player/engine/economy.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js';

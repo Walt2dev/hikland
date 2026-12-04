@@ -8,29 +8,6 @@
     year.textContent = String(new Date().getFullYear());
   }
 
-  const releaseLinks = document.querySelectorAll('[data-release-asset]');
-
-  if (releaseLinks.length) {
-    fetch('https://api.github.com/repos/Walt2dev/hikland/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json' }
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((release) => {
-        if (!release || !Array.isArray(release.assets)) return;
-
-        const findAsset = (kind) => release.assets.find((asset) => {
-          if (!asset || !asset.browser_download_url || !/\.exe$/i.test(asset.name)) return false;
-          return kind === 'portable' ? /portable/i.test(asset.name) : /setup/i.test(asset.name);
-        });
-
-        releaseLinks.forEach((link) => {
-          const asset = findAsset(link.dataset.releaseAsset);
-          if (asset) link.href = asset.browser_download_url;
-        });
-      })
-      .catch(() => {});
-  }
-
   if (header) {
     let ticking = false;
 
