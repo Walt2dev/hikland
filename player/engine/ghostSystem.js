@@ -42,9 +42,9 @@ function makeGhostModel() {
   const bodyMaterial = new THREE.MeshStandardMaterial({
     color: 0xe8fbff,
     emissive: 0x37d6ff,
-    emissiveIntensity: 0.75,
+    emissiveIntensity: 1.15,
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.86,
     roughness: 0.35,
     metalness: 0
   });
@@ -79,6 +79,21 @@ function makeGhostModel() {
   mouth.position.set(0, -0.06, -0.32);
   group.add(mouth);
 
+  const aura = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.82, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x37d6ff,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  aura.rotation.x = -Math.PI / 2;
+  aura.position.y = -0.9;
+  group.add(aura);
+
   group.traverse((child) => {
     if (child.isMesh) {
       child.castShadow = false;
@@ -109,6 +124,7 @@ export class GhostSystem {
     this.captureTarget = null;
     this.captureProgress = 0;
     this.lastHudKey = '';
+    this.notifiedTonight = false;
   }
 
   dispose() {
@@ -129,13 +145,14 @@ export class GhostSystem {
       }
       this.captureTarget = null;
       this.captureProgress = 0;
+      this.notifiedTonight = false;
       this.pushState(null);
       return;
     }
 
-    if (this.ghosts.length < 5 && now >= this.nextSpawnAt) {
+    if (this.ghosts.length < 6 && now >= this.nextSpawnAt) {
       this.spawnGhost(now);
-      this.nextSpawnAt = now + 4200;
+      this.nextSpawnAt = now + 3000;
     }
 
     const px = this.player.x;
@@ -225,46 +242,68 @@ export class GhostSystem {
   }
 
   spawnGhost(now) {
-    const houses = this.getHouses() || [];
-    const candidates = houses.filter((house) => {
-      const distance = Math.hypot(house.x - this.player.x, house.z - this.player.z);
-      return distance > 4 && distance < 150;
+    const px = this.player.x;
+    const pz = this.player.z;
+    const yaw = Number.isFinite(this.player.yaw) ? this.player.yaw : 0;
+    const houses = (this.getHouses() || []).filter((house) => {
+      const distance = Math.hypot(house.x - px, house.z - pz);
+      return distance > 5 && distance < 55;
     });
-    let house = null;
-    const useHouse = candidates.length > 0
-      && hashString(this.seed + '|ghostmode|' + this.spawnCount) < 0.58;
-    if (useHouse) {
-      house = candidates[Math.floor(hashString(this.seed + '|ghosthouse|' + this.spawnCount) * candidates.length)];
+    const house = houses.length
+      ? houses[Math.floor(hashString(this.seed + '|ghosthouse|' + this.spawnCount) * houses.length)]
+      : null;
+
+    let spot = null;
+    for (let attempt = 0; attempt < 9; attempt++) {
+      const spread = 12 + hashString(this.seed + '|ghostspread|' + this.spawnCount + '|' + attempt) * 18;
+      const angle = yaw + (hashString(this.seed + '|ghostangle|' + this.spawnCount + '|' + attempt) * 2 - 1) * 1.25;
+      const x = px + Math.sin(angle) * spread;
+      const z = pz + Math.cos(angle) * spread;
+      let ground = 0;
+      try {
+        ground = this.world.getGround(x, z, this.player.y + 2);
+      } catch (e) {
+        ground = this.terrain && this.terrain.heightAt ? this.terrain.heightAt(x, z) : this.player.y;
+      }
+      if (!Number.isFinite(ground) || Math.abs(ground - this.player.y) > 6) continue;
+      let blocked = false;
+      const colliders = this.world.getCollidersNear ? this.world.getCollidersNear({ x, z }, 2) : [];
+      for (const collider of colliders) {
+        if (!collider || !collider.min || !collider.max) continue;
+        if (x > collider.min.x - 0.4 && x < collider.max.x + 0.4
+          && z > collider.min.z - 0.4 && z < collider.max.z + 0.4
+          && collider.max.y > ground + 1.5) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+      spot = { x, z, ground };
+      break;
     }
 
-    let x;
-    let z;
-    if (house) {
-      const angle = hashString(this.seed + '|ghostangle|' + this.spawnCount) * Math.PI * 2;
-      const spread = Math.max(house.w || 4, house.d || 4) / 2 + 2.5
-        + hashString(this.seed + '|ghostspread|' + this.spawnCount) * 2;
-      x = house.x + Math.cos(angle) * spread;
-      z = house.z + Math.sin(angle) * spread;
-    } else {
-      const angle = hashString(this.seed + '|ghostangle|' + this.spawnCount) * Math.PI * 2;
-      const spread = 8 + hashString(this.seed + '|ghostspread|' + this.spawnCount) * 7;
-      x = this.player.x + Math.cos(angle) * spread;
-      z = this.player.z + Math.sin(angle) * spread;
+    if (!spot) {
+      const angle = yaw;
+      const x = px + Math.sin(angle) * 10;
+      const z = pz + Math.cos(angle) * 10;
+      let ground = this.player.y;
+      try { ground = this.world.getGround(x, z, this.player.y + 2); } catch (e) { /* noop */ }
+      spot = { x, z, ground: Number.isFinite(ground) ? ground : this.player.y };
     }
 
-    let ground = 0;
-    try {
-      ground = this.world.getGround(x, z, (house ? house.h : 0) + 3);
-    } catch (e) {
-      ground = this.terrain && this.terrain.heightAt ? this.terrain.heightAt(x, z) : 0;
+    this.spawnAt(spot.x, spot.z, spot.ground, house ? house.key : null);
+    if (!this.notifiedTonight) {
+      this.notifiedTonight = true;
+      if (this.onToast) {
+        this.onToast('Presencia nocturna', 'Un fantasma apareció cerca. Enciende la linterna (L).');
+      }
     }
-    if (!Number.isFinite(ground)) ground = 0;
-    this.spawnAt(x, z, ground, house ? house.key : null);
   }
 
   spawnAt(x, z, ground, originHouseId = null) {
     const name = LATIN_NAMES[this.spawnCount % LATIN_NAMES.length];
     const group = makeGhostModel();
+    group.scale.setScalar(1.15);
     const baseY = ground + 1.35;
     group.position.set(x, baseY, z);
     this.scene.add(group);

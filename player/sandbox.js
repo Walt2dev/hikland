@@ -57,7 +57,7 @@ import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
-import { GhostSystem } from './engine/ghostSystem.js';
+import { GhostSystem } from './engine/ghostSystem.js?v=20261213';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
 import { createTouchControls } from './engine/touchControls.js';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
