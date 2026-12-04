@@ -1,0 +1,20 @@
+{
+    "id": "motito",
+    "name": "motito",
+    "params": {
+        "bodyStyle": "moto",
+        "length": 2.4,
+        "width": 0.75,
+        "height": 1.2,
+        "wheelRadius": 0.42,
+        "wheelWidth": 0.18,
+        "color": "#111111",
+        "accentColor": "#111111",
+        "rimId": "sport",
+        "turbo": true,
+        "turboLevel": 1,
+        "condition": 1
+    },
+    "createdAt": "2026-12-03T01:45:45+01:00",
+    "updatedAt": "2026-12-03T01:45:45+01:00"
+}

@@ -1,0 +1,510 @@
+{
+    "version":  1,
+    "id":  "hola_mundo",
+    "name":  "Hola_mundo",
+    "description":  "Nuevo mundo",
+    "cover":  "",
+    "entrySlide":  "s1",
+    "characters":  [
+                       {
+                           "id":  "bot",
+                           "name":  "bot",
+                           "file":  "assets/characters/bot.glb"
+                       },
+                       {
+                           "id":  "king",
+                           "name":  "king",
+                           "file":  "assets/characters/king.glb"
+                       },
+                       {
+                           "id":  "luigi",
+                           "name":  "luigi",
+                           "file":  "assets/characters/luigi.glb"
+                       },
+                       {
+                           "id":  "tauro_npc",
+                           "name":  "tauro_npc",
+                           "file":  "assets/characters/tauro_npc.glb"
+                       }
+                   ],
+    "story":  {
+                  "nodes":  [
+                                {
+                                    "id":  "testigo_plaza",
+                                    "name":  "Testigo de la Plaza",
+                                    "role":  "witness",
+                                    "placement":  {
+                                                      "zone":  "city",
+                                                      "x":  22,
+                                                      "z":  -12
+                                                  },
+                                    "color":  "#c58b5a",
+                                    "turns":  [
+                                                  "Vi como se apagaba todo, {player}. Primero la torre roja, luego las calles.",
+                                                  "{context.zone} no estaba asi la semana pasada. Algo consume la corriente desde abajo.",
+                                                  "El mecanico del oeste sabe de cables. Si vienes de robar un auto, ni se te ocurra decirlo.",
+                                                  "Busca al mecanico en la aldea al oeste de la torre roja. Y no dispares cerca de el."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "hablo_testigo"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "apagon_plaza"
+                                                                 ]
+                                                },
+                                    "repeat":  "El mecanico esta al oeste de la torre roja. Llevale la pieza que falta."
+                                },
+                                {
+                                    "id":  "guardia_noche",
+                                    "name":  "Guardia Nocturno",
+                                    "role":  "guard",
+                                    "placement":  {
+                                                      "zone":  "city",
+                                                      "x":  -34,
+                                                      "z":  18
+                                                  },
+                                    "color":  "#3f5f9f",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "hablo_testigo"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "Asi que el testigo ya te hablo. Bien. Yo solo vigilo que nadie toque la torre.",
+                                                  "El mecanico vive en la aldea del oeste. Tiene la pieza del generador.",
+                                                  "Si llevas el arma en la mano, guardala. En las aldeas se asustan rapido.",
+                                                  "Y si oyes un motor robado acercarse, alejate del centro."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "sabe_mecanico"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "ruta_mecanico"
+                                                                 ]
+                                                },
+                                    "repeat":  "Aldea del oeste. Mecanico. Pieza del generador. No hay mas."
+                                },
+                                {
+                                    "id":  "mecanico",
+                                    "name":  "Mecanico del Oeste",
+                                    "role":  "mechanic",
+                                    "placement":  {
+                                                      "zone":  "village",
+                                                      "index":  0,
+                                                      "x":  5,
+                                                      "z":  6
+                                                  },
+                                    "color":  "#b07a3a",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "hablo_testigo"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "Alto ahi. Si vienes por la torre, ya era hora.",
+                                                  "Necesito una pieza del generador. La escondieron en la cueva de la montana partida.",
+                                                  "Con eso puedo devolver la luz al centro, pero la torre seguira roja.",
+                                                  "Lleva esta llave. Abre la reja de la torre cuando tengas la pieza."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "pieza_generador"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "pieza_generador",
+                                                                     "cueva_montana"
+                                                                 ]
+                                                },
+                                    "repeat":  "La cueva esta bajo la montana partida. Lleva linterna y no te pierdas."
+                                },
+                                {
+                                    "id":  "anciano_norte",
+                                    "name":  "Anciano del Norte",
+                                    "role":  "elder",
+                                    "placement":  {
+                                                      "zone":  "village",
+                                                      "index":  1,
+                                                      "x":  -4,
+                                                      "z":  8
+                                                  },
+                                    "color":  "#8a7a5a",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "hablo_testigo"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "La torre roja no es una torre. Es una herida, {player}.",
+                                                  "Los tuneles de la montana partida conectan con su base.",
+                                                  "Si bajas a la cueva, escucha el agua. Donde suena, hay salida.",
+                                                  "Lleva el arma guardada. Los mineros no perdonan sustos."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "sabe_cueva"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "tuneles_montana"
+                                                                 ]
+                                                },
+                                    "repeat":  "Montana partida, cueva, agua. Ese es el camino."
+                                },
+                                {
+                                    "id":  "pescador_costa",
+                                    "name":  "Pescador de la Costa",
+                                    "role":  "fisher",
+                                    "placement":  {
+                                                      "zone":  "village",
+                                                      "index":  4,
+                                                      "x":  6,
+                                                      "z":  -6
+                                                  },
+                                    "color":  "#3a7a8a",
+                                    "turns":  [
+                                                  "El mar esta tranquilo, pero los peces huyen del centro.",
+                                                  "Vi luces bajo el agua cerca de la montana. O un tunel, o algo peor.",
+                                                  "Si vas a la cueva, lleva una cuerda. Yo no entro ahi ni por monedas.",
+                                                  "Dile al anciano que el agua sigue subiendo."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "hablo_pescador"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "luces_bajo_agua"
+                                                                 ]
+                                                },
+                                    "repeat":  "El agua sigue subiendo. La montana tiene la respuesta."
+                                },
+                                {
+                                    "id":  "minero_cueva",
+                                    "name":  "Minero Perdido",
+                                    "role":  "miner",
+                                    "placement":  {
+                                                      "zone":  "cave",
+                                                      "index":  0,
+                                                      "x":  0,
+                                                      "z":  6
+                                                  },
+                                    "color":  "#6a6a6a",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "sabe_cueva"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "No grites. Llevo tres dias aqui abajo.",
+                                                  "La pieza del generador esta en la sala del fondo, junto al agua.",
+                                                  "Toma mi linterna. Y si ves a la nina de la aldea, dile que estoy vivo.",
+                                                  "La reja de la torre se abre con la llave del mecanico. Ya la tienes, verdad?"
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "llave_torre",
+                                                                     "minero_salvado"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "sala_fondo"
+                                                                 ]
+                                                },
+                                    "repeat":  "La sala del fondo. Sigue el sonido del agua."
+                                },
+                                {
+                                    "id":  "nina_aldea",
+                                    "name":  "Nina de la Aldea",
+                                    "role":  "child",
+                                    "placement":  {
+                                                      "zone":  "village",
+                                                      "index":  2,
+                                                      "x":  2,
+                                                      "z":  4
+                                                  },
+                                    "color":  "#d48a9a",
+                                    "turns":  [
+                                                  "Mi papa fue a la montana y no volvio.",
+                                                  "Dijo que el agua sonaba dentro de la piedra.",
+                                                  "Si ves a un minero, dile que su hija lo espera.",
+                                                  "No me gusta la torre roja. Zumba cuando hay apagones."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "hablo_nina"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "papa_minero"
+                                                                 ]
+                                                },
+                                    "repeat":  "El minero esta en la cueva. Dile que lo espero."
+                                },
+                                {
+                                    "id":  "radio_tecnico",
+                                    "name":  "Tecnico de Radio",
+                                    "role":  "technician",
+                                    "placement":  {
+                                                      "zone":  "city",
+                                                      "x":  58,
+                                                      "z":  58
+                                                  },
+                                    "color":  "#4a8a6a",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "pieza_generador"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "Con la pieza del generador podemos encender la radio.",
+                                                  "La senal viene de la torre roja, pero esta invertida.",
+                                                  "Alguien esta usando los tuneles como antena. Eso explica los apagones.",
+                                                  "Cuando entres a la torre, apaga el transmisor antes de subir."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "torre_ubicacion"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "transmisor_torre"
+                                                                 ]
+                                                },
+                                    "repeat":  "Torre roja, transmisor invertido. Apagalo antes de subir."
+                                },
+                                {
+                                    "id":  "granjero",
+                                    "name":  "Granjero del Sur",
+                                    "role":  "farmer",
+                                    "placement":  {
+                                                      "zone":  "village",
+                                                      "index":  3,
+                                                      "x":  -6,
+                                                      "z":  4
+                                                  },
+                                    "color":  "#8a8a3a",
+                                    "turns":  [
+                                                  "Mis animales no duermen desde el apagon.",
+                                                  "Dicen que un auto rojo cruzo el campo a toda velocidad. Nadie lo vio bajar.",
+                                                  "Si lo ves, no lo sigas. Esa carretera termina en la montana.",
+                                                  "Yo solo quiero que vuelva la luz."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "hablo_granjero"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "auto_rojo"
+                                                                 ]
+                                                },
+                                    "repeat":  "El auto rojo subio a la montana. No lo sigas."
+                                },
+                                {
+                                    "id":  "torre_roja",
+                                    "name":  "Guardian de la Torre",
+                                    "role":  "guardian",
+                                    "placement":  {
+                                                      "zone":  "city",
+                                                      "x":  162,
+                                                      "z":  4
+                                                  },
+                                    "color":  "#8a2a2a",
+                                    "conditions":  {
+                                                       "requireFlags":  [
+                                                                            "llave_torre",
+                                                                            "torre_ubicacion"
+                                                                        ]
+                                                   },
+                                    "turns":  [
+                                                  "Llegaste. La torre ya te estaba esperando.",
+                                                  "El transmisor alimenta los tuneles. Si lo apagas, el agua se detiene.",
+                                                  "Pero alguien tiene que quedarse a sostener la reja.",
+                                                  "Decide: apagar la torre o bajar a la sala del fondo."
+                                              ],
+                                    "effects":  {
+                                                    "setFlags":  [
+                                                                     "final_torre"
+                                                                 ],
+                                                    "addClues":  [
+                                                                     "verdad_torre"
+                                                                 ]
+                                                },
+                                    "repeat":  "La decision sigue en pie. Apagar la torre o bajar a la sala."
+                                }
+                            ]
+              },
+    "slides":  [
+                   {
+                       "id":  "s2",
+                       "title":  "Nuevo slide",
+                       "world":  {
+                                     "type":  "procedural",
+                                     "seed":  "torre-roja",
+                                     "biome":  "city"
+                                 },
+                       "lore":  null,
+                       "player":  {
+                                      "character":  "",
+                                      "skin":  null,
+                                      "spawn":  [
+                                                    0,
+                                                    0,
+                                                    0
+                                                ]
+                                  },
+                       "actors":  [
+                                      {
+                                          "id":  "actor_4",
+                                          "name":  "luigi",
+                                          "character":  "luigi",
+                                          "skin":  null,
+                                          "position":  [
+                                                           -2.23,
+                                                           1.3,
+                                                           -8.78
+                                                       ],
+                                          "rotation":  0,
+                                          "dialogueNodeId":  "",
+                                          "isKey":  false,
+                                          "flagsOnTalk":  [
+
+                                                          ]
+                                      },
+                                      {
+                                          "id":  "actor_5",
+                                          "name":  "tauro_npc",
+                                          "character":  "tauro_npc",
+                                          "skin":  null,
+                                          "position":  [
+                                                           1.12,
+                                                           1.3,
+                                                           -4.87
+                                                       ],
+                                          "rotation":  0,
+                                          "dialogueNodeId":  "",
+                                          "isKey":  false,
+                                          "flagsOnTalk":  [
+
+                                                          ]
+                                      }
+                                  ],
+                       "objectives":  [
+
+                                      ],
+                       "dialogueNodes":  [
+
+                                         ],
+                       "enter":  {
+                                     "setFlags":  [
+
+                                                  ],
+                                     "clues":  [
+
+                                               ],
+                                     "toast":  ""
+                                 },
+                       "complete":  {
+                                        "flagsAll":  [
+
+                                                     ]
+                                    },
+                       "next":  null,
+                       "branches":  [
+
+                                    ]
+                   },
+                   {
+                       "id":  "s1",
+                       "title":  "Inicio",
+                       "world":  {
+                                     "type":  "procedural",
+                                     "seed":  "torre-roja",
+                                     "biome":  "city"
+                                 },
+                       "lore":  null,
+                       "player":  {
+                                      "character":  "",
+                                      "skin":  null,
+                                      "spawn":  [
+                                                    2.3,
+                                                    1.3,
+                                                    -7.36
+                                                ]
+                                  },
+                       "actors":  [
+                                      {
+                                          "id":  "actor_1",
+                                          "name":  "bot",
+                                          "character":  "bot",
+                                          "skin":  null,
+                                          "position":  [
+                                                           -2.02,
+                                                           1.3,
+                                                           -9.37
+                                                       ],
+                                          "rotation":  0,
+                                          "dialogueNodeId":  "",
+                                          "isKey":  false,
+                                          "flagsOnTalk":  [
+
+                                                          ]
+                                      },
+                                      {
+                                          "id":  "actor_2",
+                                          "name":  "bot",
+                                          "character":  "bot",
+                                          "skin":  null,
+                                          "position":  [
+                                                           2.4,
+                                                           1.3,
+                                                           -9.25
+                                                       ],
+                                          "rotation":  0,
+                                          "dialogueNodeId":  "",
+                                          "isKey":  false,
+                                          "flagsOnTalk":  [
+
+                                                          ]
+                                      },
+                                      {
+                                          "id":  "actor_3",
+                                          "name":  "king",
+                                          "character":  "king",
+                                          "skin":  null,
+                                          "position":  [
+                                                           -0.01,
+                                                           1.3,
+                                                           -10.56
+                                                       ],
+                                          "rotation":  0,
+                                          "dialogueNodeId":  "",
+                                          "isKey":  false,
+                                          "flagsOnTalk":  [
+
+                                                          ]
+                                      }
+                                  ],
+                       "objectives":  [
+
+                                      ],
+                       "dialogueNodes":  [
+
+                                         ],
+                       "enter":  {
+                                     "setFlags":  [
+
+                                                  ],
+                                     "clues":  [
+
+                                               ],
+                                     "toast":  ""
+                                 },
+                       "complete":  {
+                                        "flagsAll":  [
+
+                                                     ]
+                                    },
+                       "next":  null,
+                       "branches":  [
+
+                                    ]
+                   }
+               ]
+}

@@ -1,0 +1,20 @@
+{
+    "id": "zar",
+    "name": "zar",
+    "params": {
+        "bodyStyle": "moto",
+        "length": 2.6,
+        "width": 0.55,
+        "height": 1.15,
+        "wheelRadius": 0.42,
+        "wheelWidth": 0.18,
+        "color": "#ffd166",
+        "accentColor": "#ffd166",
+        "rimId": "gold",
+        "turbo": true,
+        "turboLevel": 1,
+        "condition": 1
+    },
+    "createdAt": "2026-12-01T12:54:46+01:00",
+    "updatedAt": "2026-12-01T12:54:47+01:00"
+}

@@ -1,0 +1,114 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "bosque_luciernagas",
+  "name": "Bosque de Luciérnagas",
+  "description": "Sendero forestal al anochecer entre árboles low-poly, ruinas inclinadas y luciérnagas flotantes.",
+  "theme": "bosque",
+  "laps": 3,
+  "width": 13,
+  "surface": "asphalt",
+  "thumbnail": {
+    "col": 1,
+    "row": 2
+  },
+  "terrain": {
+    "seed": 72331,
+    "amplitude": 6.5,
+    "hillsScale": 0.005,
+    "octaves": 4,
+    "corridor": 18,
+    "influence": 0.72
+  },
+  "routeJitter": 3,
+  "particles": {
+    "type": "fireflies",
+    "count": 240
+  },
+  "decor": {
+    "density": 1.2,
+    "rocks": 60,
+    "trees": 140,
+    "lamps": 0,
+    "ruins": 12
+  },
+  "route": [
+    [-120, 100, 4],
+    [-30, 145, 3],
+    [55, 120, 5],
+    [120, 60, 2],
+    [145, -20, 4],
+    [100, -85, 3],
+    [25, -140, 2],
+    [-60, -125, 4],
+    [-130, -70, 3],
+    [-160, -10, 1],
+    [-140, 55, 4],
+    [-60, 90, 3]
+  ],
+  "checkpoints": [
+    { "id": "cp11", "name": "CP-11", "offset": 0.18, "required": true },
+    { "id": "cp12", "name": "CP-12", "offset": 0.4, "required": true },
+    { "id": "cp13", "name": "CP-13", "offset": 0.6, "required": true },
+    { "id": "cp14", "name": "CP-14", "offset": 0.8, "required": true }
+  ],
+  "barrierGaps": [
+    [0.28, 0.54],
+    [0.66, 0.88]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    { "id": "item_11", "offset": 0.1, "lateral": 0 },
+    { "id": "item_12", "offset": 0.3, "lateral": 0 },
+    { "id": "item_13", "offset": 0.52, "lateral": 0 },
+    { "id": "item_14", "offset": 0.72, "lateral": 0 },
+    { "id": "item_15", "offset": 0.9, "lateral": 0 }
+  ],
+  "shortcuts": [
+    {
+      "id": "raices_gigantes",
+      "name": "Raíces Gigantes",
+      "entryOffset": 0.3,
+      "exitOffset": 0.52,
+      "bend": 0,
+      "width": 9,
+      "surface": "asphalt",
+      "difficulty": 3,
+      "risk": 0.5
+    },
+    {
+      "id": "puente_musgo",
+      "name": "Puente de Musgo",
+      "entryOffset": 0.68,
+      "exitOffset": 0.86,
+      "bend": 0,
+      "width": 8,
+      "surface": "asphalt",
+      "difficulty": 2,
+      "risk": 0.45
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.72,
+      "length": 0.04,
+      "height": 2.8
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.38,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.78,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    }
+  ]
+}

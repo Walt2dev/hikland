@@ -1,0 +1,44 @@
+[
+  {
+    "id": "volcano_rush",
+    "name": "Volcano Rush",
+    "theme": "volcano",
+    "file": "volcano_rush.json",
+    "thumbnail": { "col": 0, "row": 0 }
+  },
+  {
+    "id": "frost_peak",
+    "name": "Frost Peak",
+    "theme": "frost",
+    "file": "frost_peak.json",
+    "thumbnail": { "col": 1, "row": 0 }
+  },
+  {
+    "id": "desert_storm",
+    "name": "Desert Storm",
+    "theme": "desert",
+    "file": "desert_storm.json",
+    "thumbnail": { "col": 0, "row": 1 }
+  },
+  {
+    "id": "rainbow_cosmos",
+    "name": "Rainbow Cosmos",
+    "theme": "cosmos",
+    "file": "rainbow_cosmos.json",
+    "thumbnail": { "col": 1, "row": 1 }
+  },
+  {
+    "id": "colinas_doradas",
+    "name": "Colinas Doradas",
+    "theme": "pradera",
+    "file": "colinas_doradas.json",
+    "thumbnail": { "col": 0, "row": 2 }
+  },
+  {
+    "id": "bosque_luciernagas",
+    "name": "Bosque de Luciérnagas",
+    "theme": "bosque",
+    "file": "bosque_luciernagas.json",
+    "thumbnail": { "col": 1, "row": 2 }
+  }
+]

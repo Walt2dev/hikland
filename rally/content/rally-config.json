@@ -1,0 +1,34 @@
+{
+  "classes": {
+    "50": {
+      "id": "50",
+      "label": "50cc",
+      "maxSpeed": 24,
+      "accel": 10,
+      "brake": 18,
+      "turn": 1.55
+    },
+    "100": {
+      "id": "100",
+      "label": "100cc",
+      "maxSpeed": 33,
+      "accel": 16,
+      "brake": 24,
+      "turn": 1.75
+    },
+    "150": {
+      "id": "150",
+      "label": "150cc",
+      "maxSpeed": 44,
+      "accel": 22,
+      "brake": 30,
+      "turn": 1.95
+    }
+  },
+  "npcNames": ["Rally Bot 1", "Rally Bot 2", "Rally Bot 3", "Rally Bot 4", "Rally Bot 5"],
+  "npcColors": ["#ef476f", "#ffd166", "#06d6a0", "#a78bfa", "#f97316"],
+  "grid": {
+    "rowSpacing": 6.0,
+    "columnOffset": 3.4
+  }
+}

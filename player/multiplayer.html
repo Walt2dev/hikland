@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hikland Multijugador Local · DracxGames</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./multiplayer.css?v=20261203cover" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../libs/three/r152/build/three.module.js",
+        "three/addons/": "../libs/three/r152/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="mp-menu">
+    <header class="mp-topbar">
+      <div class="mp-brand">
+        <div class="mp-brand-mark">2P</div>
+        <div>
+          <strong>HIKLAND MULTIJUGADOR</strong>
+          <small>DracxGames · Dos mandos · pantalla dividida · ciudad libre</small>
+        </div>
+      </div>
+      <div class="mp-top-actions">
+        <button class="mp-btn ghost" id="mp-graphics">Gráficos</button>
+        <a class="mp-btn ghost" href="./sandbox.html">Sandbox 1P</a>
+        <a class="mp-btn ghost" href="../launcher.html">Launcher</a>
+      </div>
+    </header>
+
+    <main class="mp-menu-main">
+      <section class="mp-intro">
+        <div>
+          <span class="mp-tag">BATALLA LOCAL</span>
+          <h1>Dos coches. Una ciudad. Cero piedad.</h1>
+          <p>Conecta dos mandos, elige skin y coche, y destruye al rival. Puedes bajar del coche y volver a subir; la salud y las vidas son del vehículo.</p>
+          <p style="margin-top:6px;color:#8df4ff;font-size:.72rem;">A pie: gatillo dispara, R recarga, botón 1 melee, botón 11 cambia de arma, botón 4 abre inventario/tienda, E interactua, lanza el gancho apuntando y abre el paracaídas en el aire. En Avioneta, E/acción salta y abre el paracaídas automaticamente.</p>
+        </div>
+        <div class="mp-pad-status" id="mp-pad-status">
+          <div class="mp-pad-slot" id="mp-pad-slot-1">
+            <span class="mp-dot"></span>
+            <div><b>Mando P1</b><small>Pulsa un botón</small></div>
+          </div>
+          <div class="mp-pad-slot" id="mp-pad-slot-2">
+            <span class="mp-dot"></span>
+            <div><b>Mando P2</b><small>Pulsa un botón</small></div>
+          </div>
+          <button class="mp-btn tiny ghost" id="mp-swap-pads">Intercambiar mandos</button>
+        </div>
+      </section>
+
+      <section class="mp-settings">
+        <label class="mp-field">
+          <span>Semilla / ciudad</span>
+          <input id="mp-seed" value="torre-roja" autocomplete="off" />
+        </label>
+        <label class="mp-field">
+          <span>Modo</span>
+          <select id="mp-mode">
+            <option value="lives">Vidas (3)</option>
+            <option value="balloons">Combate · 3 globos</option>
+            <option value="time">Contrarreloj</option>
+          </select>
+        </label>
+        <label class="mp-field" id="mp-lives-wrap">
+          <span>Vidas por jugador</span>
+          <select id="mp-lives">
+            <option value="1">1 vida</option>
+            <option value="3" selected>3 vidas</option>
+            <option value="5">5 vidas</option>
+          </select>
+        </label>
+        <label class="mp-field hidden" id="mp-time-wrap">
+          <span>Tiempo límite</span>
+          <select id="mp-time">
+            <option value="120">2 minutos</option>
+            <option value="180" selected>3 minutos</option>
+            <option value="300">5 minutos</option>
+          </select>
+        </label>
+        <div class="mp-field">
+          <span>Pantalla dividida</span>
+          <div class="mp-segment" id="mp-orientation">
+            <button class="mp-seg active" data-value="horizontal">Horizontal</button>
+            <button class="mp-seg" data-value="vertical">Vertical</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="mp-map-preview">
+        <div class="mp-map-preview-head">
+          <div>
+            <span class="mp-tag">MAPA COMPLETO</span>
+            <h2>La ciudad antes de la batalla</h2>
+          </div>
+          <button class="mp-btn tiny ghost" id="mp-lobby-map-open">Abrir mapa</button>
+        </div>
+        <canvas id="mp-lobby-map" width="900" height="520"></canvas>
+      </section>
+
+      <section class="mp-player-grid">
+        <article class="mp-player-card p1" id="mp-card-1">
+          <div class="mp-card-head">
+            <span class="mp-player-label">JUGADOR 1</span>
+            <span class="mp-car-swatch" id="mp-p1-swatch"></span>
+          </div>
+          <label class="mp-field">
+            <span>Nombre</span>
+            <input id="mp-p1-name" value="Jugador 1" maxlength="24" autocomplete="off" />
+          </label>
+          <label class="mp-field">
+            <span>Skin del personaje</span>
+            <select id="mp-p1-avatar"></select>
+          </label>
+          <div class="mp-avatar-line">
+            <img id="mp-p1-avatar-img" class="mp-avatar-img hidden" alt="" />
+            <small id="mp-p1-avatar-hint">Skin base del juego</small>
+          </div>
+          <label class="mp-field">
+            <span>Coche</span>
+            <select id="mp-p1-car"></select>
+          </label>
+          <small class="mp-car-info" id="mp-p1-carinfo"></small>
+        </article>
+
+        <article class="mp-player-card p2" id="mp-card-2">
+          <div class="mp-card-head">
+            <span class="mp-player-label">JUGADOR 2</span>
+            <span class="mp-car-swatch" id="mp-p2-swatch"></span>
+          </div>
+          <label class="mp-field">
+            <span>Nombre</span>
+            <input id="mp-p2-name" value="Jugador 2" maxlength="24" autocomplete="off" />
+          </label>
+          <label class="mp-field">
+            <span>Skin del personaje</span>
+            <select id="mp-p2-avatar"></select>
+          </label>
+          <div class="mp-avatar-line">
+            <img id="mp-p2-avatar-img" class="mp-avatar-img hidden" alt="" />
+            <small id="mp-p2-avatar-hint">Skin base del juego</small>
+          </div>
+          <label class="mp-field">
+            <span>Coche</span>
+            <select id="mp-p2-car"></select>
+          </label>
+          <small class="mp-car-info" id="mp-p2-carinfo"></small>
+        </article>
+      </section>
+
+      <div class="mp-start-row">
+        <button class="mp-btn primary big" id="mp-start" disabled>Conecta los dos mandos</button>
+        <p id="mp-start-hint">El navegador detecta los mandos tras pulsar un botón en cada uno.</p>
+      </div>
+    </main>
+  </div>
+
+  <div id="mp-game" class="hidden horizontal">
+    <div id="mp-canvas"></div>
+    <div id="mp-hud">
+      <div id="mp-shared">
+        <span id="mp-mode-label">VIDAS</span>
+        <b id="mp-timer">3 / 3 vidas</b>
+      </div>
+
+      <div class="mp-player-hud p1" id="mp-p1-panel">
+        <div class="mp-player-title">
+          <img id="mp-hud-p1-avatar" class="hud-avatar hidden" alt="" />
+          <div><b id="mp-hud-p1-name">Jugador 1</b><small id="mp-hud-p1-car">Coche</small></div>
+          <span class="mp-lives"><span id="mp-p1-lives-label">VIDAS</span> <b id="mp-p1-lives">3</b><span class="mp-balloon-strip hidden" id="mp-p1-balloons"><i></i><i></i><i></i></span></span>
+        </div>
+        <div class="mp-health-row" title="Salud del vehículo / piloto">
+          <span class="mp-health-kind" id="mp-p1-health-kind">VEHÍCULO</span>
+          <div class="mp-health-bar"><div id="mp-p1-health-fill"></div></div>
+          <span id="mp-p1-health">100</span>
+        </div>
+        <div class="mp-player-meta"><span id="mp-p1-speed">A PIE</span><span id="mp-p1-state">E PARA SUBIR</span><span>PTS <b id="mp-p1-score">0</b></span><span>D <b id="mp-p1-draccoins">0</b></span><em class="mp-nahual hidden" id="mp-p1-nahual"></em></div>
+        <div class="mp-weapon-row"><span id="mp-p1-weapon">Pistola</span><b id="mp-p1-ammo">12/60</b><em id="mp-p1-ammotype">LIGERA</em><em class="mp-orbs" id="mp-p1-orbs">ORB 0</em></div>
+        <div class="hk-quick-slots" id="mp-p1-slots"></div>
+        <div class="mp-minimap-row">
+          <canvas id="mp-p1-minimap" width="120" height="120" title="Clic: abrir mapa · clic derecho: marcar destino"></canvas>
+          <div class="mp-minimap-info"><b>MAPA</b><span id="mp-p1-vehicle-distance">COCHE 0m</span></div>
+        </div>
+        <div class="mp-opponent"><span id="mp-p1-distance"></span><div id="mp-p1-arrow" class="mp-arrow"></div></div>
+      </div>
+
+      <div class="mp-player-hud p2" id="mp-p2-panel">
+        <div class="mp-player-title">
+          <img id="mp-hud-p2-avatar" class="hud-avatar hidden" alt="" />
+          <div><b id="mp-hud-p2-name">Jugador 2</b><small id="mp-hud-p2-car">Coche</small></div>
+          <span class="mp-lives"><span id="mp-p2-lives-label">VIDAS</span> <b id="mp-p2-lives">3</b><span class="mp-balloon-strip hidden" id="mp-p2-balloons"><i></i><i></i><i></i></span></span>
+        </div>
+        <div class="mp-health-row" title="Salud del vehículo / piloto">
+          <span class="mp-health-kind" id="mp-p2-health-kind">VEHÍCULO</span>
+          <div class="mp-health-bar"><div id="mp-p2-health-fill"></div></div>
+          <span id="mp-p2-health">100</span>
+        </div>
+        <div class="mp-player-meta"><span id="mp-p2-speed">A PIE</span><span id="mp-p2-state">E PARA SUBIR</span><span>PTS <b id="mp-p2-score">0</b></span><span>D <b id="mp-p2-draccoins">0</b></span><em class="mp-nahual hidden" id="mp-p2-nahual"></em></div>
+        <div class="mp-weapon-row"><span id="mp-p2-weapon">Pistola</span><b id="mp-p2-ammo">12/60</b><em id="mp-p2-ammotype">LIGERA</em><em class="mp-orbs" id="mp-p2-orbs">ORB 0</em></div>
+        <div class="hk-quick-slots" id="mp-p2-slots"></div>
+        <div class="mp-minimap-row">
+          <canvas id="mp-p2-minimap" width="120" height="120" title="Clic: abrir mapa · clic derecho: marcar destino"></canvas>
+          <div class="mp-minimap-info"><b>MAPA</b><span id="mp-p2-vehicle-distance">COCHE 0m</span></div>
+        </div>
+        <div class="mp-opponent"><span id="mp-p2-distance"></span><div id="mp-p2-arrow" class="mp-arrow"></div></div>
+      </div>
+
+      <div class="mp-aim p1" id="mp-p1-aim"></div>
+      <div class="mp-aim p2" id="mp-p2-aim"></div>
+      <div id="mp-message"></div>
+      <div id="mp-countdown"></div>
+      <div class="mp-divider"></div>
+    </div>
+
+    <div id="mp-loading" class="mp-overlay"><div class="mp-overlay-box">Generando ciudad y vehículos...</div></div>
+
+    <div id="mp-pause" class="mp-overlay hidden">
+      <div class="mp-overlay-box">
+        <h2>Pausa</h2>
+        <p id="mp-pause-reason">Partida en pausa.</p>
+        <button class="mp-btn primary" id="mp-resume">Volver al juego</button>
+        <button class="mp-btn ghost" id="mp-pause-restart">Reiniciar partida</button>
+        <button class="mp-btn ghost" id="mp-pause-map">Ver mapa completo</button>
+        <button class="mp-btn ghost" id="mp-pause-menu">Salir al menú</button>
+      </div>
+    </div>
+
+    <div id="mp-inventory" class="mp-overlay hidden"><div id="mp-inventory-content"></div></div>
+
+    <div id="mp-result" class="mp-overlay hidden">
+      <div class="mp-overlay-box result">
+        <span class="mp-tag">FIN DE LA BATALLA</span>
+        <h2 id="mp-result-title">Ganador</h2>
+        <p id="mp-result-sub"></p>
+        <div id="mp-result-stats" class="mp-result-stats"></div>
+        <div class="mp-result-actions">
+          <button class="mp-btn primary" id="mp-rematch">Revancha</button>
+          <button class="mp-btn ghost" id="mp-result-menu">Menú</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="mp-full-map" class="mp-map-modal hidden">
+    <div class="mp-map-panel">
+      <div class="mp-map-panel-head">
+        <div><span class="mp-tag">MAPA COMPLETO</span><h2 id="mp-map-title">Ciudad</h2></div>
+        <button class="mp-btn tiny ghost" id="mp-full-map-close">Cerrar · View</button>
+      </div>
+      <canvas id="mp-full-map-canvas" width="900" height="650"></canvas>
+      <div class="mp-map-tools">
+        <div class="mp-map-tabs">
+          <button class="mp-btn tiny ghost active" id="mp-map-p1" data-slot="0">P1</button>
+          <button class="mp-btn tiny ghost" id="mp-map-p2" data-slot="1">P2</button>
+          <span id="mp-map-hint" class="mp-map-hint">Elige jugador y destino</span>
+          <button class="mp-btn tiny ghost" id="mp-map-auto">Auto</button>
+          <button class="mp-btn tiny ghost" id="mp-map-stop">Parar</button>
+          <button class="mp-btn tiny ghost" id="mp-map-clear">Limpiar</button>
+        </div>
+        <div id="mp-map-dest-list" class="mp-map-dest-list"></div>
+      </div>
+      <p>View / M abre y cierra · Clic en zona = ir con piloto · Clic derecho en minimapa = marcar · P1 cian · P2 naranja</p>
+    </div>
+  </div>
+
+  <script type="module" src="./multiplayer.js?v=20261203pack4"></script>
+</body>
+</html>

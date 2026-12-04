@@ -1,0 +1,7 @@
+{
+  "id": "ciudad",
+  "name": "Ciudad del Bosque",
+  "description": "Mundo de ejemplo con NPC, item y portal (GLB bot.glb).",
+  "sector": "ciudad.sector",
+  "lore": "ciudad.lore"
+}

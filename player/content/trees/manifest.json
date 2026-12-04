@@ -1,0 +1,197 @@
+{
+  "types": {
+    "abedul": {
+      "name": "Abedul",
+      "tree": "abedul_tree.png",
+      "bark": "abedul_bark.png",
+      "leaf": "abedul_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "roble": {
+      "name": "Roble",
+      "tree": "roble_tree.png",
+      "bark": "roble_bark.png",
+      "leaf": "roble_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "sauce": {
+      "name": "Sauce",
+      "tree": "sauce_tree.png",
+      "bark": "sauce_bark.png",
+      "leaf": "sauce_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "pino": {
+      "name": "Pino",
+      "tree": "pino_tree.png",
+      "bark": "pino_bark.png",
+      "leaf": "pino_leaf.png",
+      "conifer": true,
+      "palm": false,
+      "cactus": false
+    },
+    "palmera": {
+      "name": "Palmera",
+      "tree": "palmera_tree.png",
+      "bark": "palmera_bark.png",
+      "leaf": "palmera_leaf.png",
+      "conifer": false,
+      "palm": true,
+      "cactus": false
+    },
+    "arce": {
+      "name": "Arce",
+      "tree": "arce_tree.png",
+      "bark": "arce_bark.png",
+      "leaf": "arce_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "cedro": {
+      "name": "Cedro",
+      "tree": "cedro_tree.png",
+      "bark": "cedro_bark.png",
+      "leaf": "cedro_leaf.png",
+      "conifer": true,
+      "palm": false,
+      "cactus": false
+    },
+    "sicomoro": {
+      "name": "Sicomoro",
+      "tree": "sicomoro_tree.png",
+      "bark": "sicomoro_bark.png",
+      "leaf": "sicomoro_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "picea": {
+      "name": "Picea",
+      "tree": "picea_tree.png",
+      "bark": "picea_bark.png",
+      "leaf": "picea_leaf.png",
+      "conifer": true,
+      "palm": false,
+      "cactus": false
+    },
+    "baobab": {
+      "name": "Baobab",
+      "tree": "baobab_tree.png",
+      "bark": "baobab_bark.png",
+      "leaf": "baobab_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "olmo": {
+      "name": "Olmo",
+      "tree": "olmo_tree.png",
+      "bark": "olmo_bark.png",
+      "leaf": "olmo_leaf.png",
+      "conifer": false,
+      "palm": false,
+      "cactus": false
+    },
+    "abeto": {
+      "name": "Abeto",
+      "tree": "abeto_tree.png",
+      "bark": "abeto_bark.png",
+      "leaf": "abeto_leaf.png",
+      "conifer": true,
+      "palm": false,
+      "cactus": false
+    }
+  },
+  "biomes": {
+    "cold_plateau": [
+      "pino",
+      "picea",
+      "abeto",
+      "cedro"
+    ],
+    "highland": [
+      "pino",
+      "abeto",
+      "cedro",
+      "roble"
+    ],
+    "river_valley": [
+      "roble",
+      "olmo",
+      "sauce",
+      "abedul",
+      "sicomoro"
+    ],
+    "countryside": [
+      "roble",
+      "olmo",
+      "sauce",
+      "abedul",
+      "arce"
+    ],
+    "sacred": [
+      "cedro",
+      "olmo",
+      "roble"
+    ],
+    "desert": [
+      "palmera",
+      "baobab"
+    ],
+    "wasteland": [
+      "abedul",
+      "olmo"
+    ],
+    "urban_coast": [
+      "olmo",
+      "roble",
+      "abedul",
+      "palmera"
+    ],
+    "tropical_coast": [
+      "palmera",
+      "baobab",
+      "sicomoro"
+    ],
+    "city": [
+      "olmo",
+      "roble",
+      "abedul",
+      "palmera"
+    ],
+    "village": [
+      "olmo",
+      "roble",
+      "abedul",
+      "arce"
+    ],
+    "mountain": [
+      "pino",
+      "picea",
+      "abeto",
+      "cedro"
+    ],
+    "coast": [
+      "palmera",
+      "sicomoro"
+    ],
+    "rural": [
+      "roble",
+      "olmo",
+      "sauce",
+      "abedul"
+    ],
+    "default": [
+      "roble",
+      "olmo",
+      "abedul"
+    ]
+  }
+}

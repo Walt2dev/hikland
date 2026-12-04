@@ -1,0 +1,18 @@
+[
+  {
+    "id": "bosque_rpg",
+    "name": "Bosque RPG",
+    "description": "Anciano sabio, item lunar y NPC GLB king.glb.",
+    "sector": "bosque.sector",
+    "lore": "mundo_rpg.lore",
+    "skin": null
+  },
+  {
+    "id": "ciudad",
+    "name": "Ciudad del Bosque",
+    "description": "Mundo de ejemplo con NPC, item y portal (GLB bot.glb).",
+    "sector": "ciudad.sector",
+    "lore": "ciudad.lore",
+    "skin": null
+  }
+]

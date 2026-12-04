@@ -1,0 +1,49 @@
+{
+  "masterVolume": 0.55,
+  "musicVolume": 0.7,
+  "sfxVolume": 0.82,
+  "recordSeconds": 20,
+  "repeatMinSeconds": 180,
+  "repeatMaxSeconds": 300,
+  "tracks": {
+    "campo": { "file": "../../musica/campo-abierto.mp3", "label": "Campo abierto" },
+    "desierto": { "file": "../../musica/desierto.mp3", "label": "Desierto" },
+    "nieve": { "file": "../../musica/nevado.mp3", "label": "Nevado" }
+  },
+  "biome": {
+    "highland": "campo",
+    "river_valley": "campo",
+    "countryside": "campo",
+    "sacred": "campo",
+    "cold_plateau": "nieve",
+    "desert": "desierto",
+    "wasteland": "desierto",
+    "urban_coast": "campo",
+    "tropical_coast": "campo",
+    "mountain": "nieve"
+  },
+  "zone": {
+    "city": "campo",
+    "village": "campo",
+    "mountain": "nieve",
+    "coast": "campo",
+    "rural": "campo"
+  },
+  "default": "campo",
+  "sounds": {
+    "foot_walk": { "file": "../../audio/pasos_caminando_normal.wav", "volume": 0.38 },
+    "foot_run": { "file": "../../audio/pasos_corriendo.wav", "volume": 0.48 },
+    "foot_snow": { "file": "../../audio/pasos_nieve.wav", "volume": 0.44 },
+    "foot_gravel": { "file": "../../audio/pasos_graba.wav", "volume": 0.44 },
+    "foot_water": { "file": "../../audio/pasos_agua_nadando.wav", "volume": 0.5 },
+    "foot_stairs": { "file": "../../audio/pasos_escaleras.wav", "volume": 0.42 },
+    "car_idle": { "file": "../../audio/carro_en_reposo.wav", "volume": 0.32 },
+    "car_accel": { "file": "../../audio/carro_acerando.wav", "volume": 0.42 },
+    "car_accel_offroad": { "file": "../../audio/carro_acelerando_graba_o_desierto.wav", "volume": 0.42 },
+    "car_road": { "file": "../../audio/carro_en_carretera.wav", "volume": 0.34 },
+    "brake": { "file": "../../audio/freno.wav", "volume": 0.5 },
+    "moto_accel": { "file": "../../audio/moto_acelerando.wav", "volume": 0.4 },
+    "jetski_accel": { "file": "../../audio/moto_agua_acelerando.wav", "volume": 0.42 },
+    "plane_accel": { "file": "../../audio/avioneta_acelerando.wav", "volume": 0.38 }
+  }
+}

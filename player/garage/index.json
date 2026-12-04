@@ -1,0 +1,47 @@
+[
+    {
+        "id": "motito",
+        "name": "motito",
+        "bodyStyle": "moto",
+        "color": "#111111",
+        "rimId": "sport",
+        "turbo": true,
+        "updated": "2026-12-03T01:45:45+01:00"
+    },
+    {
+        "id": "zar",
+        "name": "zar",
+        "bodyStyle": "moto",
+        "color": "#ffd166",
+        "rimId": "gold",
+        "turbo": true,
+        "updated": "2026-12-01T12:54:47+01:00"
+    },
+    {
+        "id": "wizone",
+        "name": "wizone",
+        "bodyStyle": "pickup",
+        "color": "#111111",
+        "rimId": "sport",
+        "turbo": true,
+        "updated": "2026-12-01T09:02:55+01:00"
+    },
+    {
+        "id": "x",
+        "name": "x",
+        "bodyStyle": "pickup",
+        "color": "#c62828",
+        "rimId": "sport",
+        "turbo": true,
+        "updated": "2026-12-01T07:51:51+01:00"
+    },
+    {
+        "id": "zehra",
+        "name": "Flyz",
+        "bodyStyle": "nimfuzz",
+        "color": "#111111",
+        "rimId": "racing",
+        "turbo": true,
+        "updated": "2026-11-29T18:29:43+01:00"
+    }
+]

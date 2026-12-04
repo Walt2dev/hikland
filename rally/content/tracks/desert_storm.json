@@ -1,0 +1,179 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "desert_storm",
+  "name": "Desert Storm",
+  "description": "Circuito off-road ancho entre dunas y arena. Prototipo de rally.",
+  "theme": "desert",
+  "laps": 3,
+  "width": 16,
+  "surface": "sand",
+  "thumbnail": {
+    "col": 0,
+    "row": 1
+  },
+  "route": [
+    [
+      -100,
+      100,
+      0
+    ],
+    [
+      20,
+      131,
+      4
+    ],
+    [
+      121,
+      95,
+      7
+    ],
+    [
+      151,
+      10,
+      5
+    ],
+    [
+      111,
+      -91,
+      2
+    ],
+    [
+      20,
+      -131,
+      0
+    ],
+    [
+      -91,
+      -111,
+      1
+    ],
+    [
+      -151,
+      -31,
+      3
+    ],
+    [
+      -141,
+      45,
+      2
+    ]
+  ],
+  "checkpoints": [
+    {
+      "id": "cp41",
+      "name": "CP-41",
+      "offset": 0.2,
+      "required": true
+    },
+    {
+      "id": "cp42",
+      "name": "CP-42",
+      "offset": 0.4,
+      "required": true
+    },
+    {
+      "id": "cp43",
+      "name": "CP-43",
+      "offset": 0.62,
+      "required": true
+    },
+    {
+      "id": "cp44",
+      "name": "CP-44",
+      "offset": 0.82,
+      "required": true
+    }
+  ],
+  "barrierGaps": [
+    [
+      0.45,
+      0.58
+    ]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    {
+      "id": "item_01",
+      "offset": 0.14,
+      "lateral": 0
+    },
+    {
+      "id": "item_02",
+      "offset": 0.32,
+      "lateral": 0
+    },
+    {
+      "id": "item_03",
+      "offset": 0.52,
+      "lateral": 0
+    },
+    {
+      "id": "item_04",
+      "offset": 0.72,
+      "lateral": 0
+    },
+    {
+      "id": "item_05",
+      "offset": 0.9,
+      "lateral": 0
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "rocky_canyon",
+      "name": "Rocky Canyon",
+      "entryOffset": 0.19,
+      "exitOffset": 0.37,
+      "bend": 0,
+      "width": 10,
+      "surface": "sand",
+      "difficulty": 2,
+      "risk": 0.42
+    },
+    {
+      "id": "dune_gate",
+      "name": "Dune Gate",
+      "entryOffset": 0.6,
+      "exitOffset": 0.77,
+      "bend": 0,
+      "width": 9,
+      "surface": "sand",
+      "difficulty": 3,
+      "risk": 0.58
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.47,
+      "length": 0.05,
+      "height": 3.8
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.42,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.74,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    }
+  ]
+}

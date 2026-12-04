@@ -1,0 +1,7 @@
+[
+  { "id": "custom", "name": "Personalizado (PNG)", "file": null },
+  { "id": "king", "name": "Rey", "file": "king.glb", "rotate": 0 },
+  { "id": "bot", "name": "Robot", "file": "bot.glb", "rotate": 0 },
+  { "id": "tauro", "name": "Tauro", "file": "tauro.glb", "rotate": 0 },
+  { "id": "luigi", "name": "Luigi", "file": "luigi.glb", "rotate": 0 }
+]

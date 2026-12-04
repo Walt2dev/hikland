@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hikland Rally · DracxGames</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./rally.css?v=20261203cover" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../libs/three/r152/build/three.module.js",
+        "three/addons/": "../libs/three/r152/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="rally-menu">
+    <header class="rally-header">
+      <div>
+        <span class="rally-kicker">DRACXGAMES · MODO RALLY</span>
+        <h1>Elige tu circuito</h1>
+        <p>Elige pista, vehículo y clase. Contrarreloj 1P, 2P local o NPCs opcionales.</p>
+      </div>
+      <div class="rally-header-actions">
+        <a class="rally-btn ghost" href="../launcher.html">Launcher</a>
+        <a class="rally-btn ghost" href="../player/sandbox.html">Sandbox</a>
+      </div>
+    </header>
+
+    <main>
+      <section id="rally-cards" class="rally-cards">
+        <p class="rally-loading">Cargando circuitos...</p>
+      </section>
+
+      <section class="rally-setup">
+        <label class="rally-field"><span>Clase</span><select id="rally-class"><option value="50">50cc</option><option value="100">100cc</option><option value="150" selected>150cc</option></select></label>
+        <label class="rally-field"><span>NPC rivales</span><select id="rally-npc"><option value="0" selected>0 NPC</option><option value="1">1 NPC</option><option value="3">3 NPCs</option><option value="5">5 NPCs</option></select></label>
+        <label class="rally-field"><span>Vehículo P1</span><select id="rally-p1-car"></select><small id="rally-p1-carinfo"></small></label>
+        <label class="rally-field hidden" id="rally-p2-vehicle"><span>Vehículo P2</span><select id="rally-p2-car"></select><small id="rally-p2-carinfo"></small></label>
+      </section>
+
+      <section class="rally-launch">
+        <div>
+          <span class="rally-kicker">CIRCUITO SELECCIONADO</span>
+          <h2 id="rally-selected-name">—</h2>
+          <p id="rally-selected-desc">Elige una pista para empezar.</p>
+        </div>
+        <div class="rally-launch-side">
+          <span class="rally-best" id="rally-selected-best">Mejor tiempo: —</span>
+          <div class="rally-mode" id="rally-mode">
+            <button type="button" class="active" data-players="1">1P Contrarreloj</button>
+            <button type="button" data-players="2">2P Local</button>
+          </div>
+          <span class="rally-pad-status" id="rally-pad-status">1P: teclado o mando</span>
+          <button id="rally-start" class="rally-btn primary" disabled>Correr contrarreloj</button>
+        </div>
+      </section>
+
+      <p class="rally-note">Objetos: Turbo · Escudo · Proyectil · Imán · Aceite · Rayo · Estrella · Gancho · Llantas.</p>
+      <p class="rally-note">Filas de 4 cajas transversales y monedas giratorias con respawn. Las cajas verdes de persecución son solo para los que no van primeros.</p>
+      <p class="rally-note">Cuidado: cada pista tiene 1 enemigo grande que te frena 3 s y 3 enemigos menores que te frenan 1 s. La estrella y el escudo te hacen inmune.</p>
+      <p class="rally-note">Fase actual: 6 circuitos con terreno orgánico (ruido simplex + curvas Bézier), decoración anti-grid, partículas ambientales y gradientes de luz. Después: puentes y zonas de caída.</p>
+    </main>
+  </div>
+
+  <div id="rally-game" class="hidden">
+    <canvas id="rally-canvas"></canvas>
+    <div id="rally-hud">
+      <div class="rally-player-hud p1" id="rally-hud-p1">
+        <div class="rally-hud-title">
+          <span id="rally-track-name">Rally · P1</span>
+          <span id="rally-p1-status" class="rally-status">EN PISTA</span>
+        </div>
+        <div class="rally-telemetry">
+          <div class="rally-pos-block">
+            <small>POSICIÓN</small>
+            <b><span id="rally-p1-pos">1</span><i>º</i><em>/<span id="rally-p1-total">1</span></em></b>
+          </div>
+          <div class="rally-speed-block">
+            <div class="rally-speed-line"><b id="rally-p1-speed">0</b><span>KM/H</span></div>
+            <div class="rally-speedbar"><i id="rally-p1-speedbar"></i></div>
+          </div>
+        </div>
+        <div class="rally-hud-row">
+          <div><small>VUELTA</small><b id="rally-p1-lap">1/3</b></div>
+          <div><small>CONTROL</small><b id="rally-p1-cp">1/4</b></div>
+          <div><small>TIEMPO</small><b id="rally-p1-time">00:00.00</b></div>
+          <div><small>MONEDAS</small><b id="rally-p1-coins" class="rally-coins">0</b></div>
+        </div>
+      </div>
+      <div class="rally-item-slot p1 empty" id="rally-p1-slot">
+        <div class="rally-slot-ring" id="rally-p1-ring"></div>
+        <div class="rally-slot-icon" id="rally-p1-item-icon"><span>?</span></div>
+        <span class="rally-slot-key">E</span>
+        <div class="rally-slot-name" id="rally-p1-item">Sin objeto</div>
+      </div>
+      <div class="rally-player-hud p2 hidden" id="rally-hud-p2">
+        <div class="rally-hud-title">
+          <span>JUGADOR 2</span>
+          <span id="rally-p2-status" class="rally-status">EN PISTA</span>
+        </div>
+        <div class="rally-telemetry">
+          <div class="rally-pos-block">
+            <small>POSICIÓN</small>
+            <b><span id="rally-p2-pos">1</span><i>º</i><em>/<span id="rally-p2-total">1</span></em></b>
+          </div>
+          <div class="rally-speed-block">
+            <div class="rally-speed-line"><b id="rally-p2-speed">0</b><span>KM/H</span></div>
+            <div class="rally-speedbar"><i id="rally-p2-speedbar"></i></div>
+          </div>
+        </div>
+        <div class="rally-hud-row">
+          <div><small>VUELTA</small><b id="rally-p2-lap">1/3</b></div>
+          <div><small>CONTROL</small><b id="rally-p2-cp">1/4</b></div>
+          <div><small>TIEMPO</small><b id="rally-p2-time">00:00.00</b></div>
+          <div><small>MONEDAS</small><b id="rally-p2-coins" class="rally-coins">0</b></div>
+        </div>
+      </div>
+      <div class="rally-item-slot p2 empty hidden" id="rally-p2-slot">
+        <div class="rally-slot-ring" id="rally-p2-ring"></div>
+        <div class="rally-slot-icon" id="rally-p2-item-icon"><span>?</span></div>
+        <span class="rally-slot-key">E</span>
+        <div class="rally-slot-name" id="rally-p2-item">Sin objeto</div>
+      </div>
+      <p class="rally-controls">1P: Espacio acelera · F frena/retrocede · A/D o stick dirigen · Shift turbo · Ctrl derrape · E accion · R recuperar · Esc pausa · Mando: A acelera · B frena</p>
+    </div>
+    <div id="rally-message" class="rally-message"></div>
+    <div id="rally-countdown" class="rally-countdown">3</div>
+
+    <div id="rally-pause" class="rally-overlay hidden">
+      <div class="rally-panel">
+        <span class="rally-kicker">PAUSA</span>
+        <h2>Rally en pausa</h2>
+        <button id="rally-resume" class="rally-btn primary">Volver a la carrera</button>
+        <button id="rally-pause-exit" class="rally-btn ghost">Salir al menú</button>
+      </div>
+    </div>
+
+    <div id="rally-celebration" class="rally-celebration hidden">
+      <div id="rally-confetti" class="rally-confetti"></div>
+      <div class="rally-celebration-card">
+        <span class="rally-kicker">PRIMER LUGAR</span>
+        <div class="rally-trophy">1º</div>
+        <h2 id="rally-celebration-name">Ganador</h2>
+        <p id="rally-celebration-meta" class="rally-best"></p>
+      </div>
+    </div>
+
+    <div id="rally-finish" class="rally-overlay hidden">
+      <div class="rally-panel">
+        <span class="rally-kicker">META</span>
+        <h2 id="rally-finish-title">Circuito completado</h2>
+        <p id="rally-finish-sub" class="rally-best"></p>
+        <p class="rally-finish-time" id="rally-finish-time">00:00.00</p>
+        <p id="rally-finish-best" class="rally-best"></p>
+        <div id="rally-finish-results" class="rally-finish-results"></div>
+        <button id="rally-restart" class="rally-btn primary">Repetir carrera</button>
+        <button id="rally-finish-menu" class="rally-btn ghost">Elegir otra pista</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./rally.js?v=20261202enemies"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "colinas_doradas",
+  "name": "Colinas Doradas",
+  "description": "Pradera ondulada al atardecer: curvas orgánicas, hojas al viento y colinas suaves que abrazan la pista.",
+  "theme": "pradera",
+  "laps": 3,
+  "width": 14,
+  "surface": "asphalt",
+  "thumbnail": {
+    "col": 0,
+    "row": 2
+  },
+  "terrain": {
+    "seed": 20261,
+    "amplitude": 5.5,
+    "hillsScale": 0.0055,
+    "octaves": 4,
+    "corridor": 16,
+    "influence": 0.7
+  },
+  "routeJitter": 2.5,
+  "particles": {
+    "type": "leaves",
+    "count": 260
+  },
+  "decor": {
+    "density": 1.15,
+    "rocks": 48,
+    "trees": 70,
+    "lamps": 18,
+    "ruins": 6
+  },
+  "route": [
+    [-130, 90, 3],
+    [-40, 140, 6],
+    [60, 135, 2],
+    [140, 90, 5],
+    [150, 10, 3],
+    [105, -60, 7],
+    [35, -140, 1],
+    [-45, -130, 4],
+    [-135, -70, 2],
+    [-150, 0, 5],
+    [-120, 45, 2]
+  ],
+  "checkpoints": [
+    { "id": "cp01", "name": "CP-01", "offset": 0.2, "required": true },
+    { "id": "cp02", "name": "CP-02", "offset": 0.42, "required": true },
+    { "id": "cp03", "name": "CP-03", "offset": 0.62, "required": true },
+    { "id": "cp04", "name": "CP-04", "offset": 0.84, "required": true }
+  ],
+  "barrierGaps": [
+    [0.26, 0.49],
+    [0.64, 0.84]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    { "id": "item_01", "offset": 0.12, "lateral": 0 },
+    { "id": "item_02", "offset": 0.32, "lateral": 0 },
+    { "id": "item_03", "offset": 0.54, "lateral": 0 },
+    { "id": "item_04", "offset": 0.74, "lateral": 0 },
+    { "id": "item_05", "offset": 0.92, "lateral": 0 }
+  ],
+  "shortcuts": [
+    {
+      "id": "valle_oculto",
+      "name": "Valle Oculto",
+      "entryOffset": 0.28,
+      "exitOffset": 0.47,
+      "bend": 0,
+      "width": 9,
+      "surface": "asphalt",
+      "difficulty": 2,
+      "risk": 0.42
+    },
+    {
+      "id": "sendero_alto",
+      "name": "Sendero Alto",
+      "entryOffset": 0.66,
+      "exitOffset": 0.82,
+      "bend": 0,
+      "width": 8,
+      "surface": "asphalt",
+      "difficulty": 3,
+      "risk": 0.55
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.5,
+      "length": 0.045,
+      "height": 3.2
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.4,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.76,
+      "lateral": [-2.4, -0.8, 0.8, 2.4]
+    }
+  ]
+}

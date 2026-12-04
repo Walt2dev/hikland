@@ -1,0 +1,72 @@
+{
+  "ammo": [
+    {
+      "id": "light",
+      "name": "Ligera",
+      "short": "L",
+      "color": "#ffd166",
+      "pickup": 24,
+      "maxReserve": 180
+    },
+    {
+      "id": "medium",
+      "name": "Media",
+      "short": "M",
+      "color": "#5ee7ff",
+      "pickup": 45,
+      "maxReserve": 240
+    },
+    {
+      "id": "heavy",
+      "name": "Pesada",
+      "short": "P",
+      "color": "#ff8a4c",
+      "pickup": 8,
+      "maxReserve": 60
+    }
+  ],
+  "weapons": [
+    {
+      "id": "pistol",
+      "name": "Pistola",
+      "ammoType": "light",
+      "damage": 24,
+      "magSize": 12,
+      "startReserve": 60,
+      "cooldown": 0.28,
+      "range": 82,
+      "pellets": 1,
+      "spread": 0.002,
+      "reload": 1.0,
+      "color": "#ffd166"
+    },
+    {
+      "id": "rifle",
+      "name": "Rifle",
+      "ammoType": "medium",
+      "damage": 14,
+      "magSize": 30,
+      "startReserve": 90,
+      "cooldown": 0.105,
+      "range": 110,
+      "pellets": 1,
+      "spread": 0.012,
+      "reload": 1.35,
+      "color": "#5ee7ff"
+    },
+    {
+      "id": "shotgun",
+      "name": "Escopeta",
+      "ammoType": "heavy",
+      "damage": 9,
+      "magSize": 6,
+      "startReserve": 24,
+      "cooldown": 0.82,
+      "range": 34,
+      "pellets": 7,
+      "spread": 0.085,
+      "reload": 1.8,
+      "color": "#ff8a4c"
+    }
+  ]
+}

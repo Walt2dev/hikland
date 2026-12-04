@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "era": {
+    "year": 3000,
+    "title": "HIKLAND · Año 3000",
+    "subtitle": "Crónicas del Eterno Ahora",
+    "description": "Un mundo abierto entre ruinas, tecnología y naturaleza. Explora, conversa y descubre las historias que habitan Hikland."
+  },
+  "characters": {
+    "guia": {
+      "name": "La Guía",
+      "trueName": "La Guía",
+      "role": "Mentora de viajeros",
+      "color": "#2ec4b6",
+      "description": "Recibe a los recién llegados y les enseña los caminos del Eterno Ahora."
+    },
+    "artesano": {
+      "name": "El Artesano",
+      "trueName": "El Artesano",
+      "role": "Constructor del muelle",
+      "color": "#ff7028",
+      "description": "Repara herramientas y comparte historias del mar."
+    },
+    "explorador": {
+      "name": "El Explorador",
+      "trueName": "El Explorador",
+      "role": "Cartógrafo del desierto",
+      "color": "#a78bfa",
+      "description": "Dibuja rutas hacia las ruinas y los oasis."
+    }
+  },
+  "places": [
+    {
+      "id": "plaza_central",
+      "name": "Plaza Central",
+      "zone": "city",
+      "x": 12,
+      "z": -62,
+      "type": "plaza",
+      "description": "Punto de reunión de viajeros."
+    },
+    {
+      "id": "muelle",
+      "name": "Muelle",
+      "zone": "city",
+      "x": 208,
+      "z": 43,
+      "type": "dock",
+      "description": "Aguas tranquilas y barcas viejas."
+    },
+    {
+      "id": "mirador",
+      "name": "Mirador del Desierto",
+      "zone": "world",
+      "x": 0,
+      "z": 0,
+      "type": "landmark",
+      "description": "Una vista abierta sobre las dunas."
+    }
+  ],
+  "npcs": [
+    {
+      "id": "npc_guia",
+      "name": "La Guía",
+      "role": "Mentora",
+      "placeId": "plaza_central",
+      "ox": 2,
+      "oz": 2,
+      "color": "#2ec4b6",
+      "description": "Te da la bienvenida a Hikland."
+    },
+    {
+      "id": "npc_artesano",
+      "name": "El Artesano",
+      "role": "Constructor",
+      "placeId": "muelle",
+      "ox": -2,
+      "oz": 1,
+      "color": "#ff7028",
+      "description": "Trabaja la madera junto al agua."
+    },
+    {
+      "id": "npc_explorador",
+      "name": "El Explorador",
+      "role": "Cartógrafo",
+      "placeId": "mirador",
+      "ox": 1,
+      "oz": -1,
+      "color": "#a78bfa",
+      "description": "Estudia el horizonte."
+    }
+  ],
+  "missions": [
+    {
+      "id": "m01",
+      "act": 1,
+      "title": "Primeros pasos",
+      "giver": "npc_guia",
+      "prereq": [],
+      "objective": "Habla con La Guía en la Plaza Central.",
+      "intro": [
+        "Bienvenido a Hikland. El Eterno Ahora despierta contigo.",
+        "Camina, explora y conversa con quienes encuentres."
+      ],
+      "outro": [
+        "Has dado el primer paso. El camino sigue abierto."
+      ],
+      "reward": [],
+      "flags": [
+        "primer_paso"
+      ]
+    },
+    {
+      "id": "m02",
+      "act": 2,
+      "title": "El muelle olvidado",
+      "giver": "npc_artesano",
+      "prereq": [
+        "m01"
+      ],
+      "objective": "Visita al Artesano en el muelle.",
+      "intro": [
+        "Las aguas guardan memoria. Ven al muelle y te contaré una historia."
+      ],
+      "outro": [
+        "Gracias por escuchar. Lleva esta historia contigo."
+      ],
+      "reward": [],
+      "flags": [
+        "muelle_visitado"
+      ]
+    }
+  ],
+  "artifacts": []
+}

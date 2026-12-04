@@ -1,0 +1,411 @@
+// audio.js - Musica ambiental con WebAudio y bus para la grabadora.
+const CONFIG_URL = new URL('../content/audio.json', import.meta.url);
+
+export class AudioManager {
+  constructor(opts = {}) {
+    this.configUrl = opts.configUrl || CONFIG_URL;
+    this.config = null;
+    this.ctx = null;
+    this.master = null;
+    this.music = null;
+    this.analyser = null;
+    this.streamDest = null;
+    this.channels = [];
+    this.sfxGain = null;
+    this.sfxVolume = 0.82;
+    this.sfxEntries = new Map();
+    this.exclusiveLoops = new Map();
+    this.baseKey = null;
+    this.wanted = false;
+    this.started = false;
+    this.paused = false;
+    this.muted = false;
+    this.volume = 0.55;
+    this.fadeDuration = 1.5;
+    this.repeatMin = 180;
+    this.repeatMax = 300;
+    this._replayTimer = null;
+    this._replayKey = null;
+    this._loading = null;
+  }
+
+  load() {
+    if (this._loading) return this._loading;
+    this._loading = fetch(this.configUrl instanceof URL ? this.configUrl.href : this.configUrl, { cache: 'no-store' })
+      .then((r) => r.json())
+      .catch(() => null)
+      .then((cfg) => {
+        this.config = cfg || {
+          masterVolume: 0.5, musicVolume: 0.7, tracks: {},
+          biome: {}, zone: {}, default: 'campo'
+        };
+        this.volume = Number(this.config.masterVolume) || 0.5;
+        this.sfxVolume = Number(this.config.sfxVolume) || 0.82;
+        if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
+        this.repeatMin = Math.max(0, Number(this.config.repeatMinSeconds) || 180);
+        this.repeatMax = Math.max(this.repeatMin, Number(this.config.repeatMaxSeconds) || 300);
+        if (this.started && this.baseKey && !this._replayTimer) this.applyTrack();
+        return this.config;
+      });
+    return this._loading;
+  }
+
+  get supported() {
+    return typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext);
+  }
+
+  ensureStarted() {
+    if (!this.supported) return false;
+    if (!this.ctx) {
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new Ctor();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : this.volume;
+      this.master.connect(this.ctx.destination);
+      if (this.ctx.createMediaStreamDestination) {
+        try {
+          this.streamDest = this.ctx.createMediaStreamDestination();
+          this.master.connect(this.streamDest);
+        } catch (e) { this.streamDest = null; }
+      }
+      this.music = this.ctx.createGain();
+      this.music.gain.value = Number(this.config && this.config.musicVolume) || 0.7;
+      this.music.connect(this.master);
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVolume;
+      this.sfxGain.connect(this.master);
+      for (let i = 0; i < 2; i++) {
+        const el = document.createElement('audio');
+        el.loop = false;
+        el.preload = 'auto';
+        el.crossOrigin = 'anonymous';
+        el.style.display = 'none';
+        document.body.appendChild(el);
+        let srcNode = null;
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        try {
+          srcNode = this.ctx.createMediaElementSource(el);
+          srcNode.connect(gain);
+          gain.connect(this.music);
+        } catch (e) {
+          srcNode = null;
+          try { gain.connect(this.music); } catch (err) { /* noop */ }
+        }
+        const channel = { el, srcNode, key: null, gain, token: 0, stopTimer: null };
+        el.addEventListener('ended', () => this._handleEnded(channel));
+        this.channels.push(channel);
+      }
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.started = true;
+    if (this.baseKey && !this._replayTimer) this.applyTrack();
+    return true;
+  }
+
+  trackFor(zone, biome) {
+    const cfg = this.config || {};
+    if (biome && cfg.biome && cfg.biome[biome]) return cfg.biome[biome];
+    if (zone && cfg.zone && cfg.zone[zone]) return cfg.zone[zone];
+    return cfg.default || 'campo';
+  }
+
+  desiredKey() {
+    if (this.wanted) return null;
+    return this.baseKey || (this.config && this.config.default) || 'campo';
+  }
+
+  setBiome(zone, biome) {
+    const key = this.trackFor(zone, biome);
+    if (key === this.baseKey) return;
+    this.baseKey = key;
+    this._cancelReplay();
+    this.applyTrack();
+  }
+
+  setWanted(on) {
+    const next = !!on;
+    if (this.wanted === next) return;
+    this.wanted = next;
+    this._cancelReplay();
+    this.applyTrack();
+  }
+
+  _cancelReplay() {
+    if (this._replayTimer) { clearTimeout(this._replayTimer); this._replayTimer = null; }
+    this._replayKey = null;
+  }
+
+  _scheduleReplay(key) {
+    this._cancelReplay();
+    if (!key || this.wanted || this.desiredKey() !== key) return;
+    const min = Math.max(0, Number(this.repeatMin) || 0);
+    const max = Math.max(min, Number(this.repeatMax) || min);
+    const delay = (min + Math.random() * (max - min)) * 1000;
+    this._replayKey = key;
+    this._replayTimer = setTimeout(() => {
+      this._replayTimer = null;
+      const k = this._replayKey;
+      this._replayKey = null;
+      if (!k || this.wanted || this.desiredKey() !== k) return;
+      this.applyTrack();
+    }, delay);
+  }
+
+  _handleEnded(channel) {
+    if (!channel || channel.key == null) return;
+    const endedKey = channel.key;
+    channel.key = null;
+    channel.stopTimer = null;
+    if (this.wanted || this.desiredKey() !== endedKey) return;
+    this._scheduleReplay(endedKey);
+  }
+
+  _setGain(channel, value) {
+    if (!channel || !channel.gain || !this.ctx) return;
+    const g = channel.gain.gain;
+    const now = this.ctx.currentTime;
+    try {
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(value, now);
+    } catch (e) { /* noop */ }
+  }
+
+  _fadeGain(channel, target, duration) {
+    if (!channel || !channel.gain || !this.ctx) return;
+    const g = channel.gain.gain;
+    const now = this.ctx.currentTime;
+    try {
+      const from = typeof g.value === 'number' ? g.value : target;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(from, now);
+      g.linearRampToValueAtTime(target, now + Math.max(0.05, duration));
+    } catch (e) { /* noop */ }
+  }
+
+  _scheduleStop(channel, delayMs) {
+    if (!channel || !channel.el) return;
+    if (channel.stopTimer) { clearTimeout(channel.stopTimer); channel.stopTimer = null; }
+    channel.token = (channel.token || 0) + 1;
+    const token = channel.token;
+    channel.stopTimer = setTimeout(() => {
+      if (channel.token !== token) return;
+      try { channel.el.pause(); } catch (e) { /* noop */ }
+      channel.key = null;
+      channel.stopTimer = null;
+    }, Math.max(0, delayMs));
+  }
+
+  _releaseChannel(channel, duration) {
+    if (!channel || !channel.el) return;
+    if (channel.el.paused) {
+      if (channel.stopTimer) { clearTimeout(channel.stopTimer); channel.stopTimer = null; }
+      channel.token = (channel.token || 0) + 1;
+      channel.key = null;
+      return;
+    }
+    this._fadeGain(channel, 0, duration);
+    this._scheduleStop(channel, duration * 1000 + 80);
+  }
+
+  fadeOut(channel) {
+    this._releaseChannel(channel, this.fadeDuration);
+  }
+
+  silenceAll() {
+    for (const c of this.channels) this._releaseChannel(c, this.fadeDuration);
+  }
+
+  applyTrack() {
+    if (!this.started || !this.ctx) return;
+    const key = this.desiredKey();
+    if (!key) {
+      this.silenceAll();
+      return;
+    }
+    const track = this.config && this.config.tracks ? this.config.tracks[key] : null;
+    if (!track) return;
+    const active = this.channels.find((c) => c.key === key && !c.el.paused && !c.stopTimer);
+    if (active) return;
+    let next = this.channels.find((c) => !c.key && c.el.paused)
+      || this.channels.find((c) => !c.key)
+      || this.channels.find((c) => c.key !== key)
+      || this.channels[0];
+    if (!next) return;
+    if (next.stopTimer) { clearTimeout(next.stopTimer); next.stopTimer = null; }
+    next.token = (next.token || 0) + 1;
+    for (const c of this.channels) {
+      if (c === next) continue;
+      if (c.el && !c.el.paused) this._releaseChannel(c, this.fadeDuration);
+    }
+    const url = new URL(track.file, CONFIG_URL);
+    next.key = key;
+    if (next.el.src !== url.href) next.el.src = url.href;
+    try { next.el.currentTime = 0; } catch (e) { /* noop */ }
+    next.el.volume = 1;
+    this._setGain(next, 0);
+    next.el.play().then(() => {
+      if (!this.ctx || next.key !== key) return;
+      this._fadeGain(next, 1, this.fadeDuration);
+    }).catch(() => { next.el.src = ''; next.key = null; });
+  }
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+
+  setMuted(m) {
+    this.muted = !!m;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+
+  pause() {
+    this.paused = true;
+    if (this.ctx) this.ctx.suspend().catch(() => {});
+  }
+
+  resume() {
+    this.paused = false;
+    if (this.ctx) this.ctx.resume().catch(() => {});
+  }
+
+  getRecordStream() {
+    if (!this.ensureStarted()) return null;
+    if (!this.streamDest) {
+      try {
+        this.streamDest = this.ctx.createMediaStreamDestination();
+        this.master.connect(this.streamDest);
+      } catch (e) { return null; }
+    }
+    return this.streamDest.stream;
+  }
+
+  _soundDef(name) {
+    const sounds = this.config && this.config.sounds;
+    return sounds && sounds[name] ? sounds[name] : null;
+  }
+
+  _fadeAudioParam(param, target, duration) {
+    if (!param || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    try {
+      const from = typeof param.value === 'number' ? param.value : target;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(from, now);
+      param.linearRampToValueAtTime(target, now + Math.max(0.02, duration));
+    } catch (e) { /* noop */ }
+  }
+
+  _sfxEntry(name) {
+    if (!this.ensureStarted()) return null;
+    const def = this._soundDef(name);
+    if (!def) return null;
+    let entry = this.sfxEntries.get(name);
+    if (entry) return entry;
+    const el = document.createElement('audio');
+    el.loop = false;
+    el.preload = 'auto';
+    el.crossOrigin = 'anonymous';
+    el.style.display = 'none';
+    document.body.appendChild(el);
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    let src = null;
+    try {
+      src = this.ctx.createMediaElementSource(el);
+      src.connect(gain);
+    } catch (e) { src = null; }
+    try { gain.connect(this.sfxGain); } catch (e) { /* noop */ }
+    try { el.src = new URL(def.file, CONFIG_URL).href; } catch (e) { /* noop */ }
+    entry = { el, gain, src, def, stopTimer: null, token: 0, target: 0 };
+    this.sfxEntries.set(name, entry);
+    return entry;
+  }
+
+  play(name, opts = {}) {
+    const entry = this._sfxEntry(name);
+    if (!entry) return null;
+    const { el, gain, def } = entry;
+    el.loop = false;
+    try { el.currentTime = 0; } catch (e) { /* noop */ }
+    const rate = Math.max(0.35, Math.min(2.5, Number(opts.rate) || 1));
+    el.playbackRate = rate;
+    const volume = Math.max(0, Math.min(1.5, (Number(def.volume) || 0.4) * (Number(opts.volume) || 1)));
+    try {
+      gain.gain.cancelScheduledValues(this.ctx.currentTime);
+      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+    } catch (e) { /* noop */ }
+    el.play().catch(() => {});
+    return entry;
+  }
+
+  setLoop(name, active, opts = {}) {
+    const entry = this._sfxEntry(name);
+    if (!entry) return null;
+    const { el, gain, def } = entry;
+    entry.target = active
+      ? Math.max(0, Math.min(1.5, (Number(def.volume) || 0.4) * (Number(opts.volume) || 1)))
+      : 0;
+    el.loop = true;
+    const rate = Math.max(0.35, Math.min(2.5, Number(opts.rate) || 1));
+    el.playbackRate = rate;
+    if (active) {
+      if (entry.stopTimer) { clearTimeout(entry.stopTimer); entry.stopTimer = null; }
+      entry.token++;
+      this._fadeAudioParam(gain.gain, entry.target, 0.18);
+      if (el.paused) el.play().catch(() => {});
+    } else {
+      this._fadeAudioParam(gain.gain, 0, 0.2);
+      if (entry.stopTimer) clearTimeout(entry.stopTimer);
+      const token = ++entry.token;
+      entry.stopTimer = setTimeout(() => {
+        if (entry.token !== token || entry.target > 0) return;
+        try { el.pause(); el.currentTime = 0; } catch (e) { /* noop */ }
+        entry.stopTimer = null;
+      }, 240);
+    }
+    return entry;
+  }
+
+  setExclusiveLoop(slot, name, opts = {}) {
+    const current = this.exclusiveLoops.get(slot) || null;
+    if (name === current) {
+      if (name) this.setLoop(name, true, opts);
+      return;
+    }
+    if (current) this.setLoop(current, false);
+    if (name) {
+      this.setLoop(name, true, opts);
+      this.exclusiveLoops.set(slot, name);
+    } else {
+      this.exclusiveLoops.delete(slot);
+    }
+  }
+
+  stopAllSfx() {
+    for (const name of this.exclusiveLoops.values()) this.setLoop(name, false);
+    this.exclusiveLoops.clear();
+  }
+
+  destroy() {
+    this._cancelReplay();
+    for (const c of this.channels) {
+      try { c.el.pause(); c.el.src = ''; c.el.remove(); } catch (e) { /* noop */ }
+    }
+    this.channels = [];
+    for (const entry of this.sfxEntries.values()) {
+      try {
+        entry.el.pause();
+        entry.el.src = '';
+        entry.el.remove();
+        if (entry.src) entry.src.disconnect();
+        entry.gain.disconnect();
+      } catch (e) { /* noop */ }
+    }
+    this.sfxEntries.clear();
+    this.exclusiveLoops.clear();
+    if (this.ctx) this.ctx.close().catch(() => {});
+    this.ctx = null;
+  }
+}

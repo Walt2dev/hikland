@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080b16" />
+
+  <title>HIKLAND · Neural Game Launcher</title>
+
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./launcher.css?v=20261203hud6" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./libs/three/r152/build/three.module.js",
+        "three/addons/": "./libs/three/r152/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+
+  <!-- AMBIENT BACKGROUND -->
+  <div id="bg-fx" aria-hidden="true">
+    <canvas id="bg-particles"></canvas>
+
+    <div class="bg-aura a1"></div>
+    <div class="bg-aura a2"></div>
+    <div class="bg-aura a3"></div>
+
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <div id="app">
+
+    <!-- TOP CONSOLE BAR -->
+    <header id="topbar">
+
+      <!-- BRAND -->
+      <div class="lk-logo">
+        <div class="mark"></div>
+
+        <div class="brand-info">
+          <b>HIKLAND</b>
+          <small>DRACXGAMES</small>
+        </div>
+      </div>
+
+      <!-- SYSTEM STATUS -->
+      <div class="system-status">
+
+        <span class="lk-chip engine">
+          <span class="dot"></span>
+          THREE R152
+        </span>
+
+        <span class="lk-chip" id="chip-php">
+          <span class="dot"></span>
+          PHP LOCAL
+        </span>
+
+        <span class="lk-chip pad" id="chip-pad">
+          <span class="dot"></span>
+          MANDO
+        </span>
+
+      </div>
+
+      <div class="spacer"></div>
+
+      <!-- PLAYER INFORMATION -->
+      <div class="player-controls">
+
+        <span class="lk-chip coins" id="chip-coins">
+          <span class="dot"></span>
+          ⛁ 0
+        </span>
+
+        <button
+          class="lk-profile"
+          id="top-profile"
+          type="button"
+          title="Perfiles y avatares"
+          aria-label="Perfiles y avatares"
+        >
+          <span class="pname">Sin avatar</span>
+        </button>
+
+        <button
+          class="lk-icon-btn"
+          id="btn-config"
+          type="button"
+          title="Sistema"
+          aria-label="Configuración del sistema"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3"/>
+            <path d="
+              M12 2v3
+              M12 19v3
+              M2 12h3
+              M19 12h3
+              M4.9 4.9l2.1 2.1
+              M17 17l2.1 2.1
+              M19.1 4.9L17 7
+              M7 17l-2.1 2.1
+            "/>
+          </svg>
+        </button>
+
+      </div>
+
+    </header>
+
+    <!-- MAIN CONSOLE NAVIGATION -->
+    <section class="console-navigation" aria-label="Navegación principal">
+
+      <nav
+        id="main-tabs"
+        aria-label="Secciones"
+      ></nav>
+
+      <nav
+        id="sub-tabs"
+        aria-label="Páginas"
+      ></nav>
+
+    </section>
+
+    <!-- MAIN CONTENT -->
+    <main
+      id="main"
+      tabindex="-1"
+      aria-label="Contenido principal de HIKLAND"
+    ></main>
+
+    <!-- CONTROLLER NAVIGATION BAR -->
+    <footer id="hintbar">
+
+      <div class="hint-controls">
+
+        <span class="hint-group">
+          <span class="hint-icons">
+            <kbd>↑</kbd>
+            <kbd>↓</kbd>
+            <kbd>←</kbd>
+            <kbd>→</kbd>
+          </span>
+          <span>Explorar</span>
+        </span>
+
+        <span class="hint-group">
+          <kbd class="key-action">A</kbd>
+          <span>Seleccionar</span>
+        </span>
+
+        <span class="hint-group">
+          <kbd class="key-back">B</kbd>
+          <span>Volver</span>
+        </span>
+
+        <span class="hint-group">
+          <span class="hint-icons">
+            <kbd>LB</kbd>
+            <kbd>RB</kbd>
+          </span>
+          <span>Secciones</span>
+        </span>
+
+        <span class="hint-group">
+          <kbd>START</kbd>
+          <span>Iniciar</span>
+        </span>
+
+      </div>
+
+      <div class="hint-right">
+        HIKLAND
+        <span class="hint-separator">/</span>
+        NEURAL GAME EXPERIENCE
+      </div>
+
+    </footer>
+
+  </div>
+
+  <!-- NOTIFICATIONS -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <!-- APPLICATION ENGINE -->
+  <script
+    type="module"
+    src="./launcher.js?v=20261203nobrand2"
+  ></script>
+
+</body>
+</html>
+
+
+
+

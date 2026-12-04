@@ -1,0 +1,7 @@
+{
+  "id": "bosque_rpg",
+  "name": "Bosque RPG",
+  "description": "Anciano sabio, item lunar y NPC GLB king.glb.",
+  "sector": "bosque.sector",
+  "lore": "mundo_rpg.lore"
+}

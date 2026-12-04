@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hikland Taller de Vehículos · DracxGames</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./taller.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../libs/three/r152/build/three.module.js",
+        "three/addons/": "../libs/three/r152/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">H</div>
+      <div>
+        <strong>TALLER HIKLAND</strong>
+        <small>DracxGames · Diseño procedural de vehículos</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="new-btn" class="btn ghost">Nuevo</button>
+      <button id="save-btn" class="btn primary">Guardar</button>
+      <button id="test-btn" class="btn accent">Probar en juego</button>
+      <a class="btn ghost" href="../launcher.html">Launcher</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel controls">
+      <div class="panel-head">
+        <h2>Diseño</h2>
+        <span id="design-status" class="status">Nuevo</span>
+      </div>
+
+      <label class="field">
+        <span>Nombre del vehículo</span>
+        <input id="vehicle-name" maxlength="40" placeholder="Ej: Relámpago Rojo" autocomplete="off" />
+      </label>
+
+      <section class="group">
+        <h3>Tipo</h3>
+        <div id="type-grid" class="chips type-grid"></div>
+      </section>
+
+      <section class="group">
+        <h3>Pintura</h3>
+        <div class="color-row">
+          <span>Principal</span>
+          <input type="color" id="paint-primary" title="Color principal" />
+        </div>
+        <div id="primary-swatches" class="swatches"></div>
+        <div class="color-row">
+          <span>Secundario</span>
+          <input type="color" id="paint-secondary" title="Color secundario" />
+        </div>
+        <div id="secondary-swatches" class="swatches"></div>
+      </section>
+
+      <section class="group">
+        <h3>Rines</h3>
+        <div id="rim-grid" class="chips rim-grid"></div>
+      </section>
+
+      <section class="group">
+        <h3>Turbo</h3>
+        <label class="toggle">
+          <input type="checkbox" id="turbo-toggle" />
+          <span class="track"></span>
+          <span class="toggle-text">Instalar turbo</span>
+        </label>
+        <p class="hint">Boost con Shift o el boton sprint del mando. Consume combustible y se recarga solo.</p>
+      </section>
+
+      <section class="group">
+        <h3>Medidas</h3>
+        <label class="slider">
+          <span>Largo <output id="length-out"></output></span>
+          <input type="range" id="length" min="2" max="7.5" step="0.1" />
+        </label>
+        <label class="slider">
+          <span>Ancho <output id="width-out"></output></span>
+          <input type="range" id="width" min="0.55" max="5" step="0.05" />
+        </label>
+        <label class="slider">
+          <span>Altura <output id="height-out"></output></span>
+          <input type="range" id="height" min="0.7" max="3.2" step="0.05" />
+        </label>
+        <label class="slider">
+          <span>Radio de rueda <output id="wheelRadius-out"></output></span>
+          <input type="range" id="wheelRadius" min="0.2" max="0.95" step="0.01" />
+        </label>
+        <label class="slider">
+          <span>Ancho de rueda <output id="wheelWidth-out"></output></span>
+          <input type="range" id="wheelWidth" min="0.12" max="0.65" step="0.01" />
+        </label>
+      </section>
+
+      <button id="repair-current" class="btn wide" style="border-color:rgba(102,217,255,.4);color:#9fefff;background:rgba(94,231,255,.08);">Reparar vehículo</button>
+      <button id="delete-current" class="btn danger wide" disabled>Eliminar del garaje</button>
+    </aside>
+
+    <section class="stage">
+      <div id="viewport">
+        <div class="viewport-hud">
+          <span id="hud-name">Nuevo vehículo</span>
+          <span id="hud-type">Deportivo</span>
+        </div>
+        <div class="viewport-hint">Arrastra para rotar / rueda para zoom</div>
+      </div>
+      <div class="stage-bar">
+        <span id="stats-tris">0 triángulos</span>
+        <span id="stats-dims">0 x 0 x 0</span>
+        <span id="stats-wheels">4 ruedas</span>
+      </div>
+    </section>
+
+    <aside class="panel garage">
+      <div class="panel-head">
+        <h2>Garaje</h2>
+        <button id="refresh-btn" class="mini">Actualizar</button>
+      </div>
+      <div id="garage-list" class="garage-list"></div>
+      <div id="garage-empty" class="empty">
+        <strong>Garaje vacío</strong>
+        <span>Guarda tu primer vehículo para verlo aquí.</span>
+      </div>
+      <div class="garage-footer">Guardado en el servidor local de Hikland</div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script type="module" src="./taller.js"></script>
+</body>
+</html>

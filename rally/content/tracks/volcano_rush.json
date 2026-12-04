@@ -1,0 +1,189 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "volcano_rush",
+  "name": "Volcano Rush",
+  "description": "Vuelta de asfalto y roca volcánica alrededor del cráter. Prototipo de rally.",
+  "theme": "volcano",
+  "laps": 3,
+  "width": 14,
+  "surface": "lavaRock",
+  "thumbnail": {
+    "col": 0,
+    "row": 0
+  },
+  "route": [
+    [
+      0,
+      110,
+      0
+    ],
+    [
+      72,
+      96,
+      2
+    ],
+    [
+      127,
+      46,
+      5
+    ],
+    [
+      136,
+      -30,
+      7
+    ],
+    [
+      96,
+      -96,
+      5
+    ],
+    [
+      24,
+      -126,
+      2
+    ],
+    [
+      -56,
+      -111,
+      0
+    ],
+    [
+      -121,
+      -56,
+      1
+    ],
+    [
+      -136,
+      21,
+      4
+    ],
+    [
+      -96,
+      86,
+      3
+    ],
+    [
+      -34,
+      116,
+      1
+    ]
+  ],
+  "checkpoints": [
+    {
+      "id": "cp01",
+      "name": "CP-01",
+      "offset": 0.18,
+      "required": true
+    },
+    {
+      "id": "cp02",
+      "name": "CP-02",
+      "offset": 0.38,
+      "required": true
+    },
+    {
+      "id": "cp03",
+      "name": "CP-03",
+      "offset": 0.58,
+      "required": true
+    },
+    {
+      "id": "cp04",
+      "name": "CP-04",
+      "offset": 0.78,
+      "required": true
+    }
+  ],
+  "barrierGaps": [
+    [
+      0.46,
+      0.55
+    ]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    {
+      "id": "item_01",
+      "offset": 0.12,
+      "lateral": 0
+    },
+    {
+      "id": "item_02",
+      "offset": 0.3,
+      "lateral": 0
+    },
+    {
+      "id": "item_03",
+      "offset": 0.48,
+      "lateral": 0
+    },
+    {
+      "id": "item_04",
+      "offset": 0.66,
+      "lateral": 0
+    },
+    {
+      "id": "item_05",
+      "offset": 0.84,
+      "lateral": 0
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "lava_line",
+      "name": "Lava Line",
+      "entryOffset": 0.19,
+      "exitOffset": 0.37,
+      "bend": 0,
+      "width": 9,
+      "surface": "lavaRock",
+      "difficulty": 2,
+      "risk": 0.42
+    },
+    {
+      "id": "rock_cut",
+      "name": "Rock Cut",
+      "entryOffset": 0.6,
+      "exitOffset": 0.77,
+      "bend": 0,
+      "width": 8,
+      "surface": "lavaRock",
+      "difficulty": 3,
+      "risk": 0.58
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.45,
+      "length": 0.045,
+      "height": 3.2
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.42,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.74,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    }
+  ]
+}

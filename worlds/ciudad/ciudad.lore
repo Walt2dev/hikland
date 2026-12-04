@@ -1,0 +1,103 @@
+[
+  {
+    "id": "anciano_sabio",
+    "name": "Anciano Sabio del Bosque",
+    "model": {
+      "type": "preset",
+      "presetType": "mage",
+      "color": "#6b8c42"
+    },
+    "position": [
+      12,
+      0.8,
+      8
+    ],
+    "rotation": [
+      0,
+      45,
+      0
+    ],
+    "interactions": [
+      {
+        "requiredItem": "hierba_lunar",
+        "rewardItem": "amuleto_ancestral",
+        "messages": {
+          "before": "🌿 Viajero... necesito la hierba lunar que crece cerca del lago. Sin ella, no podré curar a los aldeanos enfermos. ¿Me ayudarás?",
+          "after": "📿 ¡Lo has conseguido! Este amuleto ancestral perteneció a los primeros reyes. Te protegerá en tu viaje. Guárdalo bien."
+        }
+      }
+    ],
+    "defaultMessage": "🧙‍♂️ Bienvenido al Bosque Eterno. Soy el último de los sabios ancestrales."
+  },
+  {
+    "id": "portal_bosque_a_desierto",
+    "name": "Portal al Desierto",
+    "model": {
+      "type": "preset",
+      "presetType": "cylinder",
+      "color": "#8b00ff"
+    },
+    "position": [
+      15,
+      1,
+      -10
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "isPortal": true,
+    "target": {
+      "sector": "mapa1.sector",
+      "lore": "luigiwold.lore",
+      "spawnPosition": [
+        0,
+        1,
+        0
+      ]
+    }
+  },
+  {
+    "id": "hierba_lunar_item",
+    "name": "Hierba Lunar",
+    "model": {
+      "type": "preset",
+      "presetType": "sphere",
+      "color": "#90EE90"
+    },
+    "position": [
+      8,
+      0.3,
+      3
+    ],
+    "isWorldItem": true,
+    "itemId": "hierba_lunar"
+  },
+  {
+    "id": "bot",
+    "name": "bot",
+    "model": {
+      "type": "custom_glb",
+      "url": "bot.glb",
+      "animation": "",
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    "position": [
+      0,
+      0.5,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0
+    ],
+    "interactions": [],
+    "defaultMessage": "Hola guerreo! bienvenido a la desiert ardiente, espero te guiste el calor"
+  }
+]

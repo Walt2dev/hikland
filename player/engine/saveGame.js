@@ -1,0 +1,122 @@
+// saveGame.js - Exportacion/importacion de partidas Hikland en archivo .hik.
+// El archivo es JSON con extension .hik para distinguirlo de otros guardados.
+
+export const SAVE_SCHEMA = 'hikland-save';
+export const SAVE_VERSION = 1;
+export const PENDING_SAVE_KEY = 'hikland_pending_save_v1';
+
+export function buildSavePayload(input = {}) {
+  const player = input.player || {};
+  const profile = input.profile || {};
+  const loadout = profile.loadout || null;
+  const loadoutSnapshot = loadout ? {
+    currentId: loadout.currentId || null,
+    owned: Array.isArray(loadout.owned) ? [...loadout.owned] : [],
+    weapons: Object.fromEntries(
+      Object.entries(loadout.weapons || {}).map(([id, w]) => [id, { mag: Number(w.mag) || 0, reserve: Number(w.reserve) || 0 }])
+    )
+  } : null;
+  return {
+    schema: SAVE_SCHEMA,
+    version: SAVE_VERSION,
+    createdAt: new Date().toISOString(),
+    seed: input.seed || 'torre-roja',
+    mode: input.mode || 'clasico',
+    charId: input.charId || 'custom',
+    avatarId: input.avatarId || '',
+    player: {
+      x: Number(player.x) || 0,
+      y: Number(player.y) || 0,
+      z: Number(player.z) || 0,
+      yaw: Number(player.yaw) || 0,
+      hp: Number(player.hp) || 100,
+      stamina: Number(player.stamina) || 1
+    },
+    profile: {
+      draccoins: Math.max(0, Math.round(Number(profile.draccoins) || 0)),
+      ownedWeapons: Array.isArray(profile.ownedWeapons) ? [...profile.ownedWeapons] : ['pistol'],
+      grappleOwned: !!profile.grappleOwned,
+      orbsRescued: Math.max(0, Math.round(Number(profile.orbsRescued) || 0)),
+      extraLives: Math.max(0, Math.round(Number(profile.extraLives) || 0)),
+      loadout: loadoutSnapshot
+    },
+    time: {
+      dayTime: Number(input.dayTime) || 0,
+      dayIndex: Math.max(0, Math.round(Number(input.dayIndex) || 0)),
+      season: input.season || null,
+      timeLabel: input.timeLabel || null,
+      timePaused: !!input.timePaused
+    },
+    waypoint: input.waypoint || null,
+    playerRoads: input.playerRoads && typeof input.playerRoads === 'object'
+      ? input.playerRoads
+      : { segments: [], soldHouses: [], connectedHouses: [] },
+    clues: Array.isArray(input.clues) ? input.clues : [],
+    quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
+  };
+}
+
+export function validateSavePayload(data, expectedSeed = null) {
+  if (!data || typeof data !== 'object') return { ok: false, error: 'El archivo no contiene una partida válida.' };
+  if (data.schema !== SAVE_SCHEMA) return { ok: false, error: 'El archivo no es una partida de Hikland (.hik).' };
+  if (Number(data.version) > SAVE_VERSION) return { ok: false, error: 'La partida fue creada con una versión más reciente.' };
+  if (!data.seed || typeof data.seed !== 'string') return { ok: false, error: 'La partida no tiene semilla de mundo.' };
+  if (expectedSeed && data.seed !== expectedSeed) {
+    return { ok: false, error: 'La partida pertenece a otra semilla (' + data.seed + ').' };
+  }
+  return { ok: true };
+}
+
+function safeFilePart(value) {
+  return String(value == null ? '' : value).replace(/[^\w\-]+/g, '_').slice(0, 48) || 'partida';
+}
+
+export function downloadSaveFile(data, filename = null) {
+  const body = JSON.stringify(data, null, 2);
+  const blob = new Blob([body], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  a.href = url;
+  a.download = filename || ('hikland_' + safeFilePart(data.seed) + '_' + stamp + '.hik');
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function readSaveFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) { reject(new Error('No se seleccionó ningún archivo.')); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        resolve(JSON.parse(String(reader.result || '')));
+      } catch (e) {
+        reject(new Error('El archivo .hik no contiene JSON válido.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+    reader.readAsText(file);
+  });
+}
+
+export function storePendingSave(data) {
+  try {
+    localStorage.setItem(PENDING_SAVE_KEY, JSON.stringify(data));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function takePendingSave() {
+  try {
+    const raw = localStorage.getItem(PENDING_SAVE_KEY);
+    if (!raw) return null;
+    localStorage.removeItem(PENDING_SAVE_KEY);
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "frost_peak",
+  "name": "Frost Peak",
+  "description": "Curvas de hielo y nieve entre montañas. Prototipo de rally.",
+  "theme": "frost",
+  "laps": 3,
+  "width": 13,
+  "surface": "snow",
+  "thumbnail": {
+    "col": 1,
+    "row": 0
+  },
+  "route": [
+    [
+      -110,
+      40,
+      0
+    ],
+    [
+      -70,
+      95,
+      4
+    ],
+    [
+      -10,
+      121,
+      8
+    ],
+    [
+      55,
+      105,
+      7
+    ],
+    [
+      96,
+      65,
+      5
+    ],
+    [
+      80,
+      10,
+      2
+    ],
+    [
+      111,
+      -40,
+      0
+    ],
+    [
+      76,
+      -100,
+      2
+    ],
+    [
+      5,
+      -121,
+      4
+    ],
+    [
+      -66,
+      -96,
+      3
+    ],
+    [
+      -121,
+      -41,
+      1
+    ],
+    [
+      -151,
+      10,
+      0
+    ]
+  ],
+  "checkpoints": [
+    {
+      "id": "cp21",
+      "name": "CP-21",
+      "offset": 0.17,
+      "required": true
+    },
+    {
+      "id": "cp22",
+      "name": "CP-22",
+      "offset": 0.36,
+      "required": true
+    },
+    {
+      "id": "cp23",
+      "name": "CP-23",
+      "offset": 0.57,
+      "required": true
+    },
+    {
+      "id": "cp24",
+      "name": "CP-24",
+      "offset": 0.79,
+      "required": true
+    }
+  ],
+  "barrierGaps": [
+    [
+      0.32,
+      0.4
+    ],
+    [
+      0.68,
+      0.76
+    ]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    {
+      "id": "item_01",
+      "offset": 0.1,
+      "lateral": 0
+    },
+    {
+      "id": "item_02",
+      "offset": 0.27,
+      "lateral": 0
+    },
+    {
+      "id": "item_03",
+      "offset": 0.46,
+      "lateral": 0
+    },
+    {
+      "id": "item_04",
+      "offset": 0.64,
+      "lateral": 0
+    },
+    {
+      "id": "item_05",
+      "offset": 0.82,
+      "lateral": 0
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "ice_cave",
+      "name": "Ice Cave",
+      "entryOffset": 0.19,
+      "exitOffset": 0.37,
+      "bend": 0,
+      "width": 9,
+      "surface": "snow",
+      "difficulty": 2,
+      "risk": 0.42
+    },
+    {
+      "id": "mountain_pass",
+      "name": "Mountain Pass",
+      "entryOffset": 0.6,
+      "exitOffset": 0.77,
+      "bend": 0,
+      "width": 8,
+      "surface": "snow",
+      "difficulty": 3,
+      "risk": 0.58
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.46,
+      "length": 0.045,
+      "height": 2.8
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.42,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.74,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    }
+  ]
+}

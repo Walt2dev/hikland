@@ -1,0 +1,20 @@
+{
+    "id": "wizone",
+    "name": "wizone",
+    "params": {
+        "bodyStyle": "pickup",
+        "length": 5.2,
+        "width": 1.9,
+        "height": 1.2,
+        "wheelRadius": 0.43,
+        "wheelWidth": 0.38,
+        "color": "#111111",
+        "accentColor": "#ef476f",
+        "rimId": "sport",
+        "turbo": true,
+        "turboLevel": 1,
+        "condition": 1
+    },
+    "createdAt": "2026-12-01T09:02:54+01:00",
+    "updatedAt": "2026-12-01T09:02:55+01:00"
+}

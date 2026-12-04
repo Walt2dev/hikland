@@ -1,0 +1,188 @@
+{
+  "schema": "dracx-rally-track/1",
+  "id": "rainbow_cosmos",
+  "name": "Rainbow Cosmos",
+  "description": "Circuito de cristal sobre el espacio con bordes de estrellas arcoíris. Prototipo de rally.",
+  "theme": "cosmos",
+  "laps": 3,
+  "width": 13,
+  "surface": "glass",
+  "thumbnail": {
+    "col": 1,
+    "row": 1
+  },
+  "route": [
+    [
+      -100,
+      90,
+      0
+    ],
+    [
+      0,
+      126,
+      4
+    ],
+    [
+      101,
+      90,
+      8
+    ],
+    [
+      146,
+      20,
+      6
+    ],
+    [
+      121,
+      -71,
+      3
+    ],
+    [
+      60,
+      -116,
+      1
+    ],
+    [
+      -31,
+      -126,
+      2
+    ],
+    [
+      -111,
+      -86,
+      5
+    ],
+    [
+      -146,
+      -11,
+      7
+    ],
+    [
+      -121,
+      61,
+      4
+    ]
+  ],
+  "checkpoints": [
+    {
+      "id": "cp51",
+      "name": "CP-51",
+      "offset": 0.19,
+      "required": true
+    },
+    {
+      "id": "cp52",
+      "name": "CP-52",
+      "offset": 0.39,
+      "required": true
+    },
+    {
+      "id": "cp53",
+      "name": "CP-53",
+      "offset": 0.6,
+      "required": true
+    },
+    {
+      "id": "cp54",
+      "name": "CP-54",
+      "offset": 0.81,
+      "required": true
+    }
+  ],
+  "barrierGaps": [
+    [
+      0.24,
+      0.31
+    ],
+    [
+      0.62,
+      0.69
+    ]
+  ],
+  "recovery": {
+    "graceSeconds": 2.2,
+    "animationSeconds": 2,
+    "penaltySeconds": 3,
+    "fallDepth": 12
+  },
+  "itemBoxes": [
+    {
+      "id": "item_01",
+      "offset": 0.11,
+      "lateral": 0
+    },
+    {
+      "id": "item_02",
+      "offset": 0.29,
+      "lateral": 0
+    },
+    {
+      "id": "item_03",
+      "offset": 0.49,
+      "lateral": 0
+    },
+    {
+      "id": "item_04",
+      "offset": 0.68,
+      "lateral": 0
+    },
+    {
+      "id": "item_05",
+      "offset": 0.86,
+      "lateral": 0
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "glass_platform_a",
+      "name": "Glass Platform A",
+      "entryOffset": 0.19,
+      "exitOffset": 0.37,
+      "bend": 0,
+      "width": 8,
+      "surface": "glass",
+      "difficulty": 2,
+      "risk": 0.42
+    },
+    {
+      "id": "glass_platform_b",
+      "name": "Glass Platform B",
+      "entryOffset": 0.6,
+      "exitOffset": 0.77,
+      "bend": 0,
+      "width": 8,
+      "surface": "glass",
+      "difficulty": 3,
+      "risk": 0.58
+    }
+  ],
+  "jumps": [
+    {
+      "offset": 0.45,
+      "length": 0.04,
+      "height": 4.2
+    }
+  ],
+  "itemClusters": [
+    {
+      "id": "catchup_1",
+      "offset": 0.42,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    },
+    {
+      "id": "catchup_2",
+      "offset": 0.74,
+      "lateral": [
+        -2.4,
+        -0.8,
+        0.8,
+        2.4
+      ]
+    }
+  ]
+}

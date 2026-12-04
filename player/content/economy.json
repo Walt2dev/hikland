@@ -1,0 +1,19 @@
+{
+  "mpStartingDraccoins": 150,
+  "grapplePrice": 300,`n  "torchPrice": 30,
+  "weaponPrices": {
+    "pistol": 0,
+    "rifle": 400,
+    "shotgun": 650
+  },
+  "ammoPacks": {
+    "light": { "amount": 24, "price": 30 },
+    "medium": { "amount": 45, "price": 45 },
+    "heavy": { "amount": 8, "price": 40 }
+  },
+  "draccoinValues": [5, 5, 5, 15, 15, 30],
+  "draccoinRespawn": 90,
+  "grappleRange": 52,
+  "grapplePullSpeed": 20,
+  "parachuteFallSpeed": 2.4
+}

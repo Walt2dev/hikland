@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>🌍 Hikland - Panel de control completo + .LORE con GLB</title>
+  <link rel="icon" href="data:," />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { overflow: hidden; font-family: 'Segoe UI', monospace; background: #000; width: 100vw; height: 100vh; }
+    #menu {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle at center, #1a1a2e, #000);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 1000; color: white; gap: 25px;
+    }
+    #menu.hidden { display: none; }
+    .menu-btn {
+      background: #ff8c00; border: none; color: white; padding: 15px 40px;
+      border-radius: 50px; font-size: 1.3rem; cursor: pointer; font-weight: bold;
+      transition: 0.2s; margin: 5px;
+    }
+    .menu-btn:hover { background: #ffaa33; transform: scale(1.05); }
+    .menu-btn.lore { background: #9b59b6; }
+    .menu-btn.lore:hover { background: #b07cc6; }
+    #recent-scenes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 600px; }
+    .recent-item {
+      background: #333; color: #ffcc44; padding: 10px 20px; border-radius: 30px;
+      cursor: pointer; font-size: 0.9rem;
+    }
+    .recent-item:hover { background: #555; }
+    #hud {
+      position: fixed; top: 10px; left: 10px; background: rgba(0,0,0,0.8);
+      padding: 8px 20px; border-radius: 40px; color: gold; display: flex;
+      gap: 20px; align-items: center; z-index: 100; pointer-events: none;
+    }
+    #inventory-bar {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.8); padding: 8px 20px; border-radius: 40px;
+      color: white; display: flex; gap: 15px; align-items: center; z-index: 100;
+      font-size: 14px;
+    }
+    .inv-item { background: #333; padding: 4px 12px; border-radius: 15px; display: flex; align-items: center; gap: 5px; }
+    .inv-item .remove { cursor: pointer; color: #ff4444; font-weight: bold; }
+    #fly-indicator {
+      position: fixed; top: 10px; right: 10px; background: rgba(0,150,255,0.85);
+      padding: 6px 18px; border-radius: 30px; color: white; font-weight: bold;
+      z-index: 100; display: none; pointer-events: none;
+    }
+    #fly-indicator.active { display: block; }
+    .place-ui {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: #1e293b; padding: 20px; border-radius: 30px; border: 2px solid gold;
+      color: white; z-index: 500; display: none; min-width: 320px; text-align: center;
+      max-width: 90vw;
+    }
+    .place-ui.active { display: block; }
+    .place-ui .dialogue { font-size: 16px; margin: 15px 0; line-height: 1.5; color: #ffcc88; }
+    .place-ui .npc-name { font-size: 20px; font-weight: bold; color: gold; margin-bottom: 5px; }
+    .place-ui button { margin: 5px; padding: 10px 20px; border-radius: 20px; border: none; cursor: pointer; font-weight: bold; }
+    .place-ui .btn-give { background: #27ae60; color: white; }
+    .place-ui .btn-give:hover { background: #2ecc71; }
+    .place-ui .btn-close { background: #555; color: white; }
+    .place-ui .btn-close:hover { background: #777; }
+    #combat-ui {
+      position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%);
+      display: none; gap: 15px; z-index: 500;
+    }
+    #combat-ui.active { display: flex; }
+    .combat-btn { background: #ff4444; border: none; color: white; padding: 10px 25px; border-radius: 30px; font-size: 1.2rem; cursor: pointer; }
+    #control-panel {
+      position: fixed; bottom: 10px; right: 10px; background: rgba(0,0,0,0.9);
+      padding: 12px 18px; border-radius: 12px; z-index: 200;
+      color: white; font-size: 13px; display: flex; flex-direction: column; gap: 8px;
+      min-width: 270px;
+    }
+    .slider-group { display: flex; flex-direction: column; gap: 4px; }
+    .slider-group strong { font-size: 14px; margin-bottom: 2px; color: #ffaa00; }
+    .slider-row { display: flex; align-items: center; gap: 5px; }
+    .slider-row label { width: 25px; text-align: right; }
+    .slider-row input[type=range] { width: 140px; }
+    .slider-row span { width: 40px; text-align: right; }
+    hr { border-color: #444; margin: 4px 0; }
+    #type-panel {
+      position: fixed; bottom: 10px; left: 10px; background: rgba(0,0,0,0.9);
+      padding: 12px 18px; border-radius: 12px; z-index: 200;
+      color: white; font-size: 13px; display: flex; flex-direction: column; gap: 8px;
+      min-width: 270px;
+    }
+    #type-panel select {
+      background: #333; color: white; border: 1px solid #666; padding: 4px; border-radius: 4px;
+    }
+    .type-sliders { display: flex; flex-direction: column; gap: 4px; }
+    .type-sliders .slider-row input[type=range] { width: 120px; }
+    .panel-hidden { display: none !important; }
+    #panel-hint {
+      position: fixed; top: 50px; right: 20px; color: white; font-size: 12px;
+      background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 20px;
+      z-index: 150; pointer-events: none;
+    }
+    #collision-box { position: fixed; bottom: 60px; left: 20px; color: #0ff; font-size: 12px; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 20px; z-index: 150; }
+    #lore-status {
+      position: fixed; bottom: 60px; right: 20px; color: #ffaa00; font-size: 12px;
+      background: rgba(0,0,0,0.8); padding: 6px 14px; border-radius: 20px;
+      z-index: 150; display: none;
+    }
+    #loading-indicator {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.9); color: gold; padding: 20px 40px;
+      border-radius: 20px; z-index: 600; display: none; font-size: 1.2rem;
+    }
+  </style>
+</head>
+<body>
+  <div id="menu">
+    <h1>🌍 Hikland</h1>
+
+    <p style="color:#aaa; max-width:520px; text-align:center;">
+      Juega un mundo procedural por semilla o uno de los mundos diseñados con los editores.
+    </p>
+
+    <div style="background:rgba(0,0,0,.45); border:2px solid #ffaa44; border-radius:18px; padding:14px 18px; display:flex; flex-direction:column; gap:10px; align-items:center; max-width:520px; width:100%;">
+      <h3 style="margin:0; color:#ffd966;">🌱 Mundo procedural</h3>
+      <input id="proc-seed" placeholder="Semilla (ej. hikland)" autocomplete="off"
+        style="width:100%; padding:10px 14px; border-radius:12px; border:none; background:#222; color:#fff; text-align:center; font-family:monospace;">
+      <select id="proc-biome" style="width:100%; padding:10px 14px; border-radius:12px; border:none; background:#222; color:#fff; font-family:monospace;">
+        <option value="bosque">🌲 Bosque</option>
+        <option value="tundra">❄️ Tundra</option>
+        <option value="volcan">🌋 Volcán</option>
+      </select>
+      <button class="menu-btn" id="btn-procedural" style="background:#2a7; margin:0;">🚀 Generar y jugar</button>
+      <small style="color:#ffaa00;">La misma semilla siempre crea el mismo mundo.</small>
+    </div>
+
+    <h3 style="margin-top:10px;">📂 Mundos guardados</h3>
+    <div id="worlds-list" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:560px; color:#bbb;">Cargando...</div>
+
+    <h3 style="margin-top:10px;">🧰 Cargar archivos sueltos</h3>
+    <button class="menu-btn" id="btn-load-scene">📂 Cargar escena .sector</button>
+    <button class="menu-btn lore" id="btn-load-lore">📜 Cargar personajes .lore</button>
+    <input type="file" id="file-input" accept=".sector" style="display:none">
+    <input type="file" id="lore-input" accept=".lore,.json" style="display:none">
+    <input type="file" id="skin-input" accept=".json" style="display:none">
+    <button class="menu-btn" id="btn-load-skin">🎨 Cargar skin .json</button>
+    <button class="menu-btn" id="btn-start-demo" style="background:#2a7;">🎮 Iniciar demo</button>
+    <button class="menu-btn" id="btn-back-launcher" style="background:#555;">← Volver al launcher</button>
+    <h3 style="margin-top:10px;">📌 Recientes</h3>
+    <div id="recent-scenes"></div>
+  </div>
+
+  <div id="hud" style="display:none">
+    🪙 <span id="coins">0</span> ❤️ <span id="hp">20</span>/<span id="maxhp">20</span> 🧪 <span id="potions">0</span>
+  </div>
+  <div id="inventory-bar" style="display:none">
+    🎒 <span id="inv-label">Inventario:</span> <span id="inv-items"></span>
+  </div>
+  <div id="fly-indicator">✈️ MODO VUELO (F para salir)</div>
+  <div id="lore-status">📜 Sin .lore cargado</div>
+  <div id="loading-indicator">⏳ Cargando modelo 3D...</div>
+
+  <div class="place-ui" id="shop-ui">
+    <h2>🏪 Tienda</h2>
+    <p>Comprar vida (+10) por 12🪙</p>
+    <button id="btn-buy-health">Comprar</button>
+    <button id="btn-close-shop">Cerrar</button>
+  </div>
+  <div class="place-ui" id="casino-ui">
+    <h2>🎰 Casino</h2>
+    <p>Girar por 5🪙</p>
+    <button id="btn-spin">Girar 🎲</button>
+    <div id="slot-result"></div>
+    <button id="btn-close-casino">Cerrar</button>
+  </div>
+  <div class="place-ui" id="npc-ui">
+    <div class="npc-name" id="npc-name"></div>
+    <div class="dialogue" id="npc-dialogue"></div>
+    <div id="npc-actions"></div>
+    <button class="btn-close" id="btn-close-npc">Cerrar</button>
+  </div>
+
+  <div id="combat-ui">
+    <button class="combat-btn" id="btn-attack">⚔️ Atacar</button>
+    <button class="combat-btn" id="btn-run">🏃 Huir</button>
+  </div>
+
+  <div id="control-panel">
+    <div class="slider-group">
+      <strong>📏 Tamaño (global)</strong>
+      <div class="slider-row"><label>X</label><input type="range" id="size-x" min="0.01" max="3" step="0.005" value="1.00"><span id="size-x-val">1.00</span></div>
+      <div class="slider-row"><label>Y</label><input type="range" id="size-y" min="0.01" max="3" step="0.005" value="1.20"><span id="size-y-val">1.20</span></div>
+      <div class="slider-row"><label>Z</label><input type="range" id="size-z" min="0.01" max="3" step="0.005" value="1.00"><span id="size-z-val">1.00</span></div>
+    </div>
+    <hr>
+    <div class="slider-group">
+      <strong>📐 Separación (global)</strong>
+      <div class="slider-row"><label>X</label><input type="range" id="spread-x" min="0.01" max="2" step="0.005" value="0.20"><span id="spread-x-val">0.20</span></div>
+      <div class="slider-row"><label>Y</label><input type="range" id="spread-y" min="0.01" max="2" step="0.005" value="0.26"><span id="spread-y-val">0.26</span></div>
+      <div class="slider-row"><label>Z</label><input type="range" id="spread-z" min="0.01" max="2" step="0.005" value="0.26"><span id="spread-z-val">0.26</span></div>
+    </div>
+    <small style="color:#aaa; text-align:center;">Cambios en tiempo real</small>
+  </div>
+
+  <div id="type-panel">
+    <strong>🎯 Ajuste por tipo</strong>
+    <select id="type-select">
+      <option value="cube">🟦 Cubo</option>
+      <option value="sphere">🔵 Esfera</option>
+      <option value="cylinder">🥫 Cilindro</option>
+      <option value="triangle">🔺 Triángulo</option>
+      <option value="pyramid">🔻 Pirámide</option>
+      <option value="square">◻️ Cuadrado</option>
+      <option value="npc">🧑 Personaje</option>
+    </select>
+    <div class="type-sliders" id="type-sliders">
+      <div class="slider-row"><label>X</label><input type="range" id="type-scale-x" min="0.1" max="3" step="0.01" value="1"><span id="type-scale-x-val">1.00</span></div>
+      <div class="slider-row"><label>Y</label><input type="range" id="type-scale-y" min="0.1" max="3" step="0.01" value="1"><span id="type-scale-y-val">1.00</span></div>
+      <div class="slider-row"><label>Z</label><input type="range" id="type-scale-z" min="0.1" max="3" step="0.01" value="1"><span id="type-scale-z-val">1.00</span></div>
+    </div>
+  </div>
+
+  <div id="panel-hint">Ctrl+P para ocultar paneles</div>
+  <div id="collision-box">🧱 Colisión activa</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+                "three": "../libs/three/r152/build/three.module.js",
+                "three/addons/": "../libs/three/r152/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    import { generateProceduralSector } from './procedural.js';
+
+    // ---------- CACHÉ DE ESCENAS RECIENTES ----------
+    const RECENT_KEY = 'hikland_recent_scenes';
+    function getRecentScenes() {
+      try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { return []; }
+    }
+    function addRecentScene(name, data) {
+      let scenes = getRecentScenes();
+      scenes = scenes.filter(s => s.name !== name);
+      scenes.unshift({ name, data: JSON.stringify(data) });
+      if (scenes.length > 5) scenes.pop();
+      localStorage.setItem(RECENT_KEY, JSON.stringify(scenes));
+    }
+    function renderRecentScenes(container) {
+      container.innerHTML = '';
+      getRecentScenes().forEach(scene => {
+        const el = document.createElement('div');
+        el.className = 'recent-item';
+        el.textContent = scene.name;
+        el.onclick = () => loadSceneFromData(JSON.parse(scene.data), scene.name);
+        container.appendChild(el);
+      });
+    }
+
+    // ---------- VISIBILIDAD DE PANELES ----------
+    const PANEL_VISIBLE_KEY = 'hikland_panels_visible';
+    function getPanelsVisible() {
+      const v = localStorage.getItem(PANEL_VISIBLE_KEY);
+      return v === null ? true : v === 'true';
+    }
+    function setPanelsVisible(visible) {
+      localStorage.setItem(PANEL_VISIBLE_KEY, visible);
+      const panels = document.querySelectorAll('#control-panel, #type-panel');
+      panels.forEach(p => {
+        if (visible) p.classList.remove('panel-hidden');
+        else p.classList.add('panel-hidden');
+      });
+      document.getElementById('panel-hint').style.display = visible ? 'block' : 'none';
+    }
+    setPanelsVisible(getPanelsVisible());
+
+    window.addEventListener('keydown', e => {
+      if (e.ctrlKey && e.key === 'p') {
+        e.preventDefault();
+        const current = getPanelsVisible();
+        setPanelsVisible(!current);
+      }
+    });
+
+    // ---------- FACTORES DE ESCALA GLOBALES ----------
+    const KEYS = {
+      sizeX: 'hikland_sizeX', sizeY: 'hikland_sizeY', sizeZ: 'hikland_sizeZ',
+      spreadX: 'hikland_spreadX', spreadY: 'hikland_spreadY', spreadZ: 'hikland_spreadZ'
+    };
+    function getSaved(key, def) { const v = localStorage.getItem(key); return v ? parseFloat(v) : def; }
+    function setSaved(key, val) { localStorage.setItem(key, val); }
+
+    let scaleX = getSaved(KEYS.sizeX, 1.0), scaleY = getSaved(KEYS.sizeY, 1.2), scaleZ = getSaved(KEYS.sizeZ, 1.0);
+    let spreadX = getSaved(KEYS.spreadX, 0.2), spreadY = getSaved(KEYS.spreadY, 0.26), spreadZ = getSaved(KEYS.spreadZ, 0.26);
+
+    // ---------- FACTORES POR TIPO ----------
+    const TYPE_KEYS = {
+      cube: { x: 'hikland_type_cube_x', y: 'hikland_type_cube_y', z: 'hikland_type_cube_z' },
+      sphere: { x: 'hikland_type_sphere_x', y: 'hikland_type_sphere_y', z: 'hikland_type_sphere_z' },
+      cylinder: { x: 'hikland_type_cyl_x', y: 'hikland_type_cyl_y', z: 'hikland_type_cyl_z' },
+      triangle: { x: 'hikland_type_tri_x', y: 'hikland_type_tri_y', z: 'hikland_type_tri_z' },
+      pyramid: { x: 'hikland_type_pyr_x', y: 'hikland_type_pyr_y', z: 'hikland_type_pyr_z' },
+      square: { x: 'hikland_type_sq_x', y: 'hikland_type_sq_y', z: 'hikland_type_sq_z' },
+      npc: { x: 'hikland_type_npc_x', y: 'hikland_type_npc_y', z: 'hikland_type_npc_z' }
+    };
+
+    let typeScales = {};
+    for (const [type, keys] of Object.entries(TYPE_KEYS)) {
+      typeScales[type] = {
+        x: parseFloat(localStorage.getItem(keys.x) || '1'),
+        y: parseFloat(localStorage.getItem(keys.y) || '1'),
+        z: parseFloat(localStorage.getItem(keys.z) || '1')
+      };
+    }
+
+    const sliders = {
+      sizeX: document.getElementById('size-x'), sizeY: document.getElementById('size-y'), sizeZ: document.getElementById('size-z'),
+      spreadX: document.getElementById('spread-x'), spreadY: document.getElementById('spread-y'), spreadZ: document.getElementById('spread-z')
+    };
+    const valueSpans = {
+      sizeX: document.getElementById('size-x-val'), sizeY: document.getElementById('size-y-val'), sizeZ: document.getElementById('size-z-val'),
+      spreadX: document.getElementById('spread-x-val'), spreadY: document.getElementById('spread-y-val'), spreadZ: document.getElementById('spread-z-val')
+    };
+
+    function updateGlobalSliderUI() {
+      sliders.sizeX.value = scaleX; valueSpans.sizeX.textContent = scaleX.toFixed(2);
+      sliders.sizeY.value = scaleY; valueSpans.sizeY.textContent = scaleY.toFixed(2);
+      sliders.sizeZ.value = scaleZ; valueSpans.sizeZ.textContent = scaleZ.toFixed(2);
+      sliders.spreadX.value = spreadX; valueSpans.spreadX.textContent = spreadX.toFixed(2);
+      sliders.spreadY.value = spreadY; valueSpans.spreadY.textContent = spreadY.toFixed(2);
+      sliders.spreadZ.value = spreadZ; valueSpans.spreadZ.textContent = spreadZ.toFixed(2);
+    }
+    function saveGlobalFactors() {
+      setSaved(KEYS.sizeX, scaleX); setSaved(KEYS.sizeY, scaleY); setSaved(KEYS.sizeZ, scaleZ);
+      setSaved(KEYS.spreadX, spreadX); setSaved(KEYS.spreadY, spreadY); setSaved(KEYS.spreadZ, spreadZ);
+    }
+
+    sliders.sizeX.addEventListener('input', e => { scaleX = parseFloat(e.target.value); valueSpans.sizeX.textContent = scaleX.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+    sliders.sizeY.addEventListener('input', e => { scaleY = parseFloat(e.target.value); valueSpans.sizeY.textContent = scaleY.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+    sliders.sizeZ.addEventListener('input', e => { scaleZ = parseFloat(e.target.value); valueSpans.sizeZ.textContent = scaleZ.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+    sliders.spreadX.addEventListener('input', e => { spreadX = parseFloat(e.target.value); valueSpans.spreadX.textContent = spreadX.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+    sliders.spreadY.addEventListener('input', e => { spreadY = parseFloat(e.target.value); valueSpans.spreadY.textContent = spreadY.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+    sliders.spreadZ.addEventListener('input', e => { spreadZ = parseFloat(e.target.value); valueSpans.spreadZ.textContent = spreadZ.toFixed(2); saveGlobalFactors(); rebuildObjects(); });
+
+    // ---------- CONTROLES POR TIPO ----------
+    const typeSelect = document.getElementById('type-select');
+    const typeSliderX = document.getElementById('type-scale-x');
+    const typeSliderY = document.getElementById('type-scale-y');
+    const typeSliderZ = document.getElementById('type-scale-z');
+    const typeSpanX = document.getElementById('type-scale-x-val');
+    const typeSpanY = document.getElementById('type-scale-y-val');
+    const typeSpanZ = document.getElementById('type-scale-z-val');
+
+    let currentType = 'cube';
+
+    function updateTypeSliders() {
+      const s = typeScales[currentType];
+      typeSliderX.value = s.x; typeSpanX.textContent = s.x.toFixed(2);
+      typeSliderY.value = s.y; typeSpanY.textContent = s.y.toFixed(2);
+      typeSliderZ.value = s.z; typeSpanZ.textContent = s.z.toFixed(2);
+    }
+    function saveTypeScale() {
+      const keys = TYPE_KEYS[currentType];
+      localStorage.setItem(keys.x, typeScales[currentType].x);
+      localStorage.setItem(keys.y, typeScales[currentType].y);
+      localStorage.setItem(keys.z, typeScales[currentType].z);
+    }
+
+    typeSelect.addEventListener('change', () => {
+      currentType = typeSelect.value;
+      updateTypeSliders();
+    });
+    typeSliderX.addEventListener('input', () => {
+      typeScales[currentType].x = parseFloat(typeSliderX.value);
+      typeSpanX.textContent = typeScales[currentType].x.toFixed(2);
+      saveTypeScale();
+      rebuildObjects();
+    });
+    typeSliderY.addEventListener('input', () => {
+      typeScales[currentType].y = parseFloat(typeSliderY.value);
+      typeSpanY.textContent = typeScales[currentType].y.toFixed(2);
+      saveTypeScale();
+      rebuildObjects();
+    });
+    typeSliderZ.addEventListener('input', () => {
+      typeScales[currentType].z = parseFloat(typeSliderZ.value);
+      typeSpanZ.textContent = typeScales[currentType].z.toFixed(2);
+      saveTypeScale();
+      rebuildObjects();
+    });
+
+    updateGlobalSliderUI();
+    updateTypeSliders();
+
+    // ---------- CARGA DE ESCENA ----------
+    let currentSectorJson = null;
+    let loreData = [];
+
+    function loadSceneFromFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try { loadSceneFromJSON(JSON.parse(e.target.result), file.name); } catch { alert('Archivo .sector inválido'); }
+      };
+      reader.readAsText(file);
+    }
+    function loadSceneFromData(data, name) { loadSceneFromJSON(data, name); }
+
+    // ---------- CARGA DE ARCHIVO .LORE ----------
+    function loadLoreFromFile(file) {
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const newLoreData = JSON.parse(e.target.result);
+          const loreArray = Array.isArray(newLoreData) ? newLoreData : [newLoreData];
+          
+          // Fusionar con datos existentes (evitar duplicados por id)
+          loreArray.forEach(newChar => {
+            const existingIndex = loreData.findIndex(c => c.id === newChar.id);
+            if (existingIndex >= 0) {
+              loreData[existingIndex] = newChar;
+            } else {
+              loreData.push(newChar);
+            }
+          });
+          
+          updateLoreStatus();
+          
+          if (currentSectorJson && game.scene) {
+            processLoreCharacters();
+          } else {
+            alert(`📜 ${loreArray.length} personaje(s) cargados. Carga una escena .sector para verlos.`);
+          }
+          
+          localStorage.setItem('hikland_lore_data', JSON.stringify(loreData));
+        } catch { alert('Archivo .lore inválido'); }
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------- LOADER DE MODELOS GLB ----------
+    const gltfLoader = new GLTFLoader();
+    
+    function showLoading(show) {
+      document.getElementById('loading-indicator').style.display = show ? 'block' : 'none';
+    }
+
+    // ---------- PROCESAR PERSONAJES DEL .LORE ----------
+// Añadir en la función processLoreCharacters después de crear NPCs normales
+    function resolveModelUrl(url) {
+        if (!url) return url;
+        if (/^(https?:|data:|blob:|\/)/i.test(url)) return url;
+        const clean = String(url).replace(/^\.\//, '');
+        return game.worldBaseUrl ? game.worldBaseUrl + clean : clean;
+    }
+
+    function processLoreCharacters() {
+    if (!loreData.length) return;
+    
+    // Limpiar entidades anteriores del .lore
+    if (game.loreNpcs) {
+        game.loreNpcs.forEach(npc => {
+            game.scene.remove(npc.mesh);
+            npc.mesh.traverse(child => {
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) {
+                    if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                    else child.material.dispose();
+                }
+            });
+        });
+    }
+    if (game.loreWorldItems) {
+        game.loreWorldItems.forEach(item => {
+            if (!item.collected) {
+                game.scene.remove(item.mesh);
+                item.mesh.geometry?.dispose();
+                item.mesh.material?.dispose();
+            }
+        });
+    }
+    if (game.lorePortals) {
+        game.lorePortals.forEach(portal => {
+            game.scene.remove(portal.mesh);
+            portal.mesh.traverse(child => {
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) {
+                    if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                    else child.material.dispose();
+                }
+            });
+        });
+    }
+    
+    game.loreNpcs = [];
+    game.loreWorldItems = [];
+    game.lorePortals = [];
+    
+    // Separar entidades por tipo
+    const portals = loreData.filter(c => c.isPortal);
+    const glbChars = loreData.filter(c => c.model?.type === 'custom_glb' && c.model?.url && !c.isPortal);
+    const nonGlbChars = loreData.filter(c => c.model?.type !== 'custom_glb' || !c.model?.url || c.isPortal);
+    
+    // Procesar primero los que no son GLB (incluye portales preset)
+    nonGlbChars.forEach(charData => {
+        if (charData.isPortal) {
+            createPortal(charData);
+        } else if (charData.isWorldItem) {
+            createWorldItem(charData);
+        } else {
+            createLoreNPC(charData);
+        }
+    });
+    
+    // Cargar modelos GLB (podrían incluir portales con modelo GLB)
+    if (glbChars.length > 0) {
+        showLoading(true);
+        let loadedCount = 0;
+        const totalGlb = glbChars.length;
+        
+        glbChars.forEach(charData => {
+            const modelUrl = resolveModelUrl(charData.model.url);
+            
+            gltfLoader.load(
+                modelUrl,
+                (gltf) => {
+                    if (charData.isPortal) {
+                        createPortal(charData, gltf.scene);
+                    } else {
+                        createLoreNPC(charData, gltf.scene);
+                    }
+                    loadedCount++;
+                    if (loadedCount >= totalGlb) {
+                        showLoading(false);
+                    }
+                },
+                (progress) => {
+                    const percent = Math.round((progress.loaded / progress.total) * 100);
+                    document.getElementById('loading-indicator').textContent = 
+                        `⏳ Cargando ${modelUrl}... ${percent}%`;
+                },
+                (error) => {
+                    console.warn(`No se pudo cargar ${modelUrl}:`, error);
+                    showFloatingText(
+                        `⚠️ No se encontró "${modelUrl}". Usando placeholder.`,
+                        new THREE.Vector3(0, 5, 0),
+                        '#ffaa00'
+                    );
+                    if (charData.isPortal) {
+                        createPortal(charData, null);
+                    } else {
+                        createLoreNPC(charData, null);
+                    }
+                    loadedCount++;
+                    if (loadedCount >= totalGlb) {
+                        showLoading(false);
+                    }
+                }
+            );
+        });
+    }
+    
+    updateInventoryUI();
+}
+
+// Nueva función para crear portales
+function createPortal(charData, glbScene = null) {
+    const posArr = charData.position || [0, 0, 0];
+    const rotArr = charData.rotation || [0, 0, 0];
+    const worldX = posArr[0] * spreadX;
+    const worldZ = posArr[2] * spreadZ;
+    const worldY = posArr[1] * spreadY;
+
+    const group = new THREE.Group();
+    group.name = charData.name || 'Portal';
+    
+    const model = charData.model || {};
+    const modelScale = model.scale || [1, 1, 1];
+    
+    if (glbScene) {
+        // Usar modelo GLB para el portal
+        glbScene.scale.set(modelScale[0], modelScale[1], modelScale[2]);
+        
+        const box = new THREE.Box3().setFromObject(glbScene);
+        glbScene.position.y = -box.min.y;
+        
+        glbScene.traverse(child => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+            }
+        });
+        
+        group.add(glbScene);
+    } else {
+        // Crear portal visual preset
+        const portalGroup = new THREE.Group();
+        
+        // Anillo exterior
+        const ringGeom = new THREE.TorusGeometry(0.8, 0.1, 16, 32);
+        const ringMat = new THREE.MeshStandardMaterial({ 
+            color: 0x8b00ff,
+            emissive: 0x4b0082,
+            emissiveIntensity: 0.8,
+            roughness: 0.2,
+            metalness: 0.9
+        });
+        const ring = new THREE.Mesh(ringGeom, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        portalGroup.add(ring);
+        
+        // Anillo interior
+        const innerRingGeom = new THREE.TorusGeometry(0.6, 0.08, 16, 32);
+        const innerRingMat = new THREE.MeshStandardMaterial({ 
+            color: 0xaa66ff,
+            emissive: 0x6633aa,
+            emissiveIntensity: 1,
+            roughness: 0.1,
+            metalness: 0.7
+        });
+        const innerRing = new THREE.Mesh(innerRingGeom, innerRingMat);
+        innerRing.rotation.x = Math.PI / 2;
+        portalGroup.add(innerRing);
+        
+        // Efecto de brillo central
+        const glowGeom = new THREE.CylinderGeometry(0.5, 0.5, 0.05, 32);
+        const glowMat = new THREE.MeshBasicMaterial({ 
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.4
+        });
+        const glow = new THREE.Mesh(glowGeom, glowMat);
+        portalGroup.add(glow);
+        
+        // Partículas flotantes (esferas pequeñas)
+        for (let i = 0; i < 8; i++) {
+            const particleGeom = new THREE.SphereGeometry(0.05, 8, 8);
+            const particleMat = new THREE.MeshBasicMaterial({ 
+                color: 0xcc99ff,
+                transparent: true,
+                opacity: 0.7
+            });
+            const particle = new THREE.Mesh(particleGeom, particleMat);
+            const angle = (i / 8) * Math.PI * 2;
+            particle.position.x = Math.cos(angle) * 0.7;
+            particle.position.z = Math.sin(angle) * 0.7;
+            particle.position.y = Math.sin(angle * 2) * 0.3;
+            particle.userData = {
+                baseAngle: angle,
+                baseY: particle.position.y,
+                speed: 0.5 + Math.random() * 1.5
+            };
+            particle.name = 'portalParticle';
+            portalGroup.add(particle);
+        }
+        
+        group.add(portalGroup);
+    }
+    
+    // Etiqueta flotante con el nombre del destino
+    const labelDiv = document.createElement('div');
+    labelDiv.textContent = `🌀 ${charData.name}`;
+    labelDiv.style.color = '#cc99ff';
+    labelDiv.style.fontSize = '14px';
+    labelDiv.style.fontWeight = 'bold';
+    labelDiv.style.textShadow = '0 0 10px #8b00ff';
+    labelDiv.style.background = 'rgba(0,0,0,0.8)';
+    labelDiv.style.padding = '4px 12px';
+    labelDiv.style.borderRadius = '20px';
+    labelDiv.style.border = '2px solid #8b00ff';
+    const label = new CSS2DObject(labelDiv);
+    label.position.set(0, 1.5, 0);
+    group.add(label);
+
+    group.position.set(worldX, worldY, worldZ);
+    group.rotation.set(
+        THREE.MathUtils.degToRad(rotArr[0]),
+        THREE.MathUtils.degToRad(rotArr[1]),
+        THREE.MathUtils.degToRad(rotArr[2])
+    );
+
+    game.scene.add(group);
+
+    const aabb = new THREE.Box3().setFromObject(group);
+    
+    game.lorePortals.push({
+        mesh: group,
+        data: charData,
+        aabb
+    });
+}
+
+// Modificar la función checkPlaceProximity para detectar portales
+function checkPlaceProximity() {
+    if (!game.player || game.activeUI) return;
+    
+    if (game.lastClosedPosition) {
+        const distSinceClose = game.player.position.distanceTo(game.lastClosedPosition);
+        if (distSinceClose < 2.5) return;
+    }
+    
+    const pPos = game.player.position;
+    
+    // Verificar portales primero
+    if (game.lorePortals) {
+        for (const portal of game.lorePortals) {
+            const dist = pPos.distanceTo(portal.mesh.position);
+            if (dist < 3) {
+                activatePortal(portal);
+                return;
+            }
+        }
+    }
+    
+    // Verificar lugares normales
+    for (const place of game.places) {
+        const dist = pPos.distanceTo(place.mesh.position);
+        if (dist < 3 && place.tag === 'shop') { openShopUI(); break; }
+        else if (dist < 3 && place.tag === 'casino') { openCasinoUI(); break; }
+        else if (dist < 3 && place.tag === 'mage') {
+            openMageUI(place.data?.dialogue || "Las monedas abren portales");
+            break;
+        }
+    }
+    
+    // Verificar NPCs del lore
+    if (game.loreNpcs) {
+        for (const npc of game.loreNpcs) {
+            const dist = pPos.distanceTo(npc.mesh.position);
+            if (dist < 3) {
+                openNpcUI(npc);
+                break;
+            }
+        }
+    }
+    
+    // Verificar objetos del mundo
+    if (game.loreWorldItems) {
+        for (const item of game.loreWorldItems) {
+            if (item.collected) continue;
+            const dist = pPos.distanceTo(item.mesh.position);
+            if (dist < 1.5) {
+                collectWorldItem(item);
+                break;
+            }
+        }
+    }
+}
+
+// Nueva función para activar un portal
+function activatePortal(portal) {
+    if (!portal.data.target || !portal.data.target.sector) {
+        showFloatingText('⚠️ Portal sin destino configurado', portal.mesh.position, '#ff4444');
+        return;
+    }
+    
+    const target = portal.data.target;
+    
+    // Mostrar confirmación o efecto visual
+    showFloatingText('🌀 ¡Viajando a ' + (target.sector.replace('.sector', '')) + '!', portal.mesh.position, '#cc99ff');
+    
+    // Guardar el progreso actual antes de viajar
+    saveGameState();
+    
+    // Cargar el nuevo sector después de un breve delay
+    setTimeout(async () => {
+        try {
+            const response = await fetch(target.sector);
+            if (!response.ok) {
+                throw new Error(`No se pudo cargar ${target.sector}`);
+            }
+            const sectorData = await response.json();
+            
+            // Cargar el .lore asociado si existe
+            if (target.lore) {
+                try {
+                    const loreResponse = await fetch(target.lore);
+                    if (loreResponse.ok) {
+                        const loreArray = await loreResponse.json();
+                        loreData = Array.isArray(loreArray) ? loreArray : [loreArray];
+                        localStorage.setItem('hikland_lore_data', JSON.stringify(loreData));
+                    }
+                } catch (loreError) {
+                    console.warn('No se pudo cargar el .lore:', loreError);
+                }
+            }
+            
+            // Limpiar la escena actual
+            clearCurrentScene();
+            
+            // Cargar el nuevo sector
+            loadSceneFromData(sectorData, target.sector);
+            
+            // Teletransportar al jugador a la posición de spawn
+            if (game.player && target.spawnPosition) {
+                const spawnX = target.spawnPosition[0] * spreadX;
+                const spawnY = target.spawnPosition[1] * spreadY;
+                const spawnZ = target.spawnPosition[2] * spreadZ;
+                
+                game.player.position.set(spawnX, spawnY, spawnZ);
+                
+                if (!game.flyMode) {
+                    game.player.position.y = getTerrainHeight(spawnX, spawnZ) + 0.35;
+                }
+                
+                game.lastClosedPosition = null;
+            }
+            
+            updateLoreStatus();
+            showFloatingText('✨ ¡Bienvenido a ' + (target.sector.replace('.sector', '')) + '!', 
+                           game.player.position, '#ffd700');
+                           
+        } catch (error) {
+            console.error('Error al viajar:', error);
+            showFloatingText('❌ Error al cargar el destino', portal.mesh.position, '#ff4444');
+        }
+    }, 1500);
+}
+
+// Función para guardar el estado del juego
+function saveGameState() {
+    const state = {
+        playerPosition: game.player ? [
+            game.player.position.x,
+            game.player.position.y,
+            game.player.position.z
+        ] : null,
+        inventory: playerInventory,
+        stats: playerStats,
+        collectedItems: JSON.parse(localStorage.getItem('hikland_collected_items') || '[]'),
+        completedNPCInteractions: {}
+    };
+    
+    // Guardar interacciones completadas de NPCs
+    if (game.loreNpcs) {
+        game.loreNpcs.forEach(npc => {
+            if (npc.completedInteractions && npc.completedInteractions.length > 0) {
+                state.completedNPCInteractions[npc.data.id] = npc.completedInteractions;
+            }
+        });
+    }
+    
+    localStorage.setItem('hikland_game_state', JSON.stringify(state));
+}
+
+// Función para restaurar el estado del juego
+function restoreGameState() {
+    try {
+        const state = JSON.parse(localStorage.getItem('hikland_game_state') || '{}');
+        
+        if (state.inventory) {
+            playerInventory = state.inventory;
+            saveInventory();
+        }
+        
+        if (state.stats) {
+            playerStats = { ...playerStats, ...state.stats };
+            updateHUD();
+        }
+        
+        if (state.collectedItems) {
+            localStorage.setItem('hikland_collected_items', JSON.stringify(state.collectedItems));
+        }
+        
+        return state;
+    } catch {
+        return {};
+    }
+}
+
+// Función para limpiar la escena actual
+function clearCurrentScene() {
+    if (!game.scene) return;
+    
+    // Eliminar todos los objetos del juego
+    const removeFromScene = (array) => {
+        if (!array) return;
+        array.forEach(item => {
+            if (item.mesh) {
+                game.scene.remove(item.mesh);
+                item.mesh.traverse(child => {
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) {
+                        if (Array.isArray(child.material)) {
+                            child.material.forEach(m => m.dispose());
+                        } else {
+                            child.material.dispose();
+                        }
+                    }
+                });
+            }
+        });
+    };
+    
+    removeFromScene(game.places);
+    removeFromScene(game.enemies);
+    removeFromScene(game.pickups);
+    removeFromScene(game.loreNpcs);
+    removeFromScene(game.loreWorldItems);
+    removeFromScene(game.lorePortals);
+    
+    if (game.player) {
+        game.scene.remove(game.player);
+        game.player.traverse(child => {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) {
+                if (Array.isArray(child.material)) {
+                    child.material.forEach(m => m.dispose());
+                } else {
+                    child.material.dispose();
+                }
+            }
+        });
+    }
+    
+    if (game.terrainMesh) {
+        game.scene.remove(game.terrainMesh);
+        game.terrainMesh.geometry.dispose();
+        game.terrainMesh.material.dispose();
+    }
+    
+    game.places = [];
+    game.enemies = [];
+    game.pickups = [];
+    game.loreNpcs = [];
+    game.loreWorldItems = [];
+    game.lorePortals = [];
+}
+
+// Actualizar updateLoreStatus para incluir portales
+function updateLoreStatus() {
+    const statusEl = document.getElementById('lore-status');
+    if (loreData.length > 0) {
+        const npcCount = loreData.filter(c => !c.isWorldItem && !c.isPortal).length;
+        const itemCount = loreData.filter(c => c.isWorldItem).length;
+        const portalCount = loreData.filter(c => c.isPortal).length;
+        const glbCount = loreData.filter(c => c.model?.type === 'custom_glb').length;
+        
+        let text = `📜 .LORE: ${npcCount} NPCs, ${itemCount} objetos`;
+        if (portalCount > 0) text += `, ${portalCount} portales`;
+        if (glbCount > 0) text += ` (${glbCount} GLB)`;
+        
+        statusEl.textContent = text;
+        statusEl.style.color = '#90EE90';
+    } else {
+        statusEl.textContent = '📜 Sin .lore cargado (arrastra un archivo .lore)';
+        statusEl.style.color = '#ffaa00';
+    }
+}
+
+// Modificar la función loadSceneFromJSON para restaurar estado si existe
+function loadSceneFromJSON(json, name) {
+    currentSectorJson = json;
+    document.getElementById('menu').classList.add('hidden');
+    document.getElementById('hud').style.display = 'flex';
+    document.getElementById('inventory-bar').style.display = 'flex';
+    document.getElementById('lore-status').style.display = 'block';
+    updateLoreStatus();
+    scaleX = getSaved(KEYS.sizeX, 1.0); scaleY = getSaved(KEYS.sizeY, 1.2); scaleZ = getSaved(KEYS.sizeZ, 1.0);
+    spreadX = getSaved(KEYS.spreadX, 0.2); spreadY = getSaved(KEYS.spreadY, 0.26); spreadZ = getSaved(KEYS.spreadZ, 0.26);
+    if (json.spread) {
+        spreadX = json.spread.x ?? spreadX;
+        spreadY = json.spread.y ?? spreadY;
+        spreadZ = json.spread.z ?? spreadZ;
+    }
+    for (const [type, keys] of Object.entries(TYPE_KEYS)) {
+        typeScales[type].x = parseFloat(localStorage.getItem(keys.x) || '1');
+        typeScales[type].y = parseFloat(localStorage.getItem(keys.y) || '1');
+        typeScales[type].z = parseFloat(localStorage.getItem(keys.z) || '1');
+    }
+    updateGlobalSliderUI();
+    updateTypeSliders();
+    
+    // Restaurar estado anterior si existe
+    const savedState = restoreGameState();
+    
+    initGame(json, name);
+    
+    // Aplicar posición guardada del jugador si no es la primera carga
+    if (savedState.playerPosition) {
+        game.player.position.set(
+            savedState.playerPosition[0],
+            savedState.playerPosition[1],
+            savedState.playerPosition[2]
+        );
+    }
+    
+    addRecentScene(name, json);
+}
+
+    function createLoreNPC(charData, glbScene = null) {
+      const posArr = charData.position || [0, 0, 0];
+      const rotArr = charData.rotation || [0, 0, 0];
+      const worldX = posArr[0] * spreadX;
+      const worldZ = posArr[2] * spreadZ;
+      const worldY = posArr[1] * spreadY;
+
+      const group = new THREE.Group();
+      group.name = charData.name || charData.id;
+      
+      const model = charData.model || {};
+      const modelScale = model.scale || [1, 1, 1];
+      
+      if (glbScene) {
+        // ========== USAR MODELO GLB REAL ==========
+        // Ajustar escala del modelo
+        glbScene.scale.set(modelScale[0], modelScale[1], modelScale[2]);
+        
+        // Centrar el modelo en el grupo
+        const box = new THREE.Box3().setFromObject(glbScene);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        
+        // Ajustar para que los pies estén en Y=0
+        glbScene.position.y = -box.min.y;
+        
+        // Activar sombras en todos los mesh del modelo
+        glbScene.traverse(child => {
+          if (child.isMesh) {
+            child.castShadow = true;
+            child.receiveShadow = true;
+          }
+        });
+        
+        group.add(glbScene);
+        
+        // Añadir globo de diálogo flotante encima del modelo
+        const bubbleGeom = new THREE.SphereGeometry(0.15, 8, 8);
+        const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xffff88 });
+        const bubble = new THREE.Mesh(bubbleGeom, bubbleMat);
+        bubble.position.y = box.max.y - box.min.y + 0.3;
+        bubble.name = 'dialogueBubble';
+        group.add(bubble);
+        
+      } else {
+        // ========== PLACEHOLDER (cuando no hay GLB o falla la carga) ==========
+        const presetType = model.presetType || 'mage';
+        const color = model.color || '#ffaa44';
+        
+        if (model.type === 'custom_glb') {
+          // Placeholder para GLB no encontrado
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.5, 0.6, 1.2, 8),
+            new THREE.MeshStandardMaterial({ color: 0x9966ff })
+          );
+          body.position.y = 0.6;
+          group.add(body);
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.45, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xffcc99 })
+          );
+          head.position.y = 1.3;
+          group.add(head);
+          const crown = new THREE.Mesh(
+            new THREE.ConeGeometry(0.3, 0.3, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0x442200 })
+          );
+          crown.position.y = 1.7;
+          group.add(crown);
+        } else {
+          switch(presetType) {
+            case 'mage':
+              const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.4, 0.5, 1, 8),
+                new THREE.MeshStandardMaterial({ color })
+              );
+              body.position.y = 0.5;
+              group.add(body);
+              const head = new THREE.Mesh(
+                new THREE.SphereGeometry(0.4, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xffcc99 })
+              );
+              head.position.y = 1.1;
+              group.add(head);
+              const hat = new THREE.Mesh(
+                new THREE.ConeGeometry(0.35, 0.5, 8),
+                new THREE.MeshStandardMaterial({ color: 0x333366 })
+              );
+              hat.position.y = 1.5;
+              group.add(hat);
+              break;
+            case 'sphere':
+              const sphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.5, 16, 16),
+                new THREE.MeshStandardMaterial({ color })
+              );
+              sphere.position.y = 0.5;
+              group.add(sphere);
+              break;
+            default:
+              const cube = new THREE.Mesh(
+                new THREE.BoxGeometry(0.6, 1, 0.6),
+                new THREE.MeshStandardMaterial({ color })
+              );
+              cube.position.y = 0.5;
+              group.add(cube);
+              const npcHead = new THREE.Mesh(
+                new THREE.SphereGeometry(0.35, 8, 8),
+                new THREE.MeshStandardMaterial({ color: 0xffcc99 })
+              );
+              npcHead.position.y = 1.15;
+              group.add(npcHead);
+          }
+        }
+        
+        // Globo de diálogo para placeholder
+        const bubbleGeom = new THREE.SphereGeometry(0.15, 8, 8);
+        const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xffff88 });
+        const bubble = new THREE.Mesh(bubbleGeom, bubbleMat);
+        bubble.position.y = 1.9;
+        bubble.name = 'dialogueBubble';
+        group.add(bubble);
+      }
+
+      group.position.set(worldX, worldY, worldZ);
+      group.rotation.set(
+        THREE.MathUtils.degToRad(rotArr[0]),
+        THREE.MathUtils.degToRad(rotArr[1]),
+        THREE.MathUtils.degToRad(rotArr[2])
+      );
+
+      game.scene.add(group);
+
+      const aabb = new THREE.Box3().setFromObject(group);
+
+      // Cargar interacciones completadas desde localStorage
+      const savedInteractions = JSON.parse(localStorage.getItem(`hikland_npc_${charData.id}`) || '[]');
+
+      game.loreNpcs.push({
+        mesh: group,
+        data: charData,
+        aabb,
+        completedInteractions: savedInteractions
+      });
+    }
+
+    function createWorldItem(charData) {
+      const posArr = charData.position || [0, 0, 0];
+      const worldX = posArr[0] * spreadX;
+      const worldZ = posArr[2] * spreadZ;
+      const worldY = posArr[1] * spreadY;
+
+      const model = charData.model || {};
+      const color = model.color || '#90EE90';
+      
+      // Verificar si ya fue recogido
+      const collectedItems = JSON.parse(localStorage.getItem('hikland_collected_items') || '[]');
+      const alreadyCollected = collectedItems.includes(charData.id);
+      
+      const geom = new THREE.SphereGeometry(0.25, 12, 12);
+      const mat = new THREE.MeshStandardMaterial({ 
+        color, 
+        emissive: color, 
+        emissiveIntensity: 0.4 
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.position.set(worldX, worldY, worldZ);
+      
+      if (!alreadyCollected) {
+        game.scene.add(mesh);
+      }
+
+      game.loreWorldItems.push({
+        mesh,
+        data: charData,
+        collected: alreadyCollected
+      });
+    }
+
+    // ---------- SISTEMA DE INVENTARIO ----------
+    let playerInventory = [];
+    const INVENTORY_KEY = 'hikland_inventory';
+
+    function loadInventory() {
+      try { 
+        playerInventory = JSON.parse(localStorage.getItem(INVENTORY_KEY) || '[]'); 
+      } catch { 
+        playerInventory = []; 
+      }
+    }
+    function saveInventory() {
+      localStorage.setItem(INVENTORY_KEY, JSON.stringify(playerInventory));
+    }
+    function addToInventory(itemId, itemName) {
+      if (!playerInventory.find(i => i.id === itemId)) {
+        playerInventory.push({ id: itemId, name: itemName });
+        saveInventory();
+        updateInventoryUI();
+        if (game.player) {
+          showFloatingText(`+ ${itemName}`, game.player.position, '#90EE90');
+        }
+      }
+    }
+    function removeFromInventory(itemId) {
+      playerInventory = playerInventory.filter(i => i.id !== itemId);
+      saveInventory();
+      updateInventoryUI();
+    }
+    function hasItem(itemId) {
+      return playerInventory.some(i => i.id === itemId);
+    }
+    function updateInventoryUI() {
+      const container = document.getElementById('inv-items');
+      if (playerInventory.length === 0) {
+        container.innerHTML = '<span style="color:#888;">vacío</span>';
+      } else {
+        container.innerHTML = playerInventory.map(item => 
+          `<span class="inv-item">${item.name} <span class="remove" data-id="${item.id}">×</span></span>`
+        ).join('');
+        container.querySelectorAll('.remove').forEach(el => {
+          el.onclick = (e) => {
+            e.stopPropagation();
+            removeFromInventory(el.dataset.id);
+          };
+        });
+      }
+    }
+
+    // ---------- LÓGICA DEL JUEGO ----------
+    const game = {
+      player: null,
+      camera: null,
+      scene: null,
+      places: [],
+      enemies: [],
+      pickups: [],
+      loreNpcs: [],
+      loreWorldItems: [],
+      clock: new THREE.Clock(),
+      playerSpeed: 8,
+      flySpeed: 15,
+      attackRange: 2.5,
+      attackCooldown: 0,
+      combatTarget: null,
+      terrainHeightData: null,
+      terrainRes: 0,
+      terrainWidth: 0,
+      terrainDepth: 0,
+      flyMode: false,
+      cameraYaw: 0,
+      cameraPitch: 0.5,
+      terrainMesh: null,
+      currentInteractingNpc: null,
+      activeUI: null,
+      lastClosedPosition: null,
+      worldBaseUrl: null,
+      palette: null,
+      playerSkin: null,
+    };
+
+    function setupTerrainHeightData(json) {
+      game.terrainWidth = json.width || 128;
+      game.terrainDepth = json.depth || 128;
+      game.terrainRes = json.heightMap?.resolution || 2;
+      if (json.heightMap?.data && json.heightMap.data.length > 0) {
+        try {
+          const binary = atob(json.heightMap.data);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          game.terrainHeightData = new Float32Array(bytes.buffer);
+        } catch (e) { game.terrainHeightData = null; }
+      } else { game.terrainHeightData = null; }
+    }
+
+    function getTerrainHeight(x, z) {
+      if (!game.terrainHeightData) return 0;
+      const halfW = game.terrainWidth / 2, halfD = game.terrainDepth / 2;
+      const step = game.terrainWidth / (game.terrainRes - 1);
+      const ix = Math.round((x + halfW) / step), iz = Math.round((z + halfD) / step);
+      if (ix < 0 || ix >= game.terrainRes || iz < 0 || iz >= game.terrainRes) return 0;
+      return (game.terrainHeightData[iz * game.terrainRes + ix] || 0) * spreadY;
+    }
+
+    function initGame(sectorJson, sectorName) {
+      setupTerrainHeightData(sectorJson);
+      game.palette = sectorJson.palette || null;
+      const skyColor = (game.palette && game.palette.sky) || 0x87CEEB;
+      const fogColor = (game.palette && game.palette.fog) || skyColor;
+      game.scene = new THREE.Scene();
+      game.scene.background = new THREE.Color(skyColor);
+      game.scene.fog = new THREE.Fog(fogColor, 100, 300);
+
+      const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 500);
+      camera.position.set(30, 25, 30); camera.lookAt(0, 0, 0);
+      game.camera = camera;
+      const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+      game.cameraYaw = Math.atan2(dir.x, dir.z); game.cameraPitch = Math.asin(dir.y);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+      game.renderer = renderer;
+
+      const labelRenderer = new CSS2DRenderer();
+      labelRenderer.setSize(innerWidth, innerHeight);
+      labelRenderer.domElement.style.position = 'absolute';
+      labelRenderer.domElement.style.top = '0px';
+      labelRenderer.domElement.style.left = '0px';
+      labelRenderer.domElement.style.pointerEvents = 'none';
+      document.body.appendChild(labelRenderer.domElement);
+      game.labelRenderer = labelRenderer;
+
+      game.scene.add(new THREE.AmbientLight(0x606080));
+      const sun = new THREE.DirectionalLight(0xfff5d1, 1.2);
+      sun.position.set(80, 100, 60); game.scene.add(sun);
+
+      loadInventory();
+      buildTerrain();
+      rebuildObjects();
+      if (loreData.length > 0) processLoreCharacters();
+      createPlayer();
+      spawnRandomPickups(40);
+      updateHUD();
+      updateInventoryUI();
+      game.clock.start();
+      animate();
+    }
+
+    function buildTerrain() {
+      if (game.terrainMesh) {
+        game.scene.remove(game.terrainMesh);
+        game.terrainMesh.geometry.dispose();
+        game.terrainMesh.material.dispose();
+      }
+      const width = game.terrainWidth, depth = game.terrainDepth;
+      const res = game.terrainRes;
+      const segments = res - 1;
+      const geometry = new THREE.PlaneGeometry(width, depth, segments, segments);
+      geometry.rotateX(-Math.PI / 2);
+      const pos = geometry.attributes.position;
+      if (game.terrainHeightData) {
+        for (let i = 0; i < pos.count; i++) {
+          pos.setY(i, (game.terrainHeightData[i] || 0) * spreadY);
+        }
+      }
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({ color: (game.palette && game.palette.ground) || 0x5e8c4a, roughness: 0.9 });
+      game.terrainMesh = new THREE.Mesh(geometry, material);
+      game.terrainMesh.receiveShadow = true;
+      game.scene.add(game.terrainMesh);
+    }
+
+    function rebuildObjects() {
+      if (!currentSectorJson || !game.scene) return;
+      for (const place of game.places) {
+        game.scene.remove(place.mesh);
+        place.mesh.geometry?.dispose();
+        if (Array.isArray(place.mesh.material)) place.mesh.material.forEach(m => m.dispose());
+        else place.mesh.material?.dispose();
+      }
+      game.places = [];
+      game.enemies.forEach(e => game.scene.remove(e.mesh));
+      game.enemies = [];
+      processSectorObjects(currentSectorJson);
+      if (loreData.length > 0) processLoreCharacters();
+      buildTerrain();
+    }
+
+    function processSectorObjects(json) {
+      if (!json.objects) return;
+      json.objects.forEach((obj) => {
+        const posArr = obj.position;
+        const rotArr = obj.rotation || [0,0,0];
+        const scaleArr = obj.scale || [1,1,1];
+        const color = obj.color || '#888888';
+        const hollow = obj.hollow || false;
+        const type = obj.type || 'cube';
+        const baseDims = obj.dimensions || scaleArr;
+
+        const gx = scaleX, gy = scaleY, gz = scaleZ;
+        const ts = typeScales[type] || { x: 1, y: 1, z: 1 };
+
+        const dims = [
+          baseDims[0] * gx * ts.x,
+          baseDims[1] * gy * ts.y,
+          baseDims[2] * gz * ts.z
+        ];
+
+        const worldX = posArr[0] * spreadX;
+        const worldZ = posArr[2] * spreadZ;
+        const worldY = posArr[1] * spreadY;
+
+        const pos = new THREE.Vector3(worldX, worldY, worldZ);
+        const rot = new THREE.Euler(
+          THREE.MathUtils.degToRad(rotArr[0]),
+          THREE.MathUtils.degToRad(rotArr[1]),
+          THREE.MathUtils.degToRad(rotArr[2])
+        );
+
+        let geom;
+        let mesh;
+        switch (type) {
+          case 'cube': geom = new THREE.BoxGeometry(dims[0], dims[1], dims[2]); break;
+          case 'sphere': geom = new THREE.SphereGeometry(dims[0] / 2, 24, 24); break;
+          case 'cylinder': geom = new THREE.CylinderGeometry(dims[0] / 2, dims[0] / 2, dims[1], 12); break;
+          case 'triangle':
+            geom = new THREE.CylinderGeometry(dims[0] / 2, dims[0] / 2, dims[1], 3);
+            mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, wireframe: hollow }));
+            mesh.scale.set(1, 1, dims[2] / dims[0]);
+            break;
+          case 'pyramid': geom = new THREE.ConeGeometry(dims[0] / 2, dims[1], 4); break;
+          case 'square': geom = new THREE.PlaneGeometry(dims[0], dims[2]); break;
+          default: geom = new THREE.BoxGeometry(dims[0], dims[1], dims[2]);
+        }
+
+        if (type !== 'triangle') {
+          const mat = new THREE.MeshStandardMaterial({
+            color, wireframe: hollow,
+            side: type === 'square' ? THREE.DoubleSide : THREE.FrontSide
+          });
+          mesh = new THREE.Mesh(geom, mat);
+          mesh.scale.set(1, 1, 1);
+        }
+
+        mesh.position.copy(pos);
+        mesh.rotation.copy(rot);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        game.scene.add(mesh);
+
+        const aabb = new THREE.Box3().setFromObject(mesh);
+
+        let tag = 'decor';
+        if (color === '#ffaa44' && type === 'square') tag = 'shop';
+        else if (color === '#ff88ff' && type === 'cube') tag = 'casino';
+        else if (color === '#aaccff' && type === 'sphere') tag = 'mage';
+        else if (color === '#ff4444' && type === 'cube') tag = 'enemy_spawn';
+
+        game.places.push({ mesh, tag, data: obj, aabb });
+
+        if (tag === 'enemy_spawn') {
+          spawnEnemyAt(pos.clone().setY(getTerrainHeight(worldX, worldZ) + 0.2));
+        }
+      });
+    }
+
+    function createPlayer() {
+      const group = new THREE.Group();
+      const skin = game.playerSkin || null;
+      const colors = (skin && skin.colors) || {};
+      const mats = (skin && skin.materials) || {};
+      const bodyColor = colors.body || 0x3355aa;
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: bodyColor,
+        metalness: mats.metalness ?? 0.2,
+        roughness: mats.roughness ?? 0.6,
+        emissive: (mats.emissive || 0) > 0 ? new THREE.Color(bodyColor).multiplyScalar(mats.emissive) : 0x000000
+      });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1, 8), bodyMat);
+      body.position.y = 0.3; group.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshStandardMaterial({ color: colors.secondary || 0xffcc99, roughness: mats.roughness ?? 0.8 }));
+      head.position.y = 0.95; group.add(head);
+      if (colors.eye) {
+        const eyeMat = new THREE.MeshStandardMaterial({ color: colors.eye, emissive: colors.eye, emissiveIntensity: 0.5 });
+        const eyeGeo = new THREE.SphereGeometry(0.07, 8, 8);
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.16, 1.02, 0.42);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.16, 1.02, 0.42);
+        group.add(eyeL, eyeR);
+      }
+      if (skin && skin.scale) group.scale.setScalar(skin.scale);
+      group.position.set(0, getTerrainHeight(0, 0) + 0.35, 0);
+      game.scene.add(group);
+      game.player = group;
+    }
+
+    function applyPlayerSkin(data) {
+      game.playerSkin = (data && data.colors) ? data : null;
+      if (game.scene && game.player) {
+        const pos = game.player.position.clone();
+        const old = game.player;
+        game.scene.remove(old);
+        old.traverse(child => {
+          if (child.geometry) child.geometry.dispose();
+          if (child.material) {
+            if (Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+            else child.material.dispose();
+          }
+        });
+        createPlayer();
+        game.player.position.copy(pos);
+      }
+    }
+
+    function spawnRandomPickups(count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 15 + Math.random() * 40;
+        const x = Math.cos(angle) * radius;
+        const z = Math.sin(angle) * radius;
+        const y = getTerrainHeight(x, z) + 0.4;
+        const type = Math.random() < 0.7 ? 'coin' : (Math.random() < 0.5 ? 'heart' : 'potion');
+        let mesh;
+        if (type === 'coin') mesh = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 16, 32), new THREE.MeshStandardMaterial({ color: 0xffcc44 }));
+        else if (type === 'heart') mesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshStandardMaterial({ color: 0xff5e7e }));
+        else mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.5, 8), new THREE.MeshStandardMaterial({ color: 0xaa66ff }));
+        mesh.position.set(x, y, z);
+        game.scene.add(mesh);
+        game.pickups.push({ mesh, type });
+      }
+    }
+
+    function spawnEnemyAt(pos) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 1.2), new THREE.MeshStandardMaterial({ color: 0xff2222 }));
+      body.position.y = 0.2; group.add(body);
+      group.position.copy(pos);
+      game.scene.add(group);
+      game.enemies.push({ mesh: group, hp: 20, maxHp: 20, atk: 5, def: 1, state: 'idle' });
+    }
+
+    function getPlayerAABB(pos) {
+      const halfWidth = 0.5;
+      const height = 1.65;
+      const feetOffset = -0.2;
+      return new THREE.Box3(
+        new THREE.Vector3(pos.x - halfWidth, pos.y + feetOffset, pos.z - halfWidth),
+        new THREE.Vector3(pos.x + halfWidth, pos.y + feetOffset + height, pos.z + halfWidth)
+      );
+    }
+
+    function resolveCollisions(desiredPos) {
+      const playerBox = getPlayerAABB(desiredPos);
+      let adjustedPos = desiredPos.clone();
+      let maxIter = 5;
+      while (maxIter-- > 0) {
+        let collided = false;
+        const allCollidables = [
+          ...game.places,
+          ...(game.loreNpcs || [])
+        ];
+        for (const obj of allCollidables) {
+          if (!obj.aabb) continue;
+          if (playerBox.intersectsBox(obj.aabb)) {
+            collided = true;
+            const overlapX = Math.min(playerBox.max.x - obj.aabb.min.x, obj.aabb.max.x - playerBox.min.x);
+            const overlapZ = Math.min(playerBox.max.z - obj.aabb.min.z, obj.aabb.max.z - playerBox.min.z);
+            if (overlapX < overlapZ) {
+              if (playerBox.min.x < obj.aabb.min.x) adjustedPos.x -= overlapX;
+              else adjustedPos.x += overlapX;
+            } else {
+              if (playerBox.min.z < obj.aabb.min.z) adjustedPos.z -= overlapZ;
+              else adjustedPos.z += overlapZ;
+            }
+            playerBox.copy(getPlayerAABB(adjustedPos));
+            break;
+          }
+        }
+        if (!collided) break;
+      }
+      return adjustedPos;
+    }
+
+    function pushPlayerAway() {
+      if (!game.player) return;
+      
+      const pushDistance = 3.5;
+      const angle = Math.random() * Math.PI * 2;
+      
+      const newX = game.player.position.x + Math.cos(angle) * pushDistance;
+      const newZ = game.player.position.z + Math.sin(angle) * pushDistance;
+      
+      const clampedX = Math.min(60, Math.max(-60, newX));
+      const clampedZ = Math.min(60, Math.max(-60, newZ));
+      
+      const desiredPos = new THREE.Vector3(clampedX, game.player.position.y, clampedZ);
+      const finalPos = resolveCollisions(desiredPos);
+      
+      game.player.position.x = finalPos.x;
+      game.player.position.z = finalPos.z;
+      
+      if (!game.flyMode) {
+        game.player.position.y = getTerrainHeight(game.player.position.x, game.player.position.z) + 0.35;
+      }
+      
+      game.lastClosedPosition = game.player.position.clone();
+    }
+
+    // ---------- UI DE NPC ----------
+    function openNpcUI(npc) {
+      if (game.lastClosedPosition && game.player) {
+        const distSinceClose = game.player.position.distanceTo(game.lastClosedPosition);
+        if (distSinceClose < 2.0) return;
+      }
+      
+      const ui = document.getElementById('npc-ui');
+      document.getElementById('npc-name').textContent = npc.data.name || 'Personaje';
+      
+      let dialogue = npc.data.defaultMessage || '¡Hola!';
+      let showGiveButton = false;
+      let currentInteraction = null;
+      
+      if (npc.data.interactions && npc.data.interactions.length > 0) {
+        for (const interaction of npc.data.interactions) {
+          const interactionId = interaction.requiredItem + '_to_' + npc.data.id;
+          if (!npc.completedInteractions.includes(interactionId)) {
+            if (hasItem(interaction.requiredItem)) {
+              dialogue = interaction.messages?.before || `¿Tienes ${interaction.requiredItem}?`;
+              showGiveButton = true;
+              currentInteraction = interaction;
+            } else {
+              dialogue = interaction.messages?.before || `Necesito ${interaction.requiredItem}...`;
+            }
+            break;
+          }
+        }
+      }
+      
+      document.getElementById('npc-dialogue').textContent = dialogue;
+      
+      const actionsDiv = document.getElementById('npc-actions');
+      actionsDiv.innerHTML = '';
+      
+      if (showGiveButton && currentInteraction) {
+        const giveBtn = document.createElement('button');
+        giveBtn.className = 'btn-give';
+        giveBtn.textContent = `🎁 Entregar ${currentInteraction.requiredItem}`;
+        giveBtn.onclick = () => completeInteraction(npc, currentInteraction);
+        actionsDiv.appendChild(giveBtn);
+      }
+      
+      game.currentInteractingNpc = npc;
+      ui.classList.add('active');
+      game.activeUI = 'npc';
+    }
+
+    function completeInteraction(npc, interaction) {
+      removeFromInventory(interaction.requiredItem);
+      
+      if (interaction.rewardItem) {
+        addToInventory(interaction.rewardItem, interaction.rewardItem);
+        showFloatingText(`¡${interaction.rewardItem}!`, npc.mesh.position, '#ffd700');
+      }
+      
+      const interactionId = interaction.requiredItem + '_to_' + npc.data.id;
+      npc.completedInteractions.push(interactionId);
+      
+      localStorage.setItem(`hikland_npc_${npc.data.id}`, JSON.stringify(npc.completedInteractions));
+      
+      document.getElementById('npc-dialogue').textContent = 
+        interaction.messages?.after || `¡Gracias por el ${interaction.requiredItem}!`;
+      
+      document.getElementById('npc-actions').innerHTML = '';
+      
+      updateInventoryUI();
+    }
+
+    function closeNpcUI() {
+      document.getElementById('npc-ui').classList.remove('active');
+      game.currentInteractingNpc = null;
+      game.activeUI = null;
+      pushPlayerAway();
+    }
+
+    function collectWorldItem(item) {
+      item.collected = true;
+      game.scene.remove(item.mesh);
+      
+      const collectedItems = JSON.parse(localStorage.getItem('hikland_collected_items') || '[]');
+      if (!collectedItems.includes(item.data.id)) {
+        collectedItems.push(item.data.id);
+        localStorage.setItem('hikland_collected_items', JSON.stringify(collectedItems));
+      }
+      
+      addToInventory(item.data.itemId, item.data.name || item.data.itemId);
+      showFloatingText(`🌿 ${item.data.name} recogida`, item.mesh.position, '#90EE90');
+    }
+
+    function openShopUI() {
+      document.getElementById('shop-ui').classList.add('active');
+      game.activeUI = 'shop';
+    }
+    function openCasinoUI() {
+      document.getElementById('casino-ui').classList.add('active');
+      game.activeUI = 'casino';
+    }
+    function openMageUI(dialogue) {
+      document.getElementById('mage-dialogue') && (document.getElementById('mage-dialogue').textContent = dialogue);
+      document.getElementById('mage-ui')?.classList.add('active');
+      game.activeUI = 'mage';
+    }
+    function closeUI() {
+      document.querySelectorAll('.place-ui').forEach(el => el.classList.remove('active'));
+      game.activeUI = null;
+      game.currentInteractingNpc = null;
+      pushPlayerAway();
+    }
+
+    function attackEnemy() {
+      if (!game.combatTarget || game.attackCooldown > 0) return;
+      game.attackCooldown = 0.6;
+      const dmg = 8 + Math.floor(Math.random() * 5);
+      game.combatTarget.hp -= dmg;
+      showFloatingText(dmg, game.combatTarget.mesh.position, 'red');
+      if (game.combatTarget.hp <= 0) {
+        game.scene.remove(game.combatTarget.mesh);
+        game.enemies = game.enemies.filter(e => e !== game.combatTarget);
+        game.combatTarget = null;
+        document.getElementById('combat-ui').classList.remove('active');
+        updateHUD();
+      }
+    }
+    function runFromCombat() {
+      if (game.combatTarget) game.combatTarget = null;
+      document.getElementById('combat-ui').classList.remove('active');
+    }
+
+    function showFloatingText(text, pos, color) {
+      if (!game.camera) return;
+      const div = document.createElement('div');
+      div.style.position = 'absolute'; div.style.color = color; div.style.fontWeight = 'bold';
+      div.style.fontSize = '1.5rem'; div.style.pointerEvents = 'none'; div.textContent = text;
+      document.body.appendChild(div);
+      const vector = pos.clone().project(game.camera);
+      div.style.left = `${(vector.x + 1) * innerWidth / 2}px`;
+      div.style.top = `${(-vector.y + 1) * innerHeight / 2}px`;
+      setTimeout(() => div.remove(), 800);
+    }
+
+    let playerStats = { coins: 20, hp: 20, maxHp: 20, potions: 2 };
+    function updateHUD() {
+      document.getElementById('coins').textContent = playerStats.coins;
+      document.getElementById('hp').textContent = playerStats.hp;
+      document.getElementById('maxhp').textContent = playerStats.maxHp;
+      document.getElementById('potions').textContent = playerStats.potions;
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.key] = true;
+      if (e.key === 'f' || e.key === 'F') {
+        if (!game.activeUI && game.player) {
+          game.flyMode = !game.flyMode;
+          document.getElementById('fly-indicator').classList.toggle('active', game.flyMode);
+          if (game.flyMode) {
+            const ty = getTerrainHeight(game.player.position.x, game.player.position.z);
+            if (game.player.position.y < ty + 2) game.player.position.y = ty + 5;
+          }
+        }
+      }
+      if (e.key === 'Escape' && game.activeUI) {
+        e.preventDefault();
+        if (game.activeUI === 'npc') closeNpcUI();
+        else closeUI();
+      }
+    });
+    window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+    function handleInput(dt) {
+      if (!game.player || game.activeUI) return;
+      
+      if (game.lastClosedPosition) {
+        const dist = game.player.position.distanceTo(game.lastClosedPosition);
+        if (dist > 4.0) {
+          game.lastClosedPosition = null;
+        }
+      }
+      
+      const rotSpeed = 2.5;
+      if (keys['ArrowLeft'])  game.cameraYaw -= rotSpeed * dt;
+      if (keys['ArrowRight']) game.cameraYaw += rotSpeed * dt;
+      if (keys['ArrowUp'])    game.cameraPitch = Math.min(Math.PI / 2.2, game.cameraPitch + rotSpeed * dt);
+      if (keys['ArrowDown'])  game.cameraPitch = Math.max(-Math.PI / 2.2, game.cameraPitch - rotSpeed * dt);
+
+      if (game.flyMode) {
+        const speed = game.flySpeed * dt;
+        const forward = new THREE.Vector3(Math.sin(game.cameraYaw), 0, Math.cos(game.cameraYaw)).normalize();
+        const right = new THREE.Vector3(Math.cos(game.cameraYaw), 0, -Math.sin(game.cameraYaw)).normalize();
+        if (keys['w']) game.player.position.addScaledVector(forward, speed);
+        if (keys['s']) game.player.position.addScaledVector(forward, -speed);
+        if (keys['d']) game.player.position.addScaledVector(right, speed);
+        if (keys['a']) game.player.position.addScaledVector(right, -speed);
+        if (keys['q']) game.player.position.y -= speed;
+        if (keys['e']) game.player.position.y += speed;
+        game.player.position.x = Math.min(60, Math.max(-60, game.player.position.x));
+        game.player.position.z = Math.min(60, Math.max(-60, game.player.position.z));
+        game.player.rotation.y = game.cameraYaw;
+      } else {
+        let dx = 0, dz = 0;
+        if (keys['w']) dz -= 1; if (keys['s']) dz += 1;
+        if (keys['a']) dx -= 1; if (keys['d']) dx += 1;
+        if (dx || dz) {
+          const speed = game.playerSpeed * dt;
+          const desiredPos = game.player.position.clone();
+          desiredPos.x += dx * speed;
+          desiredPos.z += dz * speed;
+          desiredPos.x = Math.min(60, Math.max(-60, desiredPos.x));
+          desiredPos.z = Math.min(60, Math.max(-60, desiredPos.z));
+          const finalPos = resolveCollisions(desiredPos);
+          game.player.position.x = finalPos.x;
+          game.player.position.z = finalPos.z;
+          game.player.position.y = getTerrainHeight(game.player.position.x, game.player.position.z) + 0.35;
+          game.player.rotation.y = Math.atan2(dx, dz);
+        }
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(game.clock.getDelta(), 0.1);
+      if (game.attackCooldown > 0) game.attackCooldown -= dt;
+      handleInput(dt);
+
+      game.enemies.forEach(enemy => {
+        if (!enemy.mesh) return;
+        const toPlayer = game.player.position.clone().sub(enemy.mesh.position);
+        const dist = toPlayer.length();
+        if (dist < 12 && dist > 1.8 && !game.flyMode) {
+          const dir = toPlayer.normalize();
+          enemy.mesh.position.add(dir.multiplyScalar(2.5 * dt));
+          enemy.mesh.lookAt(game.player.position);
+        }
+        if (dist < 1.8 && !game.combatTarget && !game.flyMode) {
+          game.combatTarget = enemy;
+          document.getElementById('combat-ui').classList.add('active');
+        }
+      });
+
+      for (let i = game.pickups.length - 1; i >= 0; i--) {
+        const p = game.pickups[i];
+        if (game.player.position.distanceTo(p.mesh.position) < 0.8) {
+          if (p.type === 'coin') playerStats.coins += 1;
+          else if (p.type === 'heart') playerStats.hp = Math.min(playerStats.maxHp, playerStats.hp + 5);
+          else if (p.type === 'potion') playerStats.potions += 1;
+          game.scene.remove(p.mesh);
+          game.pickups.splice(i, 1);
+          updateHUD();
+        }
+      }
+
+      if (!game.flyMode) checkPlaceProximity();
+
+      // Animar globos de diálogo de NPCs
+      if (game.loreNpcs) {
+        const time = Date.now() * 0.001;
+        game.loreNpcs.forEach(npc => {
+          const bubble = npc.mesh.getObjectByName('dialogueBubble');
+          if (bubble) {
+            // Mantener la animación del bubble donde esté
+            const baseY = bubble.userData?.baseY || bubble.position.y;
+            if (!bubble.userData) bubble.userData = {};
+            if (!bubble.userData.baseY) bubble.userData.baseY = bubble.position.y;
+            bubble.position.y = bubble.userData.baseY + Math.sin(time * 3) * 0.1;
+          }
+        });
+      }
+
+      if (game.player) {
+        if (game.flyMode) {
+          const distance = 12;
+          const camOffset = new THREE.Vector3(
+            Math.sin(game.cameraYaw) * Math.cos(game.cameraPitch) * distance,
+            Math.sin(game.cameraPitch) * distance,
+            Math.cos(game.cameraYaw) * Math.cos(game.cameraPitch) * distance
+          );
+          const desiredCamPos = game.player.position.clone().add(camOffset);
+          game.camera.position.lerp(desiredCamPos, 0.12);
+          game.camera.lookAt(game.player.position.x, game.player.position.y + 0.5, game.player.position.z);
+        } else {
+          const distance = 14, height = 7;
+          const camOffset = new THREE.Vector3(
+            Math.sin(game.cameraYaw) * distance, height,
+            Math.cos(game.cameraYaw) * distance
+          );
+          const desiredCamPos = game.player.position.clone().add(camOffset);
+          game.camera.position.lerp(desiredCamPos, 0.1);
+          game.camera.lookAt(game.player.position.x, game.player.position.y + 0.5, game.player.position.z);
+        }
+      }
+      game.renderer.render(game.scene, game.camera);
+      if (game.labelRenderer) game.labelRenderer.render(game.scene, game.camera);
+    }
+
+    // ---------- EVENTOS DE LA UI ----------
+    document.getElementById('btn-load-scene').onclick = () => document.getElementById('file-input').click();
+    document.getElementById('file-input').onchange = e => {
+      if (e.target.files[0]) loadSceneFromFile(e.target.files[0]);
+    };
+    
+    document.getElementById('btn-load-lore').onclick = () => document.getElementById('lore-input').click();
+    document.getElementById('lore-input').onchange = e => {
+      if (e.target.files[0]) loadLoreFromFile(e.target.files[0]);
+    };
+    
+    document.getElementById('btn-start-demo').onclick = () => {
+      if (loreData.length === 0) {
+        loreData = [
+          {
+            "id": "anciano_sabio",
+            "name": "Anciano Sabio del Bosque",
+            "model": { "type": "preset", "presetType": "mage", "color": "#6b8c42" },
+            "position": [12, 0.8, 8],
+            "rotation": [0, 45, 0],
+            "interactions": [{
+              "requiredItem": "hierba_lunar",
+              "rewardItem": "amuleto_ancestral",
+              "messages": {
+                "before": "🌿 Viajero... necesito la hierba lunar que crece cerca del lago.",
+                "after": "📿 ¡Lo has conseguido! Este amuleto ancestral te protegerá."
+              }
+            }],
+            "defaultMessage": "🧙‍♂️ Bienvenido al Bosque Eterno."
+          },
+          {
+            "id": "hierba_lunar_item",
+            "name": "Hierba Lunar",
+            "model": { "type": "preset", "presetType": "sphere", "color": "#90EE90" },
+            "position": [8, 0.3, 3],
+            "isWorldItem": true,
+            "itemId": "hierba_lunar"
+          },
+          {
+            "id": "San",
+            "name": "san",
+            "model": { "type": "custom_glb", "url": "king.glb", "scale": [1, 1, 1] },
+            "position": [0, 0.5, 0],
+            "rotation": [0, 0, 0],
+            "interactions": [{
+              "requiredItem": "hierba_lunar",
+              "rewardItem": "piedra_de_fuego",
+              "messages": {
+                "before": "Tengo el fuego de la piedra, pero necesito la hierba lunar, eso nos prenderia chido!",
+                "after": "Hermano!!! que locura, encontraste la hierba lunar!! ahora si a darle Fuego!!"
+              }
+            }],
+            "defaultMessage": "Hola aventurero, que agradable clima hace aqui!"
+          }
+        ];
+        localStorage.setItem('hikland_lore_data', JSON.stringify(loreData));
+      }
+      updateLoreStatus();
+      loadSceneFromJSON({
+        version: 3, gridX: 0, gridZ: 0, width: 128, depth: 128,
+        heightMap: { resolution: 2, data: "" },
+        textureLayer: { resolution: 128, data: "" },
+        objects: [], groups: []
+      }, 'demo');
+    };
+
+    document.getElementById('btn-buy-health').onclick = () => {
+      if (playerStats.coins >= 12 && playerStats.hp < playerStats.maxHp) {
+        playerStats.coins -= 12; playerStats.hp = Math.min(playerStats.maxHp, playerStats.hp + 10); updateHUD();
+      }
+    };
+    document.getElementById('btn-close-shop').onclick = closeUI;
+    document.getElementById('btn-spin').onclick = () => {
+      if (playerStats.coins < 5) return;
+      playerStats.coins -= 5; updateHUD();
+      const result = Math.random() < 0.3 ? '🎉 Ganaste 15 monedas!' : '😞 Sin premio';
+      document.getElementById('slot-result').textContent = result;
+      if (result.includes('Ganaste')) playerStats.coins += 15;
+    };
+    document.getElementById('btn-close-casino').onclick = closeUI;
+    document.getElementById('btn-close-npc').onclick = closeNpcUI;
+    document.getElementById('btn-attack').onclick = attackEnemy;
+    document.getElementById('btn-run').onclick = runFromCombat;
+
+    // ---------- CARGA DESDE URL / MUNDOS GUARDADOS ----------
+    const WORLDS_BASE = '../worlds/';
+    let worldsManifest = [];
+
+    async function fetchJson(url) {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`${res.status} ${url}`);
+      return res.json();
+    }
+
+    async function loadWorldsManifest() {
+      try {
+        const data = await fetchJson(WORLDS_BASE + 'index.json');
+        worldsManifest = Array.isArray(data) ? data : (data.worlds || []);
+      } catch (e) {
+        worldsManifest = [];
+      }
+      renderWorldsList();
+      return worldsManifest;
+    }
+
+    function renderWorldsList() {
+      const box = document.getElementById('worlds-list');
+      if (!box) return;
+      box.innerHTML = '';
+      if (!worldsManifest.length) {
+        box.textContent = 'No hay mundos guardados todavía. Crea uno con el editor de mundos.';
+        return;
+      }
+      worldsManifest.forEach(w => {
+        const b = document.createElement('button');
+        b.className = 'menu-btn';
+        b.style.margin = '0';
+        b.style.background = '#3a6ea5';
+        b.textContent = '🗺️ ' + (w.name || w.id);
+        if (w.description) b.title = w.description;
+        b.onclick = () => startWorld(w.id);
+        box.appendChild(b);
+      });
+    }
+
+    async function loadWorldLore(worldId) {
+      const world = worldsManifest.find(w => w.id === worldId);
+      if (!world || !world.lore) return;
+      const base = WORLDS_BASE + worldId + '/';
+      try {
+        const data = await fetchJson(base + world.lore);
+        loreData = Array.isArray(data) ? data : [data];
+        localStorage.setItem('hikland_lore_data', JSON.stringify(loreData));
+        updateLoreStatus();
+      } catch (e) {
+        console.warn('No se pudo cargar el lore del mundo', e);
+      }
+    }
+
+    async function startWorld(worldId) {
+      try {
+        if (!worldsManifest.length) await loadWorldsManifest();
+        const world = worldsManifest.find(w => w.id === worldId);
+        if (!world) throw new Error('Mundo no encontrado: ' + worldId);
+        const base = WORLDS_BASE + worldId + '/';
+        const sector = await fetchJson(base + world.sector);
+        game.worldBaseUrl = base;
+        game.playerSkin = null;
+        if (world.skin) {
+          try { game.playerSkin = await fetchJson(base + world.skin); } catch (e) { game.playerSkin = null; }
+        }
+        loreData = [];
+        localStorage.removeItem('hikland_lore_data');
+        await loadWorldLore(worldId);
+        loadSceneFromJSON(sector, world.name || worldId);
+      } catch (e) {
+        alert('No se pudo cargar el mundo: ' + e.message + '\n\nAbre el juego con http://localhost (no file://).');
+        document.getElementById('menu').classList.remove('hidden');
+      }
+    }
+
+    async function startProcedural(seedText, biome, loreWorldId) {
+      if (!worldsManifest.length) await loadWorldsManifest();
+      const seed = (seedText || '').trim() || String(Date.now());
+      const sector = generateProceduralSector({ seed, biome: biome || 'bosque' });
+      loreData = [];
+      localStorage.removeItem('hikland_lore_data');
+      if (loreWorldId) {
+        game.worldBaseUrl = WORLDS_BASE + loreWorldId + '/';
+        await loadWorldLore(loreWorldId);
+      } else {
+        game.worldBaseUrl = null;
+      }
+      loadSceneFromJSON(sector, 'procedural-' + seed);
+    }
+
+    function bootFromUrl() {
+      const params = new URLSearchParams(location.search);
+      if (params.get('mode') === 'procedural') {
+        startProcedural(params.get('seed'), params.get('biome'), params.get('lore'));
+        return true;
+      }
+      const world = params.get('world');
+      if (world) { startWorld(world); return true; }
+      return false;
+    }
+
+    document.getElementById('btn-procedural').onclick = () => {
+      startProcedural(
+        document.getElementById('proc-seed').value,
+        document.getElementById('proc-biome').value,
+        null
+      );
+    };
+    document.getElementById('btn-load-skin').onclick = () => document.getElementById('skin-input').click();
+    document.getElementById('skin-input').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          applyPlayerSkin(JSON.parse(ev.target.result));
+        } catch (err) {
+          alert('Skin invalida: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+    document.getElementById('btn-back-launcher').onclick = () => { location.href = '../launcher.html'; };
+
+    loadWorldsManifest().then(() => bootFromUrl());
+
+    renderRecentScenes(document.getElementById('recent-scenes'));
+
+    const savedLore = localStorage.getItem('hikland_lore_data');
+    if (savedLore) {
+      try { loreData = JSON.parse(savedLore); } catch { loreData = []; }
+    }
+    updateLoreStatus();
+
+    window.addEventListener('resize', () => {
+      if (game.camera) {
+        game.camera.aspect = innerWidth / innerHeight;
+        game.camera.updateProjectionMatrix();
+        game.renderer.setSize(innerWidth, innerHeight);
+        if (game.labelRenderer) game.labelRenderer.setSize(innerWidth, innerHeight);
+      }
+    });
+
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => {
+      e.preventDefault();
+      const files = e.dataTransfer.files;
+      for (const file of files) {
+        if (file.name.endsWith('.sector')) loadSceneFromFile(file);
+        else if (file.name.endsWith('.lore')) loadLoreFromFile(file);
+      }
+    });
+  </script>
+</body>
+</html>

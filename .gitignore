@@ -1,0 +1,82 @@
+# Dependencias y builds
+node_modules/
+/dist/
+/build/
+/release/
+/launcher_build/
+/out/
+
+# Datos locales y partidas
+*.hik
+*.log
+logs/
+data/
+saves/
+.env
+.env.*
+
+# Archivos temporales de audio/edicion
+*.sfk
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Archivos privados / legado (se conservan fuera del repositorio)
+sonidos_personal/
+audio_personal/
+musica_extra/
+portada_extra/
+legacy/
+libs_unused/
+avatars_personal/
+hikland_private_assets/
+arboles_personal/
+arboles_unused/
+dev_tools/
+ejemplo_pistas/
+root_unused/
+texturas_root/
+lore_personal_backup/
+player_unused/
+
+# Documentos y datos personales: nunca subir al repositorio
+*.doc
+*.docx
+*.pdf
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+
+# Editores y material de desarrollo no necesario para jugar
+modelos/
+quest/
+tools/
+regionWonders_test.mjs
+player/index_original.html
+
+# Assets no usados por el runtime
+/breath.zip
+/door.zip
+/mapa_pistas.png
+/futurista.jpg
+texturas/*.jpg
+texturas/*.png
+texturas/*.avif
+
+# Solo se conservan los assets que usa el juego
+arboles/*
+!arboles/asfalto_urbano.png
+!arboles/terraceria.png
+!arboles/banqueta_concreto.png
+!arboles/lineas_viales.png
+portada/*
+!portada/opcion1.png
+cielo/*
+!cielo/cielo_gradiente.png
+
+# Configuracion local de herramientas
+.vscode/
+.idea/

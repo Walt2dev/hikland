@@ -1,0 +1,20 @@
+{
+    "id": "x",
+    "name": "x",
+    "params": {
+        "bodyStyle": "pickup",
+        "length": 4.8,
+        "width": 2.1,
+        "height": 1.5,
+        "wheelRadius": 0.5,
+        "wheelWidth": 0.38,
+        "color": "#c62828",
+        "accentColor": "#111111",
+        "rimId": "sport",
+        "turbo": true,
+        "turboLevel": 1,
+        "condition": 1
+    },
+    "createdAt": "2026-12-01T07:51:51+01:00",
+    "updatedAt": "2026-12-01T07:51:51+01:00"
+}
