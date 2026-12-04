@@ -28,6 +28,7 @@ archivo descargado desde este repositorio.
 - Juego web jugable en local mediante XAMPP/Apache o cualquier servidor estatico con PHP.
 - Launcher de escritorio para Windows disponible como instalador y version portable.
 - Landing publica en hikland.xyz con acceso al juego web y un editor de avatar (ojos, cabello, ropa y zapatos).
+- Primera persona con modelo simple de brazos/arma y armas o municion aleatorias en techos.
 - Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API local.
 - En desarrollo: guardado online con cuentas para la version web.
 

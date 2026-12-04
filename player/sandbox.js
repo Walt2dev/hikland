@@ -33,6 +33,8 @@ import {
   isWeaponOwned,
   weaponHudState,
   getAmmoTypes,
+  getAmmoType,
+  getWeapon,
   getWeaponList
 } from './engine/weapons.js';
 import {
@@ -52,6 +54,8 @@ import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
+import { createViewmodel } from './engine/viewmodel.js';
+import { RoofLootSystem } from './engine/roofLoot.js';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -326,6 +330,8 @@ let torchSystem = null;
 let flashlight = null;
 let batterySystem = null;
 let playerRoads = null;
+let roofLoot = null;
+let viewmodel = null;
 let buildPreview = null;
 let recIndicator = null;
 let photoOverlay = null;
@@ -449,6 +455,7 @@ function initCore() {
     getParticles: () => (destructibles ? destructibles.getActiveCount() : 0) + (ammoSystem ? ammoSystem.activeItems().length : 0)
   });
   graphics.apply(state.graphics, { save: false });
+  viewmodel = createViewmodel();
   perf = new PerformanceMonitor(renderer, {
     getParticles: () => (destructibles ? destructibles.getActiveCount() : 0) + (ammoSystem ? ammoSystem.activeItems().length : 0)
   });
@@ -902,6 +909,12 @@ async function buildWorld(opts = {}) {
     terrain,
     world,
     seed: state.seedText || terrain.seedText || 'hikland'
+  });
+  if (roofLoot) roofLoot.dispose();
+  roofLoot = new RoofLootSystem(scene, {
+    seed: state.seedText || terrain.seedText || 'hikland',
+    world,
+    terrain
   });
   const fxBudget = particleBudgetFor(state.graphics, 70);
   destructibles = new DestructibleSystem(scene, world, terrain, {
@@ -1678,6 +1691,7 @@ function onChunkLoad(chunk) {
   if (draccoinSystem) draccoinSystem.registerChunk(chunk);
   if (batterySystem) batterySystem.registerChunk(chunk);
   if (destructibles) destructibles.registerChunk(chunk);
+  if (roofLoot) roofLoot.registerChunk(chunk);
   const list = [];
   for (let spawnIndex = 0; spawnIndex < chunk.spawns.length; spawnIndex++) {
     const s = chunk.spawns[spawnIndex];
@@ -1723,6 +1737,7 @@ function onChunkUnload(chunk) {
   if (draccoinSystem) draccoinSystem.unregisterChunk(chunk.key);
   if (batterySystem) batterySystem.unregisterChunk(chunk.key);
   if (destructibles) destructibles.unregisterChunk(chunk.key);
+  if (roofLoot) roofLoot.unregisterChunk(chunk.key);
   for (const ent of chunk.entities || []) {
     if (ent.type === 'car') {
       if (ent.ref !== vehicles.active) vehicles.removeCar(ent.ref);
@@ -2852,6 +2867,38 @@ function setFlyMode(enabled) {
 }
 
 // ---------- GAME LOOP ----------
+function renderViewmodel(dt, now) {
+  if (!viewmodel || !state.started) return;
+  const paused = $('pause').classList.contains('show')
+    || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen
+    || state.inventoryOpen || state.codexOpen || state.galleryOpen;
+  const visible = state.firstPerson
+    && state.mode === 'foot'
+    && !state.photoMode
+    && state.nahual === 'none'
+    && !state.dialogueState
+    && !state.buildMode
+    && !paused;
+  viewmodel.setVisible(visible);
+  if (!visible) return;
+
+  const aspect = camera.aspect || 1;
+  viewmodel.camera.aspect = aspect;
+  viewmodel.camera.fov = aspect < 1 ? 72 : 55;
+  viewmodel.camera.updateProjectionMatrix();
+  viewmodel.setWeapon(player.loadout.currentId);
+  viewmodel.update(dt, now, {
+    aiming: !!state.aiming,
+    crouch: !!player.crouch,
+    speed: state.playerMotionSpeed || 0
+  });
+
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(viewmodel.scene, viewmodel.camera);
+  renderer.autoClear = true;
+}
+
 function loop() {
   requestAnimationFrame(loop);
   const now = performance.now();
@@ -3094,6 +3141,7 @@ function loop() {
   if (player.kickCooldown > 0) player.kickCooldown = Math.max(0, player.kickCooldown - dt);
   if (player.attackPoseT > 0) player.attackPoseT = Math.max(0, player.attackPoseT - dt);
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
+  if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (draccoinSystem) {
     draccoinSystem.update(dt);
     if (!paused) {
@@ -3189,6 +3237,7 @@ function loop() {
       if (graphics) graphics.render(scene, camera);
       else renderer.render(scene, camera);
       if (state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
+      renderViewmodel(dt, now);
       state.renderErrorShown = false;
     } catch (err) {
       console.error('[Hikland] Error de render:', err);
@@ -4098,9 +4147,15 @@ function interact() {
 
   if (deployParachute()) return;
 
+  if (roofLoot && roofLoot.getNear()) {
+    const loot = roofLoot.pickup();
+    if (loot) grantRoofLoot(loot);
+    return;
+  }
+
   if (ammoSystem && ammoSystem.getNear()) {
     const result = ammoSystem.pickup(player, player.loadout);
-    if (result && result.full) showClueToast('Munición completa', 'No puedes llevar más de ese tipo.');
+    if (result && result.full) showClueToast('Munici��n completa', 'No puedes llevar m��s de ese tipo.');
     syncWeaponState();
     updateHUD();
     return;
@@ -4116,6 +4171,30 @@ function interact() {
 
   const npc = findNearestNpc(3.4);
   if (npc) { startDialogue(npc); return; }
+}
+
+function grantRoofLoot(loot) {
+  if (!loot) return;
+  if (loot.kind === 'weapon') {
+    const weapon = getWeapon(loot.type);
+    if (ownsWeapon(player, loot.type) || isWeaponOwned(player.loadout, loot.type)) {
+      const ammoType = weapon.ammoType;
+      const added = addAmmo(player.loadout, ammoType, loot.amount);
+      const def = getAmmoType(ammoType);
+      showClueToast('Munición ' + def.name, '+' + added + ' balas');
+    } else {
+      grantWeapon(player, loot.type);
+      unlockWeapon(player.loadout, loot.type, { equip: true, fill: true });
+      showClueToast('Arma encontrada', weapon.name + ' desbloqueada y equipada.');
+    }
+  } else {
+    const added = addAmmo(player.loadout, loot.type, loot.amount);
+    const def = getAmmoType(loot.type);
+    if (added <= 0) showClueToast('Munición completa', 'No puedes llevar más ' + def.name + '.');
+    else showClueToast('Munición ' + def.name, '+' + added + ' balas');
+  }
+  syncWeaponState();
+  updateHUD();
 }
 
 function hasGrapple() {
@@ -4328,6 +4407,7 @@ function fireWeapon() {
     return;
   }
   state.fireCooldown = weapon.cooldown;
+  if (viewmodel) viewmodel.kick();
   consumeRound(player.loadout);
   syncWeaponState();
   state.lastAction = 'shot_fired';
@@ -5018,6 +5098,7 @@ function reloadWeapon() {
   if (state.mode !== 'foot' || state.reloadTimer > 0) return;
   if (!canReload(player.loadout)) return;
   state.reloadTimer = getCurrentWeapon(player.loadout).reload;
+  if (viewmodel) viewmodel.startReload(state.reloadTimer);
   showClueToast('Recargando', getCurrentWeapon(player.loadout).name + '...');
 }
 
@@ -5654,6 +5735,7 @@ function updatePrompt() {
       }
     } else if (state.mode === 'foot') {
       const ammoPrompt = ammoSystem ? ammoSystem.prompt() : '';
+      const roofPrompt = roofLoot ? roofLoot.prompt() : '';
       const artifact = loreArtifacts ? loreArtifacts.nearest(player) : null;
       const car = vehicles.findNearest({ x: player.x, z: player.z }, 4.4);
       const npc = findNearestNpc(3.4);
@@ -5672,10 +5754,12 @@ function updatePrompt() {
         const target = grapple.findTarget(origin, dir);
         if (target) text = 'E: lanzar gancho (' + Math.round(target.t) + ' m)';
         else if (artifact) text = loreArtifacts.prompt(artifact);
+        else if (roofPrompt) text = roofPrompt;
         else if (ammoPrompt) text = ammoPrompt;
         else if (car) text = 'E: subir al auto';
         else if (npc) text = 'E: hablar con ' + npc.name;
       } else if (artifact) text = loreArtifacts.prompt(artifact);
+      else if (roofPrompt) text = roofPrompt;
       else if (ammoPrompt) text = ammoPrompt;
       else if (car) text = 'E: subir al auto';
       else if (npc) text = 'E: hablar con ' + npc.name;
@@ -7340,6 +7424,24 @@ window.__hiklandSandbox = {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures
     };
+  },
+  roofLootInfo() {
+    return roofLoot ? roofLoot.debug() : null;
+  },
+  teleportToRoofLoot(index = 0) {
+    if (!roofLoot || !roofLoot.items[index]) return false;
+    const item = roofLoot.items[index];
+    player.x = item.x;
+    player.z = item.z;
+    player.y = item.baseY;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  viewmodelVisible() {
+    return !!(viewmodel && viewmodel.group.visible);
   },
   teleport(x, z) {
     player.x = x; player.z = z;
