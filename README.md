@@ -9,6 +9,8 @@ API local. Los editores de desarrollo, ejemplos, documentos personales y materia
 el runtime se mantienen fuera del repositorio. Incluye un launcher de escritorio para Windows
 basado en Electron y el juego se puede ejecutar tambien desde el navegador.
 
+Sitio publico: [hikland.xyz](https://hikland.xyz/)
+
 ## Descargar para Windows
 
 La ultima version esta disponible en
@@ -25,8 +27,9 @@ archivo descargado desde este repositorio.
 
 - Juego web jugable en local mediante XAMPP/Apache o cualquier servidor estatico con PHP.
 - Launcher de escritorio para Windows disponible como instalador y version portable.
+- Landing publica en hikland.xyz con acceso al juego web y a las descargas.
 - Persistencia actual: `localStorage`, IndexedDB y archivos JSON gestionados por la API local.
-- En desarrollo: version online en hikland.xyz con guardado en el navegador.
+- En desarrollo: guardado online con cuentas para la version web.
 
 ## Requisitos para ejecutar en local
 
@@ -40,11 +43,13 @@ Con XAMPP, coloca la carpeta como `htdocs/jjw/hikland` y abre:
 http://localhost/jjw/hikland/
 ```
 
-La raiz redirige al launcher web (`launcher.html`).
+La raiz muestra la landing publica. El juego se abre desde `launcher.html`.
 
 ## Estructura
 
 ```
+index.html           Landing publica (hikland.xyz)
+launcher.html        Launcher web del juego
 api/                 Endpoints PHP locales (avatares, garaje, quests, mundos)
 audio/               Efectos de sonido del juego
 musica/              Musica de ambiente

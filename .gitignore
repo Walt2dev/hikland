@@ -74,6 +74,7 @@ arboles/*
 !arboles/lineas_viales.png
 portada/*
 !portada/opcion1.png
+!portada/*.jpg
 cielo/*
 !cielo/cielo_gradiente.png
 
