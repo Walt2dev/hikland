@@ -57,11 +57,11 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216critters';
 import { PetSystem } from './engine/pets.js?v=20261216pets2';
-import { PetQuestSystem } from './engine/petQuests.js?v=20261216pets2';
+import { PetQuestSystem } from './engine/petQuests.js?v=20261216critters';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216obs';
-import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261216critters';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -1024,7 +1024,15 @@ async function buildWorld(opts = {}) {
     getHouses: () => (playerRoads && playerRoads.houseList ? playerRoads.houseList() : []),
     getPlayer: () => player,
     onToast: (title, text) => showClueToast(title, text),
-    onReward: (amount) => { awardDraccoins(player, amount); updateHUD(); }
+    onReward: (amount) => { awardDraccoins(player, amount); updateHUD(); },
+    onDeliverHouse: (owner) => {
+      if (!realEstate || !owner) return;
+      if (!realEstate.canClearHouse(owner.id)) return;
+      const feature = { key: owner.id, x: owner.x, z: owner.z, w: owner.w || 6, d: owner.d || 6, h: owner.h || 4, kind: owner.kind || 'building' };
+      const pet = { id: 'petquest_' + owner.id, breed: owner.breed, species: owner.species, fact: owner.fact };
+      realEstate.registerHouse(feature, pet);
+      if (houseAuras) houseAuras.refresh();
+    }
   });
   petQuests.restoreAuras();
   if (ghostSystem) ghostSystem.dispose();
@@ -1046,6 +1054,7 @@ async function buildWorld(opts = {}) {
     },
     onCapture: (pet) => {
       if (petQuests) petQuests.noteCapture(pet);
+      if (realEstate) realEstate.addPet(pet);
       const key = 'hikland_pets_v1';
       try {
         const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -4544,7 +4553,7 @@ function interact() {
   if (realEstate && realEstate.getCapturedCount() > 0) {
     const house = findNearestHouseForDelivery(12);
     if (house) {
-      deliverGhostToHouse(house);
+      deliverPetToHouse(house);
       return;
     }
   }
@@ -6171,7 +6180,7 @@ function updatePrompt() {
       } else if (roofPrompt) {
         text = roofPrompt;
       } else if (deliverHouse) {
-        text = 'E: liberar fantasma en esta casa (' + realEstate.getCapturedCount() + ')';
+        text = 'E: dejar mascota en esta casa (' + realEstate.getCapturedCount() + ')';
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -6181,11 +6190,11 @@ function updatePrompt() {
         else if (artifact) text = loreArtifacts.prompt(artifact);
         else if (ammoPrompt) text = ammoPrompt;
         else if (car) text = 'E: subir al auto';
-        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: negociar casa';
+        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: agradecer';
       } else if (artifact) text = loreArtifacts.prompt(artifact);
       else if (ammoPrompt) text = ammoPrompt;
       else if (car) text = 'E: subir al auto';
-      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: negociar casa';
+      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: agradecer';
       else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
         if (d < state.gasRadius) text = 'Gasolinera: sube a un auto para recargar';
@@ -7893,35 +7902,48 @@ function findNearestHouseForDelivery(radius = 12) {
   return best;
 }
 
-function deliverGhostToHouse(house) {
+function deliverPetToHouse(house) {
   if (!realEstate || !house || !realEstate.canClearHouse(house.key)) return false;
-  const ghost = realEstate.consumeCapturedGhost();
-  if (!ghost) {
-    showClueToast('Fantasmas', 'No llevas fantasmas capturados.');
+  const pet = realEstate.consumePet();
+  if (!pet) {
+    showClueToast('Mascotas', 'No llevas mascotas rescatadas.');
     return false;
   }
-  const record = realEstate.registerHouse(house, ghost);
+  const record = realEstate.registerHouse(house, pet);
   if (!record) {
     showClueToast('Casa', 'No se pudo registrar la casa.');
     return false;
   }
-  showClueToast('Casa despejada', record.name + ' lista para vender. Habla con un NPC (K).');
+  showClueToast('Mascota a salvo', (pet.breed || 'La mascota') + ' está a salvo en ' + record.name + '. Habla con un vecino (K).');
+  if (houseAuras) houseAuras.refresh();
   updateGhostCaptureUI(null);
   return true;
 }
 
 function tryNegotiateHouse() {
   if (!realEstate) {
-    showClueToast('Inmobiliaria', 'El sistema inmobiliario aun no esta listo.');
+    showClueToast('Casas', 'El sistema de casas aun no esta listo.');
     return;
   }
   if (state.realEstateOpen || state.collectionsOpen) return;
   const npc = findNearestNpc(3.6);
   if (!npc) {
-    showClueToast('Inmobiliaria', 'Acercate a un NPC para negociar una casa.');
+    showClueToast('Vecino', 'Acercate a un vecino para que te agradezca.');
     return;
   }
-  openRealEstateModal(npc);
+  const house = realEstate.nearestHouse(player.x, player.z, 45, ['available']);
+  if (!house) {
+    showClueToast('Vecino', 'Aún no hay casas con mascotas rescatadas. Rescata una de noche (foto + linterna) y tráela a una casa.');
+    return;
+  }
+  const paid = realEstate.payHouse(house.id);
+  if (!paid) {
+    showClueToast('Vecino', 'Esa casa ya fue agradecida.');
+    return;
+  }
+  awardDraccoins(player, 100);
+  showClueToast('¡Gracias!', 'Recuperaste a ' + (paid.petBreed || 'una mascota') + '. +100 Draccoins.');
+  updateHUD();
 }
 
 function openRealEstateModal(npc) {
@@ -8103,11 +8125,10 @@ async function renderCollections(tab = 'houses') {
     });
   }
   const counts = `<div class="col-counts">
-    <span><b>${summary.sold}</b> / ${summary.totalHouses} vendidas</span>
-    <span><b>${summary.available}</b> despejadas sin vender</span>
-    <span><b>${collections.ghosts.length}</b> fantasmas</span>
-    <span><b>${summary.captured}</b> en inventario</span>
-    <span><b>${summary.npcs}</b> / ${summary.totalNpcs} compradores</span>
+    <span><b>${summary.sold}</b> / ${summary.totalHouses} agradecidas</span>
+    <span><b>${summary.available}</b> con mascota rescatada</span>
+    <span><b>${collections.ghosts.length}</b> mascotas</span>
+    <span><b>${summary.captured}</b> por entregar</span>
   </div>`;
 
   if (tab === 'ghosts') {
@@ -8115,32 +8136,33 @@ async function renderCollections(tab = 'houses') {
     body.innerHTML = counts + (ghosts.length
       ? `<div class="col-grid">${ghosts.map((ghost) => {
           const house = ghost.deliveredTo ? realEstate.getHouse(ghost.deliveredTo) : null;
+          const label = ghost.breed || ghost.latinName;
+          const species = ghost.species ? ' (' + escapeHtml(ghost.species) + ')' : '';
           return `<article class="col-card ghost">
             <div class="col-ghost-icon">${ghostIconSvg()}</div>
-            <h4>${escapeHtml(ghost.latinName)}</h4>
-            <span>${ghost.status === 'delivered' ? 'Liberado en ' + escapeHtml(house ? house.name : 'una casa') : 'Capturado'}</span>
+            <h4>${escapeHtml(label)}${species}</h4>
+            <span>${ghost.status === 'delivered' ? 'A salvo en ' + escapeHtml(house ? house.name : 'una casa') : 'Rescatada'}</span>
             <small>${new Date(ghost.capturedAt || Date.now()).toLocaleDateString()}</small>
           </article>`;
         }).join('')}</div>`
-      : '<p class="re-empty">Aún no has capturado fantasmas. Sal de noche y usa la linterna.</p>');
+      : '<p class="re-empty">Aún no has rescatado mascotas. Sal de noche, hazles una foto (P) y atrápalas con la linterna (L).</p>');
     return;
   }
 
   const houses = collections.houses;
   const cards = houses.map((house) => {
-    const sold = house.status === 'sold';
-    const buyer = house.buyerNpcId ? realEstate.getNpcRecord(house.buyerNpcId) : null;
-    return `<article class="col-card house ${sold ? 'sold' : 'available'}">
-      <div class="col-photo" data-photo="${house.photoId || ''}">${sold ? 'Foto' : 'Disponible'}</div>
+    const paid = house.status === 'paid' || house.status === 'sold';
+    return `<article class="col-card house ${paid ? 'sold' : 'available'}">
+      <div class="col-photo" data-photo="${house.photoId || ''}">${paid ? 'Gracias' : 'A salvo'}</div>
       <h4>${escapeHtml(house.name)}</h4>
-      <span>${sold ? 'Vendida a ' + escapeHtml(buyer ? buyer.name : 'comprador') : 'Despejada · sin vender'}</span>
-      <small>X ${Math.round(house.x)} · Z ${Math.round(house.z)}</small>
+      <span>${paid ? 'Vecino agradecido' : 'Mascota rescatada · sin agradecer'}</span>
+      <small>${house.petBreed ? escapeHtml(house.petBreed) + ' · ' : ''}X ${Math.round(house.x)} · Z ${Math.round(house.z)}</small>
     </article>`;
   }).join('');
   const pending = Math.max(0, summary.totalHouses - houses.length);
   body.innerHTML = counts
-    + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas despejadas. Captura fantasmas y libéralos en casas.</p>')
-    + `<p class="col-pending">Faltan ${pending} casas por despejar para completar la villa.</p>`;
+    + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas con mascotas rescatadas. Rescata mascotas de noche y llévalas a una casa.</p>')
+    + `<p class="col-pending">Faltan ${pending} casas por completar.</p>`;
 
   const photoCards = body.querySelectorAll('[data-photo]');
   for (const card of photoCards) {

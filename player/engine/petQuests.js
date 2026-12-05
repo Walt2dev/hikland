@@ -143,7 +143,7 @@ export class PetQuestSystem {
         o.status = 'delivered';
         o.paid = true;
         this.state.carried = this.state.carried.filter((b) => b !== o.breed);
-        this.spawnGreenAura(o);
+        if (this.onDeliverHouse) this.onDeliverHouse(o);
         this.save();
         this.onReward(this.reward, { owner: o, breed: o.breed, species: o.species });
         return { type: 'delivered', owner: o, breed: o.breed, species: o.species, fact: o.fact, reward: this.reward };
@@ -170,12 +170,12 @@ export class PetQuestSystem {
     this.auras.set(owner.id, mesh);
   }
 
-  // Recrea las auras verdes de casas ya entregadas (al cargar el mundo).
+  // Asegura el aura verde de casas ya entregadas (via realEstate).
   restoreAuras() {
     this.ensureOwners();
     for (const id of this.state.order) {
       const o = this.state.owners[id];
-      if (o && (o.status === 'delivered' || o.paid)) this.spawnGreenAura(o);
+      if (o && (o.status === 'delivered' || o.paid) && this.onDeliverHouse) this.onDeliverHouse(o);
     }
   }
 

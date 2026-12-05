@@ -82,7 +82,10 @@ export class RealEstateSystem {
   }
 
   get soldCount() {
-    return this.progress.houseOrder.filter((id) => this.progress.houses[id] && this.progress.houses[id].status === 'sold').length;
+    return this.progress.houseOrder.filter((id) => {
+      const h = this.progress.houses[id];
+      return h && (h.status === 'sold' || h.status === 'paid');
+    }).length;
   }
 
   get clearedCount() {
@@ -143,6 +146,46 @@ export class RealEstateSystem {
     return ghost;
   }
 
+  addPet(pet) {
+    if (!pet || !pet.id) return null;
+    if (this.progress.ghosts[pet.id]) return this.progress.ghosts[pet.id];
+    const record = {
+      id: pet.id,
+      latinName: pet.breed || 'Mascota',
+      breed: pet.breed || 'Mascota',
+      species: pet.species || '',
+      fact: pet.fact || '',
+      originHouseId: null,
+      capturedAt: pet.capturedAt || Date.now(),
+      status: 'captured',
+      deliveredTo: null
+    };
+    this.progress.ghosts[pet.id] = record;
+    this.progress.ghostOrder.push(pet.id);
+    this.progress.captured.push(pet.id);
+    this.save();
+    return record;
+  }
+
+  consumePet() {
+    return this.consumeCapturedGhost();
+  }
+
+  payHouse(houseId) {
+    const house = this.getHouse(houseId);
+    if (!house || house.status !== 'available') return null;
+    house.status = 'paid';
+    house.soldAt = Date.now();
+    this.progress.sales += 1;
+    if (this.progress.sales >= MAX_HOUSES && !this.progress.rallyUnlocked) {
+      this.progress.rallyUnlocked = true;
+      this.setGlobalUnlock();
+      if (this.onUnlock) this.onUnlock();
+    }
+    this.save();
+    return house;
+  }
+
   registerHouse(feature, ghost) {
     if (!feature || !feature.key) return null;
     if (!this.canClearHouse(feature.key)) return null;
@@ -158,6 +201,8 @@ export class RealEstateSystem {
       kind: feature.kind || 'building',
       status: 'available',
       ghostId: ghost ? ghost.id : null,
+      petBreed: ghost ? (ghost.breed || ghost.latinName || null) : null,
+      petSpecies: ghost ? (ghost.species || '') : '',
       buyerNpcId: null,
       photoId: null,
       review: null,

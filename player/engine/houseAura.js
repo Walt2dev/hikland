@@ -109,7 +109,9 @@ export class HouseAuraSystem {
       y = 0;
     }
     const size = (Math.max(feature.w || 6, feature.d || 6) / 2 + 3.4) * 2;
-    const mesh = new THREE.Mesh(this.geometry, this.materialFor(key));
+    const material = this.materialFor(key);
+    const mesh = new THREE.Mesh(this.geometry, material || this.greenMaterial);
+    mesh.visible = !!material;
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(feature.x, y + 0.14, feature.z);
     mesh.scale.set(size, size, 1);
@@ -120,19 +122,19 @@ export class HouseAuraSystem {
 
   materialFor(key) {
     const cleared = !!(this.realEstate && this.realEstate.getHouse(key));
-    return cleared ? this.greenMaterial : this.redMaterial;
+    return cleared ? this.greenMaterial : null;
   }
 
   refresh() {
     for (const aura of this.auras.values()) {
-      aura.mesh.material = this.materialFor(aura.key);
+      const material = this.materialFor(aura.key);
+      aura.mesh.visible = !!material;
+      if (material) aura.mesh.material = material;
     }
   }
 
   update(dt) {
     this.pulse += dt;
-    const opacity = 0.72 + Math.sin(this.pulse * 2.3) * 0.2;
-    this.redMaterial.opacity = opacity;
     this.greenMaterial.opacity = 0.82 + Math.sin(this.pulse * 2.3 + 0.8) * 0.16;
   }
 
