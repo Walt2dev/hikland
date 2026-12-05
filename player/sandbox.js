@@ -1547,7 +1547,11 @@ function buildObservatory() {
   );
   lens.position.set(0, 8.9, -5.3); lens.rotation.x = -0.9; g.add(lens);
   scene.add(g);
-  state.mapLandmarks.push({ id: 'observatory', name: 'Observatorio de Hikland', x: bx, z: bz, color: '#8fd0ff', type: 'observatory' });
+  const lm = { id: 'observatory', name: 'Observatorio de Hikland', x: bx, z: bz, color: '#8fd0ff', type: 'observatory' };
+  state.mapLandmarks.push(lm);
+  if (terrain && Array.isArray(terrain.landmarks) && !terrain.landmarks.some(l => l && l.id === 'observatory')) {
+    terrain.landmarks.push({ id: 'observatory', name: 'Observatorio de Hikland', x: bx, z: bz, r: 12, color: '#8fd0ff', main: false, wonder: false, type: 'observatory' });
+  }
 }
 
 function buildLandmarks() {
