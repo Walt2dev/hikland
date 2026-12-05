@@ -58,7 +58,8 @@ import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
-import { PetSystem } from './engine/pets.js?v=20261216pets';
+import { PetSystem } from './engine/pets.js?v=20261216pets2';
+import { PetQuestSystem } from './engine/petQuests.js?v=20261216pets2';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
@@ -363,6 +364,7 @@ let roofLoot = null;
 let viewmodel = null;
 let realEstate = null;
 let ghostSystem = null;
+let petQuests = null;
 let houseAuras = null;
 let rallyPortal = null;
 let realEstateNpc = null;
@@ -1007,6 +1009,17 @@ async function buildWorld(opts = {}) {
   if (world && world.getLoadedChunks) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
   }
+  if (petQuests) petQuests.dispose();
+  petQuests = new PetQuestSystem({
+    scene,
+    terrain,
+    seed: state.seedText || terrain.seedText || 'hikland',
+    getHouses: () => (playerRoads && playerRoads.houseList ? playerRoads.houseList() : []),
+    getPlayer: () => player,
+    onToast: (title, text) => showClueToast(title, text),
+    onReward: (amount) => { awardDraccoins(player, amount); updateHUD(); }
+  });
+  petQuests.restoreAuras();
   if (ghostSystem) ghostSystem.dispose();
   ghostSystem = new PetSystem(scene, {
     seed: state.seedText || terrain.seedText || 'hikland',
@@ -1019,10 +1032,13 @@ async function buildWorld(opts = {}) {
       dir: getAimDirection()
     }),
     isFlashlightOn: () => !!(flashlight && flashlight.isOn),
+    getWantedBreed: () => (petQuests ? petQuests.wantedBreed() : null),
     onPhoto: (pet) => {
+      if (petQuests) petQuests.notePhoto(pet.breed);
       showClueToast('Mascota identificada', pet.breed + ' (' + pet.species + '). ' + (pet.fact || ''));
     },
     onCapture: (pet) => {
+      if (petQuests) petQuests.noteCapture(pet);
       const key = 'hikland_pets_v1';
       try {
         const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -3403,6 +3419,7 @@ function loop() {
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
   if (ghostSystem) ghostSystem.update(dt, performance.now());
+  if (petQuests) petQuests.update(dt);
   if (draccoinSystem) {
     draccoinSystem.update(dt);
     if (!paused) {
@@ -4397,6 +4414,8 @@ function deployParachute() {
 
 function interact() {
   if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen) return;
+  const piOverlay = document.getElementById('pet-interior');
+  if (piOverlay && piOverlay.classList.contains('show')) return;
   if (state.respawning) {
     cancelRescue();
     if (state.mode === 'drive') exitVehicle();
@@ -4444,6 +4463,14 @@ function interact() {
     const loot = roofLoot.pickup();
     if (loot) grantRoofLoot(loot);
     return;
+  }
+
+  if (petQuests && state.mode === 'foot') {
+    const owner = petQuests.nearestOwnerHouse(player.x, player.z, 9);
+    if (owner) {
+      interactPetOwner(owner);
+      return;
+    }
   }
 
   if (realEstate && realEstate.getCapturedCount() > 0) {
@@ -7452,10 +7479,6 @@ function capturePhoto() {
     flashPhoto();
     const photographedPet = ghostSystem && ghostSystem.photograph ? ghostSystem.photograph() : null;
     if (photographedPet) {
-      showClueToast(
-        'Mascota fotografiada',
-        photographedPet.breed + ' · ' + photographedPet.species + '. Ahora atrápala con la linterna (L).'
-      );
       completeTutorialStep('photo');
       return;
     }
@@ -7680,6 +7703,55 @@ function updateGhostCaptureUI(captureState) {
   if (name) name.textContent = captureState.name || 'Fantasma';
   if (hint) hint.textContent = captureState.message || '';
   if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, captureState.progress || 0)) * 100) + '%';
+}
+
+function interactPetOwner(owner) {
+  if (!petQuests || !owner) return;
+  const res = petQuests.talk(owner.id);
+  if (res.type === 'request') {
+    showClueToast('Dueño', 'Perdí a mi ' + res.breed + ' (' + res.species + '). Tómale una foto (P) de noche y tráemela.');
+  } else if (res.type === 'searching') {
+    showClueToast('Dueño', 'Aún no encuentro a mi ' + res.breed + '. Búscala de noche y atrápala con la linterna (L).');
+  } else if (res.type === 'delivered') {
+    showClueToast('¡Gracias!', 'Recuperaste a ' + res.breed + ' (' + res.species + '). +' + res.reward + ' Draccoins. ' + (res.fact || ''));
+    updateHUD();
+  } else if (res.type === 'enter') {
+    showPetInterior(res);
+  }
+}
+
+function showPetInterior(res) {
+  let overlay = document.getElementById('pet-interior');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'pet-interior';
+    overlay.className = 'pet-interior';
+    document.body.appendChild(overlay);
+  }
+  const owner = res.owner || {};
+  overlay.innerHTML =
+    '<div class="pi-room">' +
+      '<div class="pi-window"></div>' +
+      '<div class="pi-scene">' +
+        '<div class="pi-owner"><span class="pi-head"></span><span class="pi-body"></span></div>' +
+        '<div class="pi-pet"><span class="pi-pet-body"></span><span class="pi-pet-head"></span></div>' +
+      '</div>' +
+      '<h2>' + escapeHtml(res.species || 'Mascota') + ' en casa</h2>' +
+      '<p><b>' + escapeHtml(res.breed || '') + '</b> volvió con su dueño' +
+        (owner.name ? ' (' + escapeHtml(owner.name) + ')' : '') + '. ' + escapeHtml(res.fact || '') + '</p>' +
+      '<button type="button" class="btn small ghost" data-pi-close>Cerrar</button>' +
+    '</div>';
+  overlay.classList.add('show');
+  const close = () => {
+    overlay.classList.remove('show');
+    window.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = (e) => {
+    if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  overlay.querySelector('[data-pi-close]').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  window.addEventListener('keydown', onKey, true);
 }
 
 function findNearestHouseForDelivery(radius = 12) {

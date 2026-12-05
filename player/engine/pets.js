@@ -250,6 +250,7 @@ export class PetSystem {
     this.onState = options.onState || null;
     this.onToast = options.onToast || null;
     this.onPhoto = options.onPhoto || null;
+    this.getWantedBreed = options.getWantedBreed || null;
     this.maxPets = options.maxPets || 5;
     this.pets = [];
     this.spawnCount = 0;
@@ -419,7 +420,14 @@ export class PetSystem {
   }
 
   spawnAt(x, z, ground) {
-    const def = this.nextDef();
+    let def = this.nextDef();
+    if (this.getWantedBreed) {
+      const wanted = this.getWantedBreed();
+      if (wanted) {
+        const match = PET_CATALOG.find((p) => p.breed === wanted);
+        if (match) def = match;
+      }
+    }
     const group = makePetModel(def);
     const baseY = ground;
     group.position.set(x, baseY, z);
