@@ -60,6 +60,7 @@ import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
 import { PetSystem } from './engine/pets.js?v=20261216pets2';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216pets2';
+import { ObservatorySystem } from './engine/observatory.js?v=20261216obs';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
@@ -365,6 +366,8 @@ let viewmodel = null;
 let realEstate = null;
 let ghostSystem = null;
 let petQuests = null;
+let observatory = null;
+let observatoryPos = null;
 let houseAuras = null;
 let rallyPortal = null;
 let realEstateNpc = null;
@@ -920,6 +923,10 @@ async function buildWorld(opts = {}) {
   state.mapLandmarks = [];
   buildGasStation();
   buildLandmarks();
+  buildObservatory();
+  if (!observatory && sky && sky.celestial) {
+    observatory = new ObservatorySystem({ celestial: sky.celestial, sky, radius: 520 });
+  }
   await setupLore();
   if (graphics) {
     graphics.setWorld(world);
@@ -1506,6 +1513,41 @@ function restartQuest() {
   try { localStorage.removeItem('hikland_sandbox_quest_' + state.questId); } catch (e) { /* noop */ }
   const u = new URLSearchParams({ quest: state.questId, autostart: '1' });
   location.href = location.pathname + '?' + u.toString();
+}
+
+function buildObservatory() {
+  if (!terrain) return;
+  let bx = 60, bz = -60, by = terrain.heightAt(60, -60), found = false;
+  const candidates = [[70, -70], [-80, 90], [120, 40], [-40, -120], [150, -150], [-150, -40], [60, -60]];
+  for (const [ox, oz] of candidates) {
+    const h = terrain.heightAt(ox, oz);
+    if (h > SEA_LEVEL + 1.5) { bx = ox; bz = oz; by = h; found = true; break; }
+  }
+  observatoryPos = { x: bx, z: bz, y: by };
+  const g = new THREE.Group();
+  g.name = 'observatorio';
+  g.position.set(bx, by, bz);
+  const stone = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.7, metalness: 0.2 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.4, 1.2, 20), stone);
+  base.position.y = 0.6; base.receiveShadow = true; g.add(base);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xcfd6dd, roughness: 0.8 });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 4, 20), wallMat);
+  wall.position.y = 3; wall.castShadow = true; wall.receiveShadow = true; g.add(wall);
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x8f98a3, roughness: 0.6, metalness: 0.35 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(5.4, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
+  dome.position.y = 5; dome.castShadow = true; g.add(dome);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x2a2f36 }));
+  slit.position.set(0, 6, -4.2); g.add(slit);
+  const tubeMat = new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.4, metalness: 0.6 });
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 5, 16), tubeMat);
+  tube.position.set(0, 7, -3.4); tube.rotation.x = -0.9; tube.castShadow = true; g.add(tube);
+  const lens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.62, 0.3, 16),
+    new THREE.MeshStandardMaterial({ color: 0x88ccff, emissive: 0x113355, emissiveIntensity: 0.4, roughness: 0.2, metalness: 0.7 })
+  );
+  lens.position.set(0, 8.9, -5.3); lens.rotation.x = -0.9; g.add(lens);
+  scene.add(g);
+  state.mapLandmarks.push({ id: 'observatory', name: 'Observatorio de Hikland', x: bx, z: bz, color: '#8fd0ff', type: 'observatory' });
 }
 
 function buildLandmarks() {
@@ -2752,6 +2794,11 @@ function bindEvents() {
   });
 
   window.addEventListener('wheel', (e) => {
+    if (state.telescopeMode) {
+      e.preventDefault();
+      state.telescopeFov = clamp((state.telescopeFov || 14) + Math.sign(e.deltaY) * 2.5, 5, 40);
+      return;
+    }
     if (!state.photoMode) return;
     e.preventDefault();
     state.photoFov = clamp(state.photoFov + Math.sign(e.deltaY) * 4, 15, 90);
@@ -3462,6 +3509,8 @@ function loop() {
   if (tracers) tracers.update(dt);
   updateNpcMarkers(dt);
   updateCamera(dt);
+  if (observatory) observatory.update(dt, getAimDirection(), camera ? camera.far : 600);
+  updateTelescopeUI();
   updatePrompt();
   updateHUD();
   updateDashboard();
@@ -4230,6 +4279,7 @@ function toggleFirstPerson(force) {
 }
 
 function cameraPitchLimits() {
+  if (state.telescopeMode) return { min: -1.55, max: 1.55 };
   if (state.photoMode) return { min: -1.45, max: 1.45 };
   if (state.firstPerson) return { min: -1.15, max: 1.15 };
   return { min: -0.42, max: 1.08 };
@@ -4246,6 +4296,14 @@ function getAimDirection() {
 
 function updateCamera(dt) {
   const smoothing = 1 - Math.pow(0.0001, dt);
+  if (state.telescopeMode) {
+    const dir = getAimDirection();
+    camera.position.set(player.x, player.y + 1.55, player.z);
+    camera.lookAt(camera.position.clone().add(dir));
+    camera.fov = THREE.MathUtils.damp(camera.fov, state.telescopeFov || 14, 10, dt);
+    camera.updateProjectionMatrix();
+    return;
+  }
   if (state.photoMode) {
     const dir = getAimDirection();
     camera.position.set(player.x, player.y + 1.55, player.z);
@@ -4416,6 +4474,7 @@ function interact() {
   if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen) return;
   const piOverlay = document.getElementById('pet-interior');
   if (piOverlay && piOverlay.classList.contains('show')) return;
+  if (state.telescopeMode) return;
   if (state.respawning) {
     cancelRescue();
     if (state.mode === 'drive') exitVehicle();
@@ -4427,6 +4486,11 @@ function interact() {
   if (state.mode === 'foot' && nearRallyPortal()) {
     enterRallyPortal();
     return;
+  }
+
+  if (state.mode === 'foot' && observatoryPos) {
+    const dObs = Math.hypot(player.x - observatoryPos.x, player.z - observatoryPos.z);
+    if (dObs < 7.5) { enterTelescope(); return; }
   }
 
   if (state.mode === 'foot' && hasGrapple() && grapple) {
@@ -7439,6 +7503,61 @@ function updatePhotoFovLabel() {
 function adjustPhotoFov(delta) {
   state.photoFov = clamp(state.photoFov + delta, 15, 90);
   updatePhotoFovLabel();
+}
+
+function ensureTelescopeOverlay() {
+  let overlay = document.getElementById('telescope-overlay');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'telescope-overlay';
+  overlay.innerHTML = '<div class="tele-mask"></div><div class="tele-zoom" id="tele-zoom">14°</div><div class="tele-info"><b id="tele-name">Telescopio</b><p id="tele-fact">Apunta a una constelación y ajusta el zoom.</p></div>';
+  document.body.appendChild(overlay);
+  return overlay;
+}
+
+function onTelescopeKey(e) {
+  if (e.code === 'Escape' || e.code === 'KeyB') {
+    e.preventDefault();
+    e.stopPropagation();
+    exitTelescope();
+  }
+}
+
+function enterTelescope() {
+  if (state.telescopeMode) return;
+  if (state.photoMode) togglePhotoMode(false);
+  state.telescopeMode = true;
+  state.telescopeFov = state.telescopeFov || 14;
+  document.body.classList.add('telescope-mode');
+  const overlay = ensureTelescopeOverlay();
+  overlay.classList.add('show');
+  applyPlayerVisibility();
+  if (observatory) observatory.setTelescopeMode(true);
+  window.addEventListener('keydown', onTelescopeKey, true);
+  showClueToast('Telescopio', 'Apunta al cielo. Rueda o LB/RB para zoom. Esc o B para salir.');
+}
+
+function exitTelescope() {
+  if (!state.telescopeMode) return;
+  state.telescopeMode = false;
+  document.body.classList.remove('telescope-mode');
+  const overlay = document.getElementById('telescope-overlay');
+  if (overlay) overlay.classList.remove('show');
+  if (observatory) observatory.setTelescopeMode(false);
+  applyPlayerVisibility();
+  window.removeEventListener('keydown', onTelescopeKey, true);
+  showClueToast('Telescopio', 'Saliste del observatorio.');
+}
+
+function updateTelescopeUI() {
+  if (!state.telescopeMode) return;
+  const zoomEl = document.getElementById('tele-zoom');
+  if (zoomEl) zoomEl.textContent = Math.round(state.telescopeFov || 14) + '°';
+  const nameEl = document.getElementById('tele-name');
+  const factEl = document.getElementById('tele-fact');
+  const focused = observatory ? observatory.getFocused() : null;
+  if (nameEl) nameEl.textContent = focused ? focused.name : 'Telescopio';
+  if (factEl) factEl.textContent = focused ? focused.fact : 'Apunta a una constelación y ajusta el zoom con la rueda.';
 }
 
 function flashPhoto() {

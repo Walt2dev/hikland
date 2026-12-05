@@ -783,6 +783,15 @@
     .pet-interior h2 { color: #7dffae; font-size: 1.05rem; margin-bottom: 6px; }
     .pet-interior p { color: #c7d7ef; font-size: .8rem; line-height: 1.5; margin-bottom: 12px; }
     .pet-interior .btn { margin-top: 4px; }
+    /* Observatorio: modo telescopio */
+    #telescope-overlay { position: fixed; inset: 0; z-index: 640; display: none; pointer-events: none; }
+    #telescope-overlay.show { display: block; }
+    #telescope-overlay .tele-mask { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 32%, rgba(0,0,0,0.5) 46%, rgba(0,0,0,0.97) 60%); }
+    #telescope-overlay .tele-zoom { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); color: #8fd0ff; font: 700 .8rem monospace; letter-spacing: .1em; }
+    #telescope-overlay .tele-info { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(520px, 82vw); text-align: center; }
+    #telescope-overlay .tele-info b { color: #8fd0ff; display: block; font-size: 1rem; margin-bottom: 6px; }
+    #telescope-overlay .tele-info p { color: #c7d7ef; font-size: .8rem; line-height: 1.5; }
+    body.telescope-mode #game-ui, body.telescope-mode #crosshair { display: none !important; }
 
     .touch-btn[hidden] { display: none; }
 
@@ -1292,7 +1301,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216pets2"></script>
+  <script type="module" src="./sandbox.js?v=20261216obs"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');
