@@ -33,6 +33,8 @@ import { dampAngle } from './cameraFollow.js';
 import { SeasonClock, seasonFromDayTime } from './seasons.js';
 import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './nahual.js?v=20261210';
 import { createWeather } from './weather.js';
+import { AudioManager } from './audio.js';
+import { loadAudio, saveAudio, normalizeAudio } from './audioSettings.js';
 import { mediaStore } from './mediaStore.js';
 import { SacredGarden } from './sacredGarden.js';
 import { MELEE_INFO, isMeleeTargetInRange, spawnMeleeFx } from './melee.js';
@@ -88,6 +90,8 @@ export class MultiplayerGame {
     this.padIndices = options.padIndices || [0, 1];
     this.cyprex = !!options.cyprex;
     this.graphicsSettings = loadGraphics();
+    this.audioSettings = loadAudio();
+    this.audio = null;
     this.raycaster = new THREE.Raycaster();
     this.onPause = options.onPause || (() => {});
     this.onResult = options.onResult || (() => {});
@@ -130,6 +134,7 @@ export class MultiplayerGame {
     await Promise.all([loadWeaponConfig(), loadDestructibleConfig(), loadEconomyConfig()]);
     this.initRenderer();
     this.initScene();
+    this.initAudio();
     this.terrain = createTerrain(this.seed);
     this.world = new World(this.scene, this.terrain, {
       quality: this.graphicsSettings.profile === 'low' ? 'baja' : (this.graphicsSettings.profile === 'high' ? 'alta' : 'media')
@@ -201,7 +206,7 @@ export class MultiplayerGame {
     this.renderer = new THREE.WebGLRenderer({ antialias: gs.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35) * gs.resolution);
     this.renderer.setSize(this.container.clientWidth || innerWidth, this.container.clientHeight || innerHeight);
-    const shadow = shadowConfigFor(gs);
+    const shadow = gs.comic ? { enabled: false, size: 0, type: THREE.BasicShadowMap } : shadowConfigFor(gs);
     this.renderer.shadowMap.enabled = shadow.enabled;
     this.renderer.shadowMap.type = shadow.type;
     this.renderer.shadowMap.autoUpdate = false;
@@ -235,7 +240,7 @@ export class MultiplayerGame {
 
     this.sun = new THREE.DirectionalLight(0xfff2cc, 1.2);
     this.sun.position.set(60, 100, 40);
-    const shadow = shadowConfigFor(this.graphicsSettings);
+    const shadow = this.graphicsSettings.comic ? { enabled: false, size: 0, type: THREE.BasicShadowMap } : shadowConfigFor(this.graphicsSettings);
     this.sun.castShadow = shadow.enabled;
     const shadowSize = shadow.size || 1024;
     this.sun.shadow.mapSize.width = shadowSize;
@@ -281,6 +286,29 @@ export class MultiplayerGame {
     this.water.receiveShadow = true;
     this.scene.add(this.water);
     this.tracers = new TracerPool(this.scene, 16);
+  }
+
+  async initAudio() {
+    try {
+      if (!this.audio) {
+        this.audio = new AudioManager();
+        await this.audio.load();
+      }
+      this.audio.applySettings(this.audioSettings);
+      this.audio.ensureStarted();
+      this._audioResume = () => { if (this.audio) this.audio.ensureStarted(); };
+      window.addEventListener('pointerdown', this._audioResume, { once: true });
+      window.addEventListener('keydown', this._audioResume, { once: true });
+    } catch (e) {
+      this.audio = null;
+    }
+  }
+
+  applyAudioSettings(settings) {
+    this.audioSettings = normalizeAudio(settings);
+    saveAudio(this.audioSettings);
+    if (this.audio) this.audio.applySettings(this.audioSettings);
+    return this.audioSettings;
   }
 
   findSpawnPair() {
@@ -967,12 +995,15 @@ export class MultiplayerGame {
     }
     if (focus) {
       let biome = '';
+      let zone = '';
       if (this.terrain && this.terrain.isRegionWorld && this.terrain.regionAt) {
         const reg = this.terrain.regionAt(focus.x, focus.z);
         biome = reg ? reg.biome : '';
       } else if (this.terrain && this.terrain.zoneAt) {
         biome = this.terrain.zoneAt(focus.x, focus.z);
       }
+      if (this.terrain && this.terrain.zoneAt) zone = this.terrain.zoneAt(focus.x, focus.z) || '';
+      if (this.audio) this.audio.setBiome(zone, biome);
       if (this.world && this.world.tickSeason) this.world.tickSeason(dt);
       if (this.seasonClock && this.world && this.world.setSeason) {
         const seasonKey = this.cyprex
@@ -2469,6 +2500,15 @@ export class MultiplayerGame {
       });
     }
     this.effects = [];
+    if (this._audioResume) {
+      window.removeEventListener('pointerdown', this._audioResume);
+      window.removeEventListener('keydown', this._audioResume);
+      this._audioResume = null;
+    }
+    if (this.audio) {
+      try { this.audio.destroy(); } catch (e) { /* noop */ }
+      this.audio = null;
+    }
     if (this.perf) {
       this.perf.dispose();
       this.perf = null;

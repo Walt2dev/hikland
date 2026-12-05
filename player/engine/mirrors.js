@@ -37,13 +37,13 @@ export class MirrorSystem {
     this.frame = 0;
     this.sideFlip = false;
 
-    this.rearRT = makeTarget(384, 200);
-    this.leftRT = makeTarget(160, 96);
-    this.rightRT = makeTarget(160, 96);
+    this.rearRT = makeTarget(256, 144);
+    this.leftRT = makeTarget(128, 72);
+    this.rightRT = makeTarget(128, 72);
 
-    this.rearCam = new THREE.PerspectiveCamera(68, 384 / 200, 0.2, 180);
-    this.leftCam = new THREE.PerspectiveCamera(76, 160 / 96, 0.2, 160);
-    this.rightCam = new THREE.PerspectiveCamera(76, 160 / 96, 0.2, 160);
+    this.rearCam = new THREE.PerspectiveCamera(68, 256 / 144, 0.2, 180);
+    this.leftCam = new THREE.PerspectiveCamera(76, 128 / 72, 0.2, 160);
+    this.rightCam = new THREE.PerspectiveCamera(76, 128 / 72, 0.2, 160);
 
     this.hudScene = new THREE.Scene();
     this.hudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);

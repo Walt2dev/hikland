@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
 export const GRAPHICS_KEY = 'hikland_graphics_v1';
 export const PROFILE_NAMES = ['low', 'medium', 'high'];
@@ -18,10 +19,14 @@ export const DEFAULT_GRAPHICS = {
   resolution: 1,
   shadows: 'medium',
   view: 'medium',
+  renderDistance: 0,
   particles: 'medium',
   effects: 'medium',
   antialias: true,
   postprocess: false,
+  outline: false,
+  comic: false,
+  vignette: 0.45,
   fpsLimit: 0,
   showFps: false,
   autoQuality: false
@@ -66,6 +71,9 @@ const VIEWS = {
   high: { viewRadius: 4, fogNear: 120, fogFar: 590, cameraFar: 920 }
 };
 
+const RENDER_DISTANCE_MIN = 100;
+const RENDER_DISTANCE_MAX = 1500;
+
 const SHADOWS = {
   off: { enabled: false, size: 0, type: THREE.BasicShadowMap },
   low: { enabled: true, size: 512, type: THREE.BasicShadowMap },
@@ -87,10 +95,13 @@ export function normalizeGraphics(input = {}) {
   out.resolution = clampNumber(out.resolution, 0.5, 1, 1);
   out.shadows = ['off', 'low', 'medium', 'high'].includes(out.shadows) ? out.shadows : 'medium';
   out.view = ['low', 'medium', 'high'].includes(out.view) ? out.view : 'medium';
+  out.renderDistance = clampNumber(out.renderDistance, 0, RENDER_DISTANCE_MAX, 0);
   out.particles = ['low', 'medium', 'high'].includes(out.particles) ? out.particles : 'medium';
   out.effects = ['low', 'medium', 'high'].includes(out.effects) ? out.effects : 'medium';
   out.antialias = !!out.antialias;
   out.postprocess = !!out.postprocess;
+  out.comic = !!out.comic;
+  out.vignette = clampNumber(out.vignette, 0, 1, 0.45);
   out.showFps = !!out.showFps;
   out.autoQuality = !!out.autoQuality;
   out.fpsLimit = [0, 30, 60, 90, 120].includes(Number(out.fpsLimit)) ? Number(out.fpsLimit) : 0;
@@ -138,7 +149,18 @@ export function particleBudgetFor(settings, fallback = 70) {
 }
 
 export function viewConfigFor(settings) {
-  return VIEWS[settings && settings.view] || VIEWS.medium;
+  const s = settings || {};
+  const rd = Number(s.renderDistance) || 0;
+  if (rd >= RENDER_DISTANCE_MIN) {
+    const fogFar = Math.min(RENDER_DISTANCE_MAX, rd);
+    return {
+      viewRadius: Math.max(1, Math.min(6, Math.round(fogFar / 140))),
+      fogNear: Math.max(30, fogFar * 0.22),
+      fogFar,
+      cameraFar: Math.max(fogFar + 120, fogFar * 1.6)
+    };
+  }
+  return VIEWS[s.view] || VIEWS.medium;
 }
 
 export function shadowConfigFor(settings) {
@@ -208,7 +230,7 @@ export class GraphicsManager {
     this.requiresReload = !!contextAttrs && contextAttrs.antialias !== s.antialias;
     this.renderer.setPixelRatio(this.basePixelRatio * s.resolution);
     this.renderer.setSize(innerWidth, innerHeight);
-    const shadow = SHADOWS[s.shadows] || SHADOWS.medium;
+    const shadow = s.comic ? SHADOWS.off : (SHADOWS[s.shadows] || SHADOWS.medium);
     this.renderer.shadowMap.enabled = shadow.enabled;
     this.renderer.shadowMap.type = shadow.type;
     if (this.sun) {
@@ -236,11 +258,11 @@ export class GraphicsManager {
       world.viewRadius = view.viewRadius;
       if (options.refreshWorld && world.update) world.update({ x: 0, z: 0 });
     }
-    this.renderer.toneMappingExposure = s.effects === 'low' ? 0.95 : s.effects === 'high' ? 1.12 : 1.05;
+    this.renderer.toneMappingExposure = s.effects === 'low' ? 0.9 : s.effects === 'high' ? 1.08 : 1.0;
     if (s.postprocess) this.ensureComposer();
     if (this.composer) {
       this.composer.setSize(innerWidth, innerHeight);
-      if (this.gradePass) this.gradePass.uniforms.strength.value = s.effects === 'low' ? 0.25 : s.effects === 'high' ? 0.7 : 0.5;
+      if (this.gradePass) this.gradePass.uniforms.strength.value = s.effects === 'low' ? 0.22 : s.effects === 'high' ? 0.6 : 0.45;
     }
     this.renderer.shadowMap.needsUpdate = true;
     if (options.save !== false) saveGraphics(s);

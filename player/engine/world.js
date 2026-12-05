@@ -12,7 +12,7 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeSeason } from './trees.js';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js';
 import {
   buildUrbanNetwork,
   buildGridNetwork,
@@ -318,6 +318,7 @@ export class World {
     this.terrain = terrain;
     this.chunks = new Map();
     this.viewRadius = 3;
+    this.treeLodDistance = Math.max(40, Number(opts.treeLodDistance) || 150);
     this.onLoad = opts.onLoad || (() => {});
     this.onUnload = opts.onUnload || (() => {});
     this.quality = opts.quality || 'media';
@@ -382,7 +383,7 @@ export class World {
     this._ladderRungs = null;
     this.matCafeWall = new THREE.MeshLambertMaterial({ color: 0x8a6a4a });
     this.matCafeRoof = new THREE.MeshLambertMaterial({ color: 0xc9a26b });
-    this.matNeon = new THREE.MeshStandardMaterial({ color: 0x7dffae, emissive: 0x1aff9a, emissiveIntensity: 0.9, roughness: 0.35 });
+    this.matNeon = new THREE.MeshStandardMaterial({ color: 0x7dffae, emissive: 0x1aff9a, emissiveIntensity: 0.4, roughness: 0.45 });
     this.matCourt = new THREE.MeshLambertMaterial({ color: 0x2f6f7a });
     this.matCourtLine = new THREE.MeshBasicMaterial({ color: 0xeaf2ff });
     this.matParkGrass = new THREE.MeshLambertMaterial({ color: 0x4f8f45 });
@@ -968,6 +969,7 @@ export class World {
       }
     }
 
+    updateTreeLOD(this.chunks, foci, this.treeLodDistance, CHUNK_SIZE);
     this.caveManager.updateFoci(foci);
   }
 

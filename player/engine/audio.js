@@ -13,6 +13,8 @@ export class AudioManager {
     this.channels = [];
     this.sfxGain = null;
     this.sfxVolume = 0.82;
+    this.musicVolume = 0.7;
+    this.musicEnabled = true;
     this.sfxEntries = new Map();
     this.exclusiveLoops = new Map();
     this.baseKey = null;
@@ -41,7 +43,9 @@ export class AudioManager {
         };
         this.volume = Number(this.config.masterVolume) || 0.5;
         this.sfxVolume = Number(this.config.sfxVolume) || 0.82;
+        this.musicVolume = Number(this.config.musicVolume) || 0.7;
         if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
+        if (this.music) this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
         this.repeatMin = Math.max(0, Number(this.config.repeatMinSeconds) || 180);
         this.repeatMax = Math.max(this.repeatMin, Number(this.config.repeatMaxSeconds) || 300);
         if (this.started && this.baseKey && !this._replayTimer) this.applyTrack();
@@ -69,7 +73,7 @@ export class AudioManager {
         } catch (e) { this.streamDest = null; }
       }
       this.music = this.ctx.createGain();
-      this.music.gain.value = Number(this.config && this.config.musicVolume) || 0.7;
+      this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
       this.music.connect(this.master);
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.sfxVolume;
@@ -111,7 +115,7 @@ export class AudioManager {
   }
 
   desiredKey() {
-    if (this.wanted) return null;
+    if (this.wanted || !this.musicEnabled) return null;
     return this.baseKey || (this.config && this.config.default) || 'campo';
   }
 
@@ -258,6 +262,32 @@ export class AudioManager {
   setMuted(m) {
     this.muted = !!m;
     if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
+  }
+
+  setMusicVolume(v) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.music) this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
+  }
+
+  setSfxVolume(v) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
+  }
+
+  setMusicEnabled(on) {
+    const next = !!on;
+    if (this.musicEnabled === next) return;
+    this.musicEnabled = next;
+    if (this.music) this.music.gain.value = next ? this.musicVolume : 0;
+    this._cancelReplay();
+    this.applyTrack();
+  }
+
+  applySettings(settings = {}) {
+    if (settings.master != null) this.setVolume(settings.master);
+    if (settings.music != null) this.setMusicVolume(settings.music);
+    if (settings.sfx != null) this.setSfxVolume(settings.sfx);
+    if (settings.musicEnabled != null) this.setMusicEnabled(settings.musicEnabled);
   }
 
   pause() {

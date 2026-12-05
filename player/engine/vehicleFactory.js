@@ -46,7 +46,7 @@ function glassMaterial() {
 }
 
 function chromeMaterial() {
-  return new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.18, metalness: 0.95, side: THREE.DoubleSide });
+  return new THREE.MeshStandardMaterial({ color: 0xd8dde3, roughness: 0.3, metalness: 0.6, side: THREE.DoubleSide });
 }
 
 function darkMaterial() {
@@ -421,14 +421,14 @@ export function createRim(THREEArg, rimId = 'sport', opts = {}) {
   const gold = rimId === 'gold';
   const mat = opts.material || new THREE.MeshStandardMaterial({
     color: gold ? '#d4af37' : '#b8c0c8',
-    metalness: gold ? 1 : 0.85,
-    roughness: gold ? 0.25 : 0.22
+    metalness: gold ? 0.7 : 0.55,
+    roughness: gold ? 0.35 : 0.32
   });
   const group = new THREE.Group();
   group.name = 'rim';
   group.userData.rimId = rimId;
   group.darkMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.5, metalness: 0.4 });
-  group.brakeMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.35, metalness: 0.75 });
+  group.brakeMat = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.45, metalness: 0.55 });
   const parts = [];
   const push = (geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
     const clone = geo.clone();
@@ -510,12 +510,12 @@ export function swapRims(vehicle, rimId) {
   const allWheels = [...ud.wheels, ...(ud.trailer ? ud.trailer.userData.wheels : [])];
   if (rimId === 'gold') {
     ud.rimMaterial.color.set('#d4af37');
-    ud.rimMaterial.metalness = 1;
-    ud.rimMaterial.roughness = 0.25;
+    ud.rimMaterial.metalness = 0.7;
+    ud.rimMaterial.roughness = 0.35;
   } else {
     ud.rimMaterial.color.set('#b8c0c8');
-    ud.rimMaterial.metalness = 0.85;
-    ud.rimMaterial.roughness = 0.22;
+    ud.rimMaterial.metalness = 0.55;
+    ud.rimMaterial.roughness = 0.32;
   }
   ud.rimMaterial.needsUpdate = true;
   for (const wheel of allWheels) {
@@ -949,8 +949,8 @@ export function createVehicle(THREEArg, params = {}) {
   const glassMat = glassMaterial();
   const rimMaterial = new THREE.MeshStandardMaterial({
     color: p.rimId === 'gold' ? '#d4af37' : '#b8c0c8',
-    metalness: p.rimId === 'gold' ? 1 : 0.85,
-    roughness: p.rimId === 'gold' ? 0.25 : 0.22
+    metalness: p.rimId === 'gold' ? 0.7 : 0.55,
+    roughness: p.rimId === 'gold' ? 0.35 : 0.32
   });
   rimMaterial._rubber = rubberMaterial();
 

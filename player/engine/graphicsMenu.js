@@ -18,6 +18,8 @@ function ensureStyle() {
     .graphics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; }
     .graphics-grid label { display: grid; gap: 5px; color: #9fb0d0; font-size: .72rem; }
     .graphics-grid select, .graphics-grid input[type=number] { width: 100%; padding: 8px 9px; border-radius: 8px; border: 1px solid rgba(142,172,220,.24); background: rgba(1,5,12,.65); color: #eaf0ff; }
+    .graphics-grid input[type=range] { width: 100%; accent-color: #5ee7ff; }
+    .graphics-grid label span[data-graphics-render-distance-label], .graphics-grid label span[data-graphics-vignette-label] { color: #5ee7ff; font-size: .66rem; }
     .graphics-check { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: #c7d7ef; font-size: .74rem; }
     .graphics-check input { accent-color: #5ee7ff; }
     .graphics-warning { margin-top: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,154,60,.35); background: rgba(255,154,60,.08); color: #ffd7a8; font-size: .7rem; line-height: 1.45; }
@@ -79,6 +81,9 @@ function ensureModal() {
             <option value="high">Alta</option>
           </select>
         </label>
+        <label>Distancia de dibujado (m) <span data-graphics-render-distance-label>Auto</span>
+          <input type="range" data-graphics="renderDistance" min="0" max="1500" step="10" value="0" />
+        </label>
         <label>Partículas
           <select data-graphics="particles">
             <option value="low">Bajas</option>
@@ -114,9 +119,13 @@ function ensureModal() {
             <option value="120">120 FPS</option>
           </select>
         </label>
+        <label>Intensidad de viñeta <span data-graphics-vignette-label>45%</span>
+          <input type="range" data-graphics="vignette" min="0" max="1" step="0.05" value="0.45" />
+        </label>
       </div>
       <label class="graphics-check"><input type="checkbox" data-graphics="showFps"> Mostrar FPS y métricas</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="autoQuality"> Ajuste automático de calidad</label>
+      <label class="graphics-check"><input type="checkbox" data-graphics="comic"> Modo cómic (sin sombras ni espejos)</label>
       <div class="graphics-warning" data-graphics-warning></div>
       <div class="graphics-actions">
         <button class="btn" data-graphics-apply>Aplicar cambios</button>
@@ -145,13 +154,16 @@ function readForm(modal) {
     resolution: value('resolution'),
     shadows: value('shadows'),
     view: value('view'),
+    renderDistance: value('renderDistance'),
     particles: value('particles'),
     effects: value('effects'),
     antialias: value('antialias'),
     postprocess: value('postprocess'),
+    vignette: value('vignette'),
     fpsLimit: value('fpsLimit'),
     showFps: value('showFps'),
-    autoQuality: value('autoQuality')
+    autoQuality: value('autoQuality'),
+    comic: value('comic')
   };
 }
 
@@ -163,11 +175,15 @@ function writeForm(modal, settings) {
     if (input.type === 'checkbox') input.checked = !!value;
     else input.value = typeof value === 'boolean' ? String(value) : String(value);
   };
-  for (const key of ['resolution', 'shadows', 'view', 'particles', 'effects', 'antialias', 'postprocess', 'fpsLimit', 'showFps', 'autoQuality']) set(key, s[key]);
+  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic']) set(key, s[key]);
   const profile = profileOf(s);
   modal.querySelector('[data-graphics="profile"]').value = profile;
   modal.querySelector('[data-graphics-profile]').textContent = PROFILE_LABELS[profile] || 'Personalizada';
   modal.querySelector('[data-graphics-resolution]').textContent = Math.round(s.resolution * 100) + '%';
+  const rdLabel = modal.querySelector('[data-graphics-render-distance-label]');
+  if (rdLabel) rdLabel.textContent = s.renderDistance > 0 ? s.renderDistance + ' m' : 'Auto';
+  const vigLabel = modal.querySelector('[data-graphics-vignette-label]');
+  if (vigLabel) vigLabel.textContent = Math.round(s.vignette * 100) + '%';
   return s;
 }
 
@@ -185,7 +201,9 @@ export function openGraphicsPanel(options = {}) {
         ...settingsForProfile(select.value),
         showFps: settings.showFps,
         autoQuality: settings.autoQuality,
-        fpsLimit: settings.fpsLimit
+        fpsLimit: settings.fpsLimit,
+        vignette: settings.vignette,
+        comic: settings.comic
       };
       writeForm(modal, settings);
     }
@@ -196,12 +214,17 @@ export function openGraphicsPanel(options = {}) {
     modal.querySelector('[data-graphics="profile"]').value = profile;
     modal.querySelector('[data-graphics-profile]').textContent = PROFILE_LABELS[profile] || 'Personalizada';
     modal.querySelector('[data-graphics-resolution]').textContent = Math.round(settings.resolution * 100) + '%';
+    const rdLabel = modal.querySelector('[data-graphics-render-distance-label]');
+    if (rdLabel) rdLabel.textContent = settings.renderDistance > 0 ? settings.renderDistance + ' m' : 'Auto';
+    const vigLabel = modal.querySelector('[data-graphics-vignette-label]');
+    if (vigLabel) vigLabel.textContent = Math.round(settings.vignette * 100) + '%';
   };
   const profileSelect = modal.querySelector('[data-graphics="profile"]');
   profileSelect.onchange = onProfile;
   modal.querySelectorAll('[data-graphics]').forEach(input => {
     if (input === profileSelect) return;
     input.onchange = onField;
+    if (input.type === 'range') input.oninput = onField;
   });
   modal.querySelector('[data-graphics-apply]').onclick = () => {
     settings = normalizeGraphics(readForm(modal));

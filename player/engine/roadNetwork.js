@@ -30,6 +30,7 @@ import { getRoadMaterials } from './roadMaterials.js';
 
 const SAMPLE_STEP = 6;
 const TILE_METERS = 4;
+const JUNCTION_PAD = 0.25;
 const SURFACE_Y = { highway: 0.028, arterial: 0.031, collector: 0.034, local: 0.037 };
 
 function mergeGeometries(list) {
@@ -110,12 +111,13 @@ function clipSegment(seg, bounds) {
   return { dStart: t0 * seg.len, dEnd: t1 * seg.len };
 }
 
-function ribbonGeometry(terrain, seg, samples, offset, width, yOffset, tile = TILE_METERS) {
+function ribbonGeometry(terrain, seg, samples, offset, width, yOffset, cuts = null, tile = TILE_METERS) {
   const pos = [];
   const uv = [];
   const half = width / 2;
   let prev = null;
   for (const s of samples) {
+    if (isCut(s.d, cuts)) { prev = null; continue; }
     const cx = s.x + seg.nx * offset;
     const cz = s.z + seg.nz * offset;
     const left = {
@@ -139,11 +141,12 @@ function ribbonGeometry(terrain, seg, samples, offset, width, yOffset, tile = TI
   return finishGeometry(pos, uv);
 }
 
-function curbGeometry(terrain, seg, samples, offset, height, tile = TILE_METERS) {
+function curbGeometry(terrain, seg, samples, offset, height, cuts = null, tile = TILE_METERS) {
   const pos = [];
   const uv = [];
   let prev = null;
   for (const s of samples) {
+    if (isCut(s.d, cuts)) { prev = null; continue; }
     const x = s.x + seg.nx * offset;
     const z = s.z + seg.nz * offset;
     const ground = terrain.heightAt(x, z);
@@ -198,7 +201,7 @@ function lineQuad(terrain, seg, d1, d2, offset, width, yOffset) {
   ], yOffset);
 }
 
-function nearIntersection(x, z, intersections, margin) {
+function nearIntersection(x, z, chunkIntersections, margin) {
   for (const it of intersections) {
     const m = margin + Math.max(it.a.halfW || 6, it.b.halfW || 6);
     if (Math.hypot(x - it.x, z - it.z) < m) return true;
@@ -206,13 +209,84 @@ function nearIntersection(x, z, intersections, margin) {
   return false;
 }
 
-function solidLine(bucket, terrain, seg, dStart, dEnd, offset, width, yOffset, intersections, margin) {
+function isCut(d, cuts) {
+  if (!cuts || !cuts.length) return false;
+  for (const c of cuts) {
+    if (Math.abs(d - c.d) <= c.h) return true;
+  }
+  return false;
+}
+
+function segmentsRunsX(seg) {
+  return Math.abs(seg.dirX || 0) >= Math.abs(seg.dirZ || 0);
+}
+
+function junctionExtents(it) {
+  const a = it.a;
+  const b = it.b;
+  const aRunsX = segmentsRunsX(a);
+  const bRunsX = segmentsRunsX(b);
+  let halfX;
+  let halfZ;
+  if (!aRunsX && bRunsX) {
+    halfX = a.halfW || 4;
+    halfZ = b.halfW || 4;
+  } else if (aRunsX && !bRunsX) {
+    halfX = b.halfW || 4;
+    halfZ = a.halfW || 4;
+  } else {
+    halfX = Math.max(a.halfW || 4, b.halfW || 4);
+    halfZ = halfX;
+  }
+  return { halfX, halfZ };
+}
+
+function cutsForSegment(seg, intersections) {
+  const cuts = [];
+  for (const it of intersections) {
+    if (it.a !== seg && it.b !== seg) continue;
+    const ex = junctionExtents(it);
+    const h = (segmentsRunsX(seg) ? ex.halfX : ex.halfZ) + JUNCTION_PAD;
+    const d = (it.x - seg.x1) * seg.dirX + (it.z - seg.z1) * seg.dirZ;
+    cuts.push({ d, h });
+  }
+  return cuts;
+}
+
+function junctionGeometry(terrain, rect, yOffset, tile = TILE_METERS, n = 3) {
+  const pos = [];
+  const uv = [];
+  const { x, z, halfX, halfZ } = rect;
+  const rows = [];
+  for (let iz = 0; iz <= n; iz++) {
+    const row = [];
+    for (let ix = 0; ix <= n; ix++) {
+      const px = x - halfX + (2 * halfX) * (ix / n);
+      const pz = z - halfZ + (2 * halfZ) * (iz / n);
+      row.push({ x: px, y: terrain.heightAt(px, pz) + yOffset, z: pz, u: px / tile, v: pz / tile });
+    }
+    rows.push(row);
+  }
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) {
+      const a = rows[iz][ix];
+      const b = rows[iz][ix + 1];
+      const c = rows[iz + 1][ix + 1];
+      const d = rows[iz + 1][ix];
+      pushTriangle(pos, uv, a, c, b);
+      pushTriangle(pos, uv, a, d, c);
+    }
+  }
+  return finishGeometry(pos, uv);
+}
+
+function solidLine(bucket, terrain, seg, dStart, dEnd, offset, width, yOffset, chunkIntersections, margin) {
   const step = 8;
   for (let d = dStart; d < dEnd; d += step) {
     const end = Math.min(dEnd, d + step);
     const mx = seg.x1 + seg.dirX * ((d + end) / 2);
     const mz = seg.z1 + seg.dirZ * ((d + end) / 2);
-    if (nearIntersection(mx, mz, intersections, margin)) continue;
+    if (nearIntersection(mx, mz, chunkIntersections, margin)) continue;
     bucket(lineQuad(terrain, seg, d, end, offset, width, yOffset));
   }
 }
@@ -225,7 +299,7 @@ function dashedLine(bucket, terrain, seg, dStart, dEnd, offset, width, yOffset, 
     if (end <= d) continue;
     const mx = seg.x1 + seg.dirX * ((d + end) / 2);
     const mz = seg.z1 + seg.dirZ * ((d + end) / 2);
-    if (nearIntersection(mx, mz, intersections, margin)) continue;
+    if (nearIntersection(mx, mz, chunkIntersections, margin)) continue;
     bucket(lineQuad(terrain, seg, d, end, offset, width, yOffset));
   }
 }
@@ -260,6 +334,11 @@ export class RoadNetworkBuilder {
       this.stats.vertices += geo.attributes.position.count;
     };
     const intersections = Array.isArray(network.intersections) ? network.intersections : [];
+    const nearPad = 40;
+    const chunkIntersections = intersections.filter(it =>
+      it.x + nearPad >= bounds.minX && it.x - nearPad <= bounds.maxX &&
+      it.z + nearPad >= bounds.minZ && it.z - nearPad <= bounds.maxZ
+    );
 
     for (const seg of network.segs || []) {
       const def = roadClass(seg.cls || seg.class || 'local');
@@ -276,17 +355,18 @@ export class RoadNetworkBuilder {
         seg.x1 + seg.dirX * midD,
         seg.z1 + seg.dirZ * midD
       ));
+      const cuts = cutsForSegment(seg, chunkIntersections);
 
-      bucket('asphalt:' + cls, ribbonGeometry(this.terrain, seg, samples, 0, width, surfaceY));
+      bucket('asphalt:' + cls, ribbonGeometry(this.terrain, seg, samples, 0, width, surfaceY, cuts));
       if (sidewalk > 0 && !onBridge) {
         for (const side of [-1, 1]) {
           const off = side * (width / 2 + sidewalk / 2);
-          bucket('sidewalk', ribbonGeometry(this.terrain, seg, samples, off, sidewalk, surfaceY + curb + 0.02));
-          bucket('curb', curbGeometry(this.terrain, seg, samples, side * (width / 2), curb));
+          bucket('sidewalk', ribbonGeometry(this.terrain, seg, samples, off, sidewalk, surfaceY + curb + 0.02, cuts));
+          bucket('curb', curbGeometry(this.terrain, seg, samples, side * (width / 2), curb, cuts));
         }
       }
       if (def.divided) {
-        bucket('median', ribbonGeometry(this.terrain, seg, samples, 0, def.median || 1.2, 0.1));
+        bucket('median', ribbonGeometry(this.terrain, seg, samples, 0, def.median || 1.2, 0.1, cuts));
       }
       if (def.guardrail) {
         this.buildGuardrail(bucket, seg, clip, width);
@@ -294,26 +374,57 @@ export class RoadNetworkBuilder {
 
       const margin = 1.5;
       if (def.edgeLines) {
-        solidLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, width / 2 - 0.45, 0.13, 0.06, intersections, margin);
-        solidLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, -width / 2 + 0.45, 0.13, 0.06, intersections, margin);
+        solidLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, width / 2 - 0.45, 0.13, 0.06, chunkIntersections, margin);
+        solidLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, -width / 2 + 0.45, 0.13, 0.06, chunkIntersections, margin);
       }
       if (def.markings === 'doubleCenter') {
-        solidLine((g) => bucket('paintYellow', g), this.terrain, seg, clip.dStart, clip.dEnd, 0.22, 0.14, 0.07, intersections, margin);
-        solidLine((g) => bucket('paintYellow', g), this.terrain, seg, clip.dStart, clip.dEnd, -0.22, 0.14, 0.07, intersections, margin);
+        solidLine((g) => bucket('paintYellow', g), this.terrain, seg, clip.dStart, clip.dEnd, 0.22, 0.14, 0.07, chunkIntersections, margin);
+        solidLine((g) => bucket('paintYellow', g), this.terrain, seg, clip.dStart, clip.dEnd, -0.22, 0.14, 0.07, chunkIntersections, margin);
         for (const side of [-1, 1]) {
           const laneOff = side * def.laneWidth;
-          dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, laneOff, 0.12, 0.06, 3, 6, intersections, margin, this.detail);
+          dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, laneOff, 0.12, 0.06, 3, 6, chunkIntersections, margin, this.detail);
         }
       } else if (def.markings === 'dashedCenter') {
-        dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, 0, 0.13, 0.06, 3, 6, intersections, margin, this.detail);
+        dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, 0, 0.13, 0.06, 3, 6, chunkIntersections, margin, this.detail);
       } else if (def.markings === 'dashedLanes') {
         for (const side of [-1, 1]) {
-          dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, side * (def.median ? (def.median / 2 + def.laneWidth) : def.laneWidth), 0.12, 0.06, 3, 7, intersections, margin, this.detail);
+          dashedLine((g) => bucket('paintWhite', g), this.terrain, seg, clip.dStart, clip.dEnd, side * (def.median ? (def.median / 2 + def.laneWidth) : def.laneWidth), 0.12, 0.06, 3, 7, chunkIntersections, margin, this.detail);
         }
       }
     }
 
-    for (const it of intersections) {
+    // Superficie solida por cruce: rellena la interseccion con una sola capa de
+    // asfalto (evita el solapamiento/z-fighting entre asfaltos de distinta altura).
+    // Se agrupa por ubicacion (varias vias pueden compartir el mismo vertice) para
+    // generar un unico parche y no superponer varios.
+    const junctionOverlap = JUNCTION_PAD + 0.1;
+    const junctionGroups = new Map();
+    for (const it of chunkIntersections) {
+      if (it.x < bounds.minX || it.x >= bounds.maxX || it.z < bounds.minZ || it.z >= bounds.maxZ) continue;
+      const key = Math.round(it.x) + ',' + Math.round(it.z);
+      let g = junctionGroups.get(key);
+      if (!g) {
+        g = { x: it.x, z: it.z, halfX: 0, halfZ: 0, wideHalf: 0, wideCls: 'local', surf: 0 };
+        junctionGroups.set(key, g);
+      }
+      for (const seg of [it.a, it.b]) {
+        if (!seg) continue;
+        const halfW = seg.halfW || 0;
+        const cls = roadClass(seg.cls || seg.class || 'local').id;
+        if (segmentsRunsX(seg)) g.halfZ = Math.max(g.halfZ, halfW);
+        else g.halfX = Math.max(g.halfX, halfW);
+        if (halfW > g.wideHalf) { g.wideHalf = halfW; g.wideCls = cls; }
+        g.surf = Math.max(g.surf, SURFACE_Y[cls] || 0.034);
+      }
+    }
+    for (const g of junctionGroups.values()) {
+      const halfX = Math.max(4, g.halfX) + junctionOverlap;
+      const halfZ = Math.max(4, g.halfZ) + junctionOverlap;
+      const yOff = Math.max(0.034, g.surf) + 0.002;
+      bucket('asphalt:' + (g.wideCls || 'local'), junctionGeometry(this.terrain, { x: g.x, z: g.z, halfX, halfZ }, yOff));
+    }
+
+    for (const it of chunkIntersections) {
       if (!crosswalks) break;
       if (it.x < bounds.minX || it.x >= bounds.maxX || it.z < bounds.minZ || it.z >= bounds.maxZ) continue;
       this.buildCrosswalks(bucket, it);

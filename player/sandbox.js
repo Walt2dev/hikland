@@ -49,6 +49,7 @@ import {
 } from './engine/graphics.js';
 import { PerformanceMonitor } from './engine/performance.js';
 import { openGraphicsPanel } from './engine/graphicsMenu.js';
+import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
@@ -413,7 +414,7 @@ function initCore() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   document.body.insertBefore(renderer.domElement, document.body.firstChild);
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
@@ -440,10 +441,10 @@ function initCore() {
   clock = new THREE.Clock();
   raycaster = new THREE.Raycaster();
 
-  hemi = new THREE.HemisphereLight(0xbfd9ff, 0x4a5a40, 0.85);
+  hemi = new THREE.HemisphereLight(0xbfd9ff, 0x4a5a40, 0.6);
   scene.add(hemi);
 
-  sun = new THREE.DirectionalLight(0xfff2cc, 1.15);
+  sun = new THREE.DirectionalLight(0xfff2cc, 0.9);
   sun.position.set(60, 100, 40);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 1024;
@@ -469,8 +470,8 @@ function initCore() {
       color: 0x1d4f70,
       transparent: true,
       opacity: 0.84,
-      roughness: 0.22,
-      metalness: 0.15
+      roughness: 0.4,
+      metalness: 0.05
     })
   );
   water.rotation.x = -Math.PI / 2;
@@ -491,6 +492,7 @@ function initCore() {
     getParticles: () => (destructibles ? destructibles.getActiveCount() : 0) + (ammoSystem ? ammoSystem.activeItems().length : 0)
   });
   graphics.apply(state.graphics, { save: false });
+  applyVignette(state.graphics.vignette);
   viewmodel = createViewmodel();
   perf = new PerformanceMonitor(renderer, {
     getParticles: () => (destructibles ? destructibles.getActiveCount() : 0) + (ammoSystem ? ammoSystem.activeItems().length : 0)
@@ -1063,6 +1065,7 @@ async function buildWorld(opts = {}) {
 function applyGraphicsSettings(settings) {
   state.graphics = normalizeGraphics(settings);
   if (graphics) graphics.apply(state.graphics);
+  applyVignette(state.graphics.vignette);
   if (world && !world.isSector) {
     world.viewRadius = viewConfigFor(state.graphics).viewRadius;
     const focus = state.mode === 'drive' && vehicles && vehicles.active
@@ -1490,8 +1493,8 @@ function buildLandmarks() {
     color: 0x58ff9a, emissive: 0x1fae64, emissiveIntensity: 0.8,
     transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide
   });
-  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1f5a3a, roughness: 0.35, metalness: 0.55 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4b25a, roughness: 0.3, metalness: 0.8 });
+  const domeMat = new THREE.MeshStandardMaterial({ color: 0x1f5a3a, roughness: 0.5, metalness: 0.4 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4b25a, roughness: 0.42, metalness: 0.5 });
 
   // Jardin circular
   const garden = new THREE.Mesh(new THREE.CircleGeometry(34, 48), new THREE.MeshStandardMaterial({ color: 0x4f8f45, roughness: 0.95 }));
@@ -3491,7 +3494,7 @@ function loop() {
     try {
       if (graphics) graphics.render(scene, camera);
       else renderer.render(scene, camera);
-      if (state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
+      if (!state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
       renderViewmodel(dt, now);
       state.renderErrorShown = false;
     } catch (err) {
@@ -4190,7 +4193,7 @@ function toggleFirstPerson(force) {
   applyPlayerVisibility();
   if (mirrors) {
     mirrors.setVisible(!state.firstPerson && state.mode === 'drive'
-      && !!vehicles.active && !vehicles.active.flight);
+      && !!vehicles.active && !vehicles.active.flight && !state.graphics.comic);
   }
   showClueToast('Cámara', next ? 'Primera persona' : 'Tercera persona');
 }
@@ -4583,7 +4586,7 @@ function enterVehicle(car) {
   cam.yaw = car.angle;
   cam.pitch = state.firstPerson ? 0.05 : 0.28;
   state.snapCamera = true;
-  mirrors.setVisible(!car.flight && !state.firstPerson);
+  mirrors.setVisible(!car.flight && !state.firstPerson && !state.graphics.comic);
   $('dashboard').classList.add('show');
   $('crosshair').classList.add('hidden');
   if (car.flight) {
@@ -7500,7 +7503,7 @@ function updateDayNight(dt) {
       sun.target.position.set(focus.x, focus.y, focus.z);
       sun.target.updateMatrixWorld();
       const dim = skyState.eclipse && skyState.eclipse.type === 'solar' ? 1 - 0.82 * skyState.eclipse.magnitude : 1;
-      sun.intensity = (0.05 + pal.sunIntensity * 1.12) * dim;
+      sun.intensity = (0.05 + pal.sunIntensity * 0.9) * dim;
       sun.color.setRGB(pal.sunColor[0], pal.sunColor[1], pal.sunColor[2]);
     }
     if (moon) {
@@ -7511,7 +7514,7 @@ function updateDayNight(dt) {
       const mcol = pal.moonColor || [0.62, 0.72, 1.0];
       moon.color.setRGB(mcol[0], mcol[1], mcol[2]);
       const lunar = skyState.eclipse && skyState.eclipse.type === 'lunar' ? 1 + skyState.eclipse.magnitude * 0.5 : 1;
-      moon.intensity = (pal.moonIntensity || 0) * 1.2 * lunar;
+      moon.intensity = (pal.moonIntensity || 0) * 1.0 * lunar;
     }
     if (water) water.material.color.setRGB(pal.water[0], pal.water[1], pal.water[2]);
     updateEclipseBanner(skyState.eclipse);

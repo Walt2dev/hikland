@@ -4,6 +4,9 @@ import { MultiplayerMap } from './engine/mpMap.js';
 import { createTerrain } from './engine/terrain.js';
 import { openGraphicsPanel } from './engine/graphicsMenu.js';
 import { loadGraphics, saveGraphics } from './engine/graphics.js';
+import { openAudioPanel } from './engine/audioMenu.js';
+import { loadAudio, saveAudio } from './engine/audioSettings.js';
+import { applyVignette } from './engine/vignette.js';
 import { createUiNav } from './engine/uiNav.js';
 
 const uiNav = createUiNav();
@@ -509,6 +512,7 @@ async function startGame() {
     $('mp-pause').classList.add('hidden');
     state.starting = false;
     await game.init();
+    applyVignette((game.graphicsSettings && game.graphicsSettings.vignette) || 0);
   } catch (error) {
     state.starting = false;
     $('mp-game').classList.add('hidden');
@@ -576,6 +580,7 @@ function openMenu() {
   $('mp-loading').classList.add('hidden');
   if (uiNav) uiNav.close($('mp-pause'));
   if (uiNav) uiNav.close($('mp-result'));
+  applyVignette(0);
   pollPads();
   openLobbyNav();
 }
@@ -599,7 +604,18 @@ function bind() {
       getSettings: () => loadGraphics(),
       onApply: (settings) => {
         saveGraphics(settings);
+        if (state.game) applyVignette(settings.vignette);
         setHint('Gráficos guardados. Se aplicarán al iniciar la partida.');
+      }
+    });
+  });
+  $('mp-audio').addEventListener('click', () => {
+    openAudioPanel({
+      getSettings: () => loadAudio(),
+      onApply: (settings) => {
+        saveAudio(settings);
+        if (state.game) state.game.applyAudioSettings(settings);
+        setHint('Audio guardado.');
       }
     });
   });

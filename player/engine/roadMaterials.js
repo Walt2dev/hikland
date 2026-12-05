@@ -36,19 +36,19 @@ function makeAsphaltTexture() {
     const rng = rngFactory(0x51a5f00d);
     ctx.fillStyle = '#8a8a8a';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 5200; i++) {
+    for (let i = 0; i < 2600; i++) {
       const x = rng() * size;
       const y = rng() * size;
-      const r = 0.4 + rng() * 1.6;
-      const v = 70 + Math.floor(rng() * 120);
-      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.12 + rng() * 0.35) + ')';
+      const r = 0.4 + rng() * 1.4;
+      const v = 78 + Math.floor(rng() * 100);
+      ctx.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.08 + rng() * 0.22) + ')';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.strokeStyle = 'rgba(35,35,35,0.35)';
+    ctx.strokeStyle = 'rgba(45,45,45,0.22)';
     ctx.lineWidth = 0.7;
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 10; i++) {
       let x = rng() * size;
       let y = rng() * size;
       ctx.beginPath();
@@ -144,7 +144,7 @@ export function getRoadMaterials(quality = 'media') {
     opacity: 0.95
   });
   paintYellow.userData.shared = true;
-  const guardrail = new THREE.MeshStandardMaterial({ color: 0x8b949c, metalness: 0.65, roughness: 0.45 });
+  const guardrail = new THREE.MeshStandardMaterial({ color: 0x8b949c, metalness: 0.35, roughness: 0.55 });
   guardrail.userData.shared = true;
   const median = new THREE.MeshLambertMaterial({ color: 0x6f746f });
   median.userData.shared = true;
