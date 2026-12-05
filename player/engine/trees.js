@@ -272,7 +272,8 @@ function addCard(parts, x, y, z, w, h, ry, rx = 0) {
   parts.push(geo);
 }
 
-function buildBroadleaf(type, seed) {
+function buildBroadleaf(type, seed, detail = 1) {
+  const low = detail < 1;
   const rng = rngFrom(seed);
   const bark = [];
   const leaf = [];
@@ -281,9 +282,9 @@ function buildBroadleaf(type, seed) {
   const trunkR = type === 'baobab' ? 1.1 : (type === 'abedul' ? 0.17 : 0.3 + rng() * 0.1);
   const lean = (rng() - 0.5) * 0.3;
   const top = new THREE.Vector3(lean, height, (rng() - 0.5) * 0.3);
-  addCylinder(bark, new THREE.Vector3(0, 0, 0), top, trunkR * 1.25, trunkR * 0.72, 7);
+  addCylinder(bark, new THREE.Vector3(0, 0, 0), top, trunkR * 1.25, trunkR * 0.72, low ? 4 : 7);
   const ends = [];
-  const branches = type === 'baobab' ? 3 : 3 + Math.floor(rng() * 3);
+  const branches = low ? 1 : (type === 'baobab' ? 3 : 3 + Math.floor(rng() * 3));
   for (let i = 0; i < branches; i++) {
     const a = (i / branches) * Math.PI * 2 + rng() * 0.5;
     const len = 1.3 + rng() * 1.6;
@@ -293,45 +294,46 @@ function buildBroadleaf(type, seed) {
       start.y + 0.8 + rng() * 1.1,
       start.z + Math.sin(a) * len * (type === 'baobab' ? 1.2 : 0.8)
     );
-    addCylinder(bark, start, end, trunkR * 0.42, trunkR * 0.16, 5);
+    addCylinder(bark, start, end, trunkR * 0.42, trunkR * 0.16, low ? 3 : 5);
     ends.push(end);
   }
   const crownY = height + 0.8;
   const spread = type === 'baobab' ? 2.2 : 1.5 + rng() * 0.7;
-  const blobs = type === 'sauce' ? 4 : 4 + Math.floor(rng() * 3);
+  const blobs = low ? 2 : (type === 'sauce' ? 4 : 4 + Math.floor(rng() * 3));
   for (let i = 0; i < blobs; i++) {
     const a = rng() * Math.PI * 2;
     const r = spread * Math.sqrt(rng());
     const bx = top.x + Math.cos(a) * r;
     const bz = top.z + Math.sin(a) * r;
     const by = crownY + (rng() - 0.5) * 1.2;
-    addBlob(leaf, new THREE.Vector3(bx, by, bz), 1.1 + rng() * 0.8, 0.8 + rng() * 0.65, 1.1 + rng() * 0.8, 1);
+    addBlob(leaf, new THREE.Vector3(bx, by, bz), 1.1 + rng() * 0.8, 0.8 + rng() * 0.65, 1.1 + rng() * 0.8, low ? 0 : 1);
   }
-  if (ends.length) {
+  if (!low && ends.length) {
     for (const e of ends) addBlob(leaf, new THREE.Vector3(e.x, e.y + 0.3, e.z), 0.8 + rng() * 0.5, 0.7 + rng() * 0.4, 0.8 + rng() * 0.5, 1);
   }
   return { bark, leaf, card };
 }
 
-function buildConifer(type, seed) {
+function buildConifer(type, seed, detail = 1) {
+  const low = detail < 1;
   const rng = rngFrom(seed);
   const bark = [];
   const leaf = [];
   const card = [];
   const height = type === 'cedro' ? 6.6 : (type === 'picea' ? 5.4 : 5.8 + rng() * 1.2);
-  addCylinder(bark, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, height * 0.9, 0), 0.26, 0.1, 6);
-  const layers = 5 + Math.floor(rng() * 2);
+  addCylinder(bark, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, height * 0.9, 0), 0.26, 0.1, low ? 4 : 6);
+  const layers = low ? 3 : 5 + Math.floor(rng() * 2);
   const baseR = type === 'abeto' || type === 'picea' ? 1.7 : 2.1;
   for (let i = 0; i < layers; i++) {
     const t = i / layers;
     const r = baseR * (1 - t * 0.78) + 0.2;
     const h = 1.7 - t * 0.5;
     const y = height * (0.22 + t * 0.7);
-    const geo = new THREE.ConeGeometry(r, h, 7);
+    const geo = new THREE.ConeGeometry(r, h, low ? 4 : 7);
     geo.translate((rng() - 0.5) * 0.08, y, (rng() - 0.5) * 0.08);
     leaf.push(geo);
     // ramas laterales visibles
-    if (i < layers - 1) {
+    if (!low && i < layers - 1) {
       for (const s of [-1, 1]) {
         addCylinder(bark, new THREE.Vector3(0, y - h * 0.2, 0),
           new THREE.Vector3(s * r * 0.55, y - 0.1, (rng() - 0.5) * 0.3), 0.07, 0.03, 4);
@@ -341,8 +343,7 @@ function buildConifer(type, seed) {
   return { bark, leaf, card };
 }
 
-function frondGeometry(length, width) {
-  const segs = 5;
+function frondGeometry(length, width, segs = 5) {
   const pos = [];
   const norm = [];
   const uv = [];
@@ -366,74 +367,79 @@ function frondGeometry(length, width) {
   return geo;
 }
 
-function buildPalm(seed) {
+function buildPalm(seed, detail = 1) {
+  const low = detail < 1;
   const rng = rngFrom(seed);
   const bark = [];
   const leaf = [];
   const card = [];
   const height = 4.8 + rng() * 1.2;
-  const segs = 6;
+  const segs = low ? 3 : 6;
   let prev = new THREE.Vector3(0, 0, 0);
   for (let i = 1; i <= segs; i++) {
     const t = i / segs;
     const point = new THREE.Vector3(Math.sin(t * 1.3) * 0.55, height * t, Math.sin(t * 0.8) * 0.25);
-    addCylinder(bark, prev, point, 0.28 * (1 - t * 0.45), 0.24 * (1 - t * 0.45), 7);
+    addCylinder(bark, prev, point, 0.28 * (1 - t * 0.45), 0.24 * (1 - t * 0.45), low ? 4 : 7);
     prev = point;
   }
   const crown = prev.clone();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + rng() * 0.18;
+  const fronds = low ? 5 : 10;
+  for (let i = 0; i < fronds; i++) {
+    const a = (i / fronds) * Math.PI * 2 + rng() * 0.18;
     const len = 2.3 + rng() * 0.9;
-    const geo = frondGeometry(len, 0.42 + rng() * 0.16);
+    const geo = frondGeometry(len, 0.42 + rng() * 0.16, low ? 2 : 5);
     geo.rotateY(a);
     geo.translate(crown.x, crown.y + 0.05, crown.z);
     leaf.push(geo);
   }
-  addBlob(leaf, new THREE.Vector3(crown.x, crown.y + 0.15, crown.z), 0.55, 0.32, 0.55, 1);
+  if (!low) addBlob(leaf, new THREE.Vector3(crown.x, crown.y + 0.15, crown.z), 0.55, 0.32, 0.55, 1);
   return { bark, leaf, card };
 }
 
-function buildCactus(seed) {
+function buildCactus(seed, detail = 1) {
+  const low = detail < 1;
   const rng = rngFrom(seed);
   const bark = [];
   const leaf = [];
   const card = [];
   const h = 2.4 + rng() * 1.4;
-  addCylinder(leaf, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, h, 0), 0.42, 0.34, 8);
+  addCylinder(leaf, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, h, 0), 0.42, 0.34, low ? 5 : 8);
   const arms = 1 + Math.floor(rng() * 2);
   for (let i = 0; i < arms; i++) {
     const side = i % 2 ? 1 : -1;
     const y0 = h * (0.4 + rng() * 0.25);
     const out = 0.75 + rng() * 0.35;
-    addCylinder(leaf, new THREE.Vector3(0, y0, 0), new THREE.Vector3(side * out, y0, 0), 0.24, 0.22, 6);
-    addCylinder(leaf, new THREE.Vector3(side * out, y0, 0), new THREE.Vector3(side * out, y0 + 0.7 + rng() * 0.5, 0), 0.22, 0.18, 6);
+    addCylinder(leaf, new THREE.Vector3(0, y0, 0), new THREE.Vector3(side * out, y0, 0), 0.24, 0.22, low ? 4 : 6);
+    addCylinder(leaf, new THREE.Vector3(side * out, y0, 0), new THREE.Vector3(side * out, y0 + 0.7 + rng() * 0.5, 0), 0.22, 0.18, low ? 4 : 6);
   }
   return { bark, leaf, card };
 }
 
-function buildDead(seed) {
+function buildDead(seed, detail = 1) {
+  const low = detail < 1;
   const rng = rngFrom(seed);
   const bark = [];
-  addCylinder(bark, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 3.5 + rng(), 0), 0.3, 0.12, 6);
-  for (let i = 0; i < 5; i++) {
+  addCylinder(bark, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 3.5 + rng(), 0), 0.3, 0.12, low ? 4 : 6);
+  const branches = low ? 2 : 5;
+  for (let i = 0; i < branches; i++) {
     const a = rng() * Math.PI * 2;
     const start = new THREE.Vector3(0, 1.6 + rng() * 1.6, 0);
     const end = new THREE.Vector3(Math.cos(a) * (1 + rng()), start.y + 0.7 + rng() * 0.8, Math.sin(a) * (1 + rng()));
-    addCylinder(bark, start, end, 0.12, 0.04, 4);
+    addCylinder(bark, start, end, 0.12, 0.04, low ? 3 : 4);
   }
   return { bark, leaf: [], card: [] };
 }
 
-function buildTemplate(type, variant) {
-  const key = type + ':' + variant;
+function buildTemplate(type, variant, detail = 1) {
+  const key = type + ':' + variant + ':' + detail;
   if (templates.has(key)) return templates.get(key);
   let parts;
   const seed = hashSeed(type + ':' + variant);
-  if (type === 'cactus') parts = buildCactus(seed);
-  else if (type === 'dead') parts = buildDead(seed);
-  else if (type === 'palmera') parts = buildPalm(seed);
-  else if (CONIFERS.has(type)) parts = buildConifer(type, seed);
-  else parts = buildBroadleaf(type, seed);
+  if (type === 'cactus') parts = buildCactus(seed, detail);
+  else if (type === 'dead') parts = buildDead(seed, detail);
+  else if (type === 'palmera') parts = buildPalm(seed, detail);
+  else if (CONIFERS.has(type)) parts = buildConifer(type, seed, detail);
+  else parts = buildBroadleaf(type, seed, detail);
   const set = materialFor(type);
   const template = {
     bark: mergeParts(parts.bark),
@@ -499,16 +505,59 @@ export function addTreesToChunk(world, group, items, season = 'spring') {
   }
   let count = 0;
   for (const bucket of buckets.values()) {
-    const tpl = buildTemplate(bucket.type, bucket.variant);
+    const tpl = buildTemplate(bucket.type, bucket.variant, 1);
+    const lowTpl = buildTemplate(bucket.type, bucket.variant, 0);
     count += bucket.items.length;
     const barkMesh = addInstancedShared(group, tpl.bark, tpl.materials.bark, bucket.items, true);
     const leafMesh = addInstancedShared(group, tpl.leaf, tpl.materials.leaf, bucket.items, false, true);
     const cardMesh = addInstancedShared(group, tpl.card, tpl.materials.card, bucket.items, false);
+    const lodList = group.userData.treeLOD || (group.userData.treeLOD = []);
+    const registerLod = (mesh, high, low, isBark) => {
+      if (!mesh) return;
+      mesh.userData.treeLodHigh = high;
+      mesh.userData.treeLodLow = low;
+      mesh.userData.treeIsBark = !!isBark;
+      lodList.push(mesh);
+    };
+    registerLod(barkMesh, tpl.bark, lowTpl.bark, true);
+    registerLod(leafMesh, tpl.leaf, lowTpl.leaf, false);
     for (const mesh of [barkMesh, leafMesh, cardMesh]) {
       if (mesh) mesh.userData.treeType = bucket.type;
     }
   }
   return count;
+}
+
+export function updateTreeLOD(chunks, focus, distance = 150, chunkSize = 64) {
+  if (!chunks || !focus) return;
+  const foci = Array.isArray(focus) ? focus : [focus];
+  const near2 = Math.max(1, distance) * Math.max(1, distance);
+  for (const chunk of chunks.values()) {
+    const entries = chunk && chunk.group && chunk.group.userData.treeLOD;
+    if (!entries || !entries.length) continue;
+    const cx = chunk.cx * chunkSize + chunkSize / 2;
+    const cz = chunk.cz * chunkSize + chunkSize / 2;
+    let far = true;
+    for (const f of foci) {
+      if (!f) continue;
+      const dx = cx - f.x;
+      const dz = cz - f.z;
+      if (dx * dx + dz * dz <= near2) {
+        far = false;
+        break;
+      }
+    }
+    for (const mesh of entries) {
+      if (mesh.userData.treeFar === far) continue;
+      mesh.userData.treeFar = far;
+      const geo = far ? mesh.userData.treeLodLow : mesh.userData.treeLodHigh;
+      if (geo && mesh.geometry !== geo) {
+        mesh.geometry = geo;
+        if (typeof mesh.computeBoundingSphere === 'function') mesh.computeBoundingSphere();
+      }
+      if (mesh.userData.treeIsBark) mesh.castShadow = !far;
+    }
+  }
 }
 
 export function setTreeSeason(seasonKey) {
