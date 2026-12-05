@@ -58,6 +58,7 @@ import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261213';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
 import { createTouchControls } from './engine/touchControls.js';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -333,6 +334,13 @@ const player = {
   radius: 0.45
 };
 
+window.addEventListener('hikland:wallet', (event) => {
+  const balance = Number(event.detail?.balance);
+  if (Number.isFinite(balance)) {
+    player.draccoins = Math.max(0, Math.round(balance));
+  }
+});
+
 const cam = { yaw: 0, pitch: 0.24, fov: 62 };
 state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profile === 'high' ? 'alta' : 'media';
 
@@ -351,6 +359,7 @@ let roofLoot = null;
 let viewmodel = null;
 let realEstate = null;
 let ghostSystem = null;
+let houseAuras = null;
 let rallyPortal = null;
 let realEstateNpc = null;
 let selectedRealEstatePhotoId = null;
@@ -915,6 +924,7 @@ async function buildWorld(opts = {}) {
   if (batterySystem) { batterySystem.dispose(); batterySystem = null; }
   if (flashlight) { flashlight.dispose(); flashlight = null; }
   if (playerRoads) { playerRoads.dispose(); playerRoads = null; }
+  if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
   if (destructibles) destructibles.dispose();
   if (grapple) grapple.dispose();
   if (parachute) parachute.dispose();
@@ -972,12 +982,14 @@ async function buildWorld(opts = {}) {
   realEstate = new RealEstateSystem({
     seed: state.seedText || terrain.seedText || 'hikland',
     onChange: () => {
+      if (houseAuras) houseAuras.refresh();
       refreshRallyPortal();
     },
     onSale: (sale) => {
       awardDraccoins(player, sale.price);
       showClueToast('Casa vendida', sale.house.name + ' vendida a ' + sale.npc.name + ' por ' + sale.price + ' Draccoins.');
       updateHUD();
+      if (houseAuras) houseAuras.refresh();
       refreshRallyPortal();
     },
     onUnlock: () => {
@@ -985,6 +997,11 @@ async function buildWorld(opts = {}) {
       showClueToast('Rally desbloqueado', 'La pista Villa Hikland te espera en el portal de la plaza.');
     }
   });
+  if (houseAuras) houseAuras.dispose();
+  houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate });
+  if (world && world.getLoadedChunks) {
+    for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
+  }
   if (ghostSystem) ghostSystem.dispose();
   ghostSystem = new GhostSystem(scene, {
     seed: state.seedText || terrain.seedText || 'hikland',
@@ -1213,6 +1230,7 @@ async function buildSectorWorld(slide) {
   if (!res.ok) throw new Error('No se pudo cargar ' + path);
   const sector = await res.json();
   if (world && world.disposeNightLights) world.disposeNightLights();
+  if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
   world = new SectorWorld(scene, sector, { seedHash: hashSeed('quest:' + state.questId) });
   if (world.setStreetLightBudget) world.setStreetLightBudget(2);
   ensureSky();
@@ -1838,6 +1856,7 @@ function onChunkLoad(chunk) {
   if (batterySystem) batterySystem.registerChunk(chunk);
   if (destructibles) destructibles.registerChunk(chunk);
   if (roofLoot) roofLoot.registerChunk(chunk);
+  if (houseAuras) houseAuras.registerChunk(chunk);
   const list = [];
   for (let spawnIndex = 0; spawnIndex < chunk.spawns.length; spawnIndex++) {
     const s = chunk.spawns[spawnIndex];
@@ -1884,6 +1903,7 @@ function onChunkUnload(chunk) {
   if (batterySystem) batterySystem.unregisterChunk(chunk.key);
   if (destructibles) destructibles.unregisterChunk(chunk.key);
   if (roofLoot) roofLoot.unregisterChunk(chunk.key);
+  if (houseAuras) houseAuras.unregisterChunk(chunk.key);
   for (const ent of chunk.entities || []) {
     if (ent.type === 'car') {
       if (ent.ref !== vehicles.active) vehicles.removeCar(ent.ref);
@@ -3352,6 +3372,7 @@ function loop() {
   if (player.attackPoseT > 0) player.attackPoseT = Math.max(0, player.attackPoseT - dt);
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
+  if (houseAuras) houseAuras.update(dt);
   if (ghostSystem) ghostSystem.update(dt, performance.now());
   if (draccoinSystem) {
     draccoinSystem.update(dt);
@@ -8086,6 +8107,8 @@ window.__hiklandSandbox = {
   get audio() { return audio; },
   get camera() { return camera; },
   get playerRoads() { return playerRoads; },
+  get realEstate() { return realEstate; },
+  get houseAuras() { return houseAuras; },
   get mirrors() { return mirrors; },
   get character() { return player.group; },
   info() {

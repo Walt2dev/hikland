@@ -876,5 +876,9 @@ AudioManager.init();
 document.addEventListener('click', () => AudioManager.resumeAudioContext(), { once: true });
 document.addEventListener('touchstart', () => AudioManager.resumeAudioContext(), { once: true });
   </script>
+  <script type="module">
+    import { trackGameSession } from './player/engine/accountTracker.js';
+    trackGameSession('hikland.clasicos');
+  </script>
 </body>
 </html>

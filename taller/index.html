@@ -138,5 +138,9 @@
   <div id="toast" class="toast" role="status"></div>
 
   <script type="module" src="./taller.js"></script>
+  <script type="module">
+    import { trackGameSession } from '../player/engine/accountTracker.js';
+    trackGameSession('hikland.taller');
+  </script>
 </body>
 </html>

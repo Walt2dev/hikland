@@ -10,6 +10,12 @@ import {
 } from './player/engine/avatars.js?v=20261205';
 import { createGamepadManager } from './player/engine/gamepad.js';
 import { loadProfile } from './player/engine/economy.js';
+import {
+  getAccountUser,
+  initAccountUI,
+  localBalance,
+  startAccountRuntime,
+} from './player/engine/account.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js';
 
 const LS_STATE = 'hikland_launcher_v1';
@@ -589,14 +595,15 @@ function updateCoverProfile() {
   const box = document.querySelector('#cover-profile');
   if (!box) return;
   const a = (state.avatars || []).find(x => x.id === state.sandbox.avatarId);
-  const prof = loadProfile();
-  const coins = Number(prof.draccoins) || 0;
+  const coins = localBalance();
+  const user = getAccountUser();
+  const accountLabel = user ? (user.displayName || user.email || 'Cuenta') : 'Cuenta local';
   const pct = Math.max(4, Math.min(100, (coins % 1000) / 10 || 4));
   box.innerHTML = `
     ${coverAvatar(a)}
     <div class="pf-main">
       <span class="pf-name">${esc(a ? a.name : 'Sin avatar')}</span>
-      <span class="pf-sub">⛁ ${coins} Draccoins · Cuenta local</span>
+      <span class="pf-sub">⛁ ${coins} Draccoins · ${esc(accountLabel)}</span>
       <span class="pf-bar"><i style="width:${pct}%"></i></span>
     </div>
     <svg class="pf-crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4 3 5-6 5 6 4-3-2 11H5L3 8zm2 13h14v2H5v-2z"/></svg>`;
@@ -2268,5 +2275,11 @@ export function bootLauncher() {
   });
 }
 
-if (typeof document !== 'undefined') bootLauncher();
+if (typeof document !== 'undefined') {
+  initAccountUI();
+  startAccountRuntime();
+  window.addEventListener('hikland:wallet', () => updateCoverProfile());
+  window.addEventListener('hikland:account', () => updateCoverProfile());
+  bootLauncher();
+}
 

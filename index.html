@@ -124,9 +124,9 @@
             </a>
           </div>
           <ul class="hero-facts">
-            <li><strong>Gratis</strong><span>Sin cuentas</span></li>
-            <li><strong>Sin instalación</strong><span>Juega en el navegador</span></li>
-            <li><strong>Guardado local</strong><span>En este navegador</span></li>
+            <li><strong>Gratis</strong><span>Cuenta opcional</span></li>
+            <li><strong>Sin instalaci&oacute;n</strong><span>Juega en el navegador</span></li>
+            <li><strong>DracCoins</strong><span>Sincronizados con tu cuenta</span></li>
           </ul>
         </div>
 
@@ -218,8 +218,8 @@
                 <path d="M7 3v5h8" />
               </svg>
             </div>
-            <h3>Guardado local</h3>
-            <p>Tu progreso y tu avatar se guardan en el navegador. Sin cuentas ni instalaciones.</p>
+            <h3>Cuenta y DracCoins</h3>
+            <p>Juega sin cuenta o entra con tu correo para guardar tus DracCoins y tu tiempo de juego en tu cuenta de Rocksoup.</p>
           </article>
         </div>
       </div>
@@ -291,5 +291,10 @@
   </footer>
 
   <script src="./landing.js?v=20261206" defer></script>
+  <script type="module">
+    import { initAccountUI, startAccountRuntime } from './player/engine/account.js';
+    initAccountUI();
+    startAccountRuntime();
+  </script>
 </body>
 </html>

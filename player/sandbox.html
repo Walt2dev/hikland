@@ -22,7 +22,7 @@
       position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
       background:
         linear-gradient(180deg, rgba(5, 8, 16, .55), rgba(4, 7, 14, .82)),
-        url('../portada/opcion1.png') center / cover no-repeat,
+        url('../portada/portada2.png') center / cover no-repeat,
         #05070f;
       color: #ffd966; font-size: 1.1rem;
       text-shadow: 0 2px 12px rgba(0,0,0,.8);
@@ -34,7 +34,7 @@
       gap: 14px; padding: 24px; overflow-y: auto;
       background:
         linear-gradient(180deg, rgba(5, 8, 16, .55), rgba(4, 7, 14, .82)),
-        url('../portada/opcion1.png') center / cover no-repeat,
+        url('../portada/portada2.png') center / cover no-repeat,
         #05070f;
     }
     #menu.hidden { display: none; }
@@ -1266,5 +1266,9 @@
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
   <script type="module" src="./sandbox.js?v=20261213"></script>
+  <script type="module">
+    import { trackGameSession } from './engine/accountTracker.js';
+    trackGameSession('hikland.aventura');
+  </script>
 </body>
 </html>

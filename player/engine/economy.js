@@ -1,3 +1,5 @@
+import { enqueueDraccoinEvent } from './account.js';
+
 const PROFILE_KEY = 'hikland_draccoin_profile_v1';
 
 const DEFAULT_ECONOMY = {
@@ -122,21 +124,27 @@ export function persistPlayer(player) {
   });
 }
 
-export function awardDraccoins(player, amount, persist = true) {
+export function awardDraccoins(player, amount, persist = true, reason = 'juego') {
   if (!player) return 0;
   const value = Math.max(0, Math.round(Number(amount) || 0));
   player.draccoins = Math.max(0, Math.round(Number(player.draccoins) || 0) + value);
-  if (persist) persistPlayer(player);
+  if (persist) {
+    persistPlayer(player);
+    if (value > 0) enqueueDraccoinEvent(value, reason);
+  }
   return value;
 }
 
-export function spendDraccoins(player, amount, persist = true) {
+export function spendDraccoins(player, amount, persist = true, reason = 'compra') {
   if (!player) return false;
   const value = Math.max(0, Math.round(Number(amount) || 0));
   const current = Math.max(0, Math.round(Number(player.draccoins) || 0));
   if (current < value) return false;
   player.draccoins = current - value;
-  if (persist) persistPlayer(player);
+  if (persist) {
+    persistPlayer(player);
+    if (value > 0) enqueueDraccoinEvent(-value, reason);
+  }
   return true;
 }
 
