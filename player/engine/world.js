@@ -24,7 +24,7 @@ import {
 } from './urbanLayout.js';
 import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js';
 import { buildRegionWonder } from './regionWonders.js';
-import { RoadNetworkBuilder } from './roadNetwork.js';
+import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216roadfix';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTerrain, SEA_LEVEL, clamp } from './terrain.js';
-import { World } from './world.js';
+import { World } from './world.js?v=20261216roadfix';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';
 import { createCharacter, loadPngTextureFromUrl } from './characters.js';

@@ -1,5 +1,5 @@
 import { listAvatars, getActiveAvatarId } from './engine/avatars.js?v=20261205';
-import { MultiplayerGame } from './engine/mpGame.js?v=20261210';
+import { MultiplayerGame } from './engine/mpGame.js?v=20261216roadfix';
 import { MultiplayerMap } from './engine/mpMap.js';
 import { createTerrain } from './engine/terrain.js';
 import { openGraphicsPanel } from './engine/graphicsMenu.js';
