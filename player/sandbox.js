@@ -58,9 +58,9 @@ import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js';
-import { GhostSystem } from './engine/ghostSystem.js?v=20261213';
+import { PetSystem } from './engine/pets.js?v=20261216pets';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
-import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
+import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
@@ -112,6 +112,7 @@ const AUTO_PREF_KEYS = ['seed', 'char', 'avatar', 'cyprex', 'vehicle'];
 const wantsAutoStart = params.get('autostart') === '1'
   || (params.get('menu') !== '1' && AUTO_PREF_KEYS.some(k => params.has(k)));
 const SENS = 0.0021;
+const COMBAT_ENABLED = false; // Fase 1: sin armas ni pelea en un jugador (solo multijugador conserva PvP).
 const LOOK_X_SIGN = -1;
 const LOOK_Y_SIGN = 1;
 const COMPACT_HUD_MQ = window.matchMedia('(max-width: 760px), (pointer: coarse)');
@@ -1007,7 +1008,7 @@ async function buildWorld(opts = {}) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
   }
   if (ghostSystem) ghostSystem.dispose();
-  ghostSystem = new GhostSystem(scene, {
+  ghostSystem = new PetSystem(scene, {
     seed: state.seedText || terrain.seedText || 'hikland',
     world,
     terrain,
@@ -1018,10 +1019,22 @@ async function buildWorld(opts = {}) {
       dir: getAimDirection()
     }),
     isFlashlightOn: () => !!(flashlight && flashlight.isOn),
-    getHouses: () => (playerRoads && playerRoads.houseList ? playerRoads.houseList() : []),
-    onCapture: (ghost) => {
-      if (realEstate) realEstate.addGhost(ghost);
-      completeTutorialStep('ghost');
+    onPhoto: (pet) => {
+      showClueToast('Mascota identificada', pet.breed + ' (' + pet.species + '). ' + (pet.fact || ''));
+    },
+    onCapture: (pet) => {
+      const key = 'hikland_pets_v1';
+      try {
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        if (!list.some(p => p.id === pet.id)) {
+          list.push({ id: pet.id, breed: pet.breed, species: pet.species, fact: pet.fact, capturedAt: pet.capturedAt });
+          localStorage.setItem(key, JSON.stringify(list));
+        }
+      } catch (e) { /* noop */ }
+      awardDraccoins(player, 25);
+      completeTutorialStep('pet');
+      showClueToast('Mascota rescatada', pet.breed + ' (' + pet.species + ') · ' + (pet.fact || ''));
+      updateHUD();
     },
     onState: (captureState) => updateGhostCaptureUI(captureState),
     onToast: (title, text) => showClueToast(title, text)
@@ -3091,6 +3104,7 @@ function setFlyMode(enabled) {
 // ---------- GAME LOOP ----------
 function renderViewmodel(dt, now) {
   if (!viewmodel || !state.started) return;
+  if (!COMBAT_ENABLED) { viewmodel.setVisible(false); return; }
   const paused = $('pause').classList.contains('show')
     || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
@@ -3455,7 +3469,7 @@ function loop() {
     });
   }
   if (player.weaponHolder) {
-    player.weaponHolder.visible = state.mode === 'foot'
+    player.weaponHolder.visible = COMBAT_ENABLED && state.mode === 'foot'
       && !state.firstPerson && !state.photoMode && state.nahual === 'none';
   }
   updatePlayerWeaponModel();
@@ -4576,7 +4590,7 @@ function enterVehicle(car) {
   state.stoleCar = true;
   state.lastAction = 'stole_car';
   state.lastActionAt = performance.now();
-  if (car.chunkKey !== 'garage' && !car.patrol && !car.policePlane && !wasStolen) {
+  if (COMBAT_ENABLED && car.chunkKey !== 'garage' && !car.patrol && !car.policePlane && !wasStolen) {
     registerCrime(1, 'Robaste un auto.');
   }
   if (car.spawnKey) takenCarSpawns.add(car.spawnKey);
@@ -4685,6 +4699,7 @@ function updateAimState() {
 }
 
 function fireWeapon() {
+  if (!COMBAT_ENABLED) return;
   if (state.mode !== 'foot' || state.fireCooldown > 0 || state.reloadTimer > 0) return;
   if (state.nahual !== 'none') return;
   const weapon = getCurrentWeapon(player.loadout);
@@ -4764,6 +4779,7 @@ function meleeAttack() { meleeStrike(MELEE_INFO, '#8df4ff'); }
 function kickAttack() { meleeStrike(KICK_INFO, '#ffb14a'); }
 
 function meleeStrike(info, fxColor) {
+  if (!COMBAT_ENABLED) return;
   const cdKey = info.id === 'kick' ? 'kickCooldown' : 'meleeCooldown';
   if (state.mode !== 'foot' || state.inventoryOpen || player[cdKey] > 0) return;
   if (state.nahual !== 'none') return;
@@ -7434,6 +7450,15 @@ function capturePhoto() {
     const taggedHouse = realEstate ? realEstate.tagPhoto(item, player.x, player.z) : null;
     mediaStore.put('photos', item);
     flashPhoto();
+    const photographedPet = ghostSystem && ghostSystem.photograph ? ghostSystem.photograph() : null;
+    if (photographedPet) {
+      showClueToast(
+        'Mascota fotografiada',
+        photographedPet.breed + ' · ' + photographedPet.species + '. Ahora atrápala con la linterna (L).'
+      );
+      completeTutorialStep('photo');
+      return;
+    }
     showClueToast(
       taggedHouse ? 'Foto de casa' : 'Foto guardada',
       taggedHouse ? 'Foto de ' + taggedHouse.name + ' guardada. Llévala al comprador.' : 'B abre la galería.'
@@ -8260,7 +8285,7 @@ window.__hiklandSandbox = {
   },
   spawnGhostNear() {
     if (!ghostSystem) return false;
-    ghostSystem.spawnGhost(performance.now());
+    ghostSystem.spawnPet(performance.now());
     return true;
   },
   spawnGhostInFront() {
@@ -8268,12 +8293,12 @@ window.__hiklandSandbox = {
     const direction = getAimDirection();
     const x = player.x + direction.x * 6;
     const z = player.z + direction.z * 6;
-    ghostSystem.spawnAt(x, z, player.y, null);
+    ghostSystem.spawnAt(x, z, player.y);
     return true;
   },
   captureGhostNow() {
-    if (!ghostSystem || !ghostSystem.ghosts.length) return false;
-    ghostSystem.captureGhost(ghostSystem.ghosts[0]);
+    if (!ghostSystem || !ghostSystem.pets.length) return false;
+    ghostSystem.capturePet(ghostSystem.pets[0]);
     return true;
   },
   houseDeliveryInfo() {

@@ -92,6 +92,9 @@
     #hud #weapon-name { color: #5ee7ff; }
     #hud #ammo-type { font-style: normal; font-size: .62rem; letter-spacing: .08em; color: #ffd166; }
     #hud #ammo-pools { font-size: .66rem; color: #9fb0d0; }
+    /* Fase 1: sin armas en un jugador (solo multijugador conserva armas/PvP). */
+    #hud .hud-weapon, #hud .hud-ammo, #ammo-pools, #weapon-slots { display: none !important; }
+    #inventory-content .hk-inv-weapon, #inventory-content .hk-inv-buy { display: none !important; }
     #stamina-wrap { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: #9fb0d0; }
     #stamina-track { display: inline-block; width: 84px; height: 8px; border-radius: 6px; background: rgba(255,255,255,.14); overflow: hidden; }
     #stamina-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #46e0a0, #9dff6b); transition: width .08s linear; }
@@ -1274,7 +1277,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216roadfix"></script>
+  <script type="module" src="./sandbox.js?v=20261216pets"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

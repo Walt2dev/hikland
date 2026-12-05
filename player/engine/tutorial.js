@@ -3,14 +3,12 @@ const STORAGE_KEY = 'hikland_tutorial_v1';
 
 export const TUTORIAL_STEPS = [
   { id: 'move', title: 'Moverse', text: 'Usa W A S D para caminar y el ratón para mirar. Shift corre, Espacio salta.' },
-  { id: 'shoot', title: 'Disparar', text: 'Clic izquierdo para disparar el arma equipada. R recarga.' },
-  { id: 'switch', title: 'Cambiar de arma', text: 'Usa 1, 2, 3 o la rueda del ratón para cambiar de arma.' },
-  { id: 'car', title: 'Robar un auto', text: 'Acércate a un vehículo y pulsa E para subir y conducir.' },
+  { id: 'car', title: 'Conducir', text: 'Acércate a un vehículo y pulsa E para subir y conducir.' },
   { id: 'grapple', title: 'Usar el gancho', text: 'Mantén clic derecho para apuntar y pulsa E para engancharte.' },
   { id: 'photo', title: 'Tomar una foto', text: 'Pulsa P para entrar al modo foto y clic o Espacio para capturar.' },
   { id: 'gallery', title: 'Abrir la galería', text: 'Pulsa B para ver tus fotos y grabaciones de audio.' },
-  { id: 'flashlight', title: 'Encender la linterna', text: 'Pulsa L para encenderla. La necesitas para capturar fantasmas.' },
-  { id: 'ghost', title: 'Capturar un fantasma', text: 'De noche, apunta la linterna a un fantasma y mantén el haz hasta capturarlo.' }
+  { id: 'flashlight', title: 'Encender la linterna', text: 'Pulsa L para encenderla. La necesitas para rescatar mascotas.' },
+  { id: 'pet', title: 'Rescatar una mascota', text: 'De noche, hazle una foto (P) para identificarla y luego apunta la linterna hasta atraparla.' }
 ];
 
 function defaultState() {
