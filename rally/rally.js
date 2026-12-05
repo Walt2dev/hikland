@@ -1,4 +1,5 @@
-import { RallyGame } from './engine/rallyGame.js?v=20261202enemies';
+import { RallyGame } from './engine/rallyGame.js?v=20261215touch';
+import { createRallyTouchControls } from './engine/rallyTouch.js?v=20261215touch';
 
 const $ = id => document.getElementById(id);
 const GARAGE_API = '../api/garage.php';
@@ -46,6 +47,7 @@ function formatTime(seconds) {
 }
 
 let celebrationTimer = null;
+let touchControls = null;
 
 function showCelebration(data = {}) {
   const root = $('rally-celebration');
@@ -344,6 +346,8 @@ async function resolveVehicle(value) {
 }
 
 function showMenu() {
+  touchControls?.setGame(null);
+  touchControls?.setVisible(false);
   if (state.game) {
     state.game.dispose();
     state.game = null;
@@ -378,6 +382,8 @@ async function startRace() {
       });
     }
     if (state.game) {
+      touchControls?.setGame(null);
+      touchControls?.setVisible(false);
       state.game.dispose();
       state.game = null;
       window.__hiklandRally = null;
@@ -407,14 +413,19 @@ async function startRace() {
       grid: state.grid,
       onPause: (paused) => {
         $('rally-pause').classList.toggle('hidden', !paused);
+        touchControls?.setVisible(!paused && state.playerCount === 1);
       },
       onCelebrate: (data) => showCelebration(data),
       onFinish: () => {
+        touchControls?.setVisible(false);
         updateBestLabel();
       }
     });
     window.__hiklandRally = state.game;
+    touchControls?.setGame(state.game);
+    touchControls?.setVisible(state.playerCount === 1);
   } catch (error) {
+    touchControls?.setVisible(false);
     $('rally-game').classList.add('hidden');
     $('rally-menu').classList.remove('hidden');
     $('rally-pad-status').textContent = 'Error: ' + error.message;
@@ -452,6 +463,17 @@ function bind() {
 
 async function init() {
   bind();
+  touchControls = createRallyTouchControls({
+    onItem: () => {
+      if (!state.game || state.game.paused || state.game.finished) return;
+      const player = state.game.players && state.game.players[0];
+      if (player) state.game.useItem(player);
+    },
+    onPause: () => {
+      if (state.game && !state.game.paused && !state.game.finished) state.game.setPaused(true);
+    }
+  });
+  touchControls.setVisible(false);
   pollPads();
   setInterval(pollPads, 700);
   try {

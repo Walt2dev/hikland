@@ -2,6 +2,8 @@
 const ICONS = {
   fire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>',
   jump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="m5 12 7-7 7 7"/></svg>',
+  gas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="m5 12 7-7 7 7"/></svg>',
+  brake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15"/><path d="m5 12 7 7 7-7"/></svg>',
   interact: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V6a2 2 0 0 1 4 0v5"/><path d="M13 11V5a2 2 0 0 1 4 0v6"/><path d="M17 11V8a2 2 0 0 1 4 0v7a6 6 0 0 1-6 6h-3a6 6 0 0 1-4.8-2.4L5 15a2 2 0 0 1 3.2-2.4L9 14"/></svg>',
   reload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>',
   aim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></svg>',
@@ -66,6 +68,10 @@ export function createTouchControls(options = {}) {
     </div>
     <div class="touch-actions">
       ${MAIN_ACTIONS.map(buttonHtml).join('')}
+    </div>
+    <div class="touch-vehicle" id="touch-vehicle">
+      <button type="button" class="touch-btn vehicle-btn vehicle-brake" data-action="vehicleBrake" aria-label="Frenar o retroceder" title="Frenar o retroceder">${ICONS.brake}<span>FRENO</span></button>
+      <button type="button" class="touch-btn vehicle-btn vehicle-accel" data-action="vehicleAccel" aria-label="Acelerar" title="Acelerar">${ICONS.gas}<span>GAS</span></button>
     </div>
     <button type="button" class="touch-btn touch-house" data-action="house" aria-label="Negociar casa" title="Negociar casa" hidden>${ICONS.house}<span>Casa</span></button>
     <div class="touch-more" id="touch-more">
@@ -166,7 +172,8 @@ export function createTouchControls(options = {}) {
 
   function bindButton(button) {
     const action = button.dataset.action;
-    const hold = action === 'fire' || action === 'jump' || action === 'aim';
+    const hold = action === 'fire' || action === 'jump' || action === 'aim'
+      || action === 'vehicleAccel' || action === 'vehicleBrake';
 
     const down = (event) => {
       event.preventDefault();
@@ -189,6 +196,10 @@ export function createTouchControls(options = {}) {
       } else if (action === 'crouch') {
         state.touchCrouch = !state.touchCrouch;
         button.classList.toggle('active', state.touchCrouch);
+      } else if (action === 'vehicleAccel') {
+        state.touchAccel = true;
+      } else if (action === 'vehicleBrake') {
+        state.touchBrake = true;
       } else if (action === 'house') {
         if (callbacks.house) callbacks.house();
         toggleMore(false);
@@ -206,6 +217,8 @@ export function createTouchControls(options = {}) {
       if (action === 'fire') state.touchFire = false;
       if (action === 'jump') state.touchJump = false;
       if (action === 'aim') state.touchAiming = false;
+      if (action === 'vehicleAccel') state.touchAccel = false;
+      if (action === 'vehicleBrake') state.touchBrake = false;
       if (hold) button.classList.remove('active');
     };
 
@@ -229,6 +242,8 @@ export function createTouchControls(options = {}) {
       state.touchJump = false;
       state.touchFire = false;
       state.touchAiming = false;
+      state.touchAccel = false;
+      state.touchBrake = false;
       toggleMore(false);
     }
   }
@@ -236,6 +251,9 @@ export function createTouchControls(options = {}) {
   function update(extra = {}) {
     const house = root.querySelector('[data-action="house"]');
     if (house) house.hidden = !extra.nearNpc;
+    const driving = !!extra.driving;
+    root.classList.toggle('is-driving', driving);
+    if (driving) toggleMore(false);
   }
 
   return {

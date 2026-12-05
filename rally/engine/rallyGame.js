@@ -61,6 +61,7 @@ export class RallyGame {
     this.onCelebrate = options.onCelebrate || (() => {});
     this.firstFinisher = null;
     this.keys = {};
+    this.touch = { throttle: 0, steer: 0, brake: false, turbo: false };
     this.players = [];
     this.humans = [];
     this.cameras = [];
@@ -410,6 +411,7 @@ export class RallyGame {
   setPaused(paused) {
     if (this.finished) return;
     this.paused = !!paused;
+    if (this.paused) this.clearTouchInput();
     this.onPause(this.paused);
     if (!this.paused) this.clock.getDelta();
   }
@@ -763,20 +765,47 @@ export class RallyGame {
     this.padStates = this.gamepads.map(manager => manager.poll());
   }
 
+  setTouchInput(input = {}) {
+    this.touch = {
+      throttle: Math.max(-1, Math.min(1, Number(input.throttle) || 0)),
+      steer: Math.max(-1, Math.min(1, Number(input.steer) || 0)),
+      brake: !!input.brake,
+      turbo: !!input.turbo
+    };
+  }
+
+  clearTouchInput() {
+    this.touch = { throttle: 0, steer: 0, brake: false, turbo: false };
+  }
+
   inputState(slot) {
     const gp = this.padStates[slot] || null;
     const keyboard = slot === 0;
     const gpConnected = !!(gp && gp.connected);
-    // Acelerar: Espacio / W / boton salto (A). Frenar y retroceder: F / S / boton golpe (B).
-    const accel = (keyboard && (this.keys.Space || this.keys.KeyW)) || (gpConnected && gp.buttons.jump);
-    const reverse = (keyboard && (this.keys.KeyF || this.keys.KeyS)) || (gpConnected && gp.buttons.melee);
-    const throttle = (accel ? 1 : 0) - (reverse ? 1 : 0);
-    const steer = (keyboard && this.keys.KeyD ? 1 : 0) - (keyboard && this.keys.KeyA ? 1 : 0) + (gpConnected ? gp.moveX : 0);
+    const touch = slot === 0 ? this.touch : null;
+    const touchThrottle = touch ? touch.throttle : 0;
+    const touchSteer = touch ? touch.steer : 0;
+    // Acelerar: Espacio / W / boton salto (A) / tactil. Frenar y retroceder: F / S / boton golpe (B) / tactil.
+    let throttle = 0;
+    if (keyboard && (this.keys.Space || this.keys.KeyW)) throttle += 1;
+    if (keyboard && (this.keys.KeyF || this.keys.KeyS)) throttle -= 1;
+    if (gpConnected && gp.buttons.jump) throttle += 1;
+    if (gpConnected && gp.buttons.melee) throttle -= 1;
+    throttle += touchThrottle;
+    let steer = 0;
+    if (keyboard && this.keys.KeyD) steer += 1;
+    if (keyboard && this.keys.KeyA) steer -= 1;
+    if (gpConnected) steer += gp.moveX;
+    steer += touchSteer;
     return {
       throttle: Math.max(-1, Math.min(1, throttle)),
       steer: Math.max(-1, Math.min(1, steer)),
-      brake: !!((keyboard && (this.keys.ControlLeft || this.keys.ControlRight)) || (gpConnected && gp.buttons.handbrake)),
-      turbo: !!((keyboard && (this.keys.ShiftLeft || this.keys.ShiftRight)) || (gpConnected && gp.buttons.sprint)),
+      brake: !!((keyboard && (this.keys.ControlLeft || this.keys.ControlRight))
+        || (gpConnected && gp.buttons.handbrake)
+        || (touch && touch.brake)),
+      turbo: !!((keyboard && (this.keys.ShiftLeft || this.keys.ShiftRight))
+        || (gpConnected && gp.buttons.sprint)
+        || (touch && touch.turbo)),
       ascend: false,
       descend: false
     };
@@ -1133,6 +1162,7 @@ export class RallyGame {
 
   dispose() {
     this.disposed = true;
+    this.clearTouchInput();
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('resize', this._onResize);

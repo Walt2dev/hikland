@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hikland Rally · DracxGames</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./rally.css?v=20261203cover" />
+  <link rel="stylesheet" href="./rally.css?v=20261215touch" />
   <script type="importmap">
     {
       "imports": {
@@ -126,6 +126,21 @@
       </div>
       <p class="rally-controls">1P: Espacio acelera · F frena/retrocede · A/D o stick dirigen · Shift turbo · Ctrl derrape · E accion · R recuperar · Esc pausa · Mando: A acelera · B frena</p>
     </div>
+    <div id="rally-touch" class="hidden">
+      <div class="rally-touch-steer">
+        <button type="button" class="rally-touch-btn steer" data-touch="left" aria-label="Girar a la izquierda">&#9664;</button>
+        <button type="button" class="rally-touch-btn steer" data-touch="right" aria-label="Girar a la derecha">&#9654;</button>
+      </div>
+      <div class="rally-touch-pedals">
+        <button type="button" class="rally-touch-btn brake" data-touch="brake" aria-label="Frenar o retroceder">FRENO</button>
+        <button type="button" class="rally-touch-btn gas" data-touch="accel" aria-label="Acelerar">GAS</button>
+      </div>
+      <div class="rally-touch-extra">
+        <button type="button" class="rally-touch-btn item" data-touch="item" aria-label="Usar objeto">OBJETO</button>
+        <button type="button" class="rally-touch-btn turbo" data-touch="turbo" aria-label="Turbo">TURBO</button>
+      </div>
+      <button type="button" class="rally-touch-btn rally-touch-pause" data-touch="pause" aria-label="Pausa">II</button>
+    </div>
     <div id="rally-message" class="rally-message"></div>
     <div id="rally-countdown" class="rally-countdown">3</div>
 
@@ -162,7 +177,7 @@
     </div>
   </div>
 
-  <script type="module" src="./rally.js?v=20261210"></script>
+  <script type="module" src="./rally.js?v=20261215touch"></script>
   <script type="module">
     import { trackGameSession } from '../player/engine/accountTracker.js';
     trackGameSession('hikland.rally');

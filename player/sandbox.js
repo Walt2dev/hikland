@@ -60,7 +60,7 @@ import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realE
 import { GhostSystem } from './engine/ghostSystem.js?v=20261213';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261214';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js';
-import { createTouchControls } from './engine/touchControls.js';
+import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -188,6 +188,8 @@ const state = {
   touchAiming: false,
   touchSprint: false,
   touchCrouch: false,
+  touchAccel: false,
+  touchBrake: false,
   recording: false,
   recordTime: 0,
   recordSeconds: 20,
@@ -2552,7 +2554,7 @@ function updateTouchControls() {
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
-  if (!hide) touchControls.update({ nearNpc: !!findNearestNpc(3.6) });
+  if (!hide) touchControls.update({ nearNpc: !!findNearestNpc(3.6), driving: state.mode === 'drive' });
 }
 
 function bindEvents() {
@@ -3272,18 +3274,28 @@ function loop() {
     }
 
     if (state.mode === 'drive' && vehicles.active) {
-      // Acelerar: Espacio / W / boton salto (A). Frenar y retroceder: F / S / boton golpe (B).
-      const accel = !!keys.Space || !!keys.KeyW || !!(gp && gp.buttons.jump);
-      const reverse = !!keys.KeyF || !!keys.KeyS || !!(gp && gp.buttons.melee);
+      // Acelerar: Espacio / W / boton salto (A) / tactil. Frenar y retroceder: F / S / boton golpe (B) / tactil.
+      let touchThrottle = 0;
+      if (state.touchControlsActive) {
+        if (state.touchAccel || state.touchJump) touchThrottle = 1;
+        else if (Math.abs(state.touchMoveY || 0) > 0.12) touchThrottle = Math.max(-1, Math.min(1, state.touchMoveY));
+        if (state.touchBrake) touchThrottle = -1;
+      }
+      const touchSteer = state.touchControlsActive ? (state.touchMoveX || 0) : 0;
+      const accel = !!keys.Space || !!keys.KeyW || !!(gp && gp.buttons.jump) || touchThrottle > 0.12;
+      const reverse = !!keys.KeyF || !!keys.KeyS || !!(gp && gp.buttons.melee) || touchThrottle < -0.12;
       let throttle = (accel ? 1 : 0) - (reverse ? 1 : 0);
-      let steer = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (gp ? gp.moveX : 0);
+      if (touchThrottle !== 0) throttle = touchThrottle;
+      let steer = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (gp ? gp.moveX : 0) + touchSteer;
       let brakeInput = !!(keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.handbrake));
       let turboInput = !!(keys.ShiftLeft || keys.ShiftRight || (gp && gp.buttons.sprint));
-      let ascendInput = !!(keys.Space || (gp && gp.buttons.jump));
-      let descendInput = !!(keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.handbrake));
+      let ascendInput = !!(keys.Space || (gp && gp.buttons.jump) || state.touchJump);
+      let descendInput = !!(keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.handbrake) || state.touchBrake);
       if (state.autopilotActive) {
         const manual = accel || reverse || keys.KeyD || keys.KeyA
           || keys.ControlLeft || keys.ControlRight || keys.ShiftLeft || keys.ShiftRight
+          || (state.touchControlsActive && (state.touchAccel || state.touchBrake || state.touchJump
+            || Math.abs(state.touchMoveX) > 0.2 || Math.abs(state.touchMoveY) > 0.2))
           || (gp && (Math.abs(gp.moveX) > 0.2 || gp.buttons.jump || gp.buttons.melee || gp.buttons.handbrake));
         if (manual) {
           stopAutopilot('manual');

@@ -181,6 +181,30 @@ body {
 .rally-result-row b { color: #ffd166; }
 .rally-result-row em { color: #8df4ff; font-style: normal; }
 .rally-result-row.winner { border: 1px solid rgba(255,209,102,.45); background: rgba(255,209,102,.08); }
+/* Controles tactiles Rally */
+#rally-touch { position: absolute; inset: 0; z-index: 8; pointer-events: none; touch-action: none; -webkit-touch-callout: none; }
+#rally-touch.hidden { display: none; }
+.rally-touch-steer, .rally-touch-pedals, .rally-touch-extra { position: absolute; display: flex; gap: 10px; pointer-events: none; }
+.rally-touch-steer { left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.rally-touch-pedals { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+.rally-touch-extra { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+.rally-touch-btn {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+  border: 1px solid rgba(142,172,220,.35); border-radius: 18px;
+  background: rgba(6,13,26,.78); color: #dceaff; cursor: pointer;
+  font: 800 .72rem/1 monospace; letter-spacing: .06em;
+  min-width: 72px; min-height: 64px; padding: 0 10px;
+  display: grid; place-items: center;
+  box-shadow: 0 8px 22px rgba(0,0,0,.35); backdrop-filter: blur(8px);
+}
+.rally-touch-btn.active { transform: scale(.95); border-color: rgba(255,209,102,.8); color: #fff2bd; background: rgba(255,209,102,.16); }
+.rally-touch-btn.steer { min-width: 64px; font-size: 1.3rem; }
+.rally-touch-btn.gas { border-color: rgba(125,255,174,.55); color: #bfffd8; background: rgba(20,80,50,.5); }
+.rally-touch-btn.brake { border-color: rgba(255,123,112,.55); color: #ffc2bc; background: rgba(90,25,25,.45); }
+.rally-touch-btn.item, .rally-touch-btn.turbo { min-width: 64px; min-height: 52px; border-radius: 14px; font-size: .62rem; }
+.rally-touch-pause { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); min-width: 48px; min-height: 48px; border-radius: 14px; }
+body.touch-rally .rally-controls { display: none; }
+body.touch-rally .rally-item-slot.p1 { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 900px) { .rally-setup { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   #rally-menu { padding: 20px 12px 50px; }
@@ -197,6 +221,11 @@ body {
   .rally-item-slot { width: 60px; height: 60px; bottom: 54px; }
   .rally-slot-icon, .rally-slot-icon svg { width: 38px; height: 38px; }
   .rally-controls { display: none; }
+  .rally-touch-steer { left: calc(10px + env(safe-area-inset-left, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .rally-touch-pedals { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .rally-touch-extra { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(94px + env(safe-area-inset-bottom, 0px)); }
+  .rally-touch-btn { min-width: 64px; min-height: 58px; }
+  body.touch-rally .rally-item-slot.p1 { right: calc(10px + env(safe-area-inset-right, 0px)); bottom: calc(148px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (min-width: 2000px) {
   .rally-player-hud { width: min(430px, 34vw); padding: 16px 18px; }
