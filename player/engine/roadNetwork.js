@@ -202,7 +202,7 @@ function lineQuad(terrain, seg, d1, d2, offset, width, yOffset) {
 }
 
 function nearIntersection(x, z, chunkIntersections, margin) {
-  for (const it of intersections) {
+  for (const it of chunkIntersections) {
     const m = margin + Math.max(it.a.halfW || 6, it.b.halfW || 6);
     if (Math.hypot(x - it.x, z - it.z) < m) return true;
   }
@@ -299,7 +299,7 @@ function dashedLine(bucket, terrain, seg, dStart, dEnd, offset, width, yOffset, 
     if (end <= d) continue;
     const mx = seg.x1 + seg.dirX * ((d + end) / 2);
     const mz = seg.z1 + seg.dirZ * ((d + end) / 2);
-    if (nearIntersection(mx, mz, chunkIntersections, margin)) continue;
+    if (nearIntersection(mx, mz, intersections, margin)) continue;
     bucket(lineQuad(terrain, seg, d, end, offset, width, yOffset));
   }
 }
