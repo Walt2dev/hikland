@@ -17,6 +17,7 @@ import {
   startAccountRuntime,
 } from './player/engine/account.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js?v=20261216lowgfx';
+import { loadAutoSave } from './player/engine/saveGame.js';
 import { OUTFITS, createOutfitAvatar } from './player/engine/outfits.js';
 
 const LS_STATE = 'hikland_launcher_v1';
@@ -148,8 +149,10 @@ function sandboxLaunchUrl(extra = {}) {
   if (charId) p.set('char', charId);
   const avatarId = extra.avatarId != null ? extra.avatarId : state.sandbox.avatarId;
   if (avatarId) p.set('avatar', avatarId);
-  if (state.sandbox.mode === 'cyprex') p.set('cyprex', '1');
+  const mode = extra.mode != null ? extra.mode : state.sandbox.mode;
+  if (mode === 'cyprex') p.set('cyprex', '1');
   if (extra.vehicle) p.set('vehicle', extra.vehicle);
+  if (extra.continue) p.set('continue', '1');
   p.set('autostart', '1');
   return 'player/sandbox.html?' + p.toString();
 }
@@ -613,10 +616,22 @@ function updateCoverProfile() {
 function updateCoverContinue(root) {
   const btn = root.querySelector('#cv-continue');
   if (!btn) return;
-  const a = (state.avatars || []).find(x => x.id === state.sandbox.avatarId);
-  const seed = state.sandbox.seed || 'marcopolo';
+  const saved = loadAutoSave();
+  const avatarId = saved && saved.avatarId != null ? saved.avatarId : state.sandbox.avatarId;
+  const a = (state.avatars || []).find(x => x.id === avatarId);
+  const seed = (saved && saved.seed) || state.sandbox.seed || 'marcopolo';
   const meta = btn.querySelector('.cp-copy small');
-  if (meta) meta.textContent = `Semilla ${seed} · ${a ? a.name : 'Sin avatar'} · Continúa donde lo dejaste`;
+  if (meta) {
+    let clock = '';
+    const t = saved && saved.time ? Number(saved.time.dayTime) : NaN;
+    if (Number.isFinite(t)) {
+      const total = Math.round(((t % 1) + 1) % 1 * 1440) % 1440;
+      const hh = String(Math.floor(total / 60)).padStart(2, '0');
+      const mm = String(total % 60).padStart(2, '0');
+      clock = ' · ' + hh + ':' + mm;
+    }
+    meta.textContent = `Semilla ${seed} · ${a ? a.name : 'Sin avatar'}${clock} · Continúa donde lo dejaste`;
+  }
   const thumb = btn.querySelector('.cp-thumb');
   if (thumb) thumb.style.background = a && (a.url || a.path)
     ? `linear-gradient(0deg, rgba(6,10,18,.55), rgba(6,10,18,.55)), url('${esc(a.url || a.path)}') center/cover`
@@ -665,7 +680,15 @@ Views.inicio = () => {
 
   root.querySelector('#cover-profile').addEventListener('click', () => navigate('perfiles'));
   root.querySelector('#cv-continue').addEventListener('click', () => {
-    location.href = sandboxLaunchUrl({ vehicle: state.sandbox.vehicleId || '' });
+    const saved = loadAutoSave();
+    const extra = { vehicle: state.sandbox.vehicleId || '', continue: true };
+    if (saved) {
+      if (saved.seed) extra.seed = saved.seed;
+      if (saved.charId) extra.charId = saved.charId;
+      if (saved.avatarId != null) extra.avatarId = saved.avatarId;
+      if (saved.mode) extra.mode = saved.mode;
+    }
+    location.href = sandboxLaunchUrl(extra);
   });
 
   const secondary = [

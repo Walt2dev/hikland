@@ -106,7 +106,10 @@ import {
   downloadSaveFile,
   readSaveFile,
   storePendingSave,
-  takePendingSave
+  takePendingSave,
+  storeAutoSave,
+  loadAutoSave,
+  clearAutoSave
 } from './engine/saveGame.js';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js';
 
@@ -378,6 +381,7 @@ let selectedRealEstatePhotoId = null;
 let tutorialSystem = null;
 let tutorialAutoShown = false;
 let touchControls = null;
+let autoSaveTimer = 0;
 let buildPreview = null;
 let recIndicator = null;
 let photoOverlay = null;
@@ -824,7 +828,8 @@ async function startGame() {
     spawnKeyNpcs();
     world.update({ x: player.x, z: player.z });
     const garageCar = await spawnGarageVehicle();
-    applyPendingSave();
+    const loadedFromFile = applyPendingSave();
+    if (!loadedFromFile) applyAutoSave();
     world.update({ x: player.x, z: player.z });
     updateJournal();
     updateHUD();
@@ -832,6 +837,7 @@ async function startGame() {
     water.visible = true;
     state.started = true;
     state.starting = false;
+    startAutoSave();
     if (audio) audio.ensureStarted();
     state.snapCamera = true;
     state.mode = 'foot';
@@ -2757,7 +2763,13 @@ function bindEvents() {
   $('resume-btn').addEventListener('click', () => { requestLock(); hidePause(); });
   const restartBtn = $('pause-restart');
   if (restartBtn) restartBtn.addEventListener('click', () => {
-    if (window.confirm('¿Reiniciar la partida? Se conservarán semilla y ajustes.')) location.reload();
+    if (!window.confirm('¿Reiniciar la partida? Se conservarán semilla y ajustes.')) return;
+    clearAutoSave();
+    const u = new URL(location.href);
+    u.searchParams.delete('continue');
+    u.searchParams.delete('loadsave');
+    u.searchParams.set('autostart', '1');
+    location.href = u.toString();
   });
   const saveBtn = $('pause-save');
   if (saveBtn) saveBtn.addEventListener('click', () => saveGameToFile());
@@ -6531,12 +6543,20 @@ function clearWaypoint() {
 const BUILD_CLASS_LABELS = { dirt: 'TIERRA', collector: 'COLECTORA', arterial: 'ARTERIAL' };
 
 function currentSavePayload() {
+  const car = state.mode === 'drive' && vehicles ? vehicles.active : null;
+  const snapshotPlayer = car ? {
+    ...player,
+    x: car.x,
+    y: car.group && car.group.position ? car.group.position.y : player.y,
+    z: car.z,
+    yaw: Number.isFinite(car.angle) ? car.angle : player.yaw
+  } : player;
   return buildSavePayload({
     seed: state.seedText,
     mode: state.cyprex ? 'cyprex' : 'clasico',
     charId: $('character') ? $('character').value : 'custom',
     avatarId: state.activeAvatar ? state.activeAvatar.id : '',
-    player,
+    player: snapshotPlayer,
     profile: {
       draccoins: player.draccoins,
       ownedWeapons: player.ownedWeapons,
@@ -6591,19 +6611,7 @@ async function handleSaveFileSelection(file) {
   }
 }
 
-function applyPendingSave() {
-  if (params.get('loadsave') !== '1') return false;
-  const data = takePendingSave();
-  if (!data) {
-    showClueToast('Cargar partida', 'No se encontró la partida pendiente.');
-    return false;
-  }
-  const check = validateSavePayload(data, state.seedText);
-  if (!check.ok) {
-    showClueToast('Cargar partida', check.error);
-    return false;
-  }
-  const save = data;
+function applySaveData(save) {
   const ps = save.player || {};
   player.x = Number.isFinite(ps.x) ? ps.x : 0;
   player.z = Number.isFinite(ps.z) ? ps.z : 0;
@@ -6658,12 +6666,52 @@ function applyPendingSave() {
   renderMapDestinations();
   updateBuildHud();
   showClueToast('Partida cargada', 'Progreso restaurado · ' + player.draccoins + ' Draccoins');
+  return true;
+}
+
+function applyPendingSave() {
+  if (params.get('loadsave') !== '1') return false;
+  const data = takePendingSave();
+  if (!data) {
+    showClueToast('Cargar partida', 'No se encontró la partida pendiente.');
+    return false;
+  }
+  const check = validateSavePayload(data, state.seedText);
+  if (!check.ok) {
+    showClueToast('Cargar partida', check.error);
+    return false;
+  }
+  const applied = applySaveData(data);
   try {
     const u = new URL(location.href);
     u.searchParams.delete('loadsave');
     history.replaceState(null, '', u);
   } catch (e) { /* noop */ }
-  return true;
+  return applied;
+}
+
+function applyAutoSave() {
+  if (params.get('continue') !== '1') return false;
+  const data = loadAutoSave();
+  if (!data) return false;
+  const check = validateSavePayload(data, state.seedText);
+  if (!check.ok) return false;
+  return applySaveData(data);
+}
+
+function saveAutoNow() {
+  if (!state.started || state.questMode) return false;
+  return storeAutoSave(currentSavePayload());
+}
+
+function startAutoSave() {
+  if (autoSaveTimer) return;
+  autoSaveTimer = setInterval(saveAutoNow, 5000);
+  window.addEventListener('pagehide', saveAutoNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveAutoNow();
+  });
+  saveAutoNow();
 }
 
 function updateBuildHud() {

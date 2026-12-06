@@ -4,6 +4,7 @@
 export const SAVE_SCHEMA = 'hikland-save';
 export const SAVE_VERSION = 1;
 export const PENDING_SAVE_KEY = 'hikland_pending_save_v1';
+export const AUTO_SAVE_KEY = 'hikland_autosave_v1';
 
 export function buildSavePayload(input = {}) {
   const player = input.player || {};
@@ -118,5 +119,32 @@ export function takePendingSave() {
     return JSON.parse(raw);
   } catch (e) {
     return null;
+  }
+}
+
+export function storeAutoSave(data) {
+  try {
+    localStorage.setItem(AUTO_SAVE_KEY, JSON.stringify(data));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function loadAutoSave() {
+  try {
+    const raw = localStorage.getItem(AUTO_SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function clearAutoSave() {
+  try {
+    localStorage.removeItem(AUTO_SAVE_KEY);
+    return true;
+  } catch (e) {
+    return false;
   }
 }
