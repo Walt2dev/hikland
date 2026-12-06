@@ -365,7 +365,14 @@
       background: rgba(3,6,12,.72); backdrop-filter: blur(6px);
     }
     #pause.show { display: flex; }
-    #pause .panel { text-align: center; align-items: center; max-height: 92vh; overflow-y: auto; }
+    #pause .panel {
+      max-height: 92vh; overflow-y: auto; max-width: 640px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      align-items: stretch; text-align: left;
+    }
+    #pause .panel h2, #pause .panel .sub { grid-column: 1 / -1; text-align: center; }
+    #pause .panel #resume-btn { grid-column: 1 / -1; }
+    #pause .panel .btn { width: 100%; justify-content: center; text-align: center; }
 
     #damage-flash {
       position: absolute; inset: 0; background: radial-gradient(circle, transparent 45%, rgba(255,40,40,.55));
