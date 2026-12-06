@@ -717,6 +717,21 @@ body.select-mode #main { padding: 0; overflow-y: auto; }
   .sel-card { transform: none; }
   .sel-card > * { transform: none; }
   .sel-slogan { font-size: .52rem; }
+  /* Movil/tablet: barra de INICIAR arriba, siempre visible */
+  .sel-head { order: 0; }
+  .sel-actions {
+    order: 1;
+    position: sticky; top: 0; z-index: 6;
+    margin: 0 -16px; padding: 10px 16px;
+    background: rgba(6, 10, 18, .95);
+    border-bottom: 1px solid rgba(255, 255, 255, .12);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+  }
+  .sel-actions .summary { flex-basis: 100%; }
+  .sel-actions .lk-energy-btn { margin-left: 0; flex: 1; width: 100%; justify-content: center; padding: 14px 20px; }
+  .sel-cols { order: 2; }
+  .sel-footer { order: 3; }
 }
 @media (max-height: 700px) and (min-width: 821px) {
   .cover-view { padding-top: 16px; padding-bottom: 12px; gap: 10px; }
