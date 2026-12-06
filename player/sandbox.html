@@ -792,6 +792,21 @@
     #telescope-overlay .tele-info b { color: #8fd0ff; display: block; font-size: 1rem; margin-bottom: 6px; }
     #telescope-overlay .tele-info p { color: #c7d7ef; font-size: .8rem; line-height: 1.5; }
     body.telescope-mode #game-ui, body.telescope-mode #crosshair { display: none !important; }
+    /* Panel de descubrimientos astronomicos */
+    .discoveries-modal { position: fixed; inset: 0; z-index: 1700; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(3,7,14,.8); backdrop-filter: blur(7px); }
+    .discoveries-modal.show { display: flex; }
+    .discoveries-modal .disc-panel { width: min(760px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; border-radius: 16px; border: 1px solid rgba(125,180,255,.35); background: radial-gradient(circle at 50% 0%, #14233b, #070d19 70%); color: #eaf0ff; }
+    .disc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+    .disc-head h2 { color: #8fd0ff; font-size: 1.1rem; }
+    .disc-sub { color: #9fb0d0; font-size: .76rem; margin-bottom: 14px; }
+    .disc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .disc-card { padding: 12px; border-radius: 12px; border: 1px solid rgba(142,172,220,.2); background: rgba(2,7,14,.5); }
+    .disc-card.done { border-color: rgba(125,255,174,.5); background: rgba(30,60,45,.35); }
+    .disc-card.locked { opacity: .62; }
+    .disc-badge { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font: 800 .62rem monospace; background: #223148; color: #8fb0d8; margin-bottom: 6px; }
+    .disc-card.done .disc-badge { background: #1d5a3a; color: #a9ffce; }
+    .disc-card h4 { font-size: .82rem; margin-bottom: 4px; color: #dfeaff; }
+    .disc-card small { color: #9fb0d0; font-size: .66rem; line-height: 1.45; }
 
     .touch-btn[hidden] { display: none; }
 
@@ -1196,6 +1211,7 @@
       <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
       <button class="btn ghost" id="pause-collections">Colecciones · Casas y Mascotas</button>
+      <button class="btn ghost" id="pause-discoveries">Descubrimientos astronómicos</button>
       <button class="btn ghost" id="pause-tutorial">Guía / Tutorial</button>
       <button class="btn ghost" id="pause-arrow">Flecha de misión: ON</button>
       <button class="btn ghost" id="pause-controls">Controles / Mando</button>
@@ -1302,7 +1318,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216critters"></script>
+  <script type="module" src="./sandbox.js?v=20261216disc"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

@@ -28,6 +28,17 @@ export const CONSTELLATIONS = [
 ];
 
 const RADIUS = 520;
+const DISCOVER_KEY = 'hikland_astronomy_v1';
+const DISCOVER_TIME = 1.2;
+
+function loadDiscovered() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DISCOVER_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch (e) {
+    return new Set();
+  }
+}
 
 function makeFallbackTexture(name) {
   if (typeof document === 'undefined') return null;
@@ -58,11 +69,33 @@ export class ObservatorySystem {
     this.sky = options.sky || null;
     this.baseUrl = options.baseUrl || null;
     this.radius = options.radius || RADIUS;
+    this.onDiscover = options.onDiscover || null;
     this.planes = [];
     this.focused = null;
     this.telescopeMode = false;
+    this.discovered = loadDiscovered();
+    this.dwell = 0;
+    this.lastFocusId = null;
+    this.focusedDiscovered = false;
+    this.discoveryProgress = 0;
     this._loader = new THREE.TextureLoader();
     if (this.celestial) this.build();
+  }
+
+  isDiscovered(id) {
+    return this.discovered.has(id);
+  }
+
+  discoveryList() {
+    return CONSTELLATIONS.map((def) => ({ ...def, discovered: this.discovered.has(def.id) }));
+  }
+
+  discoveredCount() {
+    return CONSTELLATIONS.filter((def) => this.discovered.has(def.id)).length;
+  }
+
+  saveDiscovered() {
+    try { localStorage.setItem(DISCOVER_KEY, JSON.stringify([...this.discovered])); } catch (e) { /* noop */ }
   }
 
   resolveImage(name) {
@@ -145,6 +178,19 @@ export class ObservatorySystem {
       p.material.opacity += (p.target - p.material.opacity) * k;
     }
     this.focused = best ? best.def : null;
+
+    // Descubrimiento: mantener el telescopio apuntando a una constelacion.
+    const focusId = best ? best.def.id : null;
+    if (focusId && focusId === this.lastFocusId) this.dwell += dt;
+    else { this.dwell = 0; this.lastFocusId = focusId; }
+    this.focusedDiscovered = focusId ? this.discovered.has(focusId) : false;
+    if (focusId && !this.focusedDiscovered && this.dwell >= DISCOVER_TIME) {
+      this.discovered.add(focusId);
+      this.saveDiscovered();
+      this.focusedDiscovered = true;
+      if (this.onDiscover) this.onDiscover(best.def);
+    }
+    this.discoveryProgress = focusId ? Math.min(1, this.dwell / DISCOVER_TIME) : 0;
   }
 
   getFocused() {

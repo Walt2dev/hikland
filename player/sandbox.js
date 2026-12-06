@@ -60,7 +60,7 @@ import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216critters';
 import { PetSystem } from './engine/pets.js?v=20261216pets2';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216critters';
-import { ObservatorySystem } from './engine/observatory.js?v=20261216obs';
+import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216critters';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
@@ -925,7 +925,16 @@ async function buildWorld(opts = {}) {
   buildLandmarks();
   buildObservatory();
   if (!observatory && sky && sky.celestial) {
-    observatory = new ObservatorySystem({ celestial: sky.celestial, sky, radius: 520 });
+    observatory = new ObservatorySystem({
+      celestial: sky.celestial,
+      sky,
+      radius: 520,
+      onDiscover: (def) => {
+        awardDraccoins(player, 80);
+        showClueToast('¡Descubrimiento astronómico!', def.name + ' · ' + (def.fact || '') + ' (+80 Draccoins)');
+        updateHUD();
+      }
+    });
   }
   await setupLore();
   if (graphics) {
@@ -2662,6 +2671,8 @@ function bindEvents() {
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
   if (collectionsBtn) collectionsBtn.addEventListener('click', openCollections);
+  const discoveriesBtn = $('pause-discoveries');
+  if (discoveriesBtn) discoveriesBtn.addEventListener('click', () => { hidePause(); openDiscoveries(); });
   const reCloseBtn = $('re-close-btn');
   if (reCloseBtn) reCloseBtn.addEventListener('click', closeRealEstateModal);
   const colCloseBtn = $('col-close-btn');
@@ -7547,7 +7558,7 @@ function enterTelescope() {
   applyPlayerVisibility();
   if (observatory) observatory.setTelescopeMode(true);
   window.addEventListener('keydown', onTelescopeKey, true);
-  showClueToast('Telescopio', 'Apunta al cielo. Rueda o LB/RB para zoom. Esc o B para salir.');
+  showClueToast('Telescopio', 'Apunta al cielo y mantén la mira para descubrir constelaciones. Rueda o LB/RB para zoom. Esc o B para salir.');
 }
 
 function exitTelescope() {
@@ -7569,8 +7580,20 @@ function updateTelescopeUI() {
   const nameEl = document.getElementById('tele-name');
   const factEl = document.getElementById('tele-fact');
   const focused = observatory ? observatory.getFocused() : null;
-  if (nameEl) nameEl.textContent = focused ? focused.name : 'Telescopio';
-  if (factEl) factEl.textContent = focused ? focused.fact : 'Apunta a una constelación y ajusta el zoom con la rueda.';
+  if (nameEl) {
+    const discovered = !!(focused && observatory && observatory.focusedDiscovered);
+    nameEl.textContent = focused ? focused.name + (discovered ? ' — descubierta' : '') : 'Telescopio';
+  }
+  if (factEl) {
+    if (!focused) {
+      factEl.textContent = 'Apunta a una constelación y ajusta el zoom con la rueda.';
+    } else if (observatory && observatory.focusedDiscovered) {
+      factEl.textContent = focused.fact;
+    } else {
+      const pct = Math.round((observatory ? observatory.discoveryProgress : 0) * 100);
+      factEl.textContent = 'Descubriendo… ' + pct + '% (mantén la mira)';
+    }
+  }
 }
 
 function flashPhoto() {
@@ -8086,6 +8109,42 @@ function submitRealEstateReview() {
     }
     realEstateNpc = null;
   }
+}
+
+function openDiscoveries() {
+  let overlay = document.getElementById('discoveries-modal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'discoveries-modal';
+    overlay.className = 'discoveries-modal';
+    document.body.appendChild(overlay);
+  }
+  const list = observatory ? observatory.discoveryList() : [];
+  const done = observatory ? observatory.discoveredCount() : 0;
+  const cards = list.map((c) => `<article class="disc-card ${c.discovered ? 'done' : 'locked'}">
+      <div class="disc-badge">${c.discovered ? 'OK' : '??'}</div>
+      <h4>${escapeHtml(c.name)}</h4>
+      <small>${c.discovered ? escapeHtml(c.fact) : 'Sin descubrir · usa el observatorio de noche'}</small>
+    </article>`).join('');
+  overlay.innerHTML = `<div class="disc-panel">
+      <div class="disc-head">
+        <h2>Descubrimientos astronómicos</h2>
+        <button type="button" class="btn small ghost" data-disc-close>Cerrar</button>
+      </div>
+      <p class="disc-sub">${done} / ${list.length} constelaciones descubiertas</p>
+      <div class="disc-grid">${cards}</div>
+    </div>`;
+  overlay.classList.add('show');
+  const close = () => {
+    overlay.classList.remove('show');
+    window.removeEventListener('keydown', onKey, true);
+    if (state.started) requestLock();
+  };
+  const onKey = (e) => { if (e.code === 'Escape' || e.code === 'KeyB') { e.preventDefault(); e.stopPropagation(); close(); } };
+  overlay.querySelector('[data-disc-close]').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  window.addEventListener('keydown', onKey, true);
+  document.exitPointerLock();
 }
 
 function openCollections() {
