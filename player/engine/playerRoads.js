@@ -1,7 +1,7 @@
 // playerRoads.js - Caminos construidos por el jugador, conexion de casas y venta.
 import * as THREE from 'three';
 import { roadClass } from './roadClasses.js';
-import { createRoadOverlay } from './roadNetwork.js?v=20261216comic';
+import { createRoadOverlay } from './roadNetwork.js?v=20261216custom';
 
 export const ROAD_BUILD_COST = { dirt: 2, local: 3, collector: 4, arterial: 8 };
 export const HOUSE_SALE_PRICE = 150;

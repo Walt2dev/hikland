@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216comic';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216custom';
 
 let injected = false;
 
@@ -19,6 +19,8 @@ function ensureStyle() {
     .graphics-grid label { display: grid; gap: 5px; color: #9fb0d0; font-size: .72rem; }
     .graphics-grid select, .graphics-grid input[type=number] { width: 100%; padding: 8px 9px; border-radius: 8px; border: 1px solid rgba(142,172,220,.24); background: rgba(1,5,12,.65); color: #eaf0ff; }
     .graphics-grid input[type=range] { width: 100%; accent-color: #5ee7ff; }
+    .graphics-grid input[type=color] { width: 100%; height: 34px; padding: 0; border: 1px solid rgba(142,172,220,.24); border-radius: 8px; background: rgba(1,5,12,.65); cursor: pointer; }
+    .graphics-grid label span[data-graphics-outline-thickness-label] { color: #5ee7ff; font-size: .66rem; }
     .graphics-grid label span[data-graphics-render-distance-label], .graphics-grid label span[data-graphics-vignette-label] { color: #5ee7ff; font-size: .66rem; }
     .graphics-check { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: #c7d7ef; font-size: .74rem; }
     .graphics-check input { accent-color: #5ee7ff; }
@@ -123,6 +125,12 @@ function ensureModal() {
         <label>Intensidad de viñeta <span data-graphics-vignette-label>45%</span>
           <input type="range" data-graphics="vignette" min="0" max="1" step="0.05" value="0.45" />
         </label>
+        <label>Grosor del contorno <span data-graphics-outline-thickness-label>0.008</span>
+          <input type="range" data-graphics="outlineThickness" min="0.001" max="0.03" step="0.001" value="0.008" />
+        </label>
+        <label>Color del contorno
+          <input type="color" data-graphics="outlineColor" value="#0f1a29" />
+        </label>
       </div>
       <label class="graphics-check"><input type="checkbox" data-graphics="showFps"> Mostrar FPS y métricas</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="autoQuality"> Ajuste automático de calidad</label>
@@ -166,7 +174,9 @@ function readForm(modal) {
     showFps: value('showFps'),
     autoQuality: value('autoQuality'),
     comic: value('comic'),
-    outline: value('outline')
+    outline: value('outline'),
+    outlineThickness: value('outlineThickness'),
+    outlineColor: value('outlineColor')
   };
 }
 
@@ -178,7 +188,7 @@ function writeForm(modal, settings) {
     if (input.type === 'checkbox') input.checked = !!value;
     else input.value = typeof value === 'boolean' ? String(value) : String(value);
   };
-  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic', 'outline']) set(key, s[key]);
+  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic', 'outline', 'outlineThickness', 'outlineColor']) set(key, s[key]);
   const profile = profileOf(s);
   modal.querySelector('[data-graphics="profile"]').value = profile;
   modal.querySelector('[data-graphics-profile]').textContent = PROFILE_LABELS[profile] || 'Personalizada';
@@ -187,6 +197,8 @@ function writeForm(modal, settings) {
   if (rdLabel) rdLabel.textContent = s.renderDistance > 0 ? s.renderDistance + ' m' : 'Auto';
   const vigLabel = modal.querySelector('[data-graphics-vignette-label]');
   if (vigLabel) vigLabel.textContent = Math.round(s.vignette * 100) + '%';
+  const otLabel = modal.querySelector('[data-graphics-outline-thickness-label]');
+  if (otLabel) otLabel.textContent = s.outlineThickness;
   return s;
 }
 
@@ -221,6 +233,8 @@ export function openGraphicsPanel(options = {}) {
     if (rdLabel) rdLabel.textContent = settings.renderDistance > 0 ? settings.renderDistance + ' m' : 'Auto';
     const vigLabel = modal.querySelector('[data-graphics-vignette-label]');
     if (vigLabel) vigLabel.textContent = Math.round(settings.vignette * 100) + '%';
+    const otLabel = modal.querySelector('[data-graphics-outline-thickness-label]');
+    if (otLabel) otLabel.textContent = settings.outlineThickness;
   };
   const profileSelect = modal.querySelector('[data-graphics="profile"]');
   profileSelect.onchange = onProfile;

@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261211';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261216comic';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261216custom';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -46,9 +46,9 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216comic';
+} from './engine/graphics.js?v=20261216custom';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216comic';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216custom';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -85,11 +85,11 @@ import {
   persistPlayer,
   mpStartingDraccoins
 } from './engine/economy.js';
-import { createSky } from './engine/sky.js?v=20261216comic';
+import { createSky } from './engine/sky.js?v=20261216custom';
 import { dampAngle } from './engine/cameraFollow.js';
 import { AudioManager } from './engine/audio.js';
-import { openAudioPanel } from './engine/audioMenu.js?v=20261216comic';
-import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216comic';
+import { openAudioPanel } from './engine/audioMenu.js?v=20261216custom';
+import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216custom';
 import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
 import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
@@ -99,7 +99,7 @@ import { createWeather } from './engine/weather.js';
 import { TorchSystem } from './engine/torchSystem.js';
 import { FlashlightSystem } from './engine/flashlight.js';
 import { BatterySystem } from './engine/batterySystem.js';
-import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216comic';
+import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216custom';
 import {
   buildSavePayload,
   validateSavePayload,

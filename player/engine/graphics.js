@@ -26,6 +26,8 @@ export const DEFAULT_GRAPHICS = {
   antialias: true,
   postprocess: false,
   outline: true,
+  outlineThickness: 0.008,
+  outlineColor: '#0f1a29',
   comic: false,
   vignette: 0.45,
   fpsLimit: 0,
@@ -103,6 +105,13 @@ function clampNumber(value, min, max, fallback) {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 }
 
+function hexToRgb(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '#0f1a29'));
+  if (!m) return [0.06, 0.10, 0.16];
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
 export function normalizeGraphics(input = {}) {
   const base = { ...DEFAULT_GRAPHICS };
   const out = { ...base, ...input };
@@ -116,6 +125,8 @@ export function normalizeGraphics(input = {}) {
   out.antialias = !!out.antialias;
   out.postprocess = !!out.postprocess;
   out.outline = !!out.outline;
+  out.outlineThickness = clampNumber(out.outlineThickness, 0.001, 0.05, 0.008);
+  out.outlineColor = (typeof out.outlineColor === 'string' && /^#?[0-9a-f]{6}$/i.test(out.outlineColor)) ? out.outlineColor : '#0f1a29';
   out.comic = !!out.comic;
   out.vignette = clampNumber(out.vignette, 0, 1, 0.45);
   out.showFps = !!out.showFps;
@@ -226,6 +237,7 @@ export class GraphicsManager {
     this.composer = null;
     this.gradePass = null;
     this.outline = null;
+    this._outlineSig = '';
     this.requiresReload = false;
     this.pressure = false;
     this.basePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -242,10 +254,14 @@ export class GraphicsManager {
   }
 
   ensureOutline() {
-    if (this.outline) return;
+    const s = this.settings;
+    const sig = s.outlineThickness + '|' + s.outlineColor;
+    if (this.outline && this._outlineSig === sig) return;
+    this.outline = null;
+    this._outlineSig = sig;
     this.outline = new OutlineEffect(this.renderer, {
-      defaultThickness: 0.008,
-      defaultColor: [0.06, 0.10, 0.16],
+      defaultThickness: s.outlineThickness,
+      defaultColor: hexToRgb(s.outlineColor),
       defaultAlpha: 1.0
     });
   }

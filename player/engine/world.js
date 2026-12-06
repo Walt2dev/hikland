@@ -12,7 +12,7 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216comic';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216custom';
 import {
   buildUrbanNetwork,
   buildGridNetwork,
@@ -24,7 +24,7 @@ import {
 } from './urbanLayout.js';
 import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js';
 import { buildRegionWonder } from './regionWonders.js';
-import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216comic';
+import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216custom';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';
 
