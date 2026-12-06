@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216cartoon';
 
 let injected = false;
 

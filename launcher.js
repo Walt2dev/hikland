@@ -1089,7 +1089,7 @@ Views.sandbox = () => {
     summary.appendChild(el(`<span class="lk-sum-chip">VEHÍCULO <b>${esc(veh ? veh.name : 'A pie')}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>${esc(state.sandbox.mode === 'cyprex' ? 'Cyprex' : 'Clásico')}</b></span>`));
     if (worldName) summary.appendChild(el(`<span class="lk-sum-chip">MUNDO <b>${esc(worldName.name || worldName.id)}</b></span>`));
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
@@ -1214,7 +1214,7 @@ Views.multijugador = () => {
     summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>2 JUGADORES</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.mp.seed || 'marcopolo')}</b></span>`));
     if (state.mp.cyprex) summary.appendChild(el(`<span class="lk-sum-chip">CYPREX <b>SI</b></span>`));
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
@@ -1375,7 +1375,7 @@ Views.rally = () => {
     summary.appendChild(el(`<span class="lk-sum-chip">VEHÍCULO <b>${esc(vehicleNameFor(state.rally.vehicleKey))}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">PILOTO <b>${esc(driverNameFor())}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">CLASE <b>${CLASS_LABELS[state.rally.classId] || '150cc'}</b></span>`));
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
@@ -1661,7 +1661,7 @@ Views.garaje = () => {
     summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>SANDBOX</b></span>`));
     const openTaller = el('<button class="lk-btn accent">Abrir en el taller</button>');
     openTaller.addEventListener('click', () => { location.href = 'taller/index.html'; });
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       if (!g) { toast('Diseña un vehículo primero', true); return; }
       btn.classList.add('charging');
@@ -1747,7 +1747,7 @@ Views.perfiles = () => {
     const summary = el('<div class="summary"></div>');
     summary.appendChild(el(`<span class="lk-sum-chip">AVATAR <b>${esc(a ? a.name : 'Ninguno')}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>SANDBOX</b></span>`));
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">INICIAR EXPERIENCIA</button>');
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => { location.href = sandboxLaunchUrl({ avatarId: a ? a.id : '' }); }, 350);

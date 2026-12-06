@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTerrain, SEA_LEVEL, clamp } from './terrain.js';
-import { World } from './world.js?v=20261216roadfix';
+import { World } from './world.js?v=20261216cartoon';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';
 import { createCharacter, loadPngTextureFromUrl } from './characters.js';
@@ -24,7 +24,7 @@ import {
   getAmmoTypes,
   addAmmo
 } from './weapons.js';
-import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js';
+import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216cartoon';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
 import { AntSystem } from './ants.js';
@@ -211,7 +211,7 @@ export class MultiplayerGame {
     this.renderer.shadowMap.type = shadow.type;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.toneMappingExposure = gs.effects === 'low' ? 0.95 : gs.effects === 'high' ? 1.12 : 1.05;
     const mount = document.getElementById('mp-canvas') || this.container;
     mount.appendChild(this.renderer.domElement);

@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261211';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261216roadfix';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261216cartoon';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -46,7 +46,7 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js';
+} from './engine/graphics.js?v=20261216cartoon';
 import { PerformanceMonitor } from './engine/performance.js';
 import { openGraphicsPanel } from './engine/graphicsMenu.js';
 import { applyVignette } from './engine/vignette.js';
@@ -97,7 +97,7 @@ import { createWeather } from './engine/weather.js';
 import { TorchSystem } from './engine/torchSystem.js';
 import { FlashlightSystem } from './engine/flashlight.js';
 import { BatterySystem } from './engine/batterySystem.js';
-import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216roadfix';
+import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216cartoon';
 import {
   buildSavePayload,
   validateSavePayload,
@@ -417,9 +417,9 @@ function initCore() {
   renderer = new THREE.WebGLRenderer({ antialias: state.graphics.antialias, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = 1.0;
   document.body.insertBefore(renderer.domElement, document.body.firstChild);
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
@@ -452,7 +452,7 @@ function initCore() {
 
   sun = new THREE.DirectionalLight(0xfff2cc, 0.9);
   sun.position.set(60, 100, 40);
-  sun.castShadow = true;
+  sun.castShadow = false;
   sun.shadow.mapSize.width = 1024;
   sun.shadow.mapSize.height = 1024;
   sun.shadow.camera.left = -58;
@@ -1906,6 +1906,7 @@ async function createPlayerCharacter(entry, texture) {
   player.group.position.set(player.x, player.y, player.z);
   player.group.rotation.y = player.yaw;
   scene.add(player.group);
+  flattenMaterials(player.group);
   attachPlayerWeapon();
 }
 
@@ -1948,7 +1949,22 @@ function placeParkedCarSafely(car) {
 }
 
 // ---------- ENTIDADES ----------
+function flattenMaterials(root) {
+  if (!root || typeof root.traverse !== 'function') return;
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+    for (const m of mats) {
+      if (!m || !m.isMeshStandardMaterial || m.userData.flat) continue;
+      m.metalness = 0;
+      m.roughness = Math.max(0.92, m.roughness != null ? m.roughness : 0.92);
+      m.userData.flat = true;
+    }
+  });
+}
+
 function onChunkLoad(chunk) {
+  flattenMaterials(chunk.group);
   if (ammoSystem) ammoSystem.registerChunk(chunk);
   if (draccoinSystem) draccoinSystem.registerChunk(chunk);
   if (batterySystem) batterySystem.registerChunk(chunk);
@@ -1965,6 +1981,7 @@ function onChunkLoad(chunk) {
         const car = vehicles.spawnParked({ ...s, chunkKey: chunk.key }, terrain.seedText);
         car.spawnKey = spawnKey;
         placeParkedCarSafely(car);
+        flattenMaterials(car.group);
         const carGround = terrain.heightAt(car.x, car.z);
         if (car.flight) {
           const parksLow = car.params.bodyStyle === 'avioneta';

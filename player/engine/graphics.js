@@ -17,7 +17,7 @@ export const PROFILE_LABELS = {
 export const DEFAULT_GRAPHICS = {
   profile: 'medium',
   resolution: 1,
-  shadows: 'medium',
+  shadows: 'off',
   view: 'medium',
   renderDistance: 0,
   particles: 'medium',

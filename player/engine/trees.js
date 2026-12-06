@@ -246,7 +246,7 @@ function mergeParts(parts) {
   return out;
 }
 
-function addCylinder(parts, a, b, r1, r2, seg = 6) {
+function addCylinder(parts, a, b, r1, r2, seg = 10) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   if (len < 0.01) return;
@@ -282,7 +282,7 @@ function buildBroadleaf(type, seed, detail = 1) {
   const trunkR = type === 'baobab' ? 1.1 : (type === 'abedul' ? 0.17 : 0.3 + rng() * 0.1);
   const lean = (rng() - 0.5) * 0.3;
   const top = new THREE.Vector3(lean, height, (rng() - 0.5) * 0.3);
-  addCylinder(bark, new THREE.Vector3(0, 0, 0), top, trunkR * 1.25, trunkR * 0.72, low ? 4 : 7);
+  addCylinder(bark, new THREE.Vector3(0, 0, 0), top, trunkR * 1.25, trunkR * 0.72, low ? 6 : 10);
   const ends = [];
   const branches = low ? 1 : (type === 'baobab' ? 3 : 3 + Math.floor(rng() * 3));
   for (let i = 0; i < branches; i++) {
@@ -329,7 +329,7 @@ function buildConifer(type, seed, detail = 1) {
     const r = baseR * (1 - t * 0.78) + 0.2;
     const h = 1.7 - t * 0.5;
     const y = height * (0.22 + t * 0.7);
-    const geo = new THREE.ConeGeometry(r, h, low ? 4 : 7);
+    const geo = new THREE.ConeGeometry(r, h, low ? 6 : 10);
     geo.translate((rng() - 0.5) * 0.08, y, (rng() - 0.5) * 0.08);
     leaf.push(geo);
     // ramas laterales visibles
@@ -343,7 +343,7 @@ function buildConifer(type, seed, detail = 1) {
   return { bark, leaf, card };
 }
 
-function frondGeometry(length, width, segs = 5) {
+function frondGeometry(length, width, segs = 7) {
   const pos = [];
   const norm = [];
   const uv = [];
@@ -379,7 +379,7 @@ function buildPalm(seed, detail = 1) {
   for (let i = 1; i <= segs; i++) {
     const t = i / segs;
     const point = new THREE.Vector3(Math.sin(t * 1.3) * 0.55, height * t, Math.sin(t * 0.8) * 0.25);
-    addCylinder(bark, prev, point, 0.28 * (1 - t * 0.45), 0.24 * (1 - t * 0.45), low ? 4 : 7);
+    addCylinder(bark, prev, point, 0.28 * (1 - t * 0.45), 0.24 * (1 - t * 0.45), low ? 6 : 10);
     prev = point;
   }
   const crown = prev.clone();
@@ -403,7 +403,7 @@ function buildCactus(seed, detail = 1) {
   const leaf = [];
   const card = [];
   const h = 2.4 + rng() * 1.4;
-  addCylinder(leaf, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, h, 0), 0.42, 0.34, low ? 5 : 8);
+  addCylinder(leaf, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, h, 0), 0.42, 0.34, low ? 6 : 10);
   const arms = 1 + Math.floor(rng() * 2);
   for (let i = 0; i < arms; i++) {
     const side = i % 2 ? 1 : -1;
