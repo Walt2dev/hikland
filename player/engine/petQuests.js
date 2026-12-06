@@ -76,26 +76,45 @@ export class PetQuestSystem {
     return o;
   }
 
-  nearestOwnerHouse(x, z, radius = 9) {
+  nearestOwnerHouse(x, z, radius = 9, statuses = null) {
     this.ensureOwners();
     let best = null;
     let bestD = radius;
     for (const id of this.state.order) {
       const o = this.state.owners[id];
       if (!o) continue;
+      if (statuses && !statuses.includes(o.status)) continue;
       const d = Math.hypot(o.x - x, o.z - z);
       if (d < bestD) { best = o; bestD = d; }
     }
     return best;
   }
 
-  wantedBreed() {
+  nearestActiveOwner(x, z) {
+    this.ensureOwners();
+    let best = null;
+    let bestD = Infinity;
+    for (const id of this.state.order) {
+      const o = this.state.owners[id];
+      if (!o || o.status !== 'asked') continue;
+      const d = Math.hypot(o.x - x, o.z - z);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    return best;
+  }
+
+  wantedOwner() {
     this.ensureOwners();
     for (const id of this.state.order) {
       const o = this.state.owners[id];
-      if (o && o.status === 'asked') return o.breed;
+      if (o && o.status === 'asked') return o;
     }
     return null;
+  }
+
+  wantedBreed() {
+    const owner = this.wantedOwner();
+    return owner ? owner.breed : null;
   }
 
   hasCarried(breed) {
@@ -148,7 +167,7 @@ export class PetQuestSystem {
         this.onReward(this.reward, { owner: o, breed: o.breed, species: o.species });
         return { type: 'delivered', owner: o, breed: o.breed, species: o.species, fact: o.fact, reward: this.reward };
       }
-      return { type: 'searching', owner: o, breed: o.breed, species: o.species };
+      return { type: 'searching', owner: o, breed: o.breed, species: o.species, fact: o.fact };
     }
     // delivered / paid -> entrar a verlos
     return { type: 'enter', owner: o, breed: o.breed, species: o.species, fact: o.fact };

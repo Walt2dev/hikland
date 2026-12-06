@@ -67,6 +67,7 @@ export class AmbientCrowd {
     const biome = this.terrain.isRegionWorld && this.terrain.regionAt ? ((this.terrain.regionAt(x, z) || {}).biome || '') : '';
     const zone = this.terrain.zoneAt ? this.terrain.zoneAt(x, z) : '';
     const category = faceCategoryForRole('ambient', biome, zone) || 'random';
+    const role = category === 'city' ? 'ambient_city' : 'ambient_village';
     const color = COLORS[Math.floor(this.rng() * COLORS.length)];
     const api = createNpcHumanoid({ category, seed: 'crowd:' + x.toFixed(1) + ':' + z.toFixed(1) + ':' + this.items.length, role: 'ambient' });
     const group = api ? api.group : new THREE.Group();
@@ -79,6 +80,11 @@ export class AmbientCrowd {
       api,
       x,
       z,
+      name: 'Vecino',
+      role,
+      isKey: false,
+      storyId: null,
+      loreId: null,
       speed: 1.1 + this.rng() * 0.9,
       target: null,
       wait: 0.5 + this.rng() * 2,

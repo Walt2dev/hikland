@@ -13,9 +13,9 @@ import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId,
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
-import { AmbientCrowd } from './engine/crowd.js';
+import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216cleanup';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216petk';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -59,11 +59,11 @@ import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216critters';
 import { PetSystem } from './engine/pets.js?v=20261216pets2';
-import { PetQuestSystem } from './engine/petQuests.js?v=20261216critters';
+import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216critters';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
-import { createTouchControls } from './engine/touchControls.js?v=20261216exit';
+import { createTouchControls } from './engine/touchControls.js?v=20261216petk';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -541,6 +541,7 @@ function initCore() {
         inventory: () => toggleInventory(),
         map: () => toggleMap(true),
         house: () => tryNegotiateHouse(),
+        petClue: () => tryAskPetClue(),
         exitVehicle: () => { if (state.mode === 'drive') exitVehicle(); }
       }
     });
@@ -3008,7 +3009,7 @@ function bindEvents() {
     if (e.code === 'KeyV') { e.preventDefault(); startRecording(); return; }
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
     if (e.code === 'KeyH') { e.preventDefault(); toggleFirstPerson(); return; }
-    if (e.code === 'KeyK') { e.preventDefault(); tryNegotiateHouse(); return; }
+    if (e.code === 'KeyK') { e.preventDefault(); tryAskPetClue(); return; }
     if (e.code === 'KeyY') { e.preventDefault(); toggleBuildMode(); return; }
     if (e.code === 'KeyQ') { e.preventDefault(); toggleTutorial(); return; }
     if (state.buildMode && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
@@ -4672,11 +4673,13 @@ function hasGrapple() {
 
 function findNearestNpc(maxDist) {
   let best = null, bestD = maxDist;
-  for (const npc of state.npcs) {
-    if (!npc.group.parent) continue;
+  const consider = (npc) => {
+    if (!npc || !npc.group || !npc.group.parent) return;
     const d = Math.hypot(player.x - npc.x, player.z - npc.z);
     if (d < bestD) { bestD = d; best = npc; }
-  }
+  };
+  for (const npc of state.npcs) consider(npc);
+  if (crowd && crowd.items) for (const npc of crowd.items) consider(npc);
   return best;
 }
 
@@ -6254,11 +6257,11 @@ function updatePrompt() {
         else if (artifact) text = loreArtifacts.prompt(artifact);
         else if (ammoPrompt) text = ammoPrompt;
         else if (car) text = 'E: subir al auto';
-        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: agradecer';
+        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
       } else if (artifact) text = loreArtifacts.prompt(artifact);
       else if (ammoPrompt) text = ammoPrompt;
       else if (car) text = 'E: subir al auto';
-      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: agradecer';
+      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
       else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
         if (d < state.gasRadius) text = 'Gasolinera: sube a un auto para recargar';
@@ -7938,19 +7941,62 @@ function updateGhostCaptureUI(captureState) {
   if (bar) bar.style.width = Math.round(Math.max(0, Math.min(1, captureState.progress || 0)) * 100) + '%';
 }
 
+function petClueText(owner) {
+  if (!owner) return '';
+  const breed = owner.breed ? owner.breed : '';
+  const species = owner.species ? owner.species : '';
+  const fact = owner.fact ? owner.fact : '';
+  let head = breed || species || 'mascota';
+  if (breed && species) head += ' (' + species + ')';
+  return 'Un vecino busca a su ' + head + '. ' + (fact ? fact + '.' : '');
+}
+
 function interactPetOwner(owner) {
   if (!petQuests || !owner) return;
   const res = petQuests.talk(owner.id);
+  const fact = res.fact ? ' ' + res.fact + '.' : '';
   if (res.type === 'request') {
-    showClueToast('Dueño', 'Perdí a mi ' + res.breed + ' (' + res.species + '). Tómale una foto (P) de noche y tráemela.');
+    showClueToast('Dueño', 'Perdí a mi ' + res.breed + ' (' + res.species + ').' + fact + ' Tómale una foto (P) de noche y tráemela.');
   } else if (res.type === 'searching') {
-    showClueToast('Dueño', 'Aún no encuentro a mi ' + res.breed + '. Búscala de noche y atrápala con la linterna (L).');
+    showClueToast('Dueño', 'Aún no encuentro a mi ' + res.breed + ' (' + res.species + ').' + fact + ' Búscala de noche y atrápala con la linterna (L).');
   } else if (res.type === 'delivered') {
     showClueToast('¡Gracias!', 'Recuperaste a ' + res.breed + ' (' + res.species + '). +' + res.reward + ' Draccoins. ' + (res.fact || ''));
     updateHUD();
   } else if (res.type === 'enter') {
     showPetInterior(res);
   }
+}
+
+function tryAskPetClue() {
+  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen || state.tutorialOpen || state.photoMode) return;
+  const piOverlay = document.getElementById('pet-interior');
+  if (piOverlay && piOverlay.classList.contains('show')) return;
+  if (state.mode !== 'foot') return;
+  const npc = findNearestNpc(4.2);
+  if (!npc) {
+    showClueToast('Vecinos', 'Acércate a un vecino y pulsa K para preguntar por su mascota.');
+    return;
+  }
+  if (realEstate && realEstate.nearestHouse(player.x, player.z, 45, ['available'])) {
+    tryNegotiateHouse(npc);
+    return;
+  }
+  if (!petQuests) {
+    tryNegotiateHouse(npc);
+    return;
+  }
+  const active = petQuests.wantedOwner();
+  if (active) {
+    showClueToast('Pista de ' + npc.name, petClueText(active));
+    return;
+  }
+  const idle = petQuests.nearestOwnerHouse(player.x, player.z, Infinity, ['idle']);
+  if (idle) {
+    petQuests.talk(idle.id);
+    showClueToast('Pista de ' + npc.name, petClueText(idle) + ' Tómale una foto (P) y atrápala con la linterna (L).');
+    return;
+  }
+  tryNegotiateHouse(npc);
 }
 
 function showPetInterior(res) {
@@ -8021,13 +8067,13 @@ function deliverPetToHouse(house) {
   return true;
 }
 
-function tryNegotiateHouse() {
+function tryNegotiateHouse(npcOverride) {
   if (!realEstate) {
     showClueToast('Casas', 'El sistema de casas aun no esta listo.');
     return;
   }
   if (state.realEstateOpen || state.collectionsOpen) return;
-  const npc = findNearestNpc(3.6);
+  const npc = npcOverride || findNearestNpc(3.6);
   if (!npc) {
     showClueToast('Vecino', 'Acercate a un vecino para que te agradezca.');
     return;
