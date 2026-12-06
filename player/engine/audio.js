@@ -33,6 +33,8 @@ export class AudioManager {
     this.repeatMax = 300;
     this._replayTimer = null;
     this._replayKey = null;
+    this._variantBase = null;
+    this._variantKey = null;
     this._loading = null;
   }
 
@@ -120,15 +122,43 @@ export class AudioManager {
     return cfg.default || 'campo';
   }
 
+  _playlistFor(base) {
+    const lists = this.config && this.config.playlists;
+    const list = lists && lists[base];
+    if (!Array.isArray(list) || !list.length) return null;
+    const tracks = this.config.tracks || {};
+    const valid = list.filter((key) => tracks[key]);
+    return valid.length ? valid : null;
+  }
+
+  _chooseVariant(base, avoid) {
+    const list = this._playlistFor(base);
+    if (!list) return base;
+    const pool = list.length > 1 && avoid ? list.filter((key) => key !== avoid) : list;
+    const choices = pool.length ? pool : list;
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  _resolveKey(base) {
+    if (this._variantBase !== base || !this._variantKey) {
+      this._variantBase = base;
+      this._variantKey = this._chooseVariant(base, this._variantKey);
+    }
+    return this._variantKey;
+  }
+
   desiredKey() {
     if (this.wanted || !this.musicEnabled) return null;
-    return this.baseKey || (this.config && this.config.default) || 'campo';
+    const base = this.baseKey || (this.config && this.config.default) || 'campo';
+    return this._resolveKey(base);
   }
 
   setBiome(zone, biome) {
     const key = this.trackFor(zone, biome);
     if (key === this.baseKey) return;
     this.baseKey = key;
+    this._variantBase = null;
+    this._variantKey = null;
     this._cancelReplay();
     this.applyTrack();
   }
@@ -158,6 +188,11 @@ export class AudioManager {
       const k = this._replayKey;
       this._replayKey = null;
       if (!k || this.wanted || this.desiredKey() !== k) return;
+      const base = this.baseKey || (this.config && this.config.default) || 'campo';
+      if (this._playlistFor(base)) {
+        this._variantBase = base;
+        this._variantKey = this._chooseVariant(base, k);
+      }
       this.applyTrack();
     }, delay);
   }

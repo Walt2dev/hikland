@@ -7,8 +7,13 @@
   "repeatMaxSeconds": 300,
   "tracks": {
     "campo": { "file": "../../musica/campo-abierto.mp3", "label": "Campo abierto" },
+    "meadow": { "file": "../../musica/Where_the_Meadow_Breathes.mp3", "label": "Where the Meadow Breathes" },
+    "road": { "file": "../../musica/Where_the_Road_Dissolves.mp3", "label": "Where the Road Dissolves" },
     "desierto": { "file": "../../musica/desierto.mp3", "label": "Desierto" },
     "nieve": { "file": "../../musica/nevado.mp3", "label": "Nevado" }
+  },
+  "playlists": {
+    "campo": ["campo", "meadow", "road"]
   },
   "biome": {
     "highland": "campo",
