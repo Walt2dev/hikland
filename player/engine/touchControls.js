@@ -19,7 +19,8 @@ const ICONS = {
   pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
   inventory: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/><path d="M4 12h16"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>',
-  house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>'
+  house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
+  exitCar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l4 4-4 4"/><path d="M14 12H3"/></svg>'
 };
 
 const MAIN_ACTIONS = [
@@ -70,6 +71,7 @@ export function createTouchControls(options = {}) {
       ${MAIN_ACTIONS.map(buttonHtml).join('')}
     </div>
     <div class="touch-vehicle" id="touch-vehicle">
+      <button type="button" class="touch-btn vehicle-btn vehicle-exit" data-action="exitVehicle" aria-label="Bajar del vehículo" title="Bajar del vehículo">${ICONS.exitCar}<span>BAJAR</span></button>
       <button type="button" class="touch-btn vehicle-btn vehicle-brake" data-action="vehicleBrake" aria-label="Frenar o retroceder" title="Frenar o retroceder">${ICONS.brake}<span>FRENO</span></button>
       <button type="button" class="touch-btn vehicle-btn vehicle-accel" data-action="vehicleAccel" aria-label="Acelerar" title="Acelerar">${ICONS.gas}<span>GAS</span></button>
     </div>

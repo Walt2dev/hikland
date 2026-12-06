@@ -63,7 +63,7 @@ import { PetQuestSystem } from './engine/petQuests.js?v=20261216critters';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216critters';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
-import { createTouchControls } from './engine/touchControls.js?v=20261215touch';
+import { createTouchControls } from './engine/touchControls.js?v=20261216exit';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -536,7 +536,8 @@ function initCore() {
         pause: () => showPause(),
         inventory: () => toggleInventory(),
         map: () => toggleMap(true),
-        house: () => tryNegotiateHouse()
+        house: () => tryNegotiateHouse(),
+        exitVehicle: () => { if (state.mode === 'drive') exitVehicle(); }
       }
     });
   }
