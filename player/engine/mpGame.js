@@ -24,7 +24,7 @@ import {
   getAmmoTypes,
   addAmmo
 } from './weapons.js';
-import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216cartoon';
+import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216outline';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
 import { AntSystem } from './ants.js';

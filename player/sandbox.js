@@ -46,9 +46,9 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216cartoon';
+} from './engine/graphics.js?v=20261216outline';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216outline';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';

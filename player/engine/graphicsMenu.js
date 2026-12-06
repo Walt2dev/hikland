@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216cartoon';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216outline';
 
 let injected = false;
 
@@ -126,6 +126,7 @@ function ensureModal() {
       <label class="graphics-check"><input type="checkbox" data-graphics="showFps"> Mostrar FPS y métricas</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="autoQuality"> Ajuste automático de calidad</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="comic"> Modo cómic (sin sombras ni espejos)</label>
+      <label class="graphics-check"><input type="checkbox" data-graphics="outline"> Contorno de dibujo (cel)</label>
       <div class="graphics-warning" data-graphics-warning></div>
       <div class="graphics-actions">
         <button class="btn" data-graphics-apply>Aplicar cambios</button>
@@ -163,7 +164,8 @@ function readForm(modal) {
     fpsLimit: value('fpsLimit'),
     showFps: value('showFps'),
     autoQuality: value('autoQuality'),
-    comic: value('comic')
+    comic: value('comic'),
+    outline: value('outline')
   };
 }
 
@@ -175,7 +177,7 @@ function writeForm(modal, settings) {
     if (input.type === 'checkbox') input.checked = !!value;
     else input.value = typeof value === 'boolean' ? String(value) : String(value);
   };
-  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic']) set(key, s[key]);
+  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic', 'outline']) set(key, s[key]);
   const profile = profileOf(s);
   modal.querySelector('[data-graphics="profile"]').value = profile;
   modal.querySelector('[data-graphics-profile]').textContent = PROFILE_LABELS[profile] || 'Personalizada';
@@ -203,7 +205,8 @@ export function openGraphicsPanel(options = {}) {
         autoQuality: settings.autoQuality,
         fpsLimit: settings.fpsLimit,
         vignette: settings.vignette,
-        comic: settings.comic
+        comic: settings.comic,
+        outline: settings.outline
       };
       writeForm(modal, settings);
     }

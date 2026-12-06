@@ -100,6 +100,7 @@ export function normalizeGraphics(input = {}) {
   out.effects = ['low', 'medium', 'high'].includes(out.effects) ? out.effects : 'medium';
   out.antialias = !!out.antialias;
   out.postprocess = !!out.postprocess;
+  out.outline = !!out.outline;
   out.comic = !!out.comic;
   out.vignette = clampNumber(out.vignette, 0, 1, 0.45);
   out.showFps = !!out.showFps;
@@ -208,6 +209,7 @@ export class GraphicsManager {
     this.settings = normalizeGraphics(ctx.settings || loadGraphics());
     this.composer = null;
     this.gradePass = null;
+    this.outline = null;
     this.requiresReload = false;
     this.pressure = false;
     this.basePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -221,6 +223,15 @@ export class GraphicsManager {
     this.gradePass = new ShaderPass(PostShader);
     this.composer.addPass(this.gradePass);
     this.composer.setSize(innerWidth, innerHeight);
+  }
+
+  ensureOutline() {
+    if (this.outline) return;
+    this.outline = new OutlineEffect(this.renderer, {
+      defaultThickness: 0.006,
+      defaultColor: [0.06, 0.10, 0.16],
+      defaultAlpha: 1.0
+    });
   }
 
   apply(settings, options = {}) {
@@ -259,6 +270,8 @@ export class GraphicsManager {
       if (options.refreshWorld && world.update) world.update({ x: 0, z: 0 });
     }
     this.renderer.toneMappingExposure = s.effects === 'low' ? 0.9 : s.effects === 'high' ? 1.08 : 1.0;
+    if (s.outline) this.ensureOutline();
+    else this.outline = null;
     if (s.postprocess) this.ensureComposer();
     if (this.composer) {
       this.composer.setSize(innerWidth, innerHeight);
@@ -281,7 +294,10 @@ export class GraphicsManager {
 
   render(scene = this.scene, camera = this.camera) {
     this.renderer.info.reset();
-    if (this.settings.postprocess && !this.pressure) {
+    if (this.settings.outline && !this.pressure) {
+      this.ensureOutline();
+      this.outline.render(scene, camera);
+    } else if (this.settings.postprocess && !this.pressure) {
       this.ensureComposer();
       this.composer.render();
     } else {
@@ -301,5 +317,6 @@ export class GraphicsManager {
       this.composer = null;
       this.gradePass = null;
     }
+    this.outline = null;
   }
 }
