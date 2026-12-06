@@ -1,7 +1,7 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261211';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261216flat';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261216custom';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
@@ -245,6 +245,7 @@ const state = {
   staminaMax: 1,
   exhausted: false,
   sprinting: false,
+  walkHold: 0,
   questMode: false,
   quest: null,
   questId: null,
@@ -3788,7 +3789,13 @@ function updatePlayerOnFoot(dt) {
   const moving = move.lengthSq() > 0;
   if (moving) move.normalize();
 
-  const wantsSprint = moving && !player.parachuteActive && !!(keys.ShiftLeft || keys.ShiftRight || state.touchSprint || (gp && gp.buttons.sprint));
+  const crouchHeld = !!(keys.ControlLeft || keys.ControlRight || state.touchCrouch || (gp && gp.buttons.crouch));
+  if (moving && !crouchHeld && !player.parachuteActive) {
+    state.walkHold = (state.walkHold || 0) + dt;
+  } else {
+    state.walkHold = 0;
+  }
+  const wantsSprint = moving && !player.parachuteActive && !crouchHeld && (state.walkHold >= 3);
   if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
   if (wantsSprint && !state.exhausted && state.stamina > 0) {
     state.sprinting = true;
@@ -3802,7 +3809,7 @@ function updatePlayerOnFoot(dt) {
   const nahualInfo = state.nahual !== 'none' ? NAHUAL_INFO[state.nahual] : null;
   const nahualSpeed = nahualInfo ? nahualInfo.speed : 1;
   const waterAtStart = world.terrain.heightAt(player.x, player.z) < SEA_LEVEL - 0.35;
-  player.crouch = !!(keys.ControlLeft || keys.ControlRight || state.touchCrouch || (gp && gp.buttons.crouch)) && !player.parachuteActive;
+  player.crouch = crouchHeld && !player.parachuteActive;
   let speed = (player.parachuteActive
     ? 4.6
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;

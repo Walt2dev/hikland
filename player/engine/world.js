@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261216flat';
 import {
   pickBuildingVariant,
   pickHouseVariant,

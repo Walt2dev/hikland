@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createTerrain, SEA_LEVEL, clamp } from './terrain.js';
+import { createTerrain, SEA_LEVEL, clamp } from './terrain.js?v=20261216flat';
 import { World } from './world.js?v=20261216custom';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';

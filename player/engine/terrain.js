@@ -174,42 +174,7 @@ function createRegionTerrain(seedText) {
 
     const region = regionDefAt(x, z);
     if (!region) return -3.5;
-
-    let h = region.height
-      + noise.noise3D(x * 0.012, z * 0.012, 3) * region.roughness * 2
-      + noise.noise3D(x * 0.04, z * 0.04, 5) * region.roughness * 0.5;
-
-    const edgeDist = distanceToPolygonEdge(x, z, region.polygon);
-    if (edgeDist < 65) {
-      const edgeBlend = smoothstep(0, 65, edgeDist);
-      h = lerp(2.5, h, edgeBlend);
-    }
-
-    if (region.biome === 'desert') {
-      h += Math.sin(x * 0.03 + z * 0.02) * 1.1
-        + Math.cos(z * 0.045 - x * 0.01) * 0.8
-        + noise.noise3D(x * 0.08, z * 0.08, 8) * 0.5;
-    } else if (region.biome === 'wasteland') {
-      const mesa = Math.round(noise.noise3D(x * 0.02, z * 0.02, 9) * 2) / 2;
-      h += mesa * 2.4 + noise.noise3D(x * 0.09, z * 0.09, 10) * 0.5;
-    } else if (region.biome === 'sacred') {
-      h += noise.noise3D(x * 0.025, z * 0.025, 14) * 1.2;
-    } else if (region.biome === 'cold_plateau' || region.biome === 'highland') {
-      h += Math.abs(noise.noise3D(x * 0.02, z * 0.02, 15)) * 2.2;
-    } else if (region.biome === 'river_valley') {
-      if (Math.abs(x) < 18) h -= 2.2;
-      h += noise.noise3D(x * 0.05, z * 0.05, 16) * 0.5;
-    }
-
-    for (const c of caves) {
-      const d = Math.hypot(x - c.x, z - c.z);
-      if (d < c.radius) {
-        const t = 1 - d / c.radius;
-        h -= t * t * 7;
-      }
-    }
-
-    return Math.max(0.6, h);
+    return 3.0;
   }
 
   const heightAt = makeMeshHeightSampler(rawHeightAt);
