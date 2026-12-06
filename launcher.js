@@ -17,6 +17,7 @@ import {
   startAccountRuntime,
 } from './player/engine/account.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js';
+import { OUTFITS, createOutfitAvatar } from './player/engine/outfits.js';
 
 const LS_STATE = 'hikland_launcher_v1';
 const LS_SEEN_TRACKS = 'hikland_launcher_seen_tracks';
@@ -1716,6 +1717,8 @@ Views.perfiles = () => {
             <button class="lk-btn primary" id="pf-create">Crear avatar</button>
             <button class="lk-btn" id="pf-template">Plantilla</button>
           </div>
+          <span class="lk-kicker" style="display:block;margin-top:14px">Outfits rápidos</span>
+          <div class="lk-reco" id="pf-outfits" style="margin-top:8px;flex-wrap:wrap"></div>
         </div>
       </div>
       <div class="lk-pane">
@@ -1767,6 +1770,25 @@ Views.perfiles = () => {
   };
   root.querySelector('#pf-create').addEventListener('click', openAvatarModal);
   root.querySelector('#pf-template').addEventListener('click', downloadSkinTemplate);
+  const outfitsBox = root.querySelector('#pf-outfits');
+  if (outfitsBox) {
+    for (const outfit of OUTFITS) {
+      const btn = el(`<button class="lk-btn" type="button">${esc(outfit.name)}</button>`);
+      btn.addEventListener('click', async () => {
+        const avatar = createOutfitAvatar(outfit);
+        if (!avatar) { toast('No se pudo crear el outfit'); return; }
+        try { state.avatars = await listAvatars(); } catch (e) { state.avatars = state.avatars || []; }
+        state.sandbox.avatarId = avatar.id;
+        setActiveAvatarId(avatar.id);
+        persist();
+        refresh();
+        renderInfo();
+        renderPrep();
+        toast('Outfit "' + outfit.name + '" aplicado');
+      });
+      outfitsBox.appendChild(btn);
+    }
+  }
   return {
     el: root,
     activate: async () => {
