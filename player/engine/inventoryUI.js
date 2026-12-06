@@ -181,6 +181,13 @@ export function renderInventory(container, player, options = {}) {
     </div>
     <button class="btn hk-inv-close" data-hk-close>Cerrar inventario</button>
   `;
+  if (options.combat === false) {
+    container.querySelectorAll('.hk-inv-section').forEach((sec) => {
+      const h3 = sec.querySelector('h3');
+      const t = h3 ? h3.textContent : '';
+      if (t.indexOf('Armas') === 0 || t.indexOf('Munici') === 0 || t.indexOf('Cuerpo a cuerpo') === 0) sec.remove();
+    });
+  }
   const close = () => { if (options.onClose) options.onClose(); };
   container.querySelectorAll('[data-hk-close]').forEach(btn => btn.addEventListener('click', close));
   if (options.onSelectWeapon) {

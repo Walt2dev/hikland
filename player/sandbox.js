@@ -54,7 +54,7 @@ import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
-import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js';
+import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261216noweapons';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216critters';
@@ -486,7 +486,6 @@ function initCore() {
   water.visible = false;
   scene.add(water);
 
-  tracers = new TracerPool(scene, 12);
   graphics = new GraphicsManager({
     renderer,
     scene,
@@ -499,7 +498,6 @@ function initCore() {
   });
   graphics.apply(state.graphics, { save: false });
   applyVignette(state.graphics.vignette);
-  viewmodel = createViewmodel();
   perf = new PerformanceMonitor(renderer, {
     getParticles: () => (destructibles ? destructibles.getActiveCount() : 0) + (ammoSystem ? ammoSystem.activeItems().length : 0)
   });
@@ -965,15 +963,6 @@ async function buildWorld(opts = {}) {
     pullSpeed: getEconomy().grapplePullSpeed || 20
   });
   parachute = new Parachute(scene, { color: '#5ee7ff' });
-  ammoSystem = new AmmoSystem(scene, world, terrain, {
-    maxItems: 10,
-    respawnTime: 24,
-    onPickup: (type, amount) => {
-      const def = getAmmoTypes().find(a => a.id === type);
-      showClueToast('Munición ' + (def ? def.name : type), '+' + amount + ' balas');
-      updateHUD();
-    }
-  });
   flashlight = new FlashlightSystem(scene, {
     seed: terrain.seedHash,
     quality: state.quality,
@@ -1838,6 +1827,7 @@ function buildLandmarks() {
 }
 
 function attachPlayerWeapon() {
+  if (!COMBAT_ENABLED) return;
   if (!player.characterApi) return;
   if (player.weaponHolder && player.weaponHolder.parent) player.weaponHolder.parent.remove(player.weaponHolder);
   player.weaponHolder = null;
@@ -2970,8 +2960,6 @@ function bindEvents() {
     if (e.code === 'KeyH') { e.preventDefault(); toggleFirstPerson(); return; }
     if (e.code === 'KeyK') { e.preventDefault(); tryNegotiateHouse(); return; }
     if (e.code === 'KeyY') { e.preventDefault(); toggleBuildMode(); return; }
-    if (e.code === 'KeyF') { meleeAttack(); return; }
-    if (e.code === 'KeyZ') { kickAttack(); return; }
     if (e.code === 'KeyQ') { switchPlayerWeapon('prev'); return; }
     if (state.buildMode && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
       e.preventDefault();
@@ -3381,17 +3369,6 @@ function loop() {
       if (gp.justPressed.pause) document.exitPointerLock();
       if (gp.justPressed.weaponNext && state.mode === 'foot' && !state.buildMode) switchPlayerWeapon('next');
       if (gp.justPressed.weaponPrev && state.mode === 'foot' && !state.buildMode) switchPlayerWeapon('prev');
-      if (gp.justPressed.melee && state.mode === 'foot' && !state.buildMode) meleeAttack();
-      if (gp.justPressed.kick && state.mode === 'foot' && !state.buildMode) kickAttack();
-      if (gp.buttons.fire && state.mode === 'foot' && !state.buildMode) fireWeapon();
-      if (state.mode === 'foot' && gp.buttons.melee && !state.buildMode) {
-        state.gpMeleeHold += dt;
-        if (state.gpMeleeHold > 0.32 && state.gpMeleeHoldPrev <= 0.32) kickAttack();
-        state.gpMeleeHoldPrev = state.gpMeleeHold;
-      } else {
-        state.gpMeleeHold = 0;
-        state.gpMeleeHoldPrev = 0;
-      }
     }
 
     if (state.mode === 'drive' && vehicles.active) {
@@ -5589,7 +5566,7 @@ function inventoryOptions() {
     pointsLabel: 'DRACCOINS',
     orbs: player.orbsRescued,
     extraLives: player.extraLives,
-    ownedWeapons: player.ownedWeapons,
+    combat: false,
     grappleOwned: hasGrapple(),
     weaponPrices,
     ammoPacks,
