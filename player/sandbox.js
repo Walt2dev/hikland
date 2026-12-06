@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261211';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261216cartoon';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261216comic';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -46,9 +46,9 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216esthetic';
+} from './engine/graphics.js?v=20261216comic';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216esthetic';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216comic';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -85,11 +85,11 @@ import {
   persistPlayer,
   mpStartingDraccoins
 } from './engine/economy.js';
-import { createSky } from './engine/sky.js';
+import { createSky } from './engine/sky.js?v=20261216comic';
 import { dampAngle } from './engine/cameraFollow.js';
 import { AudioManager } from './engine/audio.js';
-import { openAudioPanel } from './engine/audioMenu.js?v=20261216esthetic';
-import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216esthetic';
+import { openAudioPanel } from './engine/audioMenu.js?v=20261216comic';
+import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216comic';
 import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
 import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
@@ -99,7 +99,7 @@ import { createWeather } from './engine/weather.js';
 import { TorchSystem } from './engine/torchSystem.js';
 import { FlashlightSystem } from './engine/flashlight.js';
 import { BatterySystem } from './engine/batterySystem.js';
-import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216cartoon';
+import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216comic';
 import {
   buildSavePayload,
   validateSavePayload,
@@ -485,6 +485,7 @@ function initCore() {
   water.rotation.x = -Math.PI / 2;
   water.position.y = SEA_LEVEL;
   water.receiveShadow = true;
+  water.material.userData.outlineParameters = { alpha: 0 };
   water.visible = false;
   scene.add(water);
 

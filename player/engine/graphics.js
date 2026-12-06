@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
-export const GRAPHICS_KEY = 'hikland_graphics_v1';
+export const GRAPHICS_KEY = 'hikland_graphics_v2';
 export const PROFILE_NAMES = ['low', 'medium', 'high', 'ultra'];
 
 export const PROFILE_LABELS = {
@@ -25,7 +25,7 @@ export const DEFAULT_GRAPHICS = {
   effects: 'medium',
   antialias: true,
   postprocess: false,
-  outline: false,
+  outline: true,
   comic: false,
   vignette: 0.45,
   fpsLimit: 0,
@@ -244,7 +244,7 @@ export class GraphicsManager {
   ensureOutline() {
     if (this.outline) return;
     this.outline = new OutlineEffect(this.renderer, {
-      defaultThickness: 0.006,
+      defaultThickness: 0.008,
       defaultColor: [0.06, 0.10, 0.16],
       defaultAlpha: 1.0
     });

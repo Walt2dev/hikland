@@ -26,7 +26,7 @@
 
 import * as THREE from 'three';
 import { roadClass } from './roadClasses.js';
-import { getRoadMaterials } from './roadMaterials.js';
+import { getRoadMaterials } from './roadMaterials.js?v=20261216comic';
 
 const SAMPLE_STEP = 6;
 const TILE_METERS = 4;

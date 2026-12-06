@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTerrain, SEA_LEVEL, clamp } from './terrain.js';
-import { World } from './world.js?v=20261216cartoon';
+import { World } from './world.js?v=20261216comic';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';
 import { createCharacter, loadPngTextureFromUrl } from './characters.js?v=20261216avatar';
@@ -24,7 +24,7 @@ import {
   getAmmoTypes,
   addAmmo
 } from './weapons.js';
-import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216esthetic';
+import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216comic';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
 import { AntSystem } from './ants.js';

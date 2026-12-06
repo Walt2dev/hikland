@@ -6,7 +6,7 @@
 // queda superpuesta al cielo actual. Se hace fade-in cuando el telescopio
 // apunta a esa constelacion y esta sobre el horizonte.
 import * as THREE from 'three';
-import { equatorialVector, equatorialToWorld, OBSERVER_LA } from './sky.js';
+import { equatorialVector, equatorialToWorld, OBSERVER_LA } from './sky.js?v=20261216comic';
 
 // RA en grados, Dec en grados. `image` es el archivo dentro de
 // player/content/sky/constellations/. `rot` ajusta el giro de la foto.

@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216esthetic';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216comic';
 
 let injected = false;
 

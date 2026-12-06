@@ -392,6 +392,7 @@ export function createSky(scene, opts = {}) {
   const dome = new THREE.Mesh(domeGeo, domeMat);
   dome.frustumCulled = false;
   dome.renderOrder = -1000;
+  domeMat.userData.outlineParameters = { alpha: 0 };
   root.add(dome);
 
   const celestial = new THREE.Group();

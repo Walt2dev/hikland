@@ -12,7 +12,7 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216cartoon';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216comic';
 import {
   buildUrbanNetwork,
   buildGridNetwork,
@@ -24,7 +24,7 @@ import {
 } from './urbanLayout.js';
 import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js';
 import { buildRegionWonder } from './regionWonders.js';
-import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216roadfix';
+import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216comic';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';
 
@@ -1007,6 +1007,7 @@ export class World {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const terrainMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    terrainMesh.material.userData.outlineParameters = { alpha: 0 };
     terrainMesh.position.set(centerX, 0, centerZ);
     terrainMesh.receiveShadow = true;
     terrainMesh.userData.ground = true;

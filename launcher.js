@@ -16,7 +16,7 @@ import {
   localBalance,
   startAccountRuntime,
 } from './player/engine/account.js';
-import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js';
+import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js?v=20261216comic';
 import { OUTFITS, createOutfitAvatar } from './player/engine/outfits.js';
 
 const LS_STATE = 'hikland_launcher_v1';

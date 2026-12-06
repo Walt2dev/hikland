@@ -159,5 +159,8 @@ export function getRoadMaterials(quality = 'media') {
     median,
     quality
   };
+  // Las vias no llevan contorno cel (se verian lineas por chunk).
+  for (const mat of Object.values(cache.asphalt)) mat.userData.outlineParameters = { alpha: 0 };
+  for (const mat of [sidewalk, curb, paintWhite, paintYellow, guardrail, median]) mat.userData.outlineParameters = { alpha: 0 };
   return cache;
 }

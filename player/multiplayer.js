@@ -1,9 +1,9 @@
 import { listAvatars, getActiveAvatarId } from './engine/avatars.js?v=20261205';
-import { MultiplayerGame } from './engine/mpGame.js?v=20261216cartoon';
+import { MultiplayerGame } from './engine/mpGame.js?v=20261216comic';
 import { MultiplayerMap } from './engine/mpMap.js';
 import { createTerrain } from './engine/terrain.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216esthetic';
-import { loadGraphics, saveGraphics } from './engine/graphics.js?v=20261216esthetic';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216comic';
+import { loadGraphics, saveGraphics } from './engine/graphics.js?v=20261216comic';
 import { openAudioPanel } from './engine/audioMenu.js';
 import { loadAudio, saveAudio } from './engine/audioSettings.js';
 import { applyVignette } from './engine/vignette.js';
