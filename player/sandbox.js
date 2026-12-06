@@ -2696,6 +2696,10 @@ function bindEvents() {
   $('start-btn').addEventListener('click', () => { requestLock(); startGame(); });
   $('menu-controls').addEventListener('click', openControlsMenu);
   $('pause-controls').addEventListener('click', openControlsMenu);
+  const hudMenuBtn = $('hud-menu-btn');
+  if (hudMenuBtn) hudMenuBtn.addEventListener('click', () => {
+    if ($('pause').classList.contains('show')) hidePause(); else showPause();
+  });
   const pauseMapBtn = $('pause-map');
   if (pauseMapBtn) pauseMapBtn.addEventListener('click', () => { hidePause(); toggleMap(true); });
   $('menu-graphics').addEventListener('click', openGraphicsMenu);

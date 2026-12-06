@@ -184,6 +184,19 @@
     .money-card.loss .money-body b { animation: moneyLoss .6s ease; }
     .money-card.gain { border-color: rgba(125, 255, 174, .6); }
     .money-card.loss { border-color: rgba(255, 107, 107, .6); }
+    .hud-menu-btn {
+      display: none; pointer-events: auto; width: 44px; height: 44px; padding: 0;
+      place-items: center; border-radius: 14px; cursor: pointer;
+      border: 1px solid rgba(255, 190, 96, .45); color: #ffd966;
+      background: linear-gradient(150deg, rgba(20, 28, 46, .9), rgba(7, 12, 22, .9));
+      box-shadow: 0 10px 26px rgba(0, 0, 0, .38); backdrop-filter: blur(5px);
+      transition: transform .1s ease, border-color .15s ease, color .15s ease;
+    }
+    .hud-menu-btn:hover { border-color: rgba(255, 209, 102, .7); color: #ffe08a; }
+    .hud-menu-btn:active { transform: scale(.94); }
+    .hud-menu-btn svg { width: 22px; height: 22px; }
+    body.touch-mode .hud-menu-btn { display: grid; }
+    body.touch-mode #top-right-stack { flex-direction: row; align-items: center; gap: 6px; }
     @keyframes moneyGain {
       0% { transform: scale(1); color: #ffd966; }
       35% { transform: scale(1.18); color: #7dffae; }
@@ -1063,6 +1076,9 @@
           <b id="coins-val">0</b>
         </div>
       </div>
+      <button type="button" id="hud-menu-btn" class="hud-menu-btn" aria-label="Menú / Pausa" title="Menú / Pausa">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
     </div>
     <div id="zone-info"><b id="zone-name">Ciudad</b><span id="time-label">Dia</span></div>
     <div id="mission-arrow" class="hidden">
@@ -1321,7 +1337,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216lowgfx"></script>
+  <script type="module" src="./sandbox.js?v=20261216hudmenu"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');
