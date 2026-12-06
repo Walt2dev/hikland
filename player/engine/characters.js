@@ -105,6 +105,8 @@ export function createCustomHumanoid(texture, opts = {}) {
     roughness: 0.8
   });
   const limbMat = skinMat || bodyMat;
+  const skinToneMat = new THREE.MeshStandardMaterial({ color: 0xffcc99, roughness: 0.82 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.9 });
 
   const bodyGeo = texture ? makeSkinnedBox(0.72, 0.95, 0.36, SKIN_LAYOUT.body) : new THREE.BoxGeometry(0.72, 0.95, 0.36);
   const headGeo = texture ? makeSkinnedBox(0.5, 0.5, 0.5, SKIN_LAYOUT.head) : new THREE.BoxGeometry(0.5, 0.5, 0.5);
@@ -147,6 +149,24 @@ export function createCustomHumanoid(texture, opts = {}) {
   legL.add(legMeshL); legR.add(legMeshR);
   motionRoot.add(armL, armR, legL, legR);
 
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), skinToneMat);
+  neck.position.y = 1.5;
+  motionRoot.add(neck);
+
+  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), skinToneMat);
+  handL.position.set(0, -0.86, 0);
+  armL.add(handL);
+  const handR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), skinToneMat);
+  handR.position.set(0, -0.86, 0);
+  armR.add(handR);
+
+  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.3), shoeMat);
+  footL.position.set(0, -0.82, 0.07);
+  legL.add(footL);
+  const footR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.3), shoeMat);
+  footR.position.set(0, -0.82, 0.07);
+  legR.add(footR);
+
   if (!texture) {
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111122 });
     for (const s of [-1, 1]) {
@@ -164,7 +184,7 @@ export function createCustomHumanoid(texture, opts = {}) {
 
   return {
     group,
-    parts: { body, head, armL, armR, legL, legR, face },
+    parts: { body, head, armL, armR, legL, legR, face, neck, handL, handR, footL, footR },
     update: (dt, motion = {}) => {
       time += dt;
       const state = motion.state || 'idle';
