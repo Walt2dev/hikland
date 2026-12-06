@@ -1,8 +1,8 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261216flat';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261216custom';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261216lowgfx';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261216lowgfx';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -46,9 +46,9 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216custom';
+} from './engine/graphics.js?v=20261216lowgfx';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216custom';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216lowgfx';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -85,11 +85,11 @@ import {
   persistPlayer,
   mpStartingDraccoins
 } from './engine/economy.js';
-import { createSky } from './engine/sky.js?v=20261216custom';
+import { createSky } from './engine/sky.js?v=20261216lowgfx';
 import { dampAngle } from './engine/cameraFollow.js';
 import { AudioManager } from './engine/audio.js';
-import { openAudioPanel } from './engine/audioMenu.js?v=20261216custom';
-import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216custom';
+import { openAudioPanel } from './engine/audioMenu.js?v=20261216lowgfx';
+import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216lowgfx';
 import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
 import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
@@ -99,7 +99,7 @@ import { createWeather } from './engine/weather.js';
 import { TorchSystem } from './engine/torchSystem.js';
 import { FlashlightSystem } from './engine/flashlight.js';
 import { BatterySystem } from './engine/batterySystem.js';
-import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216custom';
+import { PlayerRoads, ROAD_BUILD_COST, HOUSE_SALE_PRICE } from './engine/playerRoads.js?v=20261216lowgfx';
 import {
   buildSavePayload,
   validateSavePayload,
@@ -850,13 +850,14 @@ async function startGame() {
 function ensureSky() {
   if (!sky) {
     const preset = QUALITY_PRESETS[state.quality] || QUALITY_PRESETS.media;
+    const far = camera ? Math.min(preset.cameraFar, camera.far * 0.95) : preset.cameraFar;
     sky = createSky(scene, {
-      far: preset.cameraFar,
+      far,
       quality: state.quality,
       startDate: new Date()
     });
+    if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
   }
-  scene.background = null;
   return sky;
 }
 
@@ -1079,8 +1080,8 @@ async function buildWorld(opts = {}) {
   const fxBudget = particleBudgetFor(state.graphics, 70);
   destructibles = new DestructibleSystem(scene, world, terrain, {
     maxProps: 34,
-    maxFragments: Math.max(30, fxBudget),
-    particleBudget: Math.max(4, Math.round(fxBudget / 8)),
+    maxFragments: fxBudget <= 0 ? 0 : Math.max(30, fxBudget),
+    particleBudget: fxBudget <= 0 ? 0 : Math.max(4, Math.round(fxBudget / 8)),
     onDropAmmo: (type, x, z) => {
       if (ammoSystem) ammoSystem.dropAt(x, z, type);
     },
@@ -1121,7 +1122,11 @@ function applyGraphicsSettings(settings) {
       : { x: player.x, z: player.z };
     world.update(focus);
   }
-  if (destructibles) destructibles.particleBudget = Math.max(4, Math.round(particleBudgetFor(state.graphics, 70) / 8));
+  if (destructibles) {
+    const pb = particleBudgetFor(state.graphics, 70);
+    destructibles.particleBudget = pb <= 0 ? 0 : Math.max(4, Math.round(pb / 8));
+  }
+  if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
   if (perf) {
     perf.setVisible(state.graphics.showFps);
     perf.resetStability();
@@ -7723,6 +7728,10 @@ function updateDayNight(dt) {
     const pal = skyState.palette;
     state.dayFactor = pal.day;
     scene.fog.color.setRGB(pal.fog[0], pal.fog[1], pal.fog[2]);
+    // Fondo = color del cielo: evita el "circulo negro" si el domo se recorta
+    // por la distancia de dibujado (p. ej. en graficos bajos).
+    if (!scene.background || !scene.background.isColor) scene.background = new THREE.Color();
+    scene.background.setRGB(pal.fog[0], pal.fog[1], pal.fog[2]);
     if (hemi) {
       hemi.intensity = pal.hemiIntensity;
       hemi.color.setRGB(0.5 + pal.day * 0.22, 0.6 + pal.day * 0.2, 0.78 + pal.day * 0.12);

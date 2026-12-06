@@ -417,6 +417,7 @@ export function createSky(scene, opts = {}) {
   let ready = false;
   const cloudSprites = [];
   let cloudMaterial = null;
+  let cloudsEnabled = true;
 
   const glowTex = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)');
 
@@ -713,6 +714,11 @@ export function createSky(scene, opts = {}) {
 
   function updateClouds(dt, palette) {
     if (!cloudMaterial || !cloudSprites.length) return;
+    if (!cloudsEnabled) {
+      if (cloudMaterial.opacity !== 0) cloudMaterial.opacity = 0;
+      for (const s of cloudSprites) s.visible = false;
+      return;
+    }
     const day = clamp(palette.day, 0, 1);
     const target = clamp((day - 0.12) / 0.75, 0, 0.7);
     cloudMaterial.opacity += (target - cloudMaterial.opacity) * Math.min(1, Math.max(0, dt) * 0.8);
@@ -790,6 +796,7 @@ export function createSky(scene, opts = {}) {
     update,
     setCenter,
     dispose,
+    setCloudsEnabled(on) { cloudsEnabled = on !== false; },
     get ready() { return ready; },
     get state() { return current; }
   };

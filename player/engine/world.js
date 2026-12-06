@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261216flat';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261216lowgfx';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -12,7 +12,7 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216custom';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216lowgfx';
 import {
   buildUrbanNetwork,
   buildGridNetwork,
@@ -24,7 +24,7 @@ import {
 } from './urbanLayout.js';
 import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js';
 import { buildRegionWonder } from './regionWonders.js';
-import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216custom';
+import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216lowgfx';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';
 

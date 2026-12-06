@@ -29,6 +29,7 @@ export const DEFAULT_GRAPHICS = {
   outlineThickness: 0.008,
   outlineColor: '#0f1a29',
   comic: false,
+  clouds: true,
   vignette: 0.45,
   fpsLimit: 0,
   showFps: false,
@@ -98,7 +99,7 @@ const SHADOWS = {
   high: { enabled: true, size: 2048, type: THREE.PCFSoftShadowMap }
 };
 
-const PARTICLES = { low: 30, medium: 70, high: 120 };
+const PARTICLES = { off: 0, low: 30, medium: 70, high: 120 };
 
 function clampNumber(value, min, max, fallback) {
   const n = Number(value);
@@ -120,7 +121,7 @@ export function normalizeGraphics(input = {}) {
   out.shadows = ['off', 'low', 'medium', 'high'].includes(out.shadows) ? out.shadows : 'medium';
   out.view = ['low', 'medium', 'high'].includes(out.view) ? out.view : 'medium';
   out.renderDistance = clampNumber(out.renderDistance, 0, RENDER_DISTANCE_MAX, 0);
-  out.particles = ['low', 'medium', 'high'].includes(out.particles) ? out.particles : 'medium';
+  out.particles = ['off', 'low', 'medium', 'high'].includes(out.particles) ? out.particles : 'medium';
   out.effects = ['low', 'medium', 'high'].includes(out.effects) ? out.effects : 'medium';
   out.antialias = !!out.antialias;
   out.postprocess = !!out.postprocess;
@@ -128,6 +129,7 @@ export function normalizeGraphics(input = {}) {
   out.outlineThickness = clampNumber(out.outlineThickness, 0.001, 0.05, 0.008);
   out.outlineColor = (typeof out.outlineColor === 'string' && /^#?[0-9a-f]{6}$/i.test(out.outlineColor)) ? out.outlineColor : '#0f1a29';
   out.comic = !!out.comic;
+  out.clouds = out.clouds !== false;
   out.vignette = clampNumber(out.vignette, 0, 1, 0.45);
   out.showFps = !!out.showFps;
   out.autoQuality = !!out.autoQuality;
@@ -173,7 +175,9 @@ export function profileOf(settings) {
 }
 
 export function particleBudgetFor(settings, fallback = 70) {
-  return PARTICLES[settings && settings.particles] || fallback;
+  const key = settings && settings.particles;
+  if (key && Object.prototype.hasOwnProperty.call(PARTICLES, key)) return PARTICLES[key];
+  return fallback;
 }
 
 export function viewConfigFor(settings) {

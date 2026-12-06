@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createTerrain, SEA_LEVEL, clamp } from './terrain.js?v=20261216flat';
-import { World } from './world.js?v=20261216custom';
+import { createTerrain, SEA_LEVEL, clamp } from './terrain.js?v=20261216lowgfx';
+import { World } from './world.js?v=20261216lowgfx';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';
 import { createCharacter, loadPngTextureFromUrl } from './characters.js?v=20261216avatar';
@@ -24,7 +24,7 @@ import {
   getAmmoTypes,
   addAmmo
 } from './weapons.js';
-import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216custom';
+import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216lowgfx';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
 import { AntSystem } from './ants.js';
@@ -265,6 +265,7 @@ export class MultiplayerGame {
       startDate: new Date()
     });
     this.scene.background = null;
+    if (this.sky && this.sky.setCloudsEnabled) this.sky.setCloudsEnabled(this.graphicsSettings.clouds !== false);
     this.skyDayIndex = 0;
     this.seasonClock = new SeasonClock({ daysPerSeason: 2 });
     this.weather = createWeather(this.scene, {
