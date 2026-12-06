@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216outline';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216esthetic';
 
 let injected = false;
 
@@ -56,6 +56,7 @@ function ensureModal() {
             <option value="low">Baja</option>
             <option value="medium">Media</option>
             <option value="high">Alta</option>
+            <option value="ultra">Estética (máxima)</option>
             <option value="custom">Personalizada</option>
           </select>
         </label>
@@ -205,8 +206,7 @@ export function openGraphicsPanel(options = {}) {
         autoQuality: settings.autoQuality,
         fpsLimit: settings.fpsLimit,
         vignette: settings.vignette,
-        comic: settings.comic,
-        outline: settings.outline
+        comic: settings.comic
       };
       writeForm(modal, settings);
     }

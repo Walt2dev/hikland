@@ -5,12 +5,13 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
 export const GRAPHICS_KEY = 'hikland_graphics_v1';
-export const PROFILE_NAMES = ['low', 'medium', 'high'];
+export const PROFILE_NAMES = ['low', 'medium', 'high', 'ultra'];
 
 export const PROFILE_LABELS = {
   low: 'Baja',
   medium: 'Media',
   high: 'Alta',
+  ultra: 'Estética (máxima)',
   custom: 'Personalizada'
 };
 
@@ -41,7 +42,8 @@ export const PROFILES = {
     particles: 'low',
     effects: 'low',
     antialias: false,
-    postprocess: false
+    postprocess: false,
+    outline: false
   },
   medium: {
     profile: 'medium',
@@ -51,7 +53,8 @@ export const PROFILES = {
     particles: 'medium',
     effects: 'medium',
     antialias: true,
-    postprocess: false
+    postprocess: false,
+    outline: false
   },
   high: {
     profile: 'high',
@@ -61,7 +64,19 @@ export const PROFILES = {
     particles: 'high',
     effects: 'high',
     antialias: true,
-    postprocess: true
+    postprocess: true,
+    outline: false
+  },
+  ultra: {
+    profile: 'ultra',
+    resolution: 1,
+    shadows: 'high',
+    view: 'high',
+    particles: 'high',
+    effects: 'high',
+    antialias: true,
+    postprocess: true,
+    outline: true
   }
 };
 
@@ -140,7 +155,8 @@ export function profileOf(settings) {
       && s.particles === p.particles
       && s.effects === p.effects
       && s.antialias === p.antialias
-      && s.postprocess === p.postprocess) return name;
+      && s.postprocess === p.postprocess
+      && s.outline === p.outline) return name;
   }
   return 'custom';
 }

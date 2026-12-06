@@ -46,9 +46,9 @@ import {
   viewConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216outline';
+} from './engine/graphics.js?v=20261216esthetic';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216outline';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216esthetic';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -88,6 +88,8 @@ import {
 import { createSky } from './engine/sky.js';
 import { dampAngle } from './engine/cameraFollow.js';
 import { AudioManager } from './engine/audio.js';
+import { openAudioPanel } from './engine/audioMenu.js?v=20261216esthetic';
+import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216esthetic';
 import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
 import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
@@ -348,7 +350,7 @@ window.addEventListener('hikland:wallet', (event) => {
 });
 
 const cam = { yaw: 0, pitch: 0.24, fov: 62 };
-state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profile === 'high' ? 'alta' : 'media';
+state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profile === 'high' || state.graphics.profile === 'ultra' ? 'alta' : 'media';
 
 let renderer, scene, camera, clock, world, terrain, vehicles, dialogue, mirrors;
 let hemi, sun, moon, water, gasGroup;
@@ -861,6 +863,7 @@ async function ensureAmbient() {
   if (!audio) {
     audio = new AudioManager();
     await audio.load();
+    audio.applySettings(loadAudio());
   }
   if (!weatherSystem) weatherSystem = createWeather(scene, { quality: state.quality });
   if (!seasonClock) seasonClock = new SeasonClock({ daysPerSeason: 2 });
@@ -1121,7 +1124,7 @@ function applyGraphicsSettings(settings) {
     perf.setVisible(state.graphics.showFps);
     perf.resetStability();
   }
-  state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profile === 'high' ? 'alta' : 'media';
+  state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profile === 'high' || state.graphics.profile === 'ultra' ? 'alta' : 'media';
   localStorage.setItem('hikland_quality', state.quality);
   if (state.started) updateHUD();
   return state.graphics;
@@ -1151,6 +1154,27 @@ function openGraphicsMenu() {
     uiNav.open(modal, {
       onBack: () => {
         const btn = modal.querySelector('[data-graphics-close]');
+        if (btn) btn.click();
+      },
+      hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR'
+    });
+  }
+}
+
+function openAudioMenu() {
+  openAudioPanel({
+    getSettings: () => loadAudio(),
+    onApply: (settings) => {
+      saveAudio(settings);
+      if (audio) audio.applySettings(settings);
+      showClueToast('Audio', 'Volumen y música actualizados.');
+    }
+  });
+  const modal = $('audio-modal');
+  if (modal && uiNav) {
+    uiNav.open(modal, {
+      onBack: () => {
+        const btn = modal.querySelector('[data-audio-close]');
         if (btn) btn.click();
       },
       hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR'
@@ -2668,6 +2692,8 @@ function bindEvents() {
   if (pauseMapBtn) pauseMapBtn.addEventListener('click', () => { hidePause(); toggleMap(true); });
   $('menu-graphics').addEventListener('click', openGraphicsMenu);
   $('pause-graphics').addEventListener('click', openGraphicsMenu);
+  const pauseAudioBtn = $('pause-audio');
+  if (pauseAudioBtn) pauseAudioBtn.addEventListener('click', openAudioMenu);
   $('menu-multiplayer').addEventListener('click', openMultiplayer);
   $('pause-multiplayer').addEventListener('click', openMultiplayer);
   $('menu-taller').addEventListener('click', openWorkshop);
