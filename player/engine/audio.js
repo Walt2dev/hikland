@@ -13,7 +13,7 @@ export class AudioManager {
     this.channels = [];
     this.sfxGain = null;
     this.sfxVolume = 0.82;
-    this.musicVolume = 0.7;
+    this.musicVolume = 0.45;
     this.musicEnabled = true;
     this.sfxEntries = new Map();
     this.exclusiveLoops = new Map();
@@ -22,8 +22,13 @@ export class AudioManager {
     this.started = false;
     this.paused = false;
     this.muted = false;
-    this.volume = 0.55;
+    this.volume = 0.5;
     this.fadeDuration = 1.5;
+    this.musicStartDelay = opts.musicStartDelay != null ? Math.max(0, Number(opts.musicStartDelay) || 0) : 45000;
+    this.musicFadeIn = opts.musicFadeIn != null ? Math.max(0, Number(opts.musicFadeIn) || 0) : 6;
+    this._musicStartAt = 0;
+    this._musicStartTimer = null;
+    this._firstMusicStarted = false;
     this.repeatMin = 180;
     this.repeatMax = 300;
     this._replayTimer = null;
@@ -38,12 +43,12 @@ export class AudioManager {
       .catch(() => null)
       .then((cfg) => {
         this.config = cfg || {
-          masterVolume: 0.5, musicVolume: 0.7, tracks: {},
+          masterVolume: 0.5, musicVolume: 0.45, tracks: {},
           biome: {}, zone: {}, default: 'campo'
         };
         this.volume = Number(this.config.masterVolume) || 0.5;
         this.sfxVolume = Number(this.config.sfxVolume) || 0.82;
-        this.musicVolume = Number(this.config.musicVolume) || 0.7;
+        this.musicVolume = Number(this.config.musicVolume) || 0.45;
         if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
         if (this.music) this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
         this.repeatMin = Math.max(0, Number(this.config.repeatMinSeconds) || 180);
@@ -103,6 +108,7 @@ export class AudioManager {
     }
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     this.started = true;
+    if (!this._musicStartAt) this._musicStartAt = Date.now() + this.musicStartDelay;
     if (this.baseKey && !this._replayTimer) this.applyTrack();
     return true;
   }
@@ -229,6 +235,16 @@ export class AudioManager {
     }
     const track = this.config && this.config.tracks ? this.config.tracks[key] : null;
     if (!track) return;
+    if (this._musicStartAt && Date.now() < this._musicStartAt) {
+      if (!this._musicStartTimer) {
+        const wait = this._musicStartAt - Date.now();
+        this._musicStartTimer = setTimeout(() => {
+          this._musicStartTimer = null;
+          this.applyTrack();
+        }, wait);
+      }
+      return;
+    }
     const active = this.channels.find((c) => c.key === key && !c.el.paused && !c.stopTimer);
     if (active) return;
     let next = this.channels.find((c) => !c.key && c.el.paused)
@@ -250,7 +266,9 @@ export class AudioManager {
     this._setGain(next, 0);
     next.el.play().then(() => {
       if (!this.ctx || next.key !== key) return;
-      this._fadeGain(next, 1, this.fadeDuration);
+      const fade = this._firstMusicStarted ? this.fadeDuration : this.musicFadeIn;
+      this._fadeGain(next, 1, fade);
+      this._firstMusicStarted = true;
     }).catch(() => { next.el.src = ''; next.key = null; });
   }
 
@@ -420,6 +438,7 @@ export class AudioManager {
 
   destroy() {
     this._cancelReplay();
+    if (this._musicStartTimer) { clearTimeout(this._musicStartTimer); this._musicStartTimer = null; }
     for (const c of this.channels) {
       try { c.el.pause(); c.el.src = ''; c.el.remove(); } catch (e) { /* noop */ }
     }

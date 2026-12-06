@@ -82,6 +82,22 @@ export class VehicleManager {
     for (const car of this.cars) this.applyLOD(car, focus, fullDistance, cullDistance);
   }
 
+  // Enciende faros/calaveras de noche y refuerza las calaveras al frenar.
+  // El haz de luz real solo se muestra en el vehiculo activo (rendimiento).
+  updateLights(darkness = 0) {
+    const night = Number(darkness) > 0.45;
+    for (const car of this.cars) {
+      const ud = car.group && car.group.userData;
+      if (!ud || !ud.setLights) continue;
+      const driven = car === this.active || !!car.driver;
+      const braking = driven && !!car.braking;
+      const key = (night ? 1 : 0) | (braking ? 2 : 0) | (driven ? 4 : 0);
+      if (ud._lightKey === key) continue;
+      ud._lightKey = key;
+      ud.setLights(night, braking, driven);
+    }
+  }
+
   updateLODMulti(foci, now = performance.now()) {
     if (!foci || !foci.length || !this.cars.length) return;
     if (now - this.lodTimer < 90) return;
@@ -184,6 +200,7 @@ export class VehicleManager {
       turboActive: false,
       turboEmpty: false,
       turboInstalled: !!params.turbo,
+      braking: false,
       driver: null,
       ownerSlot: null,
       health: maxHealth,
@@ -321,6 +338,7 @@ export class VehicleManager {
     const steerInput = steerBase * STEER_SIGN;
     const handbrake = !!input.brake;
     const hasFuel = flight || infiniteFuel || car.fuel > 0;
+    car.braking = handbrake || (throttle < -0.05 && car.speed > 0.4);
 
     if (car.turboInstalled) {
       const wantTurbo = !!input.turbo && hasFuel;

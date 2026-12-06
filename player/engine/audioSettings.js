@@ -3,8 +3,8 @@
 export const AUDIO_KEY = 'hikland_audio_v1';
 
 export const DEFAULT_AUDIO = {
-  master: 0.55,
-  music: 0.7,
+  master: 0.5,
+  music: 0.45,
   sfx: 0.82,
   musicEnabled: true
 };

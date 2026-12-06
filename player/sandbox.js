@@ -2952,7 +2952,7 @@ function bindEvents() {
     }
     if (!state.started) return;
     if (state.tutorialOpen) {
-      if (e.code === 'Escape') { e.preventDefault(); closeTutorial(); return; }
+      if (e.code === 'Escape' || e.code === 'KeyQ') { e.preventDefault(); closeTutorial(); return; }
       if (e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); tutorialNext(); return; }
     }
     if (state.dialogueState) {
@@ -2993,7 +2993,7 @@ function bindEvents() {
     if (e.code === 'KeyH') { e.preventDefault(); toggleFirstPerson(); return; }
     if (e.code === 'KeyK') { e.preventDefault(); tryNegotiateHouse(); return; }
     if (e.code === 'KeyY') { e.preventDefault(); toggleBuildMode(); return; }
-    if (e.code === 'KeyQ') { switchPlayerWeapon('prev'); return; }
+    if (e.code === 'KeyQ') { e.preventDefault(); toggleTutorial(); return; }
     if (state.buildMode && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3')) {
       e.preventDefault();
       setBuildClass(e.code === 'Digit1' ? 'dirt' : e.code === 'Digit2' ? 'collector' : 'arterial');
@@ -3304,6 +3304,8 @@ function loop() {
       const zoomDir = (gp.buttons.zoomOut ? 1 : 0) - (gp.buttons.zoomIn ? 1 : 0);
       if (zoomDir !== 0) adjustPhotoFov(zoomDir * 32 * dt);
     } else if (!state.inventoryOpen && !state.mapOpen && !state.journalOpen && !state.codexOpen && !state.chatOpen && !$('pause').classList.contains('show')) {
+      // Mostrar/ocultar la guia con el boton de golpe (B/Circulo) a pie.
+      if (gp.justPressed.melee && state.mode === 'foot' && !state.dialogueState && !state.buildMode) toggleTutorial();
       if (gp.justPressed.photo) togglePhotoMode();
       if (gp.justPressed.gallery) toggleGallery();
       if (gp.justPressed.torch) useTorch();
@@ -3509,6 +3511,7 @@ function loop() {
     const lowPerf = !!(perf && perf.avgFps > 0 && perf.avgFps < 38);
     vehicles.updateLOD({ x: focusX, z: focusZ }, performance.now(),
       lowPerf ? { fullDistance: 14, cullDistance: 110 } : undefined);
+    vehicles.updateLights(1 - clamp(state.dayFactor || 0, 0, 1));
   }
   if (player.meleeCooldown > 0) player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
   if (player.kickCooldown > 0) player.kickCooldown = Math.max(0, player.kickCooldown - dt);
@@ -7178,7 +7181,6 @@ function updateMapSystem(now) {
   }
   if (now - state.mapLastDist > 500) {
     state.mapLastDist = now;
-    updateLandmarkDistances(now);
     updateWaypointChip();
   }
 }
@@ -7199,20 +7201,6 @@ function resetMapState() {
   clearPolice();
   const overlay = $('map-overlay');
   if (overlay) overlay.classList.add('hidden');
-}
-
-function updateLandmarkDistances(now) {
-  const box = $('landmark-distances');
-  if (!box) return;
-  if (!state.mapLandmarks || !state.mapLandmarks.length) {
-    box.style.display = 'none';
-    return;
-  }
-  const list = state.mapLandmarks
-    .map(lm => ({ ...lm, dist: Math.hypot(lm.x - player.x, lm.z - player.z) }))
-    .sort((a, b) => a.dist - b.dist);
-  box.style.display = 'block';
-  box.innerHTML = list.map(lm => `<div><span style="color:${lm.color}">●</span> ${escapeHtml(lm.name)} <b>${Math.round(lm.dist)}m</b></div>`).join('');
 }
 
 function toggleMap(force) {
@@ -8386,6 +8374,13 @@ function closeTutorial() {
   resumePointerAfterTutorial();
 }
 
+function toggleTutorial(force) {
+  if (!tutorialSystem) return;
+  const next = typeof force === 'boolean' ? force : !state.tutorialOpen;
+  if (next) openTutorial();
+  else closeTutorial();
+}
+
 function skipTutorial() {
   if (!tutorialSystem) return;
   tutorialSystem.skip();
@@ -8428,15 +8423,11 @@ function maybeAutoOpenTutorial() {
   if (!state.started || state.questMode) return;
   tutorialAutoShown = true;
   if (tutorialSystem.skipped || tutorialSystem.allDone) return;
-  if (state.touchControlsActive) {
-    state.tutorialOpen = false;
-    renderTutorial();
-    updateTutorialVisibility();
-    return;
-  }
-  window.setTimeout(() => {
-    if (state.started && !tutorialSystem.skipped && !tutorialSystem.allDone) openTutorial();
-  }, 900);
+  // No abrir el panel automaticamente: deja el chip y la camara libre al iniciar.
+  // El jugador lo muestra/oculta con Q o con el boton de golpe del mando.
+  state.tutorialOpen = false;
+  renderTutorial();
+  updateTutorialVisibility();
 }
 
 // ---------- DEBUG LOCAL ----------

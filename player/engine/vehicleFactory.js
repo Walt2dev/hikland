@@ -990,13 +990,15 @@ export function createVehicle(THREEArg, params = {}) {
     head: lights,
     tail: lights
   });
+  const headMat = headMaterial();
+  const tailMat = tailMaterial();
   pb.mat('paint', paintPrimary);
   pb.mat('paint2', paintSecondary);
   pb.mat('glass', glassMat);
   pb.mat('chrome', chromeMaterial());
   pb.mat('dark', darkMaterial());
-  pb.mat('head', headMaterial());
-  pb.mat('tail', tailMaterial());
+  pb.mat('head', headMat);
+  pb.mat('tail', tailMat);
 
   const wheels = [];
   const makeWheel = (parent, name, x, z, radius, isFront, side, width) => {
@@ -1008,6 +1010,7 @@ export function createVehicle(THREEArg, params = {}) {
 
   let turboFx = null;
   let trailer = null;
+  let trailerTailMat = null;
   let propRef = null;
   let planeY = 0;
 
@@ -1074,10 +1077,11 @@ export function createVehicle(THREEArg, params = {}) {
 
   if (style === 'tractor') {
     const tb = new PartsBuilder({ paint2: accent, dark: body, chrome: body, tail: lights });
+    trailerTailMat = tailMaterial();
     tb.mat('paint2', paintSecondary);
     tb.mat('dark', darkMaterial());
     tb.mat('chrome', chromeMaterial());
-    tb.mat('tail', tailMaterial());
+    tb.mat('tail', trailerTailMat);
     const bedShape = baseShape();
     const bedL = L * 0.82;
     const bedY = axle.rearR * 0.62;
@@ -1213,6 +1217,28 @@ export function createVehicle(THREEArg, params = {}) {
 
   pb.build();
 
+  // Haz real de los faros (solo se activa en el vehiculo que conduces y de noche)
+  const headBeam = new THREE.SpotLight(0xfff2cc, 0, 58, 0.62, 0.5, 1.25);
+  headBeam.position.set(0, y0 + H * 0.4, half * 0.92);
+  headBeam.target.position.set(0, y0 + H * 0.05, half + 16);
+  headBeam.castShadow = false;
+  headBeam.visible = false;
+  vehicle.add(headBeam, headBeam.target);
+
+  const lightMaterials = { head: headMat, tail: tailMat, trailerTail: trailerTailMat };
+  const setLights = (night, brake, active) => {
+    const n = !!night;
+    const b = !!brake;
+    headMat.emissiveIntensity = n ? 1.7 : 0.0;
+    const tailI = b ? 2.7 : (n ? 0.9 : 0.12);
+    tailMat.emissiveIntensity = tailI;
+    if (trailerTailMat) trailerTailMat.emissiveIntensity = tailI;
+    const beamOn = n && !!active;
+    headBeam.visible = beamOn;
+    headBeam.intensity = beamOn ? 30 : 0;
+  };
+  setLights(false, false, false);
+
   if (p.turbo) {
     const flame = new THREE.Mesh(
       new THREE.ConeGeometry(0.12, 0.55, 8),
@@ -1254,6 +1280,9 @@ export function createVehicle(THREEArg, params = {}) {
     hitMeshes,
     lod: { full: lodFull, proxy: lodProxy },
     turboFx,
+    headBeam,
+    lightMaterials,
+    setLights,
     flight: style === 'avioneta',
     water: style === 'jetski',
     seat: style === 'moto'

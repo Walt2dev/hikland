@@ -863,7 +863,11 @@ export class MultiplayerGame {
       return { x: p.foot.x, z: p.foot.z };
     });
     this.world.updateFoci(foci);
-    if (this.vehicles) this.vehicles.updateLODMulti(foci, now);
+    if (this.vehicles) {
+      this.vehicles.updateLODMulti(foci, now);
+      const palDay = Number.isFinite(this._palDay) ? this._palDay : 1;
+      this.vehicles.updateLights(1 - palDay);
+    }
     if (this.ammoSystem) {
       const focus = foci[0] || { x: 0, z: 0 };
       this.ammoSystem.update(dt, { x: focus.x, y: this.world.getGround(focus.x, focus.z, 0) + 1, z: focus.z });

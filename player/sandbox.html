@@ -373,6 +373,8 @@
     #pause .panel h2, #pause .panel .sub { grid-column: 1 / -1; text-align: center; }
     #pause .panel #resume-btn { grid-column: 1 / -1; }
     #pause .panel .btn { width: 100%; justify-content: center; text-align: center; }
+    #pause .panel .pause-pair { display: flex; gap: 8px; }
+    #pause .panel .pause-pair .btn { flex: 1; min-width: 0; font-size: .72rem; padding: 12px 6px; }
 
     #damage-flash {
       position: absolute; inset: 0; background: radial-gradient(circle, transparent 45%, rgba(255,40,40,.55));
@@ -492,13 +494,6 @@
       color: #ffd966; font-size: .62rem; font-weight: bold; text-shadow: 0 0 6px #000;
       pointer-events: none;
     }
-    #landmark-distances {
-      position: absolute; top: 256px; right: 14px; width: 176px; z-index: 120;
-      background: rgba(4,10,20,.8); border: 1px solid rgba(102,217,255,.3);
-      border-radius: 10px; padding: 7px 9px; color: #b9cbe6; font-size: .64rem;
-      line-height: 1.5; pointer-events: none;
-    }
-    #landmark-distances b { color: #ffd966; }
     #clue-toast { top: 330px; }
 
     #map-overlay {
@@ -709,7 +704,6 @@
         background: rgba(6,12,20,.72); border-color: rgba(255,190,96,.28);
         backdrop-filter: blur(6px);
       }
-      #landmark-distances { display: none !important; }
       #clue-toast { top: 268px; right: 8px; max-width: 150px; }
       #clue-toast .clue-item { font-size: .62rem; padding: 6px 8px; }
 
@@ -927,7 +921,6 @@
 
     /* HUD limpio y guía a la izquierda */
     #weapon-slots, #lore-tracker { display: none !important; }
-    body.city-night #landmark-distances,
     body.city-night #zone-info { display: none !important; }
     .tutorial-panel {
       left: 16px; top: 70px; bottom: auto; width: min(330px, 34vw);
@@ -1101,7 +1094,6 @@
       <div class="bh-help" id="build-help">Y salir · 1/2/3 o LB/RB clase · clic/RT inicio y fin · B cancela</div>
       <div class="bh-legend"><span class="lg-amber">● conectada</span><span class="lg-green">✓ vendida</span></div>
     </div>
-    <div id="landmark-distances"></div>
     <div id="fly-indicator">VUELO ACTIVO · Espacio/Ctrl/Shift</div>
     <div id="nahual-hud"><b id="nahual-form">NAHUAL</b><span id="nahual-hint">X transformarse</span></div>
     <div id="quest-panel">
@@ -1132,7 +1124,7 @@
         <div>
           <small>GUÍA DE HIKLAND</small>
           <h3>Primeros pasos</h3>
-          <p class="tut-sub">Ratón libre · Esc para volver al juego</p>
+          <p class="tut-sub">Ratón libre · Q para ocultar · Esc para volver al juego</p>
         </div>
         <div class="tut-head-actions">
           <button type="button" id="tutorial-skip" class="tut-link">Saltar guía</button>
@@ -1213,8 +1205,10 @@
       <p class="sub">El mundo sigue vivo. Vuelve al juego para recuperar el control del raton.</p>
       <button class="btn" id="resume-btn">Volver al juego</button>
       <button class="btn ghost" id="pause-restart">Reiniciar partida</button>
-      <button class="btn ghost" id="pause-save">Guardar partida (.hik)</button>
-      <button class="btn ghost" id="pause-load">Cargar partida (.hik)</button>
+      <div class="pause-pair">
+        <button class="btn ghost" id="pause-save">Guardar (.hik)</button>
+        <button class="btn ghost" id="pause-load">Cargar (.hik)</button>
+      </div>
       <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
       <button class="btn ghost" id="pause-collections">Colecciones · Casas y Mascotas</button>
