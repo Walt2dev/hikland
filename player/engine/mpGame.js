@@ -38,7 +38,7 @@ import { loadAudio, saveAudio, normalizeAudio } from './audioSettings.js';
 import { mediaStore } from './mediaStore.js';
 import { SacredGarden } from './sacredGarden.js';
 import { MELEE_INFO, isMeleeTargetInRange, spawnMeleeFx } from './melee.js';
-import { renderQuickSlots, renderInventory } from './inventoryUI.js?v=20261216noweapons';
+import { renderQuickSlots, renderInventory } from './inventoryUI.js?v=20261216cleanup';
 import { MpMinimap } from './mpMinimap.js';
 import { BalloonSet } from './mpBalloons.js';
 import { ORB_POINTS_MULTI, ORBS_PER_EXTRA_LIFE } from './sacred.js';

@@ -174,10 +174,9 @@ export function renderInventory(container, player, options = {}) {
       <div class="hk-inv-melee"><span><b>${MELEE_INFO.name}</b> · daño ${MELEE_INFO.damage} · alcance ${MELEE_INFO.range} m</span><span>F / Botón 1</span></div>
     </div>
     <div class="hk-inv-help">
-      Cambio rápido: 1/2/3 · rueda del ratón · Botón 11 del mando.<br>
-      Inventario: I / Tab · Botón 4 del mando. Melee: F o Botón 1 a pie.<br>
-      Gancho: mantén apuntar y pulsa E; E retrae; Espacio suelta.<br>
-      Antorcha: N colocas/recoges · Linterna: L enciende/apaga · Galería: B · Foto: P · Grabar (mantener): V
+      ${options.combat === false
+        ? 'Mascotas: hazles una foto (P) de noche y atrápalas con la linterna (L).<br>Observatorio: pulsa E cerca del domo y apunta a una constelación para descubrirla.<br>Inventario: I / Tab · Mapa: M · Foto: P · Galería: B · Linterna: L'
+        : 'Cambio rápido: 1/2/3 · rueda del ratón · Botón 11 del mando.<br>Inventario: I / Tab · Botón 4 del mando. Melee: F o Botón 1 a pie.<br>Gancho: mantén apuntar y pulsa E; E retrae; Espacio suelta.<br>Antorcha: N colocas/recoges · Linterna: L enciende/apaga · Galería: B · Foto: P · Grabar (mantener): V'}
     </div>
     <button class="btn hk-inv-close" data-hk-close>Cerrar inventario</button>
   `;
