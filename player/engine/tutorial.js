@@ -8,7 +8,9 @@ export const TUTORIAL_STEPS = [
   { id: 'photo', title: 'Tomar una foto', text: 'Pulsa P para entrar al modo foto y clic o Espacio para capturar.' },
   { id: 'gallery', title: 'Abrir la galería', text: 'Pulsa B para ver tus fotos y grabaciones de audio.' },
   { id: 'flashlight', title: 'Encender la linterna', text: 'Pulsa L para encenderla. La necesitas para rescatar mascotas.' },
-  { id: 'pet', title: 'Rescatar una mascota', text: 'De noche, hazle una foto (P) para identificarla y luego apunta la linterna hasta atraparla.' }
+  { id: 'pet', title: 'Rescatar una mascota', text: 'De noche, hazle una foto (P) para identificarla y luego apunta la linterna hasta atraparla.' },
+  { id: 'shop', title: 'Entrar a una tienda', text: 'Acércate a un puesto con letrero y pulsa E: boticario, ilusionismo, aeronáutica, óptica, tecno o una cafetería de Luz.' },
+  { id: 'flora', title: 'Recolectar flora', text: 'En bosques, montañas y desiertos crecen flores y hongos. Recógelos con E y véndelos en el boticario.' }
 ];
 
 function defaultState() {

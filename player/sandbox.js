@@ -15,7 +15,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216adventure';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261217ux';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -54,7 +54,7 @@ import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
-import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261216music';
+import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261217ux';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216nahualghost';
@@ -63,7 +63,7 @@ import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
-import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
+import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
 import { createTouchControls } from './engine/touchControls.js?v=20261216petk';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
@@ -117,7 +117,7 @@ import { getInstrument, createInstrumentModel, instrumentHold } from './engine/i
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
-import { ShopUI } from './engine/shopUI.js?v=20261217shops';
+import { ShopUI } from './engine/shopUI.js?v=20261217ux';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
 import { FloraSystem } from './engine/flora.js?v=20261217shops';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
@@ -1010,6 +1010,7 @@ async function buildWorld(opts = {}) {
     storageKey: isAdventureMode() ? 'hikland_flora_aventura_v1' : 'hikland_flora_v1',
     onPickup: (spec) => {
       showClueToast('Recolectado', spec.name + ' x' + floraSystem.count(spec.id));
+      completeTutorialStep('flora');
       updateHUD();
     }
   });
@@ -2729,6 +2730,7 @@ function openSpecialtyShop(shop) {
   document.exitPointerLock();
   const meta = SHOP_META[shop.type];
   const canSell = shop.type === 'botanica' && typeof getFloraSellList === 'function';
+  completeTutorialStep('shop');
   shopUI.open({
     title: meta.name,
     subtitle: meta.sub,
@@ -2739,7 +2741,7 @@ function openSpecialtyShop(shop) {
     onResearch: (id) => {
       if (shopSystem.research(id)) showClueToast('Investigación', 'Anotaste los detalles de esta pieza.');
     },
-    onBuy: (id) => buyShopItem(shop.type, id),
+    onBuy: (id, qty) => buyShopItem(shop.type, id, qty),
     onUse: (id) => useShopItem(shop.type, id),
     onSell: canSell ? (id, qty) => sellFlora(id, qty) : null,
     onClose: closeShopModal
@@ -2753,6 +2755,7 @@ function openCafeteria(cafe) {
   state.shopOpen = true;
   document.exitPointerLock();
   const meta = SHOP_META.cafeteria;
+  completeTutorialStep('shop');
   shopUI.open({
     title: cafe.name,
     subtitle: meta.sub,
@@ -2761,7 +2764,7 @@ function openCafeteria(cafe) {
     getDraccoins: () => player.draccoins,
     getItems: () => getCafeteriaMenu().map((item) => decorateShopItem(item)),
     onResearch: () => {},
-    onBuy: (id) => buyShopItem('cafeteria', id),
+    onBuy: (id, qty) => buyShopItem('cafeteria', id, qty),
     onUse: (id) => useShopItem('cafeteria', id),
     onClose: closeShopModal
   });
@@ -2781,7 +2784,7 @@ function closeShopModal() {
   }
 }
 
-function buyShopItem(type, id) {
+function buyShopItem(type, id, qty = 1) {
   const item = getShopItem(type, id) || getCafeteriaMenu().find((entry) => entry.id === id);
   if (!item || !shopSystem) return false;
   if (item.unlock) {
@@ -2792,14 +2795,16 @@ function buyShopItem(type, id) {
     }
   }
   if (item.kind === 'consumable') {
-    if (!spendDraccoins(player, item.price, true, 'compra_' + type)) {
-      showClueToast('Sin Draccoins', 'Necesitas ' + item.price + ' Draccoins.');
+    const amount = Math.max(1, Math.round(Number(qty) || 1));
+    const total = item.price * amount;
+    if (!spendDraccoins(player, total, true, 'compra_' + type)) {
+      showClueToast('Sin Draccoins', 'Necesitas ' + total + ' Draccoins.');
       return false;
     }
-    shopSystem.addCount(item.id, 1);
+    shopSystem.addCount(item.id, amount);
     shopSystem.unlock(item.id);
     updateHUD();
-    showClueToast('Comprado', item.name + ' · ' + item.price + ' D');
+    showClueToast('Comprado', item.name + ' x' + amount + ' · ' + total + ' D');
     return true;
   }
   if (shopSystem.isOwned(item.id)) return true;
@@ -2924,6 +2929,41 @@ function sellFlora(id, qty) {
   if (shopSystem) shopSystem.unlock(id);
   updateHUD();
   return removed;
+}
+
+function findConsumableMeta(id) {
+  for (const type of Object.keys(SHOP_META)) {
+    if (type === 'cafeteria') continue;
+    const item = getShopItem(type, id);
+    if (item) return { name: item.name, category: item.category || 'Consumible', desc: item.desc || '' };
+  }
+  const cafe = getCafeteriaMenu().find((entry) => entry.id === id);
+  if (cafe) return { name: cafe.name, category: 'Café', desc: cafe.desc || '' };
+  return { name: id, category: 'Consumible', desc: '' };
+}
+
+function listConsumables() {
+  if (!shopSystem) return [];
+  const out = [];
+  for (const id of Object.keys(shopSystem.state.counts)) {
+    const count = shopSystem.count(id);
+    if (!count) continue;
+    const meta = findConsumableMeta(id);
+    out.push({ id, name: meta.name, category: meta.category, desc: meta.desc, count });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+function useConsumableById(id) {
+  for (const type of Object.keys(SHOP_META)) {
+    if (type === 'cafeteria') continue;
+    if (getShopItem(type, id)) {
+      useShopItem(type, id);
+      return;
+    }
+  }
+  if (getCafeteriaMenu().some((entry) => entry.id === id)) useShopItem('cafeteria', id);
 }
 
 function applyShopEffect(effect) {
@@ -6776,6 +6816,11 @@ function inventoryOptions() {
     batteryPrice: Math.max(0, Math.round(Number(getEconomy().batteryPrice) || 25)),
     instruments: musicShopSystem ? musicShopSystem.ownedList() : [],
     equippedInstrumentId: musicShopSystem ? musicShopSystem.equippedId : null,
+    consumables: listConsumables(),
+    onUseConsumable: (id) => {
+      useConsumableById(id);
+      renderSingleInventory();
+    },
     onClose: closeInventory,
     onSelectWeapon: (id) => {
       switchPlayerWeapon(id);

@@ -101,6 +101,7 @@ export function renderInventory(container, player, options = {}) {
   const batteryCost = Math.max(0, Math.round(Number(options.batteryPrice) || 25));
   const instruments = Array.isArray(options.instruments) ? options.instruments : [];
   const equippedInstrumentId = options.equippedInstrumentId || null;
+  const consumables = Array.isArray(options.consumables) ? options.consumables : [];
   container.innerHTML = `
     <div class="hk-inv-head">
       <h2>INVENTARIO${options.playerLabel ? ' · ' + options.playerLabel : ''}</h2>
@@ -162,6 +163,13 @@ export function renderInventory(container, player, options = {}) {
           <button class="hk-inv-buy" data-hk-instrument="${instrument.id}" data-hk-equipped="${equipped ? '1' : '0'}">${equipped ? 'Desequipar' : 'Equipar'}</button>
         </div>`;
       }).join('')}
+    </div>` : ''}
+    ${consumables.length ? `<div class="hk-inv-section">
+      <h3>Consumibles</h3>
+      ${consumables.map((entry) => `<div class="hk-inv-shop-row">
+        <span><b>${entry.name}</b><small>${entry.category || 'Consumible'} · ${entry.count} en mochila</small></span>
+        <button class="hk-inv-buy" data-hk-use-consumable="${entry.id}">Usar</button>
+      </div>`).join('')}
     </div>` : ''}
     <div class="hk-inv-section">
       <h3>Antorchas</h3>
@@ -245,6 +253,11 @@ export function renderInventory(container, player, options = {}) {
   if (options.onBuyBattery) {
     container.querySelectorAll('[data-hk-buy-battery]').forEach(btn => {
       btn.addEventListener('click', () => options.onBuyBattery());
+    });
+  }
+  if (options.onUseConsumable) {
+    container.querySelectorAll('[data-hk-use-consumable]').forEach(btn => {
+      btn.addEventListener('click', () => options.onUseConsumable(btn.dataset.hkUseConsumable));
     });
   }
   return current;

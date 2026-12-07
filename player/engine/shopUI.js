@@ -45,6 +45,9 @@ function injectStyles() {
     .hk-shop-status { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; color: #8fa2c4; font-size: .62rem; }
     .hk-shop-status b { color: #7dffae; }
     .hk-shop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .hk-shop-actions .hk-qty { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(142,172,220,.3); border-radius: 9px; padding: 3px 6px; }
+    .hk-shop-actions .hk-qty button { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(142,172,220,.3); background: rgba(255,255,255,.06); color: #dfe8ff; font: 800 .9rem monospace; cursor: pointer; }
+    .hk-shop-actions .hk-qty b { min-width: 22px; text-align: center; color: #ffd166; font: 800 .8rem monospace; }
     .hk-btn { padding: 9px 13px; border-radius: 9px; border: 1px solid rgba(142,172,220,.3); background: rgba(255,255,255,.05); color: #dfe8ff; font: 800 .62rem monospace; letter-spacing: .04em; cursor: pointer; }
     .hk-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--hk-accent) 60%, transparent); color: #fff; }
     .hk-btn.primary { border-color: rgba(255,209,102,.62); background: rgba(255,209,102,.15); color: #ffd166; }
@@ -91,6 +94,7 @@ export class ShopUI {
     this.query = '';
     this.category = 'Todos';
     this.selectedId = null;
+    this.qty = 1;
   }
 
   ensureDom() {
@@ -151,6 +155,7 @@ export class ShopUI {
       const btn = event.target.closest('[data-item]');
       if (!btn) return;
       this.selectedId = btn.dataset.item;
+      this.qty = 1;
       this.renderList();
       this.renderDetail();
     });
@@ -159,8 +164,13 @@ export class ShopUI {
       if (!btn || !this.options) return;
       const act = btn.dataset.act;
       const id = btn.dataset.id;
+      if (act === 'qty') {
+        this.qty = Math.max(1, Math.min(20, (this.qty || 1) + (Number(btn.dataset.qty) || 0)));
+        this.renderDetail();
+        return;
+      }
       if (act === 'research' && this.options.onResearch) this.options.onResearch(id);
-      else if (act === 'buy' && this.options.onBuy) this.options.onBuy(id);
+      else if (act === 'buy' && this.options.onBuy) this.options.onBuy(id, Number(btn.dataset.qty) || 1);
       else if (act === 'use' && this.options.onUse) this.options.onUse(id);
       else if (act === 'sell') this.options.onSell && this.options.onSell(id, Number(btn.dataset.qty) || 1);
       this.afterAction();
@@ -175,6 +185,7 @@ export class ShopUI {
     this.query = '';
     this.category = 'Todos';
     this.selectedId = null;
+    this.qty = 1;
     this.searchEl.value = '';
     this.root.classList.remove('hidden');
     this.panel.style.setProperty('--hk-accent', options.accent || '#5ee7ff');
@@ -238,6 +249,7 @@ export class ShopUI {
     this.tab = tab;
     this.selectedId = null;
     this.query = '';
+    this.qty = 1;
     this.searchEl.value = '';
     this.renderTabs();
     this.renderAll();
@@ -328,7 +340,9 @@ export class ShopUI {
     if (locked) {
       actions.push('<button type="button" class="hk-btn" disabled>BLOQUEADO</button>');
     } else if (item.kind === 'consumable') {
-      actions.push(`<button type="button" class="hk-btn primary" data-act="buy" data-id="${esc(item.id)}">COMPRAR ${money(item.price)} D</button>`);
+      const qty = Math.max(1, Math.min(20, this.qty || 1));
+      actions.push('<div class="hk-qty"><button type="button" data-act="qty" data-qty="-1">−</button><b>' + qty + '</b><button type="button" data-act="qty" data-qty="1">+</button></div>');
+      actions.push(`<button type="button" class="hk-btn primary" data-act="buy" data-id="${esc(item.id)}" data-qty="${qty}">COMPRAR ${money(item.price * qty)} D</button>`);
       if (item.count) actions.push(`<button type="button" class="hk-btn good" data-act="use" data-id="${esc(item.id)}">USAR (x${item.count})</button>`);
     } else if (item.owned) {
       actions.push('<button type="button" class="hk-btn good" disabled>EN TU PODER</button>');
