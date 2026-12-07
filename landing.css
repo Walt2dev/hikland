@@ -413,12 +413,38 @@ button {
 }
 
 .hero-tagline {
-  max-width: 590px;
+  max-width: 640px;
   margin: 24px 0 0;
   color: #c9d7e8;
   font-size: clamp(1rem, 1.6vw, 1.2rem);
   line-height: 1.7;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+}
+
+.hero-tagline span {
+  display: block;
+}
+
+.hero-tagline span + span {
+  margin-top: 14px;
+}
+
+.hero-tagline .hero-lead {
+  color: #f0f4f8;
+  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+}
+
+.hero-tagline strong {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.hero-tagline em {
+  color: var(--cyan);
+  font-style: italic;
 }
 
 .hero-actions {
