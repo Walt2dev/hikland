@@ -523,15 +523,19 @@
       background: linear-gradient(150deg, #0d1a30, #08111f); border: 2px solid rgba(102,217,255,.5);
       border-radius: 18px; padding: 14px; gap: 10px;
     }
-    .map-head { display: flex; align-items: center; justify-content: space-between; }
+    .map-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .map-head h2 { color: #66d9ff; font-size: 1rem; }
+    .map-zoom { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .map-zoom #map-zoom-label { min-width: 48px; text-align: center; color: #ffd166; font: 800 .64rem monospace; }
+    .map-zoom .btn { padding: 5px 8px; font-size: .62rem; }
+    #full-map { cursor: grab; touch-action: none; }
+    #full-map:active { cursor: grabbing; }
     #full-map {
       width: 100%; flex: 1; min-height: 0; max-height: 58vh; object-fit: contain;
       background: #05070f; border-radius: 12px; image-rendering: auto;
     }
     .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .68rem; color: #9fb0d0; }
     .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
-    #full-map { cursor: crosshair; }
     .map-tools { display: flex; flex-direction: column; gap: 6px; }
     .map-dest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .map-dest-head b { color: #8df4ff; font-size: .64rem; letter-spacing: .14em; }
@@ -1259,7 +1263,13 @@
     <div class="map-panel">
       <div class="map-head">
         <h2>Mapa de Hikland</h2>
-        <button id="map-close" class="btn small ghost">Cerrar (M)</button>
+        <div class="map-zoom">
+          <button id="map-zoom-out" class="btn small ghost" type="button" title="Alejar">−</button>
+          <span id="map-zoom-label">100%</span>
+          <button id="map-zoom-in" class="btn small ghost" type="button" title="Acercar">+</button>
+          <button id="map-zoom-reset" class="btn small ghost" type="button" title="Centrar en tu posición">Centrar</button>
+          <button id="map-close" class="btn small ghost">Cerrar (M)</button>
+        </div>
       </div>
       <canvas id="full-map" width="900" height="900"></canvas>
       <div class="map-tools">
@@ -1278,6 +1288,7 @@
         <span><i class="map-dot" style="background:#ff5a5a"></i> Antena de radio</span>
         <span><i class="map-dot" style="background:#2f6b4a"></i> Torre de San Uriel</span>
         <span><i class="map-dot" style="background:#ffd966"></i> Gasolinera</span>
+        <span><i class="map-dot" style="background:#ffb45e"></i> Lutería / tienda de música</span>
         <span><i class="map-dot" style="background:#8fd0ff"></i> Observatorio</span>
         <span><i class="map-dot" style="background:#3a8a4a"></i> Aldea</span>
         <span><i class="map-dot" style="background:#4a3a6a"></i> Cueva</span>
@@ -1341,7 +1352,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216adventure"></script>
+  <script type="module" src="./sandbox.js?v=20261216mapzoom"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

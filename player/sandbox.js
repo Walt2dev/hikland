@@ -287,6 +287,11 @@ const state = {
   radioBeacon: null,
   towerBeacon: null,
   mapOpen: false,
+  mapZoom: 1,
+  mapCenterX: null,
+  mapCenterZ: null,
+  mapDragging: false,
+  mapDragMoved: false,
   mapStaticCanvas: null,
   mapStaticBounds: null,
   mapNextRefresh: 0,
@@ -3239,10 +3244,53 @@ function bindEvents() {
     }
   });
   $('map-close').addEventListener('click', () => toggleMap(false));
+  $('map-zoom-in').addEventListener('click', () => adjustMapZoom(0.5));
+  $('map-zoom-out').addEventListener('click', () => adjustMapZoom(-0.5));
+  $('map-zoom-reset').addEventListener('click', () => { resetMapView(); drawFullMap(); });
   $('map-overlay').addEventListener('click', e => {
     if (e.target.id === 'map-overlay') toggleMap(false);
   });
-  $('full-map').addEventListener('click', e => {
+  const fullMapCanvas = $('full-map');
+  let mapDrag = null;
+  fullMapCanvas.addEventListener('wheel', e => {
+    if (!state.mapOpen) return;
+    e.preventDefault();
+    e.stopPropagation();
+    adjustMapZoom(e.deltaY > 0 ? -0.35 : 0.35);
+  }, { passive: false });
+  fullMapCanvas.addEventListener('pointerdown', e => {
+    if (!state.mapOpen) return;
+    const view = currentMapView();
+    mapDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: view.cx, cz: view.cz, view };
+    state.mapDragMoved = false;
+    state.mapDragging = true;
+    try { fullMapCanvas.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+  });
+  fullMapCanvas.addEventListener('pointermove', e => {
+    if (!mapDrag || e.pointerId !== mapDrag.id || !state.mapOpen) return;
+    const dx = e.clientX - mapDrag.x;
+    const dy = e.clientY - mapDrag.y;
+    if (Math.hypot(dx, dy) > 4) state.mapDragMoved = true;
+    if ((Number(state.mapZoom) || 1) <= 1.001) return;
+    const rect = fullMapCanvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / fullMapCanvas.width, rect.height / fullMapCanvas.height);
+    const span = mapDrag.view;
+    state.mapCenterX = mapDrag.cx - (dx / (fullMapCanvas.width * scale)) * span.viewW;
+    state.mapCenterZ = mapDrag.cz - (dy / (fullMapCanvas.height * scale)) * span.viewH;
+    clampMapView();
+    drawFullMap();
+  });
+  const endMapDrag = () => {
+    if (!mapDrag) return;
+    mapDrag = null;
+    state.mapDragging = false;
+    if (state.mapDragMoved) setTimeout(() => { state.mapDragMoved = false; }, 250);
+  };
+  fullMapCanvas.addEventListener('pointerup', endMapDrag);
+  fullMapCanvas.addEventListener('pointercancel', endMapDrag);
+  fullMapCanvas.addEventListener('lostpointercapture', endMapDrag);
+  fullMapCanvas.addEventListener('click', e => {
+    if (state.mapDragMoved) { state.mapDragMoved = false; return; }
     const p = fullMapPointFromEvent(e);
     if (!p) return;
     const canvas = $('full-map');
@@ -3402,6 +3450,9 @@ function bindEvents() {
     }
     if (state.mapOpen) {
       if (e.code === 'KeyM' || e.code === 'Escape') { e.preventDefault(); toggleMap(false); }
+      else if (e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); adjustMapZoom(0.5); }
+      else if (e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); adjustMapZoom(-0.5); }
+      else if (e.code === 'Digit0' || e.code === 'Numpad0') { e.preventDefault(); resetMapView(); drawFullMap(); }
       return;
     }
     if (state.chatOpen) {
@@ -6971,6 +7022,67 @@ function getMapBounds() {
   return { minX: -760, maxX: 760, minZ: -760, maxZ: 760, sector: false };
 }
 
+const MAP_ZOOM_MIN = 1;
+const MAP_ZOOM_MAX = 6;
+
+function currentMapView() {
+  const bounds = state.mapStaticBounds || getMapBounds();
+  const fullW = Math.max(1, bounds.maxX - bounds.minX);
+  const fullH = Math.max(1, bounds.maxZ - bounds.minZ);
+  const zoom = clamp(Number(state.mapZoom) || 1, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+  const viewW = fullW / zoom;
+  const viewH = fullH / zoom;
+  const cx = Number.isFinite(state.mapCenterX) ? state.mapCenterX : player.x;
+  const cz = Number.isFinite(state.mapCenterZ) ? state.mapCenterZ : player.z;
+  const minX = clamp(cx - viewW / 2, bounds.minX, bounds.maxX - viewW);
+  const minZ = clamp(cz - viewH / 2, bounds.minZ, bounds.maxZ - viewH);
+  return {
+    bounds,
+    zoom,
+    fullW,
+    fullH,
+    viewW,
+    viewH,
+    minX,
+    maxX: minX + viewW,
+    minZ,
+    maxZ: minZ + viewH,
+    cx: minX + viewW / 2,
+    cz: minZ + viewH / 2
+  };
+}
+
+function clampMapView() {
+  const view = currentMapView();
+  state.mapZoom = view.zoom;
+  state.mapCenterX = view.cx;
+  state.mapCenterZ = view.cz;
+  return view;
+}
+
+function resetMapView() {
+  state.mapZoom = 1;
+  state.mapCenterX = player.x;
+  state.mapCenterZ = player.z;
+  clampMapView();
+  updateMapZoomLabel();
+}
+
+function updateMapZoomLabel() {
+  const label = $('map-zoom-label');
+  if (label) label.textContent = Math.round((Number(state.mapZoom) || 1) * 100) + '%';
+}
+
+function adjustMapZoom(delta) {
+  if (!state.mapOpen) return;
+  const next = clamp((Number(state.mapZoom) || 1) + delta, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+  if (Math.abs(next - state.mapZoom) < 0.001) return;
+  state.mapZoom = next;
+  clampMapView();
+  updateMapZoomLabel();
+  drawFullMap();
+}
+
 function buildMapStatic() {
   const bounds = getMapBounds();
   const size = 1024;
@@ -7565,7 +7677,7 @@ function renderMapDestinations() {
 function fullMapPointFromEvent(e) {
   const canvas = $('full-map');
   if (!canvas) return null;
-  const bounds = state.mapStaticBounds || getMapBounds();
+  const view = currentMapView();
   const rect = canvas.getBoundingClientRect();
   const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
   const dispW = canvas.width * scale;
@@ -7576,9 +7688,9 @@ function fullMapPointFromEvent(e) {
   const cy = (e.clientY - offY) / scale;
   if (cx < 0 || cy < 0 || cx > canvas.width || cy > canvas.height) return null;
   return {
-    x: bounds.minX + (cx / canvas.width) * (bounds.maxX - bounds.minX),
-    z: bounds.minZ + (cy / canvas.height) * (bounds.maxZ - bounds.minZ),
-    cx, cy, bounds
+    x: view.minX + (cx / canvas.width) * view.viewW,
+    z: view.minZ + (cy / canvas.height) * view.viewH,
+    cx, cy, bounds: view
   };
 }
 function minimapPointFromEvent(e) {
@@ -7789,21 +7901,26 @@ function drawFullMap() {
   canvas.width = size;
   canvas.height = size;
   if (!state.mapStaticCanvas) buildMapStatic();
-  const bounds = state.mapStaticBounds || getMapBounds();
-  ctx.drawImage(state.mapStaticCanvas, 0, 0, size, size);
+  const view = clampMapView();
+  const staticCanvas = state.mapStaticCanvas;
+  const bounds = view.bounds;
+  const srcX = ((view.minX - bounds.minX) / view.fullW) * staticCanvas.width;
+  const srcY = ((view.minZ - bounds.minZ) / view.fullH) * staticCanvas.height;
+  const srcW = Math.max(1, (view.viewW / view.fullW) * staticCanvas.width);
+  const srcH = Math.max(1, (view.viewH / view.fullH) * staticCanvas.height);
+  ctx.drawImage(staticCanvas, srcX, srcY, srcW, srcH, 0, 0, size, size);
   const toCanvas = (x, z) => [
-    ((x - bounds.minX) / (bounds.maxX - bounds.minX)) * size,
-    ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * size
+    ((x - view.minX) / view.viewW) * size,
+    ((z - view.minZ) / view.viewH) * size
   ];
-  const fullMarks = (terrain && terrain.landmarks && terrain.landmarks.length)
-    ? terrain.landmarks
-    : (state.mapLandmarks || []);
+  const fullMarks = currentMapMarks();
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
     ctx.font = 'bold 16px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
       const [rx, ry] = toCanvas(reg.center.x, reg.center.z);
+      if (rx < -80 || ry < -80 || rx > size + 80 || ry > size + 80) continue;
       const labelY = ry - 24;
       ctx.fillStyle = 'rgba(0,0,0,.55)';
       const tw = ctx.measureText(reg.name).width;
@@ -7817,19 +7934,39 @@ function drawFullMap() {
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
     const [cx, cy] = toCanvas(lm.x, lm.z);
-    ctx.fillStyle = lm.color;
-    ctx.beginPath();
-    ctx.arc(cx, cy, lm.main ? 9 : 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (lm.main || lm.wonder || !terrain?.isRegionWorld) {
+    if (cx < -40 || cy < -40 || cx > size + 40 || cy > size + 40) continue;
+    const isMusic = lm.type === 'music';
+    if (isMusic) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = lm.color || '#ffb45e';
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.restore();
+      ctx.fillStyle = '#ffd9a0';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 15, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx + 2, cy - 24, 2, 10);
+      ctx.fillRect(cx + 4, cy - 24, 6, 2);
+    } else {
+      ctx.fillStyle = lm.color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, lm.main ? 9 : 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    if (isMusic || lm.main || lm.wonder || !terrain?.isRegionWorld) {
       const label = lm.name;
-      ctx.fillStyle = 'rgba(0,0,0,.65)';
+      ctx.fillStyle = 'rgba(0,0,0,.7)';
       const tw = ctx.measureText(label).width;
       ctx.fillRect(cx + 12, cy - 9, tw + 8, 18);
-      ctx.fillStyle = '#eaf0ff';
+      ctx.fillStyle = isMusic ? '#ffd9a0' : '#eaf0ff';
       ctx.fillText(label, cx + 16, cy);
     }
   }
@@ -7848,10 +7985,11 @@ function drawFullMap() {
   }
   drawPlayerArrow(ctx, px, py, cam.yaw, 1.4);
   ctx.fillStyle = 'rgba(0,0,0,.6)';
-  ctx.fillRect(10, size - 34, 260, 24);
+  ctx.fillRect(10, size - 34, 430, 24);
   ctx.fillStyle = '#cfe8ff';
   ctx.font = '12px monospace';
-  ctx.fillText('X ' + Math.round(player.x) + '  Z ' + Math.round(player.z) + '  ·  M para cerrar', 18, size - 22);
+  ctx.fillText('X ' + Math.round(player.x) + '  Z ' + Math.round(player.z) + '   ZOOM ' + Math.round(view.zoom * 100) + '%   RUEDA: zoom ? ARRASTRA: mover', 18, size - 22);
+  updateMapZoomLabel();
 }
 
 function updateMapSystem(now) {
@@ -7881,6 +8019,11 @@ function resetMapState() {
   state.mapLastDraw = 0;
   state.mapLastFull = 0;
   state.mapLastDist = 0;
+  state.mapZoom = 1;
+  state.mapCenterX = null;
+  state.mapCenterZ = null;
+  state.mapDragging = false;
+  state.mapDragMoved = false;
   state.wanted = 0;
   state.wantedDecay = 0;
   state.lastCrimeAt = -100000;
@@ -7897,6 +8040,7 @@ function toggleMap(force) {
   if (open) {
     document.exitPointerLock();
     buildMapStatic();
+    resetMapView();
     renderMapDestinations();
     drawFullMap();
     if (uiNav) uiNav.open($('map-overlay'), { onBack: () => toggleMap(false), hint: '<b>B</b> CERRAR MAPA' });
