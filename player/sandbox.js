@@ -120,6 +120,7 @@ import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
 import { ShopUI } from './engine/shopUI.js?v=20261217shops';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
 import { FloraSystem } from './engine/flora.js?v=20261217shops';
+import { Anomalies } from './engine/anomalies.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261217shops';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
@@ -400,6 +401,7 @@ let shopSystem = null;
 let shopUI = null;
 let itemEffects = null;
 let floraSystem = null;
+let anomalies = null;
 let specialtyShops = [];
 let cafeterias = [];
 let buffHudClock = 0;
@@ -1001,6 +1003,19 @@ async function buildWorld(opts = {}) {
       updateHUD();
     }
   });
+  if (anomalies) anomalies.dispose();
+  anomalies = new Anomalies({
+    scene,
+    terrain,
+    getPlayer: () => player,
+    onDiscover: (info) => {
+      awardDraccoins(player, 150);
+      updateHUD();
+      showClueToast('Anomalía registrada', info.name + ' · +150 Draccoins');
+    },
+    onSpawn: (info) => showClueToast('Anomalía en el cielo', info.name + ' · fotografía el cielo nocturno.')
+  });
+  updateAnomaliesUnlock();
   if (!observatory && sky && sky.celestial) {
     observatory = new ObservatorySystem({
       celestial: sky.celestial,
@@ -2785,6 +2800,7 @@ function buyShopItem(type, id) {
   shopSystem.buy(item.id);
   if (item.id === 'marco_madera') setFrameStyle('wood');
   if (item.id === 'marco_metal') setFrameStyle('metal');
+  updateAnomaliesUnlock();
   updateHUD();
   showClueToast('Comprado', item.name + ' ya es tuyo.');
   return true;
@@ -2798,6 +2814,22 @@ function useShopItem(type, id) {
   applyShopEffect(item.effect);
   updateHUD();
   return true;
+}
+
+function updateAnomaliesUnlock() {
+  if (!anomalies || !shopSystem) return;
+  const types = [];
+  const bookTypes = {
+    libro_astrobiologia: 'ovni',
+    libro_paradojas: 'temporal',
+    libro_civilizaciones: 'signal'
+  };
+  for (const bookId of Object.keys(bookTypes)) {
+    if (shopSystem.isOwned(bookId)) types.push(bookTypes[bookId]);
+  }
+  const laptop = shopSystem.isOwned('computadora');
+  if (!types.length && laptop) types.push('ovni');
+  anomalies.setUnlocked({ enabled: types.length > 0, showMap: laptop, types });
 }
 
 function handleInstantShopEffect(effect) {
@@ -4006,6 +4038,7 @@ function bindEvents() {
     if (e.code === 'KeyV') { e.preventDefault(); startRecording(); return; }
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
     if (e.code === 'KeyZ') { e.preventDefault(); toggleSkate(); return; }
+    if (e.code === 'KeyO') { e.preventDefault(); toggleCape(); return; }
     if (e.code === 'KeyU' && isAdventureMode() && nahualGuide) {
       if (!state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
         && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
@@ -4622,8 +4655,16 @@ function loop() {
   }
   updatePlayerWeaponModel();
   updateInstrumentAttachment(dt);
-  if (itemEffects) itemEffects.update(dt);
+  if (itemEffects) {
+    itemEffects.update(dt);
+    const stealthNow = itemEffects.flag('stealth');
+    if (stealthNow !== state._stealth) {
+      state._stealth = stealthNow;
+      applyPlayerVisibility();
+    }
+  }
   if (floraSystem) floraSystem.update(dt);
+  if (anomalies) anomalies.update(dt, { dayFactor: state.dayFactor });
   buffHudClock += dt;
   if (buffHudClock >= 0.4) { buffHudClock = 0; renderBuffBar(); }
   if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
@@ -5373,7 +5414,8 @@ function applyPlayerVisibility() {
   const car = vehicles && vehicles.active;
   const closedCar = state.mode === 'drive' && car && !isRiderVehicle(car);
   const hasNahual = state.nahual !== 'none';
-  if (player.group) player.group.visible = !state.firstPerson && !state.photoMode && !hasNahual && !closedCar;
+  const stealth = !!(itemEffects && itemEffects.flag('stealth'));
+  if (player.group) player.group.visible = !state.firstPerson && !state.photoMode && !hasNahual && !closedCar && !stealth;
   if (nahualGroup) nahualGroup.visible = hasNahual && !state.firstPerson;
 }
 
@@ -5649,7 +5691,7 @@ function interact() {
     return;
   }
 
-  if (floraSystem && floraSystem.getNear()) {
+  if (floraSystem && floraSystem.getNear(shopSystem && shopSystem.isOwned('hilo_invisible') ? 12 : 3.2)) {
     const specimen = floraSystem.pickup();
     if (specimen) return;
   }
@@ -7119,6 +7161,10 @@ function currentContext() {
 }
 
 function startDialogue(npc) {
+  if (itemEffects && itemEffects.flag('stealth')) {
+    showClueToast('Capa de refracción', 'Nadie puede verte ahora.');
+    return;
+  }
   if (npc && npc.cafeId) {
     const cafe = cafeterias.find((entry) => entry.id === npc.cafeId) || nearestCafeteria(8);
     if (cafe) { openCafeteria(cafe); return; }
@@ -7635,7 +7681,7 @@ function updatePrompt() {
       const musicShop = nearestMusicShop(7.2);
       const cafeNearby = nearestCafeteria(7.2);
       const specialtyNearby = nearestSpecialtyShop(7.2);
-      const floraNear = floraSystem ? floraSystem.getNear() : null;
+      const floraNear = floraSystem ? floraSystem.getNear(shopSystem && shopSystem.isOwned('hilo_invisible') ? 12 : 3.2) : null;
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
@@ -9224,6 +9270,25 @@ function cyclePhotoFilter() {
   showClueToast('Filtro de cámara', label);
 }
 
+function toggleCape() {
+  if (!shopSystem || !shopSystem.isOwned('capa_refraccion')) {
+    showClueToast('Capa de refracción', 'Cómprala en la Casa de Ilusionismo.');
+    return;
+  }
+  if (itemEffects && itemEffects.has('capa_refraccion')) {
+    showClueToast('Capa de refracción', 'Ya está activa.');
+    return;
+  }
+  const now = performance.now();
+  if (state.capeCooldownUntil && now < state.capeCooldownUntil) {
+    showClueToast('Capa de refracción', 'Recargando: ' + Math.ceil((state.capeCooldownUntil - now) / 1000) + ' s.');
+    return;
+  }
+  itemEffects.apply({ id: 'capa_refraccion', label: 'Capa de refracción', seconds: 12, mods: { stealth: true } });
+  state.capeCooldownUntil = now + 90000;
+  showClueToast('Capa de refracción', 'Indetectable 12 s. La luz te rodea.');
+}
+
 function toggleSkate() {
   if (state.mode !== 'foot') {
     showClueToast('Patín', 'Bájate del vehículo para usarlo.');
@@ -9347,6 +9412,7 @@ function capturePhoto() {
       }
     }
     if (!dataUrl) dataUrl = renderer.domElement.toDataURL('image/png');
+    const anomaly = anomalies ? anomalies.checkPhoto(camera) : null;
     const item = {
       id: newMediaId('photo'),
       type: 'photo',
@@ -9365,6 +9431,10 @@ function capturePhoto() {
     flashPhoto();
     const photographedPet = petSystem && petSystem.photograph ? petSystem.photograph() : null;
     if (photographedPet) {
+      completeTutorialStep('photo');
+      return;
+    }
+    if (anomaly) {
       completeTutorialStep('photo');
       return;
     }
