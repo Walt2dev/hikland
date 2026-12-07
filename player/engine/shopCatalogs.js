@@ -249,10 +249,10 @@ const CAFE_DRINKS = [
 ];
 
 const CAFE_FLAVORS = [
-  { id: 'vainilla', name: 'Vainilla', price: 6, extraSeconds: 30 },
-  { id: 'crema_irlandesa', name: 'Crema irlandesa', price: 8, mods: { climateResist: true } },
-  { id: 'chocolate', name: 'Chocolate', price: 7, mods: { speed: 1.08 } },
-  { id: 'avellana', name: 'Avellana', price: 7, mods: { photoSharp: true } }
+  { id: 'vainilla', name: 'Vainilla', price: 6, extraSeconds: 30, scene: 'un fondo de vainilla que suaviza el amanecer' },
+  { id: 'crema_irlandesa', name: 'Crema irlandesa', price: 8, mods: { climateResist: true }, scene: 'crema irlandesa que abriga como una bufanda' },
+  { id: 'chocolate', name: 'Chocolate', price: 7, mods: { speed: 1.08 }, scene: 'chocolate que endulza el pulso' },
+  { id: 'avellana', name: 'Avellana', price: 7, mods: { photoSharp: true }, scene: 'avellana tostada que afina la mirada' }
 ];
 
 export function getCafeteriaMenu() {
@@ -273,7 +273,7 @@ export function getCafeteriaMenu() {
           seconds: (drink.seconds || 90) + (flavor.extraSeconds || 0),
           mods
         },
-        desc: 'Café de especialidad preparado al momento. ' + drink.note,
+        desc: 'Café de especialidad preparado al momento, con ' + (flavor.scene || flavor.name.toLowerCase()) + '. ' + drink.note,
         fact: 'La dueña, Luz, elige el grano y la escena de cada taza antes de servirlo.'
       });
     }
@@ -288,6 +288,10 @@ export const CAFE_HISTORY_HTML = `
   las ordenan. Dice que un buen café y una buena fotografía comparten lo mismo: el instante exacto.</p>
   <p>Abrió sus cafeterías para que viajeros y vecinos tuvieran un lugar donde detenerse a escuchar.
   Por eso siempre hay música baja, una ventana generosa y un empleado que conoce la historia de la casa.</p>
+  <p>En la barra se sirven cuatro casas: <b>americano</b> de energía serena, <b>moka</b> de impulso dulce,
+  <b>latte</b> de calma y aliento, y <b>capuchino</b> que aclara la mirada nocturna. Cada taza se
+  acompaña de una escena: <b>vainilla</b>, <b>crema irlandesa</b>, <b>chocolate</b> o <b>avellana</b>.
+  Nadie sabe si Luz las eligió por sabor o por memoria.</p>
   <p class="cafe-lore-hint">Prueba el modo foto (P) y la galería (B): Luz guarda algunas de sus
   capturas favoritas en las paredes de sus locales.</p>
 `;

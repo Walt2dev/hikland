@@ -19,8 +19,8 @@ const PANTS = [0x26303d, 0x3a3a3a, 0x4a3a2a, 0x24384a, 0x554b3a];
 const HAIRS = [0x2a1a12, 0x4a2a16, 0x7a5a3a, 0x151515, 0x8a8a8a, 0xb08a4a, 0x5a2a12];
 
 const ROYAL = new Set(['prince', 'princess', 'king', 'queen', 'mentor', 'spirit', 'noble', 'royal', 'guardian']);
-const CITY = new Set(['witness', 'guard', 'mechanic', 'technician', 'host', 'guide', 'merchant']);
-const COUNTRY = new Set(['farmer', 'fisher', 'miner', 'child', 'elder', 'dreamer', 'villager', 'shepherd']);
+const CITY = new Set(['witness', 'guard', 'mechanic', 'technician', 'host', 'guide', 'merchant', 'magician', 'optician', 'engineer', 'barista']);
+const COUNTRY = new Set(['farmer', 'fisher', 'miner', 'child', 'elder', 'dreamer', 'villager', 'shepherd', 'herbalist', 'aeronaut']);
 
 function hashStr(str) {
   let h = 2166136261;
