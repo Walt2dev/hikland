@@ -117,7 +117,7 @@ import { getInstrument, createInstrumentModel, instrumentHold } from './engine/i
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
-import { ShopUI } from './engine/shopUI.js?v=20261217ux';
+import { ShopUI } from './engine/shopUI.js?v=20261217models';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
 import { FloraSystem } from './engine/flora.js?v=20261217shops';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
@@ -2735,6 +2735,7 @@ function openSpecialtyShop(shop) {
     title: meta.name,
     subtitle: meta.sub,
     accent: meta.color,
+    shopType: shop.type,
     getDraccoins: () => player.draccoins,
     getItems: () => specialtyCatalog(shop.type),
     getSellItems: canSell ? () => getFloraSellList() : null,
@@ -2760,6 +2761,7 @@ function openCafeteria(cafe) {
     title: cafe.name,
     subtitle: meta.sub,
     accent: meta.color,
+    shopType: 'cafeteria',
     historyHtml: CAFE_HISTORY_HTML,
     getDraccoins: () => player.draccoins,
     getItems: () => getCafeteriaMenu().map((item) => decorateShopItem(item)),

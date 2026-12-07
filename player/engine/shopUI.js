@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import { createShopItemModel, disposeModel } from './shopModels.js?v=20261217models';
+
 let stylesInjected = false;
 
 function injectStyles() {
@@ -35,7 +38,14 @@ function injectStyles() {
     .hk-shop-item .hk-price { color: #ffd166; font: 800 .6rem monospace; white-space: nowrap; }
     .hk-shop-item .hk-badge { color: #7dffae; font: 800 .5rem monospace; letter-spacing: .05em; }
     .hk-shop-item .hk-badge.locked { color: #ff9a9a; }
-    .hk-shop-detail { min-height: 0; overflow-y: auto; padding: 20px 22px; }
+    .hk-shop-detail { display: grid; grid-template-columns: minmax(200px, .82fr) minmax(240px, 1fr); min-height: 0; overflow: hidden; }
+    .hk-shop-detail.no-preview { grid-template-columns: 1fr; }
+    .hk-shop-preview { position: relative; min-height: 280px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--hk-accent) 14%, transparent), rgba(6,10,20,.92) 68%); border-right: 1px solid color-mix(in srgb, var(--hk-accent) 12%, transparent); overflow: hidden; }
+    .hk-shop-preview.hidden { display: none; }
+    .hk-shop-preview canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+    .hk-shop-preview canvas:active { cursor: grabbing; }
+    .hk-preview-hint { position: absolute; left: 12px; bottom: 10px; color: rgba(207,224,251,.45); font: 700 .52rem monospace; letter-spacing: .08em; pointer-events: none; }
+    .hk-shop-info { min-height: 0; overflow-y: auto; padding: 20px 22px; }
     .hk-shop-cat { display: inline-flex; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--hk-accent); color: var(--hk-accent); font: 800 .52rem monospace; letter-spacing: .1em; }
     .hk-shop-detail h3 { margin: 10px 0 2px; color: #fff; font-size: 1.3rem; }
     .hk-shop-price { color: #ffd166; font: 800 .82rem monospace; }
@@ -64,7 +74,9 @@ function injectStyles() {
       .hk-shop-body { grid-template-columns: 1fr; }
       .hk-shop-side { border-right: none; border-bottom: 1px solid color-mix(in srgb, var(--hk-accent) 14%, transparent); max-height: 220px; }
       .hk-shop-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-      .hk-shop-detail { overflow: visible; }
+      .hk-shop-detail { grid-template-columns: 1fr; overflow-y: auto; }
+      .hk-shop-preview { min-height: 210px; border-right: none; border-bottom: 1px solid color-mix(in srgb, var(--hk-accent) 12%, transparent); }
+      .hk-shop-info { overflow: visible; }
     }
     @media (max-width: 520px) {
       .hk-shop-list { grid-template-columns: 1fr; }
@@ -95,6 +107,12 @@ export class ShopUI {
     this.category = 'Todos';
     this.selectedId = null;
     this.qty = 1;
+    this.shopType = null;
+    this.preview = null;
+    this.previewModel = null;
+    this.previewKey = null;
+    this.drag = null;
+    this.raf = 0;
   }
 
   ensureDom() {
@@ -117,7 +135,13 @@ export class ShopUI {
             <div class="hk-shop-chips" data-shop-chips></div>
             <div class="hk-shop-list" data-shop-list></div>
           </aside>
-          <section class="hk-shop-detail" data-shop-detail></section>
+          <section class="hk-shop-detail" data-shop-detail>
+            <div class="hk-shop-preview" data-shop-preview>
+              <canvas data-shop-canvas></canvas>
+              <span class="hk-preview-hint">ARRASTRA PARA GIRAR</span>
+            </div>
+            <div class="hk-shop-info" data-shop-info></div>
+          </section>
         </div>
       </div>
     `;
@@ -132,6 +156,9 @@ export class ShopUI {
     this.chipsEl = root.querySelector('[data-shop-chips]');
     this.listEl = root.querySelector('[data-shop-list]');
     this.detailEl = root.querySelector('[data-shop-detail]');
+    this.previewHost = root.querySelector('[data-shop-preview]');
+    this.canvas = root.querySelector('[data-shop-canvas]');
+    this.infoEl = root.querySelector('[data-shop-info]');
 
     root.querySelector('[data-shop-close]').addEventListener('click', () => this.close());
     root.addEventListener('click', (event) => { if (event.target === root) this.close(); });
@@ -175,12 +202,43 @@ export class ShopUI {
       else if (act === 'sell') this.options.onSell && this.options.onSell(id, Number(btn.dataset.qty) || 1);
       this.afterAction();
     });
+    this.bindPreviewControls();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  bindPreviewControls() {
+    const canvas = this.canvas;
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!this.preview) return;
+      event.preventDefault();
+      this.drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        ry: this.preview.pivot.rotation.y,
+        rx: this.preview.pivot.rotation.x
+      };
+      try { canvas.setPointerCapture(event.pointerId); } catch (e) { /* noop */ }
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!this.drag || event.pointerId !== this.drag.id || !this.preview) return;
+      event.preventDefault();
+      const dx = event.clientX - this.drag.x;
+      const dy = event.clientY - this.drag.y;
+      this.preview.pivot.rotation.y = this.drag.ry + dx * 0.01;
+      this.preview.pivot.rotation.x = Math.max(-0.9, Math.min(0.9, this.drag.rx + dy * 0.006));
+    });
+    const end = () => { this.drag = null; };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+    canvas.addEventListener('lostpointercapture', end);
   }
 
   open(options = {}) {
     this.ensureDom();
     this.options = options;
     this.opened = true;
+    this.shopType = options.shopType || null;
     this.tab = 'catalog';
     this.query = '';
     this.category = 'Todos';
@@ -192,13 +250,18 @@ export class ShopUI {
     this.titleEl.textContent = options.title || 'Tienda';
     this.subEl.textContent = options.subtitle || 'HIKLAND';
     this.root.querySelector('.hk-shop-panel').setAttribute('aria-label', options.title || 'Tienda');
+    this.ensurePreview();
     this.renderTabs();
     this.renderAll();
+    this.startPreview();
+    requestAnimationFrame(() => this.resizePreview());
   }
 
   close() {
     if (!this.opened) return;
     this.opened = false;
+    this.drag = null;
+    this.stopPreview();
     this.root.classList.add('hidden');
     const cb = this.options && this.options.onClose;
     this.options = null;
@@ -213,12 +276,16 @@ export class ShopUI {
     this.renderBalance();
     this.renderTabs();
     if (this.tab === 'history') {
-      this.detailEl.innerHTML = `<div class="hk-shop-history">${this.options && this.options.historyHtml ? this.options.historyHtml : ''}</div>`;
+      this.detailEl.classList.add('no-preview');
+      if (this.previewHost) this.previewHost.classList.add('hidden');
+      if (this.infoEl) this.infoEl.innerHTML = `<div class="hk-shop-history">${this.options && this.options.historyHtml ? this.options.historyHtml : ''}</div>`;
       this.chipsEl.innerHTML = '';
       this.listEl.innerHTML = '';
       this.searchEl.style.display = 'none';
       return;
     }
+    this.detailEl.classList.remove('no-preview');
+    if (this.previewHost) this.previewHost.classList.remove('hidden');
     this.searchEl.style.display = '';
     this.renderChips();
     this.renderList();
@@ -292,7 +359,8 @@ export class ShopUI {
     const items = this.filtered();
     if (!items.length) {
       this.listEl.innerHTML = '<div class="hk-shop-empty">Sin resultados.</div>';
-      this.detailEl.innerHTML = '';
+      if (this.infoEl) this.infoEl.innerHTML = '';
+      this.updatePreview(null);
       return;
     }
     if (!this.selectedId || !items.some((i) => i.id === this.selectedId)) {
@@ -317,9 +385,9 @@ export class ShopUI {
   renderDetail() {
     if (this.tab === 'history') return;
     const item = this.currentItems().find((i) => i.id === this.selectedId);
-    if (!item) { this.detailEl.innerHTML = ''; return; }
+    if (!item) { this.infoEl.innerHTML = ''; this.updatePreview(null); return; }
     if (this.tab === 'sell') {
-      this.detailEl.innerHTML = `
+      this.infoEl.innerHTML = `
         <span class="hk-shop-cat">${esc(item.category || 'MUESTRA')}</span>
         <h3>${esc(item.name)}</h3>
         <div class="hk-shop-price">+${money(item.price)} D por unidad</div>
@@ -330,6 +398,7 @@ export class ShopUI {
           <button type="button" class="hk-btn primary" data-act="sell" data-id="${esc(item.id)}" data-qty="${item.count || 0}" ${item.count ? '' : 'disabled'}>VENDER TODO</button>
         </div>
       `;
+      this.updatePreview(item);
       return;
     }
     const locked = !!item.locked;
@@ -353,7 +422,7 @@ export class ShopUI {
     if (item.owned) status.push('Comprado: <b>sí</b>');
     if (item.count) status.push('En inventario: <b>' + item.count + '</b>');
     if (item.researched) status.push('Investigado: <b>sí</b>');
-    this.detailEl.innerHTML = `
+    this.infoEl.innerHTML = `
       <span class="hk-shop-cat">${esc(item.category || 'CATÁLOGO')}</span>
       <h3>${esc(item.name)}</h3>
       <div class="hk-shop-price">${money(item.price)} Draccoins</div>
@@ -363,5 +432,103 @@ export class ShopUI {
       ${status.length ? `<div class="hk-shop-status">${status.join(' · ')}</div>` : ''}
       <div class="hk-shop-actions">${actions.join('')}</div>
     `;
+    this.updatePreview(item);
+  }
+
+  updatePreview(item) {
+    if (!this.preview || !this.previewHost) return;
+    if (this.tab === 'history' || !item) {
+      if (this.previewModel) {
+        this.preview.pivot.remove(this.previewModel);
+        disposeModel(this.previewModel);
+        this.previewModel = null;
+        this.previewKey = null;
+      }
+      return;
+    }
+    const type = this.tab === 'sell' ? 'flora' : (this.shopType || '');
+    const key = type + ':' + item.id;
+    if (this.previewKey === key && this.previewModel) return;
+    if (this.previewModel) {
+      this.preview.pivot.remove(this.previewModel);
+      disposeModel(this.previewModel);
+      this.previewModel = null;
+    }
+    const model = createShopItemModel(type, item.id);
+    if (!model) return;
+    this.preview.pivot.add(model);
+    this.previewModel = model;
+    this.previewKey = key;
+    this.preview.pivot.rotation.set(0.1, -0.5, 0);
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    model.position.sub(center);
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    const radius = Math.max(sphere.radius, 0.3);
+    const fov = this.preview.camera.fov * Math.PI / 180;
+    this.preview.baseDistance = (radius / Math.sin(fov / 2)) * 1.2;
+    this.resizePreview();
+  }
+
+  ensurePreview() {
+    if (this.preview || !this.canvas) return;
+    try {
+      const renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+      renderer.setClearColor(0x000000, 0);
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(34, 1, 0.05, 80);
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x2a303a, 1.15);
+      scene.add(hemi);
+      const key = new THREE.DirectionalLight(0xffe6c0, 2.2);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const rim = new THREE.DirectionalLight(0x6fd8ff, 1.4);
+      rim.position.set(-4, 2, -3);
+      scene.add(rim);
+      const pivot = new THREE.Group();
+      scene.add(pivot);
+      this.preview = { renderer, scene, camera, pivot, baseDistance: 3.2 };
+    } catch (e) {
+      this.preview = null;
+      if (this.previewHost) this.previewHost.classList.add('hidden');
+      if (this.detailEl) this.detailEl.classList.add('no-preview');
+    }
+  }
+
+  resizePreview() {
+    if (!this.preview || !this.canvas) return;
+    const rect = this.previewHost.getBoundingClientRect();
+    const width = Math.max(120, Math.round(rect.width));
+    const height = Math.max(160, Math.round(rect.height));
+    this.preview.renderer.setSize(width, height, false);
+    this.preview.camera.aspect = width / height;
+    this.preview.camera.updateProjectionMatrix();
+    const d = this.preview.baseDistance || 3.2;
+    this.preview.camera.position.set(0, d * 0.16, d);
+    this.preview.camera.lookAt(0, 0, 0);
+  }
+
+  startPreview() {
+    if (!this.preview || this.raf) return;
+    let last = performance.now();
+    const tick = (now) => {
+      if (!this.opened || !this.preview) { this.raf = 0; return; }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (!this.drag) this.preview.pivot.rotation.y += dt * 0.5;
+      this.preview.renderer.render(this.preview.scene, this.preview.camera);
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+
+  stopPreview() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  resize() {
+    if (this.opened) this.resizePreview();
   }
 }
