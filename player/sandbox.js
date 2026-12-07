@@ -57,8 +57,8 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261217ux';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216nahualghost';
-import { PetSystem } from './engine/pets.js?v=20261216pets2';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261217breeds';
+import { PetSystem } from './engine/pets.js?v=20261217breeds';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
@@ -1173,10 +1173,11 @@ async function buildWorld(opts = {}) {
       try {
         const list = JSON.parse(localStorage.getItem(key) || '[]');
         if (!list.some(p => p.id === pet.id)) {
-          list.push({ id: pet.id, breed: pet.breed, species: pet.species, fact: pet.fact, capturedAt: pet.capturedAt });
+          list.push({ id: pet.id, breed: pet.breed, species: pet.species, fact: pet.fact, photoId: pet.photoId || null, capturedAt: pet.capturedAt });
           localStorage.setItem(key, JSON.stringify(list));
         }
       } catch (e) { /* noop */ }
+      markPetCaptured(pet);
       awardDraccoins(player, 25);
       completeTutorialStep('pet');
       adventureFlag('av3_pet_capture', 'Miztli: La has encontrado. Ahora devuélvela a un hogar.');
@@ -4697,7 +4698,7 @@ function loop(external = false) {
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
-  if (petSystem) petSystem.update(dt, performance.now());
+  if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (petQuests) petQuests.update(dt);
   if (draccoinSystem) {
@@ -9690,9 +9691,11 @@ function capturePhoto() {
     const taggedHouse = realEstate ? realEstate.tagPhoto(item, player.x, player.z) : null;
     mediaStore.put('photos', item);
     flashPhoto();
-    const photographedPet = petSystem && petSystem.photograph ? petSystem.photograph() : null;
+    const photographedPet = petSystem && petSystem.photograph ? petSystem.photograph(item.id) : null;
     if (photographedPet) {
+      recordPetPhoto(photographedPet);
       completeTutorialStep('photo');
+      showClueToast('Foto de mascota', photographedPet.breed + ' guardada · Colecciones › Mascotas.');
       return;
     }
     if (anomaly) {
@@ -10326,6 +10329,72 @@ function ghostIconSvg() {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10a7 7 0 0 1 14 0v10l-2.5-2-2.5 2-2-2-2.5 2L7 18l-2 2Z"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>';
 }
 
+const PET_ALBUM_KEY = 'hikland_pet_album_v1';
+
+function loadPetAlbum() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PET_ALBUM_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function savePetAlbum(list) {
+  try {
+    localStorage.setItem(PET_ALBUM_KEY, JSON.stringify(list));
+  } catch (e) { /* noop */ }
+}
+
+function recordPetPhoto(pet) {
+  if (!pet || !pet.breed) return;
+  const list = loadPetAlbum();
+  let entry = pet.petId ? list.find((item) => item.petId === pet.petId) : null;
+  if (!entry) entry = list.find((item) => item.breed === pet.breed && !item.capturedAt && !item.petId);
+  if (!entry) {
+    entry = {
+      id: 'petphoto_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      petId: pet.petId || null,
+      breed: pet.breed,
+      photographedAt: Date.now()
+    };
+    list.push(entry);
+  }
+  entry.petId = pet.petId || entry.petId || null;
+  entry.breed = pet.breed;
+  entry.species = pet.species || entry.species || '';
+  entry.fact = pet.fact || entry.fact || '';
+  entry.photoId = pet.photoId || entry.photoId || null;
+  savePetAlbum(list);
+}
+
+function markPetCaptured(pet) {
+  if (!pet || !pet.breed) return;
+  const list = loadPetAlbum();
+  let entry = pet.id ? list.find((item) => item.petId === pet.id) : null;
+  if (!entry) entry = list.find((item) => item.breed === pet.breed && !item.capturedAt);
+  if (entry) {
+    entry.capturedAt = pet.capturedAt || Date.now();
+    entry.petId = pet.id || entry.petId || null;
+    if (pet.photoId) entry.photoId = pet.photoId;
+    savePetAlbum(list);
+  }
+}
+
+function hydrateCollectionPhotos(body) {
+  if (!body) return;
+  body.querySelectorAll('[data-photo]').forEach((card) => {
+    const id = card.dataset.photo;
+    if (!id) return;
+    mediaStore.get('photos', id).then((photo) => {
+      if (photo && photo.dataUrl) {
+        const title = card.parentElement && card.parentElement.querySelector('h4');
+        card.innerHTML = '<img src="' + photo.dataUrl + '" alt="' + escapeHtml(title ? title.textContent : 'Foto') + '" />';
+      }
+    });
+  });
+}
+
 async function renderCollections(tab = 'houses') {
   const body = $('col-body');
   if (!body || !realEstate) return;
@@ -10346,19 +10415,44 @@ async function renderCollections(tab = 'houses') {
 
   if (tab === 'ghosts') {
     const ghosts = collections.ghosts;
-    body.innerHTML = counts + (ghosts.length
-      ? `<div class="col-grid">${ghosts.map((ghost) => {
-          const house = ghost.deliveredTo ? realEstate.getHouse(ghost.deliveredTo) : null;
-          const label = ghost.breed || ghost.latinName;
-          const species = ghost.species ? ' (' + escapeHtml(ghost.species) + ')' : '';
-          return `<article class="col-card ghost">
-            <div class="col-ghost-icon">${ghostIconSvg()}</div>
-            <h4>${escapeHtml(label)}${species}</h4>
-            <span>${ghost.status === 'delivered' ? 'A salvo en ' + escapeHtml(house ? house.name : 'una casa') : 'Rescatada'}</span>
-            <small>${new Date(ghost.capturedAt || Date.now()).toLocaleDateString()}</small>
-          </article>`;
-        }).join('')}</div>`
+    const album = loadPetAlbum();
+    const cards = [];
+    const usedAlbum = new Set();
+    for (const ghost of ghosts) {
+      let photoId = ghost.photoId || null;
+      const albumEntry = album.find((item) => item.petId === ghost.id)
+        || album.find((item) => item.breed === ghost.breed && item.photoId && (!photoId || item.photoId === photoId))
+        || null;
+      if (albumEntry) {
+        usedAlbum.add(albumEntry.id);
+        if (!photoId) photoId = albumEntry.photoId;
+      }
+      const house = ghost.deliveredTo ? realEstate.getHouse(ghost.deliveredTo) : null;
+      const label = ghost.breed || ghost.latinName || 'Criatura';
+      const species = ghost.species ? ' (' + escapeHtml(ghost.species) + ')' : '';
+      const status = ghost.status === 'delivered'
+        ? 'A salvo en ' + escapeHtml(house ? house.name : 'una casa')
+        : (ghost.status === 'captured' ? 'Rescatada' : 'Identificada');
+      cards.push(`<article class="col-card ghost">
+        ${photoId ? `<div class="col-photo" data-photo="${escapeHtml(photoId)}"></div>` : `<div class="col-ghost-icon">${ghostIconSvg()}</div>`}
+        <h4>${escapeHtml(label)}${species}</h4>
+        <span>${status}</span>
+        <small>${ghost.fact ? escapeHtml(ghost.fact) + ' · ' : ''}${new Date(ghost.capturedAt || Date.now()).toLocaleDateString()}</small>
+      </article>`);
+    }
+    for (const entry of album) {
+      if (usedAlbum.has(entry.id) || entry.capturedAt) continue;
+      cards.push(`<article class="col-card ghost">
+        ${entry.photoId ? `<div class="col-photo" data-photo="${escapeHtml(entry.photoId)}"></div>` : `<div class="col-ghost-icon">${ghostIconSvg()}</div>`}
+        <h4>${escapeHtml(entry.breed || 'Mascota')}${entry.species ? ' (' + escapeHtml(entry.species) + ')' : ''}</h4>
+        <span>Identificada · aún sin rescatar</span>
+        <small>${entry.fact ? escapeHtml(entry.fact) + ' · ' : ''}${new Date(entry.photographedAt || Date.now()).toLocaleDateString()}</small>
+      </article>`);
+    }
+    body.innerHTML = counts + (cards.length
+      ? `<div class="col-grid">${cards.join('')}</div>`
       : '<p class="re-empty">Aún no has rescatado criaturas. De noche captura nahuales con la linterna (L) en el Valle de la Muerte, o fotografía mascotas (P) en el resto del mapa.</p>');
+    hydrateCollectionPhotos(body);
     return;
   }
 
@@ -10377,17 +10471,7 @@ async function renderCollections(tab = 'houses') {
     + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas con criaturas rescatadas. Rescata de noche y llévalas a una casa.</p>')
     + `<p class="col-pending">Faltan ${pending} casas por completar.</p>`;
 
-  const photoCards = body.querySelectorAll('[data-photo]');
-  for (const card of photoCards) {
-    const id = card.dataset.photo;
-    if (!id) continue;
-    mediaStore.get('photos', id).then((photo) => {
-      if (photo && photo.dataUrl) {
-        const title = card.parentElement && card.parentElement.querySelector('h4');
-        card.innerHTML = `<img src="${photo.dataUrl}" alt="${escapeHtml(title ? title.textContent : 'Casa')}" />`;
-      }
-    });
-  }
+  hydrateCollectionPhotos(body);
 }
 
 function buildRallyPortal() {

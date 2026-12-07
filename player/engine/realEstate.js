@@ -164,6 +164,7 @@ export class RealEstateSystem {
       breed: pet.breed || 'Mascota',
       species: pet.species || '',
       fact: pet.fact || '',
+      photoId: pet.photoId || null,
       originHouseId: null,
       capturedAt: pet.capturedAt || Date.now(),
       status: 'captured',
