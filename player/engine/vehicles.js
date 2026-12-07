@@ -618,6 +618,7 @@ export class VehicleManager {
       gear: car.flight ? 'V' : gear,
       flight: !!car.flight,
       altitude: car.flight ? Math.max(0, car.y - (car.groundY || 0)) : 0,
+      maxAltitude: car.maxAltitude || 105,
       verticalSpeed: car.flight ? (car.verticalSpeed || 0) : 0,
       stolen: car.stolen,
       preset: car.preset,

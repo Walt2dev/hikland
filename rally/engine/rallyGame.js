@@ -12,6 +12,59 @@ import { RallyEnemySystem } from './rallyEnemies.js';
 import { resolveCarPair } from '../../player/engine/vehicleCollision.js';
 
 const BEST_PREFIX = 'hikland_rally_best_';
+const GAUGE_START = 135;
+const GAUGE_SWEEP = 270;
+
+function rPolar(r, deg) {
+  const a = deg * Math.PI / 180;
+  return [100 + r * Math.cos(a), 100 + r * Math.sin(a)];
+}
+
+function rArc(r, d0, d1, color, w) {
+  const a = rPolar(r, d0), b = rPolar(r, d1);
+  const large = (d1 - d0) > 180 ? 1 : 0;
+  return '<path d="M ' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round"/>';
+}
+
+function rallyTachSVG(id) {
+  let ticks = '', nums = '';
+  for (let v = 0; v <= 8 + 1e-6; v += 0.2) {
+    const deg = GAUGE_START + (v / 8) * GAUGE_SWEEP;
+    const major = Math.abs(v % 1) < 1e-6;
+    const red = v >= 6.5 - 1e-6;
+    if (major) {
+      const p1 = rPolar(84, deg), p2 = rPolar(70, deg);
+      ticks += '<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="' + (red ? '#ff2a3c' : '#f0f4f8') + '" stroke-width="' + (red ? 5 : 3.4) + '" stroke-linecap="round"/>';
+      const pn = rPolar(59, deg);
+      nums += '<text x="' + pn[0].toFixed(1) + '" y="' + pn[1].toFixed(1) + '" fill="' + (red ? '#ff2a3c' : '#f0f4f8') + '" font-size="13" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">' + Math.round(v) + '</text>';
+    } else {
+      const p1 = rPolar(80, deg), p2 = rPolar(71, deg);
+      ticks += '<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="' + (red ? '#ff2a3c' : '#aebdd6') + '" stroke-width="' + (red ? 3 : 1.6) + '" stroke-linecap="round"/>';
+    }
+  }
+  return [
+    '<defs>',
+    '<radialGradient id="' + id + '-bezel" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#7d8898"/><stop offset="45%" stop-color="#2a303a"/><stop offset="100%" stop-color="#0d0f12"/></radialGradient>',
+    '<radialGradient id="' + id + '-face" cx="50%" cy="42%" r="70%"><stop offset="0%" stop-color="#161a22"/><stop offset="70%" stop-color="#0d0f12"/><stop offset="100%" stop-color="#07090d"/></radialGradient>',
+    '<linearGradient id="' + id + '-needle" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff2a3c"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>',
+    '<linearGradient id="' + id + '-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".10"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity=".04"/></linearGradient>',
+    '</defs>',
+    '<circle cx="100" cy="100" r="97" fill="url(#' + id + '-bezel)"/>',
+    '<circle cx="100" cy="100" r="90" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.5"/>',
+    '<circle cx="100" cy="100" r="83" fill="url(#' + id + '-face)"/>',
+    '<circle cx="100" cy="100" r="83" fill="none" stroke="#3a4353" stroke-width="1"/>',
+    rArc(76, GAUGE_START + (6.5 / 8) * GAUGE_SWEEP, GAUGE_START + GAUGE_SWEEP, '#ff2a3c', 7),
+    '<g>' + ticks + '</g>',
+    '<g>' + nums + '</g>',
+    '<g class="needle" id="' + id + '-needle" transform="rotate(-135 100 100)" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 6px rgba(255,42,60,.35))">',
+    '<path d="M 100 96 L 96.2 100 L 100 124 L 103.8 100 Z" fill="#0d0f12" stroke="#000" stroke-width=".6"/>',
+    '<path d="M 100 92 L 97 100 L 100 120 L 103 100 Z" fill="url(#' + id + '-needle)" opacity=".95"/>',
+    '</g>',
+    '<circle cx="100" cy="100" r="8" fill="#0d0f12" stroke="#5a667a" stroke-width="1.2"/>',
+    '<circle cx="100" cy="100" r="3" fill="#ff2a3c" opacity=".85"/>',
+    '<circle cx="100" cy="100" r="83" fill="url(#' + id + '-glass)"/>'
+  ].join('');
+}
 
 function formatTime(seconds) {
   const total = Math.max(0, Number(seconds) || 0);
@@ -124,6 +177,43 @@ export class RallyGame {
     this._hudCache.set(key, next);
     const el = this.hudEl(id);
     if (el) el.classList.toggle(cls, next);
+  }
+
+  buildRallyGauge(n) {
+    const key = 'gauge' + n;
+    if (this._hudCache.get(key)) return;
+    this._hudCache.set(key, true);
+    const svg = this.hudEl('rally-p' + n + '-tach');
+    if (svg) svg.innerHTML = rallyTachSVG('rp' + n + 'tach');
+    const fuel = this.hudEl('rally-p' + n + '-fuel');
+    if (fuel) {
+      fuel.innerHTML = '';
+      for (let i = 0; i < 8; i++) fuel.appendChild(document.createElement('i'));
+    }
+  }
+
+  setRallyNeedle(n, ratio) {
+    const el = document.getElementById('rp' + n + 'tach-needle');
+    if (!el) return;
+    const r = Math.max(0, Math.min(1, ratio || 0));
+    const deg = GAUGE_START + r * GAUGE_SWEEP;
+    const t = 'rotate(' + (deg - 270) + ' 100 100)';
+    if (el.getAttribute('transform') !== t) el.setAttribute('transform', t);
+  }
+
+  setRallyFuel(n, ratio) {
+    const fuel = this.hudEl('rally-p' + n + '-fuel');
+    if (!fuel) return;
+    const segs = fuel.children;
+    const lit = Math.round(Math.max(0, Math.min(1, ratio || 0)) * segs.length);
+    const key = 'fuel' + n + ':' + lit;
+    if (this._hudCache.get(key)) return;
+    this._hudCache.set(key, true);
+    for (let i = 0; i < segs.length; i++) {
+      segs[i].classList.toggle('lit', i < lit);
+      segs[i].classList.toggle('warn', i < lit && lit <= 2);
+      segs[i].classList.toggle('crit', i < lit && lit <= 1);
+    }
   }
 
   pulseSlot(n) {
@@ -1014,6 +1104,10 @@ export class RallyGame {
       const presetMax = player.car.preset && player.car.preset.maxSpeed ? player.car.preset.maxSpeed : (this.classConfig.maxSpeed || 44);
       const maxKmh = Math.max(1, presetMax * 3.6);
       this.setHudWidth('rally-p' + n + '-speedbar', (speedKmh / maxKmh) * 100);
+      this.buildRallyGauge(n);
+      const rpmRatio = Math.min(1, speedKmh / maxKmh);
+      this.setRallyNeedle(n, (800 + rpmRatio * 6200) / 7000);
+      this.setRallyFuel(n, player.car.capacity ? (player.car.fuel / player.car.capacity) : 1);
       this.setHudText('rally-p' + n + '-time', formatTime(this.time + player.penalty));
       this.setHudText('rally-p' + n + '-coins', String(player.coins || 0));
       let statusText = 'EN PISTA';

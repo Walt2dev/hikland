@@ -99,6 +99,19 @@ body {
 .rally-hud-row b { color: #eef7ff; font: .8rem monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rally-hud-row b.rally-coins { color: #ffd75e; }
 
+.rally-gauge-row { display: flex; align-items: center; gap: 14px; margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(142, 172, 220, .14); }
+.rally-tach-wrap { position: relative; width: 78px; height: 78px; flex: 0 0 auto; }
+.rally-tach { width: 100%; height: 100%; display: block; }
+.rally-tach .needle { transition: transform .12s linear; }
+.rally-tach-cap { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%); font: 700 .46rem/1 monospace; letter-spacing: .16em; color: #8fa2c4; white-space: nowrap; }
+.rally-fuel { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 0; }
+.rally-fuel-segs { display: flex; gap: 3px; }
+.rally-fuel-segs i { flex: 1; height: 12px; border-radius: 2px; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 3px rgba(0, 0, 0, .5); }
+.rally-fuel-segs i.lit { background: linear-gradient(180deg, #8dff9e, #34c98a); box-shadow: 0 0 6px rgba(80, 220, 150, .5); }
+.rally-fuel-segs i.warn { background: linear-gradient(180deg, #ffd966, #ff9a3c); box-shadow: 0 0 6px rgba(255, 170, 60, .5); }
+.rally-fuel-segs i.crit { background: linear-gradient(180deg, #ff8b7a, #ff2a3c); box-shadow: 0 0 7px rgba(255, 42, 60, .7); }
+.rally-fuel-cap { font: 700 .46rem/1 monospace; letter-spacing: .16em; color: #7f96b9; }
+
 .rally-item-slot {
   position: absolute; bottom: 18px; width: 74px; height: 74px; border-radius: 16px;
   border: 1px solid rgba(255, 190, 96, .4); background: rgba(6, 12, 24, .82);

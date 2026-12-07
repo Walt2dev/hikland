@@ -6874,27 +6874,172 @@ function updateEquippedWidget() {
   setHudText('equip-percent', flashlight ? flashlight.percent + '%' : '');
 }
 
+const GAUGE_START = 135;
+const GAUGE_SWEEP = 270;
+const FUEL_SEGMENTS = 10;
+const _dashGauges = { tach: null, speedKey: null, speedNeedle: null, speedDialMax: 200 };
+let _fuelSegs = null;
+
+function dashClamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+function gaugePt(r, deg) {
+  const a = deg * Math.PI / 180;
+  return [100 + r * Math.cos(a), 100 + r * Math.sin(a)];
+}
+
+function gaugeArc(r, degA, degB, color, width) {
+  const p1 = gaugePt(r, degA), p2 = gaugePt(r, degB);
+  const large = (degB - degA) > 180 ? 1 : 0;
+  return '<path d="M ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round"/>';
+}
+
+function gaugeTicks(cfg) {
+  const minor = cfg.majorStep / cfg.minorDivs;
+  let ticks = '', numbers = '';
+  for (let v = cfg.min; v <= cfg.max + 1e-6; v += minor) {
+    const deg = cfg.startDeg + (v - cfg.min) / (cfg.max - cfg.min) * cfg.sweepDeg;
+    const isMajor = Math.abs(v % cfg.majorStep) < 1e-6 || Math.abs(v - cfg.max) < 1e-6;
+    const red = cfg.redlineFrom != null && v >= cfg.redlineFrom - 1e-6;
+    if (isMajor) {
+      const p1 = gaugePt(84, deg), p2 = gaugePt(70, deg);
+      ticks += '<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="' + (red ? '#ff2a3c' : '#f0f4f8') + '" stroke-width="' + (red ? 5 : 3.4) + '" stroke-linecap="round"/>';
+      const pn = gaugePt(59, deg);
+      numbers += '<text x="' + pn[0].toFixed(1) + '" y="' + pn[1].toFixed(1) + '" fill="' + (red ? '#ff2a3c' : '#f0f4f8') + '" font-size="13" font-family="Segoe UI, system-ui, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">' + cfg.num(v) + '</text>';
+    } else {
+      const p1 = gaugePt(80, deg), p2 = gaugePt(71, deg);
+      ticks += '<line x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="' + (red ? '#ff2a3c' : '#aebdd6') + '" stroke-width="' + (red ? 3 : 1.6) + '" stroke-linecap="round"/>';
+    }
+  }
+  return { ticks: ticks, numbers: numbers };
+}
+
+function gaugeSVG(cfg) {
+  const t = gaugeTicks(cfg);
+  const redlineArc = cfg.redlineFrom != null
+    ? gaugeArc(76, cfg.startDeg + (cfg.redlineFrom - cfg.min) / (cfg.max - cfg.min) * cfg.sweepDeg, cfg.startDeg + cfg.sweepDeg, '#ff2a3c', 7)
+    : '';
+  return [
+    '<defs>',
+    '<radialGradient id="' + cfg.id + '-bezel" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#7d8898"/><stop offset="45%" stop-color="#2a303a"/><stop offset="100%" stop-color="#0d0f12"/></radialGradient>',
+    '<radialGradient id="' + cfg.id + '-face" cx="50%" cy="42%" r="70%"><stop offset="0%" stop-color="#161a22"/><stop offset="70%" stop-color="#0d0f12"/><stop offset="100%" stop-color="#07090d"/></radialGradient>',
+    '<linearGradient id="' + cfg.id + '-needle" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + cfg.needleColor + '"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>',
+    '<linearGradient id="' + cfg.id + '-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".10"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity=".04"/></linearGradient>',
+    '</defs>',
+    '<circle cx="100" cy="100" r="97" fill="url(#' + cfg.id + '-bezel)"/>',
+    '<circle cx="100" cy="100" r="90" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.5"/>',
+    '<circle cx="100" cy="100" r="83" fill="url(#' + cfg.id + '-face)"/>',
+    '<circle cx="100" cy="100" r="83" fill="none" stroke="#3a4353" stroke-width="1"/>',
+    redlineArc,
+    '<g>' + t.ticks + '</g>',
+    '<g>' + t.numbers + '</g>',
+    '<g class="needle" id="' + cfg.id + '-needle" transform="rotate(-135 100 100)" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 6px ' + cfg.needleColor + '55)">',
+    '<path d="M 100 96 L 96.2 100 L 100 124 L 103.8 100 Z" fill="#0d0f12" stroke="#000" stroke-width=".6"/>',
+    '<path d="M 100 92 L 97 100 L 100 120 L 103 100 Z" fill="url(#' + cfg.id + '-needle)" stroke="none" opacity=".95"/>',
+    '</g>',
+    '<circle cx="100" cy="100" r="8" fill="#0d0f12" stroke="#5a667a" stroke-width="1.2"/>',
+    '<circle cx="100" cy="100" r="3" fill="' + cfg.needleColor + '" opacity=".85"/>',
+    '<circle cx="100" cy="100" r="83" fill="url(#' + cfg.id + '-glass)"/>'
+  ].join('');
+}
+
+function setNeedle(el, ratio) {
+  if (!el) return;
+  const deg = GAUGE_START + dashClamp(ratio, 0, 1) * GAUGE_SWEEP;
+  el.setAttribute('transform', 'rotate(' + (deg - 270) + ' 100 100)');
+}
+
+function niceCeil(v, step) { return Math.max(step, Math.ceil(v / step) * step); }
+
+function buildTachGauge() {
+  if (_dashGauges.tach) return _dashGauges.tach;
+  const cfg = {
+    id: 'g-tach', min: 0, max: 8, majorStep: 1, minorDivs: 5,
+    startDeg: GAUGE_START, sweepDeg: GAUGE_SWEEP, redlineFrom: 6.5,
+    num: function (v) { return Math.round(v); }, needleColor: '#ff2a3c'
+  };
+  $('tach-svg').innerHTML = gaugeSVG(cfg);
+  _dashGauges.tach = document.getElementById('g-tach-needle');
+  return _dashGauges.tach;
+}
+
+function buildSpeedGauge(flight, maxKmh, altMax) {
+  const dialMax = flight ? niceCeil(altMax * 1.2, 20) : niceCeil(maxKmh * 1.6, 20);
+  const key = flight ? 'alt:' + dialMax : 'spd:' + dialMax;
+  if (_dashGauges.speedKey === key) return _dashGauges.speedNeedle;
+  const cfg = {
+    id: 'g-spd', min: 0, max: dialMax,
+    majorStep: dialMax > 200 ? 40 : 20, minorDivs: 2,
+    startDeg: GAUGE_START, sweepDeg: GAUGE_SWEEP, redlineFrom: null,
+    num: function (v) { return Math.round(v); }, needleColor: '#00a8e8'
+  };
+  $('speed-svg').innerHTML = gaugeSVG(cfg);
+  _dashGauges.speedKey = key;
+  _dashGauges.speedNeedle = document.getElementById('g-spd-needle');
+  _dashGauges.speedDialMax = dialMax;
+  const cap = $('speed-caption');
+  if (cap) cap.textContent = flight ? 'ALT · m' : 'KM/H';
+  return _dashGauges.speedNeedle;
+}
+
+function fuelSegs() {
+  if (_fuelSegs) return _fuelSegs;
+  const box = $('fuel-segments');
+  _fuelSegs = [];
+  for (let i = 0; i < FUEL_SEGMENTS; i++) {
+    const s = document.createElement('i');
+    box.appendChild(s);
+    _fuelSegs.push(s);
+  }
+  return _fuelSegs;
+}
+
+function updateFuelSegments(ratio) {
+  const segs = fuelSegs();
+  const lit = Math.round(dashClamp(ratio, 0, 1) * segs.length);
+  for (let i = 0; i < segs.length; i++) {
+    const on = i < lit;
+    segs[i].classList.toggle('lit', on);
+    segs[i].classList.toggle('warn', on && lit <= 3);
+    segs[i].classList.toggle('crit', on && lit <= 1);
+  }
+  const icon = $('fuel-icon');
+  if (icon) icon.classList.toggle('low', dashClamp(ratio, 0, 1) < 0.2);
+}
+
 function updateDashboard() {
   if (state.mode !== 'drive' || !vehicles) return;
   const d = vehicles.getDashboard();
   if (!d) return;
   $('speed-value').textContent = Math.round(d.speed);
   $('gear').textContent = d.gear;
-  $('fuel-bar').style.width = Math.round(d.fuelRatio * 100) + '%';
-  $('rpm-bar').style.width = Math.round((d.rpm / d.maxRpm) * 100) + '%';
-  const turboBar = $('turbo-bar');
-  if (turboBar) {
-    turboBar.style.width = Math.round((d.turboCharge || 0) * 100) + '%';
-    turboBar.style.opacity = d.turboActive ? '1' : (d.turboInstalled ? '0.7' : '0.22');
+  $('fuel-percent').textContent = Math.round(d.fuelRatio * 100);
+
+  const tachNeedle = buildTachGauge();
+  setNeedle(tachNeedle, d.rpm / d.maxRpm);
+
+  const maxKmh = Math.max(1, (d.preset && d.preset.maxSpeed ? d.preset.maxSpeed : 44) * 3.6);
+  const altMax = d.maxAltitude || 105;
+  const speedNeedle = buildSpeedGauge(!!d.flight, maxKmh, altMax);
+  const val = d.flight ? (d.altitude || 0) : Math.abs(d.speed) * 3.6;
+  setNeedle(speedNeedle, val / _dashGauges.speedDialMax);
+
+  const flightInfo = $('flight-info');
+  if (flightInfo) flightInfo.classList.toggle('show', !!d.flight);
+  if (d.flight) {
+    $('altitude-val').textContent = Math.round(d.altitude || 0);
+    $('vertical-val').textContent = (d.verticalSpeed >= 0 ? '+' : '') + (d.verticalSpeed || 0).toFixed(1);
   }
-  const dashboard = $('dashboard');
-  if (dashboard) dashboard.classList.toggle('flight', !!d.flight);
+
+  updateFuelSegments(d.fuelRatio);
+
+  const tl = $('turbo-light');
+  if (tl) {
+    tl.classList.toggle('active', !!d.turboActive);
+    tl.classList.toggle('ready', !!(d.turboInstalled && (d.turboCharge || 0) >= 0.999));
+  }
+
   const hint = $('dash-hint');
   if (hint) hint.textContent = d.flight ? 'Espacio subir · Ctrl bajar · E saltar' : 'E para bajar · G recargar';
-  const altitude = $('altitude-val');
-  if (altitude) altitude.textContent = Math.round(d.altitude || 0);
-  const vertical = $('vertical-val');
-  if (vertical) vertical.textContent = (d.verticalSpeed >= 0 ? '+' : '') + (d.verticalSpeed || 0).toFixed(1);
 }
 
 function updatePrompt() {
