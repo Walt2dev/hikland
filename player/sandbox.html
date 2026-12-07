@@ -618,6 +618,9 @@
     .map-dest-btn .md-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .map-dest-btn .md-dist { color: #8fa2c4; font-size: .56rem; }
     .map-dest-btn .md-star { color: #ffd166; }
+    .map-shops-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 120px; }
+    .map-shops-count { color: #8fa2c4; font-size: .56rem; }
+    .map-dest-btn .md-glyph { width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 16px; color: #08101e; font: 800 .62rem monospace; }
     @media (max-width: 760px) {
       .map-dest-list { grid-template-columns: 1fr; }
       .map-panel #full-map { max-height: 48vh; }
@@ -1350,6 +1353,13 @@
         </div>
       </div>
       <canvas id="full-map" width="900" height="900"></canvas>
+      <div class="map-tools map-shops-tools">
+        <div class="map-dest-head">
+          <b>TIENDAS Y CAFETERÍAS · CLIC PARA IR</b>
+          <span id="map-shops-count" class="map-shops-count"></span>
+        </div>
+        <div id="map-shops-list" class="map-dest-list map-shops-list"></div>
+      </div>
       <div class="map-tools">
         <div class="map-dest-head">
           <b>DESTINOS · CLIC PARA IR</b>
@@ -1367,6 +1377,12 @@
         <span><i class="map-dot" style="background:#2f6b4a"></i> Torre de San Uriel</span>
         <span><i class="map-dot" style="background:#ffd966"></i> Gasolinera</span>
         <span><i class="map-dot" style="background:#ffb45e"></i> Lutería / tienda de música</span>
+        <span><i class="map-dot" style="background:#7ddc8a"></i> Boticario (B)</span>
+        <span><i class="map-dot" style="background:#c58bff"></i> Ilusionismo (I)</span>
+        <span><i class="map-dot" style="background:#5ee7ff"></i> Aeronáutica (A)</span>
+        <span><i class="map-dot" style="background:#6ea8ff"></i> Óptica (O)</span>
+        <span><i class="map-dot" style="background:#ffb45e"></i> Tecno (T)</span>
+        <span><i class="map-dot" style="background:#d9a066"></i> Cafetería (C)</span>
         <span><i class="map-dot" style="background:#8fd0ff"></i> Observatorio</span>
         <span><i class="map-dot" style="background:#3a8a4a"></i> Aldea</span>
         <span><i class="map-dot" style="background:#4a3a6a"></i> Cueva</span>
@@ -1430,7 +1446,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261217models"></script>
+  <script type="module" src="./sandbox.js?v=20261217maps"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

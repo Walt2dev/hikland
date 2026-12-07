@@ -2600,14 +2600,24 @@ function cafeteriaSpecs() {
   ];
 }
 
-function registerShopLandmark(shop, meta, type) {
+function registerShopLandmark(shop, meta, type, shopType) {
   state.mapLandmarks = state.mapLandmarks || [];
-  state.mapLandmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, color: meta.color, type });
+  state.mapLandmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, color: meta.color, type, shopType });
   if (world && world.landmarks) world.landmarks.push({ x: shop.x, z: shop.z, r: 9 });
   if (terrain && Array.isArray(terrain.landmarks)) {
-    terrain.landmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, r: 10, color: meta.color, main: false, wonder: false, type });
+    terrain.landmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, r: 10, color: meta.color, main: false, wonder: false, type, shopType });
   }
 }
+
+const SHOP_GLYPHS = {
+  botanica: 'B',
+  ilusionismo: 'I',
+  aeronautica: 'A',
+  optica: 'O',
+  tecno: 'T',
+  cafeteria: 'C',
+  music: '♪'
+};
 
 function spawnSpecialtyShops() {
   if (!scene || !terrain) return;
@@ -2635,7 +2645,7 @@ function spawnSpecialtyShops() {
     npc.shopId = shop.id;
     shop.npc = npc;
     specialtyShops.push(shop);
-    registerShopLandmark(shop, meta, 'shop');
+    registerShopLandmark(shop, meta, 'shop', spec.type);
   });
 }
 
@@ -2665,7 +2675,7 @@ function spawnCafeterias() {
     npc.cafeId = cafe.id;
     cafe.npc = npc;
     cafeterias.push(cafe);
-    registerShopLandmark(cafe, meta, 'shop');
+    registerShopLandmark(cafe, meta, 'shop', 'cafeteria');
   });
 }
 
@@ -8472,7 +8482,48 @@ function sellRealEstate() {
   updateBuildHud();
 }
 
+function renderMapShops() {
+  const box = $('map-shops-list');
+  if (!box) return;
+  const focus = focusPosition();
+  const entries = [];
+  for (const shop of specialtyShops) {
+    const meta = SHOP_META[shop.type];
+    if (!meta) continue;
+    entries.push({ x: shop.x, z: shop.z, name: shop.name, color: meta.color, glyph: SHOP_GLYPHS[shop.type] || '•' });
+  }
+  for (const cafe of cafeterias) {
+    entries.push({ x: cafe.x, z: cafe.z, name: cafe.name, color: SHOP_META.cafeteria.color, glyph: SHOP_GLYPHS.cafeteria });
+  }
+  for (const shop of musicShops) {
+    entries.push({ x: shop.x, z: shop.z, name: shop.name, color: '#ffb45e', glyph: SHOP_GLYPHS.music });
+  }
+  entries.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
+  const countEl = $('map-shops-count');
+  if (countEl) countEl.textContent = entries.length + ' lugares';
+  box.innerHTML = '';
+  for (const item of entries) {
+    const dist = Math.hypot(item.x - focus.x, item.z - focus.z);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'map-dest-btn';
+    if (state.waypoint && Math.hypot(state.waypoint.x - item.x, state.waypoint.z - item.z) < 3) btn.classList.add('active');
+    btn.dataset.x = String(item.x);
+    btn.dataset.z = String(item.z);
+    btn.dataset.name = item.name;
+    btn.innerHTML = '<i class="md-glyph" style="background:' + item.color + '">' + item.glyph + '</i>'
+      + '<span class="md-name">' + escapeHtml(item.name) + '</span>'
+      + '<span class="md-dist">' + Math.round(dist) + 'm</span>';
+    btn.addEventListener('click', () => {
+      setWaypoint(item.x, item.z, item.name, true);
+      toggleMap(false);
+    });
+    box.appendChild(btn);
+  }
+}
+
 function renderMapDestinations() {
+  renderMapShops();
   const box = $('map-dest-list');
   if (!box) return;
   const focus = focusPosition();
@@ -8627,13 +8678,23 @@ function drawMinimap(now) {
     if (mx >= srcX && mx <= srcX + srcW && my >= srcY && my <= srcY + srcH) {
       const sx = ((mx - srcX) / srcW) * w;
       const sy = ((my - srcY) / srcH) * h;
-      ctx.fillStyle = lm.color;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1;
-      ctx.stroke();
+      const isShopMark = lm.type === 'shop' || lm.type === 'music';
+      if (isShopMark) {
+        const s = lm.type === 'music' ? 6 : 7;
+        ctx.fillStyle = lm.color;
+        ctx.fillRect(sx - s / 2, sy - s / 2, s, s);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx - s / 2, sy - s / 2, s, s);
+      } else {
+        ctx.fillStyle = lm.color;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
   }
 
@@ -8790,16 +8851,24 @@ function drawFullMap() {
       ctx.fillRect(cx + 4, cy - 24, 6, 2);
     } else if (isShop) {
       ctx.save();
+      const s = 17;
       ctx.fillStyle = lm.color || '#5ee7ff';
       ctx.beginPath();
-      const size2 = 13;
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - size2 / 2, cy - size2 / 2, size2, size2, 3);
-      else ctx.rect(cx - size2 / 2, cy - size2 / 2, size2, size2);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 4);
+      else ctx.rect(cx - s / 2, cy - s / 2, s, s);
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.stroke();
+      ctx.fillStyle = '#08101e';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
       ctx.restore();
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
     } else {
       ctx.fillStyle = lm.color;
       ctx.beginPath();
