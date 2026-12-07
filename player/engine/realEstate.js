@@ -125,6 +125,10 @@ export class RealEstateSystem {
     const record = {
       id: ghost.id,
       latinName: ghost.latinName || 'Spiritus Anonimus',
+      breed: ghost.breed || ghost.latinName || 'Espíritu',
+      species: ghost.species || 'Espíritu',
+      fact: ghost.fact || '',
+      form: ghost.form || null,
       originHouseId: ghost.originHouseId || null,
       capturedAt: ghost.capturedAt || Date.now(),
       status: 'captured',
@@ -135,6 +139,11 @@ export class RealEstateSystem {
     this.progress.captured.push(ghost.id);
     this.save();
     return record;
+  }
+
+  peekCaptured() {
+    const id = this.progress.captured[0];
+    return id ? (this.progress.ghosts[id] || null) : null;
   }
 
   consumeCapturedGhost() {

@@ -118,6 +118,13 @@ export class GhostSystem {
     this.onCapture = options.onCapture || null;
     this.onState = options.onState || null;
     this.onToast = options.onToast || null;
+    this.modelFactory = options.modelFactory || null;
+    this.nameFactory = options.nameFactory || null;
+    this.maxGhosts = options.maxGhosts || 6;
+    this.spawnToastTitle = options.spawnToastTitle || 'Presencia nocturna';
+    this.spawnToastText = options.spawnToastText || 'Un fantasma apareció cerca. Enciende la linterna (L).';
+    this.captureToastTitle = options.captureToastTitle || 'Fantasma capturado';
+    this.captureToastText = options.captureToastText || null;
     this.ghosts = [];
     this.spawnCount = 0;
     this.nextSpawnAt = 0;
@@ -128,7 +135,10 @@ export class GhostSystem {
   }
 
   dispose() {
-    for (const ghost of this.ghosts) this.scene.remove(ghost.group);
+    for (const ghost of this.ghosts) {
+      this.scene.remove(ghost.group);
+      if (ghost.api && ghost.api.dispose) ghost.api.dispose();
+    }
     this.ghosts = [];
     this.captureTarget = null;
     this.captureProgress = 0;
@@ -140,7 +150,10 @@ export class GhostSystem {
 
     if (!this.isNight()) {
       if (this.ghosts.length) {
-        for (const ghost of this.ghosts) this.scene.remove(ghost.group);
+        for (const ghost of this.ghosts) {
+          this.scene.remove(ghost.group);
+          if (ghost.api && ghost.api.dispose) ghost.api.dispose();
+        }
         this.ghosts = [];
       }
       this.captureTarget = null;
@@ -150,7 +163,7 @@ export class GhostSystem {
       return;
     }
 
-    if (this.ghosts.length < 6 && now >= this.nextSpawnAt) {
+    if (this.ghosts.length < this.maxGhosts && now >= this.nextSpawnAt) {
       this.spawnGhost(now);
       this.nextSpawnAt = now + 3000;
     }
@@ -162,11 +175,13 @@ export class GhostSystem {
       const distance = Math.hypot(ghost.x - px, ghost.z - pz);
       if (distance > 220) {
         this.scene.remove(ghost.group);
+        if (ghost.api && ghost.api.dispose) ghost.api.dispose();
         this.ghosts.splice(i, 1);
         continue;
       }
       ghost.group.position.y = ghost.baseY + Math.sin(now * 0.002 + ghost.phase) * 0.17;
       ghost.group.lookAt(px, ghost.group.position.y + 0.1, pz);
+      if (ghost.api && ghost.api.update) ghost.api.update(dt, { state: 'idle', speed: 0 });
     }
 
     this.updateCapture(dt, now);
@@ -295,21 +310,30 @@ export class GhostSystem {
     if (!this.notifiedTonight) {
       this.notifiedTonight = true;
       if (this.onToast) {
-        this.onToast('Presencia nocturna', 'Un fantasma apareció cerca. Enciende la linterna (L).');
+        this.onToast(this.spawnToastTitle, this.spawnToastText);
       }
     }
   }
 
   spawnAt(x, z, ground, originHouseId = null) {
-    const name = LATIN_NAMES[this.spawnCount % LATIN_NAMES.length];
-    const group = makeGhostModel();
+    const model = this.modelFactory ? this.modelFactory(this.spawnCount) : null;
+    let group = null;
+    if (model && model.group) group = model.group;
+    else if (model && model.isObject3D) group = model;
+    if (!group) group = makeGhostModel();
     group.scale.setScalar(1.15);
+    const name = (model && model.name)
+      || (this.nameFactory ? this.nameFactory(this.spawnCount) : LATIN_NAMES[this.spawnCount % LATIN_NAMES.length]);
     const baseY = ground + 1.35;
     group.position.set(x, baseY, z);
     this.scene.add(group);
     const ghost = {
       id: 'ghost_' + Date.now().toString(36) + '_' + this.spawnCount,
       latinName: name,
+      breed: model && model.breed ? model.breed : name,
+      species: model && model.species ? model.species : 'Espíritu',
+      form: model && model.form ? model.form : null,
+      api: model && model.api ? model.api : null,
       originHouseId,
       capturedAt: performance.now(),
       x,
@@ -318,6 +342,7 @@ export class GhostSystem {
       phase: hashString(this.seed + '|ghostphase|' + this.spawnCount) * Math.PI * 2,
       group
     };
+    if (ghost.api && ghost.api.update) ghost.api.update(0, { state: 'idle', speed: 0 });
     this.spawnCount += 1;
     this.ghosts.push(ghost);
     return ghost;
@@ -327,14 +352,23 @@ export class GhostSystem {
     const index = this.ghosts.indexOf(ghost);
     if (index >= 0) this.ghosts.splice(index, 1);
     this.scene.remove(ghost.group);
+    if (ghost.api && ghost.api.dispose) ghost.api.dispose();
     const record = {
       id: ghost.id,
       latinName: ghost.latinName,
+      breed: ghost.breed || ghost.latinName,
+      species: ghost.species || 'Espíritu',
+      form: ghost.form || null,
       originHouseId: ghost.originHouseId,
       capturedAt: Date.now()
     };
     if (this.onCapture) this.onCapture(record);
-    if (this.onToast) this.onToast('Fantasma capturado', ghost.latinName);
+    if (this.onToast) {
+      const text = typeof this.captureToastText === 'function'
+        ? this.captureToastText(record)
+        : (this.captureToastText || ghost.latinName);
+      this.onToast(this.captureToastTitle, text);
+    }
     this.captureTarget = null;
     this.captureProgress = 0;
     this.pushState(null);

@@ -407,8 +407,12 @@
       border-radius: 14px; padding: 7px 14px; font-size: .78rem; font-weight: bold; letter-spacing: .06em;
       box-shadow: 0 0 18px rgba(255,46,196,.45), 0 0 34px rgba(0,212,255,.3), 0 0 44px rgba(57,255,20,.25);
       text-shadow: 0 0 8px rgba(255,46,196,.8);
+      font-family: inherit; text-align: left; cursor: pointer; pointer-events: auto;
+      touch-action: manipulation; -webkit-appearance: none; appearance: none;
+      transition: transform .1s ease, box-shadow .15s ease;
     }
     #nahual-hud.show { display: flex; }
+    #nahual-hud:active { transform: scale(.96); box-shadow: 0 0 24px rgba(255,46,196,.7), 0 0 40px rgba(0,212,255,.45); }
     #nahual-hud b { color: #fff; }
     #nahual-hud span { font-size: .62rem; font-weight: normal; color: #8df4ff; letter-spacing: .04em; }
 
@@ -1112,7 +1116,7 @@
       <div class="bh-legend"><span class="lg-amber">● conectada</span><span class="lg-green">✓ vendida</span></div>
     </div>
     <div id="fly-indicator">VUELO ACTIVO · Espacio/Ctrl/Shift</div>
-    <div id="nahual-hud"><b id="nahual-form">NAHUAL</b><span id="nahual-hint">X transformarse</span></div>
+    <button type="button" id="nahual-hud" aria-label="Activar o desactivar el modo nahual" title="Activar o desactivar el modo nahual"><b id="nahual-form">NAHUAL</b><span id="nahual-hint">X transformarse</span></button>
     <div id="quest-panel">
       <div id="quest-name-label">Quest</div>
       <div id="quest-slide-label">Slide</div>
@@ -1337,7 +1341,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261216petclue"></script>
+  <script type="module" src="./sandbox.js?v=20261216nahualghost"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

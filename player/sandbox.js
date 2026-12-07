@@ -15,7 +15,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216petk';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216nahualghost';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -57,11 +57,12 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261216cleanup';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216critters';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216nahualghost';
 import { PetSystem } from './engine/pets.js?v=20261216pets2';
+import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
-import { HouseAuraSystem } from './engine/houseAura.js?v=20261216critters';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261216pets';
 import { createTouchControls } from './engine/touchControls.js?v=20261216petk';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -370,7 +371,8 @@ let playerRoads = null;
 let roofLoot = null;
 let viewmodel = null;
 let realEstate = null;
-let ghostSystem = null;
+let petSystem = null;
+let nahualGhosts = null;
 let petQuests = null;
 let observatory = null;
 let observatoryPos = null;
@@ -1047,13 +1049,13 @@ async function buildWorld(opts = {}) {
     }
   });
   petQuests.restoreAuras();
-  if (ghostSystem) ghostSystem.dispose();
-  ghostSystem = new PetSystem(scene, {
+  if (petSystem) petSystem.dispose();
+  petSystem = new PetSystem(scene, {
     seed: state.seedText || terrain.seedText || 'hikland',
     world,
     terrain,
     player,
-    isNight: () => state.dayTime < 0.2 || state.dayTime >= 0.8,
+    isNight: () => (state.dayTime < 0.2 || state.dayTime >= 0.8) && !isDeathValley(),
     getAim: () => ({
       origin: new THREE.Vector3(player.x, player.y + 1.5, player.z),
       dir: getAimDirection()
@@ -1080,7 +1082,33 @@ async function buildWorld(opts = {}) {
       showClueToast('Mascota rescatada', pet.breed + ' (' + pet.species + ') · ' + (pet.fact || ''));
       updateHUD();
     },
-    onState: (captureState) => updateGhostCaptureUI(captureState),
+    onState: (captureState) => { if (!isDeathValley()) updateGhostCaptureUI(captureState); },
+    onToast: (title, text) => showClueToast(title, text)
+  });
+  if (nahualGhosts) nahualGhosts.dispose();
+  nahualGhosts = new GhostSystem(scene, {
+    seed: state.seedText || terrain.seedText || 'hikland',
+    world,
+    terrain,
+    player,
+    isNight: () => (state.dayTime < 0.2 || state.dayTime >= 0.8) && isDeathValley(),
+    getAim: () => ({
+      origin: new THREE.Vector3(player.x, player.y + 1.5, player.z),
+      dir: getAimDirection()
+    }),
+    isFlashlightOn: () => !!(flashlight && flashlight.isOn),
+    getHouses: () => (playerRoads && playerRoads.houseList ? playerRoads.houseList() : []),
+    modelFactory: (index) => createNahualGhostModel(index),
+    spawnToastTitle: 'Nahuales del valle',
+    spawnToastText: 'Espíritus de nahual rondan cerca. Captúralos con la linterna (L) y llévalos a una casa.',
+    captureToastTitle: 'Nahual capturado',
+    captureToastText: (ghost) => (ghost.breed || ghost.latinName) + ' · llévalo a una casa del valle y habla con un vecino (K).',
+    onCapture: (ghost) => {
+      if (realEstate) realEstate.addGhost(ghost);
+      completeTutorialStep('pet');
+      updateHUD();
+    },
+    onState: (captureState) => { if (isDeathValley()) updateGhostCaptureUI(captureState); },
     onToast: (title, text) => showClueToast(title, text)
   });
   buildRallyPortal();
@@ -2772,6 +2800,12 @@ function bindEvents() {
     u.searchParams.set('autostart', '1');
     location.href = u.toString();
   });
+  const nahualBtn = $('nahual-hud');
+  if (nahualBtn) nahualBtn.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleNahualFromHud();
+  });
   const saveBtn = $('pause-save');
   if (saveBtn) saveBtn.addEventListener('click', () => saveGameToFile());
   const loadBtn = $('pause-load');
@@ -3537,7 +3571,8 @@ function loop() {
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
-  if (ghostSystem) ghostSystem.update(dt, performance.now());
+  if (petSystem) petSystem.update(dt, performance.now());
+  if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (petQuests) petQuests.update(dt);
   if (draccoinSystem) {
     draccoinSystem.update(dt);
@@ -4607,7 +4642,15 @@ function interact() {
     return;
   }
 
-  if (petQuests && state.mode === 'foot') {
+  if (isDeathValley() && realEstate && realEstate.getCapturedCount() > 0) {
+    const house = findNearestHouseForDelivery(12);
+    if (house) {
+      deliverPetToHouse(house);
+      return;
+    }
+  }
+
+  if (!isDeathValley() && petQuests && state.mode === 'foot') {
     const owner = petQuests.nearestOwnerHouse(player.x, player.z, 9);
     if (owner) {
       interactPetOwner(owner);
@@ -6247,7 +6290,8 @@ function updatePrompt() {
       } else if (roofPrompt) {
         text = roofPrompt;
       } else if (deliverHouse) {
-        text = 'E: dejar mascota en esta casa (' + realEstate.getCapturedCount() + ')';
+        const carried = realEstate ? realEstate.peekCaptured() : null;
+        text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (' + realEstate.getCapturedCount() + ')';
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -7365,6 +7409,67 @@ function updateAudioSfx(dt) {
   state.sfxBraking = braking;
 }
 
+function isDeathValley(x, z) {
+  if (!terrain || typeof terrain.regionAt !== 'function') return false;
+  let fx = x;
+  let fz = z;
+  if (!Number.isFinite(fx) || !Number.isFinite(fz)) {
+    if (state.mode === 'drive' && vehicles && vehicles.active) {
+      fx = vehicles.active.x;
+      fz = vehicles.active.z;
+    } else {
+      fx = player.x;
+      fz = player.z;
+    }
+  }
+  const region = terrain.regionAt(fx, fz);
+  return !!(region && (region.id === 'muerte' || region.biome === 'wasteland'));
+}
+
+function createNahualGhostModel(index) {
+  const form = NAHUAL_FORMS[index % NAHUAL_FORMS.length];
+  const info = NAHUAL_INFO[form] || { name: form };
+  const api = createNahualForm(form, { seed: index + 1 });
+  const group = api.group;
+  group.scale.setScalar(1.12);
+  group.traverse((node) => {
+    if (!node.isMesh) return;
+    node.castShadow = false;
+    node.receiveShadow = false;
+    const mats = Array.isArray(node.material) ? node.material : [node.material];
+    for (const mat of mats) {
+      if (!mat) continue;
+      mat.transparent = true;
+      mat.opacity = 0.58;
+      mat.depthWrite = false;
+      mat.emissiveIntensity = Math.max(1.5, Number(mat.emissiveIntensity) || 0);
+      mat.needsUpdate = true;
+    }
+  });
+  const aura = new THREE.Mesh(
+    new THREE.RingGeometry(0.72, 1.08, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0x66e6ff,
+      transparent: true,
+      opacity: 0.32,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  aura.rotation.x = -Math.PI / 2;
+  aura.position.y = 0.04;
+  group.add(aura);
+  return {
+    group,
+    api,
+    form,
+    name: 'Nahual ' + info.name,
+    breed: 'Nahual ' + info.name,
+    species: 'Espíritu'
+  };
+}
+
 function currentBiomeKey(focus) {
   if (!terrain) return '';
   const x = focus ? focus.x : player.x;
@@ -7709,7 +7814,7 @@ function capturePhoto() {
     const taggedHouse = realEstate ? realEstate.tagPhoto(item, player.x, player.z) : null;
     mediaStore.put('photos', item);
     flashPhoto();
-    const photographedPet = ghostSystem && ghostSystem.photograph ? ghostSystem.photograph() : null;
+    const photographedPet = petSystem && petSystem.photograph ? petSystem.photograph() : null;
     if (photographedPet) {
       completeTutorialStep('photo');
       return;
@@ -7829,6 +7934,18 @@ function cycleNahual() {
   else applyNahual(NAHUAL_FORMS[idx]);
 }
 
+function toggleNahualFromHud() {
+  if (!state.cyprex) return;
+  if (!state.started || state.mode !== 'foot') return;
+  if (state.dialogueState || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.tutorialOpen || state.photoMode) return;
+  if (state.nahual !== 'none') { applyNahual('none'); return; }
+  if (!nahualIsNight()) {
+    showClueToast('Nahual', 'El espiritu nahual solo despierta de noche.');
+    return;
+  }
+  applyNahual(NAHUAL_FORMS[0]);
+}
+
 function applyNahual(form, reason) {
   if (form === 'none') {
     state.nahual = 'none';
@@ -7877,19 +7994,23 @@ function updateNahualHud() {
   if (!el) return;
   if (!state.cyprex) { el.classList.remove('show'); return; }
   const info = NAHUAL_INFO[state.nahual] || null;
-  const key = state.nahual + (nahualIsNight() ? ':night' : ':day');
+  const touch = !!state.touchControlsActive;
+  const key = state.nahual + (nahualIsNight() ? ':night' : ':day') + (touch ? ':touch' : ':key');
   if (key === lastNahualHudKey) return;
   lastNahualHudKey = key;
   const formEl = el.querySelector('#nahual-form');
   const hintEl = el.querySelector('#nahual-hint');
   if (info) {
     if (formEl) formEl.textContent = info.icon + ' ' + info.name.toUpperCase();
-    if (hintEl) hintEl.textContent = info.fly ? 'WASD + Espacio volar' : (info.speed > 1 ? '+' + Math.round((info.speed - 1) * 100) + '% velocidad' : '');
+    if (hintEl) {
+      if (touch) hintEl.textContent = 'Toca para desactivar';
+      else hintEl.textContent = info.fly ? 'WASD + Espacio volar' : (info.speed > 1 ? '+' + Math.round((info.speed - 1) * 100) + '% velocidad' : '');
+    }
     el.classList.add('show');
   } else {
     if (formEl) formEl.textContent = 'NAHUAL';
-    if (hintEl) hintEl.textContent = 'X transformarse';
-    if (nahualIsNight()) el.classList.add('show');
+    if (hintEl) hintEl.textContent = touch ? (nahualIsNight() ? 'Toca para activar' : 'Solo de noche') : 'X transformarse';
+    if (nahualIsNight() || touch) el.classList.add('show');
     else el.classList.remove('show');
   }
 }
@@ -7981,6 +8102,10 @@ function tryAskPetClue() {
     tryNegotiateHouse(npc);
     return;
   }
+  if (isDeathValley()) {
+    showClueToast('Vecino', 'En el valle rondan nahuales de noche. Captúralos con la linterna (L) y llévalos a una casa para despejarla.');
+    return;
+  }
   if (!petQuests) {
     tryNegotiateHouse(npc);
     return;
@@ -8049,11 +8174,22 @@ function findNearestHouseForDelivery(radius = 12) {
   return best;
 }
 
+function isSpiritRecord(record) {
+  if (!record) return false;
+  return record.species === 'Espíritu' || !!record.form || (!record.species && !!record.latinName);
+}
+
+function carriedCreatureLabel(record) {
+  const spirit = isSpiritRecord(record);
+  const name = record ? (record.breed || record.latinName) : '';
+  return { spirit, name: name || (spirit ? 'El espíritu' : 'La mascota') };
+}
+
 function deliverPetToHouse(house) {
   if (!realEstate || !house || !realEstate.canClearHouse(house.key)) return false;
   const pet = realEstate.consumePet();
   if (!pet) {
-    showClueToast('Mascotas', 'No llevas mascotas rescatadas.');
+    showClueToast('Criaturas', 'No llevas criaturas rescatadas.');
     return false;
   }
   const record = realEstate.registerHouse(house, pet);
@@ -8061,7 +8197,12 @@ function deliverPetToHouse(house) {
     showClueToast('Casa', 'No se pudo registrar la casa.');
     return false;
   }
-  showClueToast('Mascota a salvo', (pet.breed || 'La mascota') + ' está a salvo en ' + record.name + '. Habla con un vecino (K).');
+  const creature = carriedCreatureLabel(pet);
+  if (creature.spirit) {
+    showClueToast('Espíritu en paz', creature.name + ' descansa en ' + record.name + '. La casa quedó despejada; habla con un vecino (K).');
+  } else {
+    showClueToast('Mascota a salvo', creature.name + ' está a salvo en ' + record.name + '. Habla con un vecino (K).');
+  }
   if (houseAuras) houseAuras.refresh();
   updateGhostCaptureUI(null);
   return true;
@@ -8080,7 +8221,11 @@ function tryNegotiateHouse(npcOverride) {
   }
   const house = realEstate.nearestHouse(player.x, player.z, 45, ['available']);
   if (!house) {
-    showClueToast('Vecino', 'Aún no hay casas con mascotas rescatadas. Rescata una de noche (foto + linterna) y tráela a una casa.');
+    if (isDeathValley()) {
+      showClueToast('Vecino', 'Aún no hay casas despejadas en el valle. Captura un nahual de noche con la linterna y llévalo a una casa.');
+    } else {
+      showClueToast('Vecino', 'Aún no hay casas con criaturas rescatadas. Rescata una de noche (foto + linterna) y tráela a una casa.');
+    }
     return;
   }
   const paid = realEstate.payHouse(house.id);
@@ -8088,8 +8233,9 @@ function tryNegotiateHouse(npcOverride) {
     showClueToast('Vecino', 'Esa casa ya fue agradecida.');
     return;
   }
+  const spirit = paid.petSpecies === 'Espíritu';
   awardDraccoins(player, 100);
-  showClueToast('¡Gracias!', 'Recuperaste a ' + (paid.petBreed || 'una mascota') + '. +100 Draccoins.');
+  showClueToast(spirit ? 'Espíritu en paz' : '¡Gracias!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 Draccoins.');
   updateHUD();
 }
 
@@ -8309,8 +8455,8 @@ async function renderCollections(tab = 'houses') {
   }
   const counts = `<div class="col-counts">
     <span><b>${summary.sold}</b> / ${summary.totalHouses} agradecidas</span>
-    <span><b>${summary.available}</b> con mascota rescatada</span>
-    <span><b>${collections.ghosts.length}</b> mascotas</span>
+    <span><b>${summary.available}</b> con criatura rescatada</span>
+    <span><b>${collections.ghosts.length}</b> mascotas y espíritus</span>
     <span><b>${summary.captured}</b> por entregar</span>
   </div>`;
 
@@ -8328,7 +8474,7 @@ async function renderCollections(tab = 'houses') {
             <small>${new Date(ghost.capturedAt || Date.now()).toLocaleDateString()}</small>
           </article>`;
         }).join('')}</div>`
-      : '<p class="re-empty">Aún no has rescatado mascotas. Sal de noche, hazles una foto (P) y atrápalas con la linterna (L).</p>');
+      : '<p class="re-empty">Aún no has rescatado criaturas. De noche captura nahuales con la linterna (L) en el Valle de la Muerte, o fotografía mascotas (P) en el resto del mapa.</p>');
     return;
   }
 
@@ -8338,13 +8484,13 @@ async function renderCollections(tab = 'houses') {
     return `<article class="col-card house ${paid ? 'sold' : 'available'}">
       <div class="col-photo" data-photo="${house.photoId || ''}">${paid ? 'Gracias' : 'A salvo'}</div>
       <h4>${escapeHtml(house.name)}</h4>
-      <span>${paid ? 'Vecino agradecido' : 'Mascota rescatada · sin agradecer'}</span>
+      <span>${paid ? 'Vecino agradecido' : 'Criatura rescatada · sin agradecer'}</span>
       <small>${house.petBreed ? escapeHtml(house.petBreed) + ' · ' : ''}X ${Math.round(house.x)} · Z ${Math.round(house.z)}</small>
     </article>`;
   }).join('');
   const pending = Math.max(0, summary.totalHouses - houses.length);
   body.innerHTML = counts
-    + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas con mascotas rescatadas. Rescata mascotas de noche y llévalas a una casa.</p>')
+    + (houses.length ? `<div class="col-grid">${cards}</div>` : '<p class="re-empty">Aún no hay casas con criaturas rescatadas. Rescata de noche y llévalas a una casa.</p>')
     + `<p class="col-pending">Faltan ${pending} casas por completar.</p>`;
 
   const photoCards = body.querySelectorAll('[data-photo]');
@@ -8667,7 +8813,11 @@ window.__hiklandSandbox = {
     };
   },
   ghostInfo() {
-    return ghostSystem ? ghostSystem.debug() : null;
+    return {
+      pets: petSystem ? petSystem.debug() : null,
+      nahualGhosts: nahualGhosts ? nahualGhosts.debug() : null,
+      deathValley: isDeathValley()
+    };
   },
   tutorialInfo() {
     return tutorialSystem
@@ -8687,21 +8837,26 @@ window.__hiklandSandbox = {
     return state.dayTime;
   },
   spawnGhostNear() {
-    if (!ghostSystem) return false;
-    ghostSystem.spawnPet(performance.now());
+    if (!nahualGhosts) return false;
+    nahualGhosts.spawnGhost(performance.now());
     return true;
   },
   spawnGhostInFront() {
-    if (!ghostSystem) return false;
+    if (!nahualGhosts) return false;
     const direction = getAimDirection();
     const x = player.x + direction.x * 6;
     const z = player.z + direction.z * 6;
-    ghostSystem.spawnAt(x, z, player.y);
+    nahualGhosts.spawnAt(x, z, player.y);
     return true;
   },
   captureGhostNow() {
-    if (!ghostSystem || !ghostSystem.pets.length) return false;
-    ghostSystem.capturePet(ghostSystem.pets[0]);
+    if (!nahualGhosts || !nahualGhosts.ghosts.length) return false;
+    nahualGhosts.captureGhost(nahualGhosts.ghosts[0]);
+    return true;
+  },
+  spawnPetNear() {
+    if (!petSystem) return false;
+    petSystem.spawnPet(performance.now());
     return true;
   },
   houseDeliveryInfo() {

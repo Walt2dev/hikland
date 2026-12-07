@@ -101,6 +101,12 @@ export class HouseAuraSystem {
     this.chunks.delete(chunkKey);
   }
 
+  isDeathValley(x, z) {
+    if (!this.terrain || typeof this.terrain.regionAt !== 'function') return false;
+    const region = this.terrain.regionAt(x, z);
+    return !!(region && (region.id === 'muerte' || region.biome === 'wasteland'));
+  }
+
   createAura(feature, key) {
     let y = 0;
     try {
@@ -109,7 +115,8 @@ export class HouseAuraSystem {
       y = 0;
     }
     const size = (Math.max(feature.w || 6, feature.d || 6) / 2 + 3.4) * 2;
-    const material = this.materialFor(key);
+    const inValley = this.isDeathValley(feature.x, feature.z);
+    const material = this.materialFor(key, inValley);
     const mesh = new THREE.Mesh(this.geometry, material || this.greenMaterial);
     mesh.visible = !!material;
     mesh.rotation.x = -Math.PI / 2;
@@ -117,17 +124,18 @@ export class HouseAuraSystem {
     mesh.scale.set(size, size, 1);
     mesh.renderOrder = 3;
     this.scene.add(mesh);
-    return { key, mesh, size };
+    return { key, mesh, size, inValley };
   }
 
-  materialFor(key) {
+  materialFor(key, inValley) {
     const cleared = !!(this.realEstate && this.realEstate.getHouse(key));
-    return cleared ? this.greenMaterial : null;
+    if (cleared) return this.greenMaterial;
+    return inValley ? this.redMaterial : null;
   }
 
   refresh() {
     for (const aura of this.auras.values()) {
-      const material = this.materialFor(aura.key);
+      const material = this.materialFor(aura.key, aura.inValley);
       aura.mesh.visible = !!material;
       if (material) aura.mesh.material = material;
     }
@@ -136,6 +144,7 @@ export class HouseAuraSystem {
   update(dt) {
     this.pulse += dt;
     this.greenMaterial.opacity = 0.82 + Math.sin(this.pulse * 2.3 + 0.8) * 0.16;
+    this.redMaterial.opacity = 0.68 + Math.sin(this.pulse * 2.1 + 0.4) * 0.2;
   }
 
   dispose() {
