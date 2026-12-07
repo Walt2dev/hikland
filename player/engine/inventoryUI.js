@@ -99,6 +99,8 @@ export function renderInventory(container, player, options = {}) {
   const flashlightCharge = Math.max(0, Math.min(100, Math.round(Number(options.flashlightCharge) || 0)));
   const flashlightBatteries = Math.max(0, Math.round(Number(options.flashlightBatteries) || 0));
   const batteryCost = Math.max(0, Math.round(Number(options.batteryPrice) || 25));
+  const instruments = Array.isArray(options.instruments) ? options.instruments : [];
+  const equippedInstrumentId = options.equippedInstrumentId || null;
   container.innerHTML = `
     <div class="hk-inv-head">
       <h2>INVENTARIO${options.playerLabel ? ' · ' + options.playerLabel : ''}</h2>
@@ -151,6 +153,16 @@ export function renderInventory(container, player, options = {}) {
           : `<button class="hk-inv-buy" data-hk-buy-grapple ${points < grappleCost ? 'disabled' : ''}>${grappleCost} D</button>`}
       </div>
     </div>
+    ${instruments.length ? `<div class="hk-inv-section">
+      <h3>Instrumentos</h3>
+      ${instruments.map((instrument) => {
+        const equipped = instrument.id === equippedInstrumentId;
+        return `<div class="hk-inv-shop-row">
+          <span><b>${instrument.name}</b><small>${instrument.family} · ${equipped ? 'equipado · clic para tocar' : 'en tu colección'}</small></span>
+          <button class="hk-inv-buy" data-hk-instrument="${instrument.id}" data-hk-equipped="${equipped ? '1' : '0'}">${equipped ? 'Desequipar' : 'Equipar'}</button>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
     <div class="hk-inv-section">
       <h3>Antorchas</h3>
       <div class="hk-inv-shop-row">
@@ -207,6 +219,17 @@ export function renderInventory(container, player, options = {}) {
   if (options.onBuyGrapple) {
     container.querySelectorAll('[data-hk-buy-grapple]').forEach(btn => {
       btn.addEventListener('click', () => options.onBuyGrapple());
+    });
+  }
+  if (options.onEquipInstrument || options.onUnequipInstrument) {
+    container.querySelectorAll('[data-hk-instrument]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.hkEquipped === '1') {
+          if (options.onUnequipInstrument) options.onUnequipInstrument();
+        } else if (options.onEquipInstrument) {
+          options.onEquipInstrument(btn.dataset.hkInstrument);
+        }
+      });
     });
   }
   if (options.onBuyTorch) {

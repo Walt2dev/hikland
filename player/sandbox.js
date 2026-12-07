@@ -15,7 +15,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216nahualghost';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216music';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -54,7 +54,7 @@ import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
-import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261216cleanup';
+import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261216music';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261216nahualghost';
@@ -113,6 +113,10 @@ import {
   clearAutoSave
 } from './engine/saveGame.js';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js';
+import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
+import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
+import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
+import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -149,6 +153,7 @@ const EQUIP_ICONS = {
   radio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="2.5"/><circle cx="8" cy="14" r="2"/><path d="M14 12h5M14 16h5"/><path class="eq-wave" d="M8 3v2"/><path class="eq-wave eq-wave2" d="M12 2v3"/></svg>',
   flashlight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 5-2 2v11H10V10L8 8z"/><path d="M9 3h6"/><path d="M10 13h4"/></svg>',
   hook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3v9a4 4 0 0 0 8 0"/><path d="m16 9 3 3 3-3"/><path d="M8 3h6"/></svg>',
+  instrument: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>',
   weapon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h11l3 2h4v3h-7l-2 2H8v-2H3z"/><path d="M8 15v3"/><path d="M5 20h6"/></svg>'
 };
 const SEASON_ICONS = {
@@ -187,6 +192,7 @@ const state = {
   galleryOpen: false,
   realEstateOpen: false,
   collectionsOpen: false,
+  musicShopOpen: false,
   tutorialOpen: false,
   touchControlsActive: false,
   touchMoveX: 0,
@@ -371,6 +377,13 @@ let playerRoads = null;
 let roofLoot = null;
 let viewmodel = null;
 let realEstate = null;
+let musicShopSystem = null;
+let musicShopUI = null;
+let musicShops = [];
+let instrumentHolder = null;
+let instrumentModel = null;
+let instrumentPlayT = 0;
+let instrumentCooldown = 0;
 let petSystem = null;
 let nahualGhosts = null;
 let petQuests = null;
@@ -517,6 +530,8 @@ function initCore() {
   uiNav = createUiNav();
   mirrors = new MirrorSystem(renderer);
   tutorialSystem = new TutorialSystem();
+  musicShopSystem = new MusicShopSystem();
+  musicShopUI = new MusicShopUI();
   bindEvents();
   setupMobileHud();
   const touchParam = params.get('touch');
@@ -828,6 +843,7 @@ async function startGame() {
 
     await buildWorld();
     await createPlayerCharacter(entry, texture);
+    attachEquippedInstrument();
     spawnKeyNpcs();
     world.update({ x: player.x, z: player.z });
     const garageCar = await spawnGarageVehicle();
@@ -938,6 +954,7 @@ async function buildWorld(opts = {}) {
   buildGasStation();
   buildLandmarks();
   buildObservatory();
+  spawnMusicShops();
   if (!observatory && sky && sky.celestial) {
     observatory = new ObservatorySystem({
       celestial: sky.celestial,
@@ -1267,6 +1284,7 @@ async function startQuest() {
     if (worldType === 'sector') {
       await buildSectorWorld(slide);
       await createPlayerCharacter(entry, texture);
+      attachEquippedInstrument();
       await spawnSectorLore(slide);
       await spawnSlideActors(slide);
       placePlayerAtSlideSpawn(slide);
@@ -1278,6 +1296,7 @@ async function startQuest() {
         spawn: slide.player?.spawn
       });
       await createPlayerCharacter(entry, texture);
+      attachEquippedInstrument();
       if (slide.lore) await spawnSectorLore(slide);
       else spawnKeyNpcs();
       await spawnSlideActors(slide);
@@ -1991,6 +2010,217 @@ function buildGasStation() {
   scene.add(gasGroup);
   state.mapLandmarks = state.mapLandmarks || [];
   state.mapLandmarks.push({ id: 'gas', name: 'Gasolinera', x: state.gasPos.x, z: state.gasPos.z, color: '#ffd966', type: 'gas' });
+}
+
+let musicShopSignMaterial = null;
+
+function getMusicShopSignMaterial() {
+  if (musicShopSignMaterial) return musicShopSignMaterial;
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: 0xffb45e });
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 512, 128);
+    grad.addColorStop(0, '#2a1420');
+    grad.addColorStop(0.55, '#3a1c1e');
+    grad.addColorStop(1, '#1a1016');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = 'rgba(255,190,96,.75)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 112);
+    ctx.fillStyle = '#ffd9a0';
+    ctx.font = '900 58px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LUTHERÍA', 256, 50);
+    ctx.fillStyle = '#ff9a4d';
+    ctx.font = '700 22px monospace';
+    ctx.fillText('INVESTIGACIÓN · GUITARRAS · CUERDAS', 256, 96);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  musicShopSignMaterial = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: 0xff9a4d,
+    emissiveMap: tex,
+    emissiveIntensity: 0.45,
+    roughness: 0.7,
+    metalness: 0.05,
+    side: THREE.DoubleSide
+  });
+  return musicShopSignMaterial;
+}
+
+function findMusicShopSpot(cx, cz, baseRadius) {
+  const start = Math.max(8, Number(baseRadius) || 22);
+  const radii = [start, start + 7, start + 14, Math.max(7, start - 6)];
+  for (const radius of radii) {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + radius * 0.07;
+      const x = cx + Math.cos(a) * radius;
+      const z = cz + Math.sin(a) * radius;
+      const y = terrain.heightAt(x, z);
+      if (!Number.isFinite(y) || y < SEA_LEVEL + 1.2) continue;
+      let blocked = false;
+      const near = world && world.getCollidersNear ? world.getCollidersNear({ x, z }, 4.5) : [];
+      for (const c of near) {
+        if (!c || !c.min || !c.max) continue;
+        if (x > c.min.x - 2.2 && x < c.max.x + 2.2 && z > c.min.z - 2.2 && z < c.max.z + 2.2) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+      return { x, z, y };
+    }
+  }
+  const y = terrain.heightAt(cx + 8, cz);
+  return { x: cx + 8, z: cz, y: Number.isFinite(y) ? y : terrain.heightAt(cx, cz) };
+}
+
+function buildMusicShopStall(shop) {
+  const group = new THREE.Group();
+  group.name = 'music_shop_' + shop.id;
+  group.position.set(shop.x, shop.y, shop.z);
+  group.rotation.y = shop.rot;
+
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6d3f22, roughness: 0.78, metalness: 0.04 });
+  const woodDark = new THREE.MeshStandardMaterial({ color: 0x3f2414, roughness: 0.82 });
+  const fabricA = new THREE.MeshStandardMaterial({ color: 0xa62f2f, roughness: 0.85 });
+  const fabricB = new THREE.MeshStandardMaterial({ color: 0xe0c27a, roughness: 0.85 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9c0ca, roughness: 0.35, metalness: 0.65 });
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  };
+
+  add(new THREE.BoxGeometry(4.6, 0.22, 3.4), woodDark, 0, 0.11, 0);
+  add(new THREE.BoxGeometry(4.2, 2.3, 0.22), wood, 0, 1.3, -1.45);
+  add(new THREE.BoxGeometry(4.2, 2.3, 0.22), wood, 0, 1.3, 1.45);
+  add(new THREE.BoxGeometry(0.22, 2.3, 3.1), wood, -2.1, 1.3, 0);
+  add(new THREE.BoxGeometry(0.22, 2.3, 3.1), wood, 2.1, 1.3, 0);
+  add(new THREE.BoxGeometry(3.7, 0.85, 0.55), wood, 0, 0.62, 1.06);
+  add(new THREE.BoxGeometry(3.8, 0.08, 0.68), fabricA, 0, 1.08, 1.06);
+
+  for (const sx of [-2.1, 2.1]) {
+    add(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), woodDark, sx, 1.4, 1.45);
+    add(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), woodDark, sx, 1.4, -1.45);
+  }
+  for (let i = 0; i < 8; i++) {
+    const mat = i % 2 ? fabricB : fabricA;
+    add(new THREE.BoxGeometry(0.58, 0.12, 3.5), mat, -2.03 + i * 0.58, 2.82, 0, 0, 0, 0.02);
+  }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.9, 0.08), getMusicShopSignMaterial());
+  sign.position.set(0, 2.25, -1.32);
+  sign.rotation.x = -0.2;
+  group.add(sign);
+
+  const displayIds = ['guitarra-acustica', 'violin', 'trompeta', 'ukelele'];
+  displayIds.forEach((id, index) => {
+    const model = createInstrumentModel(id);
+    model.scale.setScalar(index === 1 ? 0.62 : 0.55);
+    model.position.set(-1.25 + index * 0.83, 1.52 + (index % 2) * 0.22, -1.18);
+    model.rotation.set(0.15, index % 2 ? -0.2 : 0.2, index % 2 ? 0.1 : -0.1);
+    group.add(model);
+  });
+
+  const marker = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.2),
+    new THREE.MeshStandardMaterial({ color: 0xffb45e, emissive: 0xff7a1a, emissiveIntensity: 0.9 })
+  );
+  marker.position.y = 3.35;
+  group.add(marker);
+  shop.marker = marker;
+
+  for (const corner of [[-2.05, -1.4], [2.05, -1.4], [-2.05, 1.4], [2.05, 1.4]]) {
+    add(new THREE.BoxGeometry(0.14, 0.1, 0.14), metal, corner[0], 2.92, corner[1]);
+  }
+
+  scene.add(group);
+  shop.group = group;
+  return group;
+}
+
+function spawnMusicShops() {
+  if (!scene || !terrain) return;
+  for (const shop of musicShops) {
+    if (shop.group && shop.group.parent) scene.remove(shop.group);
+    if (shop.npc) removeNpc(shop.npc);
+  }
+  musicShops = [];
+
+  const v0 = terrain.villageByIndex ? terrain.villageByIndex(0) : null;
+  const v2 = terrain.villageByIndex ? terrain.villageByIndex(2) : null;
+  if (world && typeof world.updateFoci === 'function') {
+    const foci = [{ x: 26, z: 22 }];
+    if (v0) foci.push({ x: v0.x, z: v0.z });
+    if (v2) foci.push({ x: v2.x, z: v2.z });
+    world.updateFoci(foci);
+  }
+  const specs = [
+    { id: 'music_city', name: 'Lutería de San Uriel', cx: 26, cz: 22, r: 24, rot: Math.PI },
+    { id: 'music_arua', name: 'Lutería de Arua', cx: v0 ? v0.x : -700, cz: v0 ? v0.z : 0, r: v0 ? (v0.radius || 55) + 9 : 65, rot: 0 },
+    { id: 'music_country', name: 'Lutería de Country', cx: v2 ? v2.x : 450, cz: v2 ? v2.z : 0, r: v2 ? (v2.radius || 55) + 9 : 65, rot: Math.PI }
+  ];
+
+  specs.forEach((spec, index) => {
+    const spot = findMusicShopSpot(spec.cx, spec.cz, spec.r);
+    const rot = Math.atan2(spec.cx - spot.x, spec.cz - spot.z);
+    const shop = {
+      id: spec.id,
+      name: spec.name,
+      x: spot.x,
+      z: spot.z,
+      y: spot.y,
+      rot,
+      index
+    };
+    buildMusicShopStall(shop);
+    const npcX = spot.x + Math.sin(rot) * 2.7;
+    const npcZ = spot.z + Math.cos(rot) * 2.7;
+    const npc = createNpc({
+      x: npcX,
+      z: npcZ,
+      name: 'Maestro Luthier',
+      role: 'luthier',
+      color: '#c9a07a',
+      isKey: true
+    });
+    npc.musicShopId = shop.id;
+    shop.npc = npc;
+    musicShops.push(shop);
+    state.mapLandmarks = state.mapLandmarks || [];
+    state.mapLandmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, color: '#ffb45e', type: 'music' });
+    if (world && world.landmarks) world.landmarks.push({ x: shop.x, z: shop.z, r: 9 });
+    if (terrain && Array.isArray(terrain.landmarks)) {
+      terrain.landmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, r: 10, color: '#ffb45e', main: false, wonder: false, type: 'music' });
+    }
+  });
+}
+
+function nearestMusicShop(maxDist = 7) {
+  let best = null;
+  let bestD = maxDist;
+  for (const shop of musicShops) {
+    const d = Math.hypot(player.x - shop.x, player.z - shop.z);
+    if (d < bestD) { best = shop; bestD = d; }
+  }
+  if (!best) {
+    for (const shop of musicShops) {
+      if (!shop.npc || !shop.npc.group || !shop.npc.group.parent) continue;
+      const d = Math.hypot(player.x - shop.npc.x, player.z - shop.npc.z);
+      if (d < Math.min(maxDist, 4.4)) { best = shop; break; }
+    }
+  }
+  return best;
 }
 
 function placeParkedCarSafely(car) {
@@ -2720,7 +2950,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started
-    || state.realEstateOpen || state.collectionsOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -2896,7 +3126,7 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -2929,7 +3159,7 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || $('pause').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
@@ -2952,7 +3182,7 @@ function bindEvents() {
   });
   window.addEventListener('wheel', e => {
     if (!state.started || state.inventoryOpen || state.mode !== 'foot') return;
-    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || $('pause').classList.contains('show')) return;
     e.preventDefault();
     if (state.buildMode) {
       const order = ['dirt', 'collector', 'arterial'];
@@ -2965,10 +3195,14 @@ function bindEvents() {
   }, { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
-    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
+    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
   });
 
   window.addEventListener('keydown', e => {
+    if (state.musicShopOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeMusicShop(); }
+      return;
+    }
     keys[e.code] = true;
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (state.photoMode) {
@@ -3285,7 +3519,7 @@ function renderViewmodel(dt, now) {
   const paused = $('pause').classList.contains('show')
     || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
-    || state.realEstateOpen || state.collectionsOpen;
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen;
   const visible = state.firstPerson
     && state.mode === 'foot'
     && !state.photoMode
@@ -3341,7 +3575,7 @@ function loop() {
     if (state.reloadTimer <= 0) finishReload();
   }
 
-  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
@@ -3646,6 +3880,7 @@ function loop() {
       && !state.firstPerson && !state.photoMode && state.nahual === 'none';
   }
   updatePlayerWeaponModel();
+  updateInstrumentAttachment(dt);
   if (player.weaponRecoil > 0) {
     const armR = player.characterApi && player.characterApi.parts && player.characterApi.parts.armR;
     if (armR) armR.rotation.x -= player.weaponRecoil * 0.35;
@@ -4584,7 +4819,7 @@ function deployParachute() {
 }
 
 function interact() {
-  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen) return;
+  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen) return;
   const piOverlay = document.getElementById('pet-interior');
   if (piOverlay && piOverlay.classList.contains('show')) return;
   if (state.telescopeMode) return;
@@ -4664,6 +4899,12 @@ function interact() {
       deliverPetToHouse(house);
       return;
     }
+  }
+
+  const nearMusicShop = nearestMusicShop(7.2);
+  if (nearMusicShop) {
+    openMusicShop(nearMusicShop);
+    return;
   }
 
   if (ammoSystem && ammoSystem.getNear()) {
@@ -4913,6 +5154,10 @@ function updateAimState() {
 }
 
 function fireWeapon() {
+  if (!state.buildMode && state.mode === 'foot' && musicShopSystem && musicShopSystem.equippedId) {
+    playEquippedInstrument();
+    return;
+  }
   if (!COMBAT_ENABLED) return;
   if (state.mode !== 'foot' || state.fireCooldown > 0 || state.reloadTimer > 0) return;
   if (state.nahual !== 'none') return;
@@ -5683,6 +5928,8 @@ function inventoryOptions() {
     flashlightCharge: flashlight ? flashlight.percent : 0,
     flashlightBatteries: flashlight ? flashlight.batteries : 0,
     batteryPrice: Math.max(0, Math.round(Number(getEconomy().batteryPrice) || 25)),
+    instruments: musicShopSystem ? musicShopSystem.ownedList() : [],
+    equippedInstrumentId: musicShopSystem ? musicShopSystem.equippedId : null,
     onClose: closeInventory,
     onSelectWeapon: (id) => {
       switchPlayerWeapon(id);
@@ -5693,7 +5940,15 @@ function inventoryOptions() {
     onBuyGrapple: buySingleGrapple,
     onBuyTorch: buyTorch,
     onToggleFlashlight: toggleFlashlight,
-    onBuyBattery: buyBattery
+    onBuyBattery: buyBattery,
+    onEquipInstrument: (id) => {
+      equipInstrument(id);
+      renderSingleInventory();
+    },
+    onUnequipInstrument: () => {
+      unequipInstrument();
+      renderSingleInventory();
+    }
   };
 }
 
@@ -5781,6 +6036,142 @@ function closeInventory() {
 function toggleInventory() {
   if (state.inventoryOpen) closeInventory();
   else openInventory();
+}
+
+function previewInstrumentSound(id) {
+  if (!audio) return false;
+  audio.ensureStarted();
+  return playInstrumentSound(id, audio, { preview: true });
+}
+
+function researchInstrument(id) {
+  if (!musicShopSystem) return false;
+  const item = getInstrument(id);
+  if (!item) return false;
+  if (musicShopSystem.research(id)) {
+    showClueToast('Investigación musical', item.name + ': ' + item.fact);
+  }
+  return true;
+}
+
+function buyInstrument(id) {
+  if (!musicShopSystem) return false;
+  const item = getInstrument(id);
+  if (!item || musicShopSystem.isOwned(id)) return false;
+  if (!spendDraccoins(player, item.price)) {
+    showClueToast('Sin Draccoins', 'Necesitas ' + item.price + ' Draccoins para ' + item.name + '.');
+    return false;
+  }
+  musicShopSystem.buy(id);
+  updateHUD();
+  updateEquippedWidget();
+  showClueToast('Instrumento comprado', item.name + ' · investígalo o equípalo para tocar.');
+  return true;
+}
+
+function equipInstrument(id) {
+  if (!musicShopSystem || !musicShopSystem.isOwned(id)) return false;
+  const item = musicShopSystem.equip(id);
+  if (!item) return false;
+  attachEquippedInstrument();
+  updateEquippedWidget();
+  showClueToast('Instrumento equipado', item.name + ' · clic o botón de disparo para tocar.');
+  return true;
+}
+
+function unequipInstrument() {
+  if (!musicShopSystem) return;
+  musicShopSystem.unequip();
+  attachEquippedInstrument();
+  updateEquippedWidget();
+  showClueToast('Instrumento guardado', 'Vuelves a llevar las manos libres.');
+}
+
+function attachEquippedInstrument() {
+  if (instrumentHolder && instrumentHolder.parent) instrumentHolder.parent.remove(instrumentHolder);
+  instrumentHolder = null;
+  instrumentModel = null;
+  player.instrumentHolder = null;
+  if (!musicShopSystem || !musicShopSystem.equippedId) return;
+  if (!player.characterApi) return;
+  const id = musicShopSystem.equippedId;
+  const item = getInstrument(id);
+  if (!item) return;
+  const holder = new THREE.Group();
+  const model = createInstrumentModel(id);
+  const box = new THREE.Box3().setFromObject(model);
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  const hold = instrumentHold(id);
+  model.scale.setScalar(hold.scale);
+  holder.add(model);
+  holder.position.set(hold.pos[0], hold.pos[1], hold.pos[2]);
+  holder.rotation.set(hold.rot[0], hold.rot[1], hold.rot[2]);
+  holder.userData.baseRot = holder.rotation.clone();
+  const parts = player.characterApi.parts;
+  if (parts && parts.armR) parts.armR.add(holder);
+  else player.characterApi.group.add(holder);
+  instrumentHolder = holder;
+  instrumentModel = model;
+  player.instrumentHolder = holder;
+}
+
+function updateInstrumentAttachment(dt) {
+  if (instrumentCooldown > 0) instrumentCooldown = Math.max(0, instrumentCooldown - dt);
+  if (instrumentPlayT > 0) instrumentPlayT = Math.max(0, instrumentPlayT - dt);
+  if (!instrumentHolder) return;
+  const visible = state.mode === 'foot' && !state.firstPerson
+    && !state.photoMode && state.nahual === 'none' && !state.driving && !state.swimming;
+  instrumentHolder.visible = visible;
+  const base = instrumentHolder.userData.baseRot || { x: 0, y: 0, z: 0 };
+  const strum = instrumentPlayT > 0 ? Math.sin((1 - instrumentPlayT / 0.45) * Math.PI * 3) * 0.28 : 0;
+  instrumentHolder.rotation.set(base.x, base.y + strum, base.z + strum * 0.5);
+}
+
+function playEquippedInstrument() {
+  if (!musicShopSystem || !musicShopSystem.equippedId) return false;
+  if (state.mode !== 'foot' || state.driving || state.photoMode) return false;
+  if (instrumentCooldown > 0) return false;
+  instrumentCooldown = 0.34;
+  instrumentPlayT = 0.45;
+  if (audio) audio.ensureStarted();
+  return playInstrumentSound(musicShopSystem.equippedId, audio, { preview: false });
+}
+
+function openMusicShop(shop) {
+  if (!shop || !musicShopSystem || !musicShopUI || state.musicShopOpen) return;
+  state.musicShopOpen = true;
+  document.exitPointerLock();
+  musicShopUI.open({
+    shop: musicShopSystem,
+    callbacks: {
+      getDraccoins: () => player.draccoins,
+      onResearch: researchInstrument,
+      onBuy: buyInstrument,
+      onEquip: equipInstrument,
+      onUnequip: unequipInstrument,
+      onPreview: previewInstrumentSound,
+      onClose: handleMusicShopClosed
+    }
+  });
+  const modal = $('music-shop-modal');
+  if (uiNav && modal) uiNav.open(modal, { onBack: closeMusicShop, hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR' });
+}
+
+function handleMusicShopClosed() {
+  state.musicShopOpen = false;
+  const modal = $('music-shop-modal');
+  if (uiNav && modal) uiNav.close(modal);
+  if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
+    && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+    requestLock();
+  }
+}
+
+function closeMusicShop() {
+  if (!state.musicShopOpen) return;
+  if (musicShopUI) musicShopUI.close();
+  if (state.musicShopOpen) handleMusicShopClosed();
 }
 
 function addTracer(from, to) {
@@ -5926,6 +6317,10 @@ function currentContext() {
 }
 
 function startDialogue(npc) {
+  if (npc && npc.musicShopId) {
+    const shop = musicShops.find((entry) => entry.id === npc.musicShopId) || nearestMusicShop(8);
+    if (shop) { openMusicShop(shop); return; }
+  }
   if (npc && npc.loreId && lore) { startLoreDialogue(npc); return; }
   if (Array.isArray(npc.flagsOnTalk)) {
     for (const f of npc.flagsOnTalk) dialogue.setFlag(f);
@@ -6204,6 +6599,9 @@ function updateEquippedWidget() {
     mode = 'radio'; label = 'GRABANDO'; name = 'Grabadora'; hint = 'V: detener · captura la música';
   } else if (grapple && grapple.attached) {
     mode = 'hook'; label = 'ENGANCHADO'; name = 'Gancho'; hint = 'Te lleva al punto · Espacio: soltar';
+  } else if (musicShopSystem && musicShopSystem.equippedItem) {
+    mode = 'instrument'; label = 'INSTRUMENTO'; name = musicShopSystem.equippedItem.name;
+    hint = 'Clic o disparo: tocar · Lutería: E';
   } else if (flashlight) {
     mode = 'flashlight';
     label = flashlight.isOn ? 'ENCENDIDA' : 'APAGADA';
@@ -6258,7 +6656,7 @@ function updatePrompt() {
   const touchHouse = $('touch-house');
   if (touchHouse) touchHouse.hidden = true;
   let text = '';
-  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen) {
+  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen) {
     if (state.mode === 'drive' && vehicles.active) {
       if (vehicles.active.flight) {
         text = 'Espacio: subir · Ctrl: bajar · Shift: boost · E: saltar';
@@ -6274,6 +6672,7 @@ function updatePrompt() {
       const npc = findNearestNpc(3.4);
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
+      const musicShop = nearestMusicShop(7.2);
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
@@ -6292,6 +6691,8 @@ function updatePrompt() {
       } else if (deliverHouse) {
         const carried = realEstate ? realEstate.peekCaptured() : null;
         text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (' + realEstate.getCapturedCount() + ')';
+      } else if (musicShop) {
+        text = 'E: entrar a la lutería · investiga y compra instrumentos';
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -8213,7 +8614,7 @@ function tryNegotiateHouse(npcOverride) {
     showClueToast('Casas', 'El sistema de casas aun no esta listo.');
     return;
   }
-  if (state.realEstateOpen || state.collectionsOpen) return;
+  if (state.realEstateOpen || state.collectionsOpen || state.musicShopOpen) return;
   const npc = npcOverride || findNearestNpc(3.6);
   if (!npc) {
     showClueToast('Vecino', 'Acercate a un vecino para que te agradezca.');
@@ -8585,7 +8986,7 @@ function updateTutorialVisibility() {
   const chip = $('tutorial-chip');
   if (!panel || !chip) return;
   const suppress = state.photoMode || state.galleryOpen || state.mapOpen
-    || state.realEstateOpen || state.collectionsOpen || state.inventoryOpen
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.inventoryOpen
     || state.codexOpen || state.controlsOpen || state.dialogueState || state.chatOpen
     || $('pause').classList.contains('show');
   const showPanel = state.tutorialOpen && !suppress;
@@ -8598,7 +8999,7 @@ function resumePointerAfterTutorial() {
   if (state.started && !state.touchControlsActive
     && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen
     && !state.inventoryOpen && !state.codexOpen && !state.galleryOpen
-    && !state.realEstateOpen && !state.collectionsOpen
+    && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen
     && !$('pause').classList.contains('show')) {
     requestLock();
   }
@@ -8804,6 +9205,53 @@ window.__hiklandSandbox = {
   },
   realEstateCollections() {
     return realEstate ? realEstate.getCollections() : null;
+  },
+  musicShopInfo() {
+    return {
+      shops: musicShops.map((shop) => ({ id: shop.id, name: shop.name, x: Math.round(shop.x), z: Math.round(shop.z) })),
+      summary: musicShopSystem ? musicShopSystem.summary() : null,
+      equipped: musicShopSystem ? musicShopSystem.equippedId : null,
+      open: state.musicShopOpen
+    };
+  },
+  teleportToMusicShop(index = 0) {
+    const shop = musicShops[index];
+    if (!shop) return false;
+    player.x = shop.x + Math.sin(shop.rot) * 4;
+    player.z = shop.z + Math.cos(shop.rot) * 4;
+    player.y = world.getGround(player.x, player.z, player.y) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  openMusicShopDebug(index = 0) {
+    const shop = musicShops[index];
+    if (!shop) return false;
+    openMusicShop(shop);
+    return true;
+  },
+  closeMusicShopDebug() {
+    closeMusicShop();
+    return true;
+  },
+  grantDraccoinsDebug(amount = 1000) {
+    awardDraccoins(player, Math.max(0, Math.round(Number(amount) || 0)));
+    updateHUD();
+    return player.draccoins;
+  },
+  instrumentInfo() {
+    return {
+      equipped: musicShopSystem ? musicShopSystem.equippedId : null,
+      holder: !!instrumentHolder,
+      model: !!instrumentModel,
+      visible: !!(instrumentHolder && instrumentHolder.visible),
+      playing: instrumentPlayT > 0
+    };
+  },
+  playInstrumentDebug() {
+    return playEquippedInstrument();
   },
   rallyInfo() {
     return {
