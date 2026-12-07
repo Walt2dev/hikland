@@ -15,7 +15,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261217ux';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261217bg';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -405,6 +405,7 @@ let anomalies = null;
 let specialtyShops = [];
 let cafeterias = [];
 let buffHudClock = 0;
+let backgroundLoopTimer = null;
 let instrumentHolder = null;
 let instrumentModel = null;
 let instrumentPlayT = 0;
@@ -598,6 +599,14 @@ function initCore() {
   }
   resize();
   requestAnimationFrame(loop);
+  if (!backgroundLoopTimer) {
+    backgroundLoopTimer = setInterval(() => {
+      if (!state.started || !state.autopilotActive) return;
+      const rafAlive = performance.now() - (state.rafLastAt || 0) < 400;
+      if (rafAlive) return;
+      loop(true);
+    }, 100);
+  }
 }
 
 // ---------- MENU ----------
@@ -3939,8 +3948,12 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
+  });
+
+  window.addEventListener('blur', () => {
+    if (state.autopilotActive && $('pause').classList.contains('show')) hidePause();
   });
 
   document.addEventListener('mousemove', e => {
@@ -4067,6 +4080,11 @@ function bindEvents() {
       return;
     }
     if (state.mapOpen) {
+      keys.KeyW = false;
+      keys.KeyA = false;
+      keys.KeyS = false;
+      keys.KeyD = false;
+      keys.Space = false;
       if (e.code === 'KeyM' || e.code === 'Escape') { e.preventDefault(); toggleMap(false); }
       else if (e.code === 'Equal' || e.code === 'NumpadAdd') { e.preventDefault(); adjustMapZoom(0.5); }
       else if (e.code === 'Minus' || e.code === 'NumpadSubtract') { e.preventDefault(); adjustMapZoom(-0.5); }
@@ -4380,13 +4398,19 @@ function renderViewmodel(dt, now) {
   renderer.autoClear = true;
 }
 
-function loop() {
-  requestAnimationFrame(loop);
+function loop(external = false) {
+  if (!external) {
+    requestAnimationFrame(loop);
+    state.rafLastAt = performance.now();
+  }
   const now = performance.now();
   const limit = state.graphics ? Number(state.graphics.fpsLimit) : 0;
   if (limit > 0 && now - state.lastFrameAt < 1000 / limit) return;
   state.lastFrameAt = now;
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = external
+    ? Math.min(0.1, Math.max(0.02, (now - (state.bgLastAt || now)) / 1000))
+    : Math.min(clock.getDelta(), 0.05);
+  if (external) state.bgLastAt = now;
   if (!state.started) {
     if (graphics) graphics.render(scene, camera);
     else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -4408,7 +4432,8 @@ function loop() {
     if (state.reloadTimer <= 0) finishReload();
   }
 
-  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
+  const mapAuto = state.mapOpen && state.autopilotActive;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || (state.mapOpen && !mapAuto) || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
@@ -4791,26 +4816,28 @@ function loop() {
   updateAudioSfx(dt);
   if (playerRoads && playerRoads.update) playerRoads.update(dt);
 
-  const renderStart = performance.now();
-  if (!state.renderContextLost) {
-    try {
-      if (graphics) graphics.render(scene, camera);
-      else renderer.render(scene, camera);
-      if (!state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
-      renderViewmodel(dt, now);
-      state.renderErrorShown = false;
-    } catch (err) {
-      console.error('[Hikland] Error de render:', err);
-      if (!state.renderErrorShown) {
-        state.renderErrorShown = true;
-        showClueToast('Gráficos', 'Error de render. Si la vista queda congelada, reinicia la partida desde Pausa.');
+  if (!external) {
+    const renderStart = performance.now();
+    if (!state.renderContextLost) {
+      try {
+        if (graphics) graphics.render(scene, camera);
+        else renderer.render(scene, camera);
+        if (!state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
+        renderViewmodel(dt, now);
+        state.renderErrorShown = false;
+      } catch (err) {
+        console.error('[Hikland] Error de render:', err);
+        if (!state.renderErrorShown) {
+          state.renderErrorShown = true;
+          showClueToast('Gráficos', 'Error de render. Si la vista queda congelada, reinicia la partida desde Pausa.');
+        }
       }
     }
-  }
-  if (perf) {
-    perf.frame(now);
-    perf.markRender(performance.now() - renderStart);
-    maybeAutoQuality();
+    if (perf) {
+      perf.frame(now);
+      perf.markRender(performance.now() - renderStart);
+      maybeAutoQuality();
+    }
   }
 }
 
@@ -8204,7 +8231,7 @@ function startAutopilot() {
   state.autoRetries = 0;
   state.autopilotLastDist = waypointDistance();
   updateWaypointChip();
-  showClueToast('Piloto automático', 'Avanzando hacia ' + (state.waypoint.name || 'el destino') + '.');
+  showClueToast('Piloto automático', 'Avanzando hacia ' + (state.waypoint.name || 'el destino') + '. Puedes abrir el mapa o cambiar de ventana.');
 }
 function stopAutopilot(reason) {
   if (!state.autopilotActive) return;
@@ -9061,6 +9088,7 @@ function toggleMap(force) {
   state.mapOpen = open;
   $('map-overlay').classList.toggle('hidden', !open);
   if (open) {
+    for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']) keys[code] = false;
     document.exitPointerLock();
     buildMapStatic();
     resetMapView();
