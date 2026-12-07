@@ -322,7 +322,7 @@ export class ShopUI {
     }
     const locked = !!item.locked;
     const actions = [];
-    if (!item.researched) {
+    if (!item.researched && this.options.onResearch) {
       actions.push(`<button type="button" class="hk-btn" data-act="research" data-id="${esc(item.id)}">INVESTIGAR</button>`);
     }
     if (locked) {

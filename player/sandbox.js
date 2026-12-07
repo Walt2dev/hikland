@@ -897,6 +897,16 @@ async function startGame() {
     $('game-ui').classList.remove('hidden');
     $('loading').classList.add('hidden');
     requestLock();
+    const shopParam = params.get('shop');
+    if (shopParam) {
+      const target = specialtyShops.find((entry) => entry.type === shopParam || entry.id === shopParam || String(entry.index) === shopParam);
+      if (target) openSpecialtyShop(target);
+    }
+    const cafeParam = params.get('cafe');
+    if (cafeParam) {
+      const cafeTarget = cafeterias[Number(cafeParam) || 0];
+      if (cafeTarget) openCafeteria(cafeTarget);
+    }
     showClueToast('Mundo listo', garageCar ? 'Tu vehículo del taller espera cerca.' : 'Busca a la gente marcada y reconstruye el misterio.');
   } catch (err) {
     console.error(err);
@@ -2607,7 +2617,7 @@ function spawnSpecialtyShops() {
   specialtyShops = [];
   const specs = specialtyShopSpecs();
   if (world && typeof world.updateFoci === 'function') {
-    world.updateFoci(specs.map((spec) => ({ x: spec.cx, z: spec.cz })));
+    world.updateFoci([...specs, ...cafeteriaSpecs()].map((spec) => ({ x: spec.cx, z: spec.cz })));
   }
   specs.forEach((spec, index) => {
     const spot = findMusicShopSpot(spec.cx, spec.cz, spec.r);
@@ -2638,7 +2648,7 @@ function spawnCafeterias() {
   const specs = cafeteriaSpecs();
   const meta = SHOP_META.cafeteria;
   if (world && typeof world.updateFoci === 'function') {
-    world.updateFoci(specs.map((spec) => ({ x: spec.cx, z: spec.cz })));
+    world.updateFoci([...specialtyShopSpecs(), ...specs].map((spec) => ({ x: spec.cx, z: spec.cz })));
   }
   specs.forEach((spec, index) => {
     const spot = findMusicShopSpot(spec.cx, spec.cz, spec.r);
