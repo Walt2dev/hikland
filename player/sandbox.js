@@ -116,6 +116,10 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
+import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
+import { ShopUI } from './engine/shopUI.js?v=20261217shops';
+import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
+import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261217shops';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, loadAdventureSave, saveAdventureProgress } from './engine/adventure.js?v=20261216adventure';
@@ -195,6 +199,7 @@ const state = {
   realEstateOpen: false,
   collectionsOpen: false,
   musicShopOpen: false,
+  shopOpen: false,
   tutorialOpen: false,
   touchControlsActive: false,
   touchMoveX: 0,
@@ -387,6 +392,11 @@ let realEstate = null;
 let musicShopSystem = null;
 let musicShopUI = null;
 let musicShops = [];
+let shopSystem = null;
+let shopUI = null;
+let itemEffects = null;
+let specialtyShops = [];
+let cafeterias = [];
 let instrumentHolder = null;
 let instrumentModel = null;
 let instrumentPlayT = 0;
@@ -542,6 +552,11 @@ function initCore() {
     params.get('quest') === ADVENTURE_ID ? { storageKey: 'hikland_music_shop_aventura_v1' } : {}
   );
   musicShopUI = new MusicShopUI();
+  shopSystem = new ShopSystem({
+    storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_shops_aventura_v1' : 'hikland_shops_v1'
+  });
+  shopUI = new ShopUI();
+  itemEffects = new ItemEffects();
   bindEvents();
   setupMobileHud();
   const touchParam = params.get('touch');
@@ -966,6 +981,8 @@ async function buildWorld(opts = {}) {
   buildLandmarks();
   buildObservatory();
   spawnMusicShops();
+  spawnSpecialtyShops();
+  spawnCafeterias();
   if (!observatory && sky && sky.celestial) {
     observatory = new ObservatorySystem({
       celestial: sky.celestial,
@@ -2392,6 +2409,392 @@ function nearestMusicShop(maxDist = 7) {
   return best;
 }
 
+const specialtySignMaterials = new Map();
+
+function getSpecialtySignMaterial(type, meta) {
+  if (specialtySignMaterials.has(type)) return specialtySignMaterials.get(type);
+  if (typeof document === 'undefined') return new THREE.MeshStandardMaterial({ color: meta.color });
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 512, 128);
+    grad.addColorStop(0, '#101720');
+    grad.addColorStop(0.55, '#0c1420');
+    grad.addColorStop(1, '#080d16');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 112);
+    ctx.fillStyle = '#f0f4f8';
+    ctx.font = '900 52px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meta.sign, 256, 50);
+    ctx.fillStyle = meta.color;
+    ctx.font = '700 19px monospace';
+    ctx.fillText(meta.signSub, 256, 96);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: meta.color,
+    emissiveMap: tex,
+    emissiveIntensity: 0.4,
+    roughness: 0.7,
+    metalness: 0.05,
+    side: THREE.DoubleSide
+  });
+  specialtySignMaterials.set(type, mat);
+  return mat;
+}
+
+function buildSpecialtyShopStall(shop) {
+  const meta = SHOP_META[shop.type];
+  const group = new THREE.Group();
+  group.name = 'shop_' + shop.id;
+  group.position.set(shop.x, shop.y, shop.z);
+  group.rotation.y = shop.rot;
+
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5f4632, roughness: 0.8 });
+  const woodDark = new THREE.MeshStandardMaterial({ color: 0x36271b, roughness: 0.85 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: meta.color, roughness: 0.6 });
+  const accentGlow = new THREE.MeshStandardMaterial({ color: meta.color, emissive: meta.color, emissiveIntensity: 0.55, roughness: 0.5 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xaeb6c2, roughness: 0.35, metalness: 0.6 });
+
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  add(new THREE.BoxGeometry(4.8, 0.2, 3.6), woodDark, 0, 0.1, 0);
+  add(new THREE.BoxGeometry(4.6, 0.9, 0.55), wood, 0, 0.66, 1.45);
+  add(new THREE.BoxGeometry(4.8, 0.08, 3.4), accentMat, 0, 1.24, 0);
+  for (const corner of [[-2.2, -1.5], [2.2, -1.5], [-2.2, 1.5], [2.2, 1.5]]) {
+    add(new THREE.CylinderGeometry(0.09, 0.1, 2.6, 8), woodDark, corner[0], 1.4, corner[1]);
+  }
+  for (let i = 0; i < 8; i++) {
+    add(new THREE.BoxGeometry(0.58, 0.12, 3.6), i % 2 ? accentMat : wood, -2.03 + i * 0.58, 2.72, 0);
+  }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.9, 0.08), getSpecialtySignMaterial(shop.type, meta));
+  sign.position.set(0, 2.2, -1.32);
+  sign.rotation.x = -0.2;
+  group.add(sign);
+
+  const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), accentGlow);
+  marker.position.y = 3.2;
+  group.add(marker);
+  shop.marker = marker;
+
+  if (shop.type === 'botanica') {
+    for (let i = 0; i < 4; i++) {
+      add(new THREE.CylinderGeometry(0.14, 0.16, 0.5, 8), accentGlow, -1.6 + i * 1.05, 1.5, 1.15);
+      add(new THREE.SphereGeometry(0.16, 8, 6), accentMat, -1.6 + i * 1.05, 1.78, 1.15);
+    }
+    add(new THREE.BoxGeometry(1.1, 0.6, 0.8), new THREE.MeshStandardMaterial({ color: 0x2e5a3a, roughness: 0.8 }), 1.4, 1.6, 0.9);
+  } else if (shop.type === 'ilusionismo') {
+    for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.5, 0.12, 0.7), i === 1 ? accentMat : metal, -1.2 + i * 1.2, 1.55, 1.05, 0, i * 0.4, 0);
+    add(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), accentGlow, 0.6, 1.9, 1.0, 0, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.55, 0.55, 0.06, 20), metal, -1.5, 1.9, 0.6, Math.PI / 2, 0, 0);
+  } else if (shop.type === 'aeronautica') {
+    for (let i = 0; i < 3; i++) add(new THREE.ConeGeometry(0.4, 0.9, 4), i % 2 ? accentMat : metal, -1.4 + i * 1.3, 2.1, 1.0, Math.PI, i * 0.5, 0);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 6), woodDark, 1.8, 1.8, 0.9);
+    for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.42, 0.03, 0.08), accentMat, 1.8, 2.85, 0.9, 0, i * 1.05, 0);
+  } else if (shop.type === 'optica') {
+    for (let i = 0; i < 3; i++) {
+      add(new THREE.TorusGeometry(0.22, 0.07, 8, 16), accentGlow, -1.5 + i * 1.2, 1.7, 1.05, Math.PI / 2, 0, 0);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 6), metal, -1.5 + i * 1.2, 1.45, 1.05);
+    }
+    for (let i = 0; i < 3; i++) add(new THREE.CylinderGeometry(0.16, 0.16, 0.32, 10), i === 1 ? accentMat : metal, 0.9 + i * 0.5, 1.5, 0.9);
+  } else if (shop.type === 'tecno') {
+    for (let i = 0; i < 3; i++) {
+      add(new THREE.BoxGeometry(0.62, 0.5, 0.5), woodDark, -1.4 + i * 1.25, 1.65, 1.0);
+      add(new THREE.BoxGeometry(0.5, 0.36, 0.04), accentGlow, -1.4 + i * 1.25, 1.65, 1.27);
+    }
+    add(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 8), accentMat, 1.6, 1.65, 0.8);
+  } else if (shop.type === 'cafeteria') {
+    for (let i = 0; i < 2; i++) {
+      add(new THREE.CylinderGeometry(0.5, 0.5, 0.07, 16), wood, -1.2 + i * 2.4, 1.0, 0.9);
+      add(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), woodDark, -1.2 + i * 2.4, 0.55, 0.9);
+      add(new THREE.CylinderGeometry(0.11, 0.09, 0.16, 10), accentGlow, -1.2 + i * 2.4 + 0.2, 1.12, 0.9);
+    }
+    add(new THREE.BoxGeometry(3.4, 0.9, 0.5), accentMat, 0, 0.66, 1.45);
+  }
+
+  scene.add(group);
+  shop.group = group;
+  return group;
+}
+
+function specialtyShopSpecs() {
+  const v1 = terrain.villageByIndex ? terrain.villageByIndex(1) : null;
+  const obs = observatoryPos;
+  return [
+    { type: 'ilusionismo', id: 'shop_ilusionismo', name: SHOP_META.ilusionismo.name, cx: 62, cz: 2, r: 26, rot: Math.PI * 0.5 },
+    { type: 'optica', id: 'shop_optica', name: SHOP_META.optica.name, cx: -12, cz: 64, r: 26, rot: Math.PI },
+    { type: 'tecno', id: 'shop_tecno', name: SHOP_META.tecno.name, cx: 88, cz: 58, r: 26, rot: Math.PI * 0.5 },
+    { type: 'botanica', id: 'shop_botanica', name: SHOP_META.botanica.name, cx: v1 ? v1.x : 300, cz: v1 ? v1.z : -260, r: v1 ? (v1.radius || 55) + 9 : 62, rot: 0 },
+    { type: 'aeronautica', id: 'shop_aeronautica', name: SHOP_META.aeronautica.name, cx: obs ? obs.x + 50 : 140, cz: obs ? obs.z + 50 : 140, r: 26, rot: Math.PI }
+  ];
+}
+
+function cafeteriaSpecs() {
+  const v0 = terrain.villageByIndex ? terrain.villageByIndex(0) : null;
+  const obs = observatoryPos;
+  return [
+    { id: 'cafe_city', name: 'Cafetería Luz', cx: 12, cz: 74, r: 24, rot: Math.PI },
+    { id: 'cafe_arua', name: 'Cafetería Canelita', cx: v0 ? v0.x : -700, cz: v0 ? v0.z : 0, r: v0 ? (v0.radius || 55) + 9 : 62, rot: 0 },
+    { id: 'cafe_obs', name: 'Cafetería del Cielo', cx: obs ? obs.x - 42 : 160, cz: obs ? obs.z + 30 : 120, r: 24, rot: Math.PI }
+  ];
+}
+
+function registerShopLandmark(shop, meta, type) {
+  state.mapLandmarks = state.mapLandmarks || [];
+  state.mapLandmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, color: meta.color, type });
+  if (world && world.landmarks) world.landmarks.push({ x: shop.x, z: shop.z, r: 9 });
+  if (terrain && Array.isArray(terrain.landmarks)) {
+    terrain.landmarks.push({ id: shop.id, name: shop.name, x: shop.x, z: shop.z, r: 10, color: meta.color, main: false, wonder: false, type });
+  }
+}
+
+function spawnSpecialtyShops() {
+  if (!scene || !terrain) return;
+  for (const shop of specialtyShops) {
+    if (shop.group && shop.group.parent) scene.remove(shop.group);
+    if (shop.npc) removeNpc(shop.npc);
+  }
+  specialtyShops = [];
+  const specs = specialtyShopSpecs();
+  if (world && typeof world.updateFoci === 'function') {
+    world.updateFoci(specs.map((spec) => ({ x: spec.cx, z: spec.cz })));
+  }
+  specs.forEach((spec, index) => {
+    const spot = findMusicShopSpot(spec.cx, spec.cz, spec.r);
+    const rot = Math.atan2(spec.cx - spot.x, spec.cz - spot.z);
+    const shop = { id: spec.id, type: spec.type, name: spec.name, x: spot.x, z: spot.z, y: spot.y, rot, index };
+    buildSpecialtyShopStall(shop);
+    const meta = SHOP_META[spec.type];
+    const localX = -0.9;
+    const localZ = 0.05;
+    const npcX = spot.x + localX * Math.cos(rot) + localZ * Math.sin(rot);
+    const npcZ = spot.z - localX * Math.sin(rot) + localZ * Math.cos(rot);
+    const npc = createNpc({ x: npcX, z: npcZ, name: meta.npc, role: meta.role, color: meta.color, isKey: true });
+    if (npc.group) npc.group.rotation.y = rot;
+    npc.shopId = shop.id;
+    shop.npc = npc;
+    specialtyShops.push(shop);
+    registerShopLandmark(shop, meta, 'shop');
+  });
+}
+
+function spawnCafeterias() {
+  if (!scene || !terrain) return;
+  for (const cafe of cafeterias) {
+    if (cafe.group && cafe.group.parent) scene.remove(cafe.group);
+    if (cafe.npc) removeNpc(cafe.npc);
+  }
+  cafeterias = [];
+  const specs = cafeteriaSpecs();
+  const meta = SHOP_META.cafeteria;
+  if (world && typeof world.updateFoci === 'function') {
+    world.updateFoci(specs.map((spec) => ({ x: spec.cx, z: spec.cz })));
+  }
+  specs.forEach((spec, index) => {
+    const spot = findMusicShopSpot(spec.cx, spec.cz, spec.r);
+    const rot = Math.atan2(spec.cx - spot.x, spec.cz - spot.z);
+    const cafe = { id: spec.id, type: 'cafeteria', name: spec.name, x: spot.x, z: spot.z, y: spot.y, rot, index };
+    buildSpecialtyShopStall(cafe);
+    const localX = -0.9;
+    const localZ = 0.05;
+    const npcX = spot.x + localX * Math.cos(rot) + localZ * Math.sin(rot);
+    const npcZ = spot.z - localX * Math.sin(rot) + localZ * Math.cos(rot);
+    const npc = createNpc({ x: npcX, z: npcZ, name: meta.npc, role: meta.role, color: meta.color, isKey: true });
+    if (npc.group) npc.group.rotation.y = rot;
+    npc.cafeId = cafe.id;
+    cafe.npc = npc;
+    cafeterias.push(cafe);
+    registerShopLandmark(cafe, meta, 'shop');
+  });
+}
+
+function nearestSpecialtyShop(maxDist = 7) {
+  let best = null;
+  let bestD = maxDist;
+  for (const shop of specialtyShops) {
+    const d = Math.hypot(player.x - shop.x, player.z - shop.z);
+    if (d < bestD) { best = shop; bestD = d; }
+  }
+  if (!best) {
+    for (const shop of specialtyShops) {
+      if (!shop.npc || !shop.npc.group || !shop.npc.group.parent) continue;
+      const d = Math.hypot(player.x - shop.npc.x, player.z - shop.npc.z);
+      if (d < Math.min(maxDist, 4.4)) { best = shop; break; }
+    }
+  }
+  return best;
+}
+
+function nearestCafeteria(maxDist = 7) {
+  let best = null;
+  let bestD = maxDist;
+  for (const cafe of cafeterias) {
+    const d = Math.hypot(player.x - cafe.x, player.z - cafe.z);
+    if (d < bestD) { best = cafe; bestD = d; }
+  }
+  if (!best) {
+    for (const cafe of cafeterias) {
+      if (!cafe.npc || !cafe.npc.group || !cafe.npc.group.parent) continue;
+      const d = Math.hypot(player.x - cafe.npc.x, player.z - cafe.npc.z);
+      if (d < Math.min(maxDist, 4.4)) { best = cafe; break; }
+    }
+  }
+  return best;
+}
+
+function decorateShopItem(item) {
+  const decorated = Object.assign({}, item);
+  decorated.owned = shopSystem ? shopSystem.isOwned(item.id) : false;
+  decorated.researched = shopSystem ? shopSystem.isResearched(item.id) : false;
+  decorated.count = shopSystem ? shopSystem.count(item.id) : 0;
+  if (item.unlock) {
+    const specId = item.unlock.startsWith('spec:') ? item.unlock.slice(5) : item.unlock;
+    decorated.locked = !(shopSystem && shopSystem.isUnlocked(specId));
+    if (decorated.locked) {
+      const spec = getFloraSpecimen(specId);
+      decorated.lockText = 'Vende en el boticario una muestra de ' + (spec ? spec.name : specId) + ' para desbloquear esta receta.';
+    }
+  }
+  return decorated;
+}
+
+function specialtyCatalog(type) {
+  if (!shopSystem) return [];
+  return getShopItems(type).map((item) => decorateShopItem(item));
+}
+
+function openSpecialtyShop(shop) {
+  if (!shop || !shopSystem || !shopUI || state.shopOpen || state.musicShopOpen) return;
+  state.shopOpen = true;
+  document.exitPointerLock();
+  const meta = SHOP_META[shop.type];
+  const canSell = shop.type === 'botanica' && typeof getFloraSellList === 'function';
+  shopUI.open({
+    title: meta.name,
+    subtitle: meta.sub,
+    accent: meta.color,
+    getDraccoins: () => player.draccoins,
+    getItems: () => specialtyCatalog(shop.type),
+    getSellItems: canSell ? () => getFloraSellList() : null,
+    onResearch: (id) => {
+      if (shopSystem.research(id)) showClueToast('Investigación', 'Anotaste los detalles de esta pieza.');
+    },
+    onBuy: (id) => buyShopItem(shop.type, id),
+    onUse: (id) => useShopItem(shop.type, id),
+    onSell: canSell ? (id, qty) => sellFlora(id, qty) : null,
+    onClose: closeShopModal
+  });
+  const modal = $('shop-modal');
+  if (uiNav && modal) uiNav.open(modal, { onBack: closeShopModal, hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR' });
+}
+
+function openCafeteria(cafe) {
+  if (!cafe || !shopSystem || !shopUI || state.shopOpen || state.musicShopOpen) return;
+  state.shopOpen = true;
+  document.exitPointerLock();
+  const meta = SHOP_META.cafeteria;
+  shopUI.open({
+    title: cafe.name,
+    subtitle: meta.sub,
+    accent: meta.color,
+    historyHtml: CAFE_HISTORY_HTML,
+    getDraccoins: () => player.draccoins,
+    getItems: () => getCafeteriaMenu().map((item) => decorateShopItem(item)),
+    onResearch: () => {},
+    onBuy: (id) => buyShopItem('cafeteria', id),
+    onUse: (id) => useShopItem('cafeteria', id),
+    onClose: closeShopModal
+  });
+  const modal = $('shop-modal');
+  if (uiNav && modal) uiNav.open(modal, { onBack: closeShopModal, hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR' });
+}
+
+function closeShopModal() {
+  if (!state.shopOpen) return;
+  state.shopOpen = false;
+  if (shopUI) shopUI.close();
+  const modal = $('shop-modal');
+  if (uiNav && modal) uiNav.close(modal);
+  if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
+    && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+    requestLock();
+  }
+}
+
+function buyShopItem(type, id) {
+  const item = getShopItem(type, id) || getCafeteriaMenu().find((entry) => entry.id === id);
+  if (!item || !shopSystem) return false;
+  if (item.unlock) {
+    const specId = item.unlock.startsWith('spec:') ? item.unlock.slice(5) : item.unlock;
+    if (!shopSystem.isUnlocked(specId)) {
+      showClueToast('Receta bloqueada', 'Necesitas la muestra correspondiente.');
+      return false;
+    }
+  }
+  if (item.kind === 'consumable') {
+    if (!spendDraccoins(player, item.price, true, 'compra_' + type)) {
+      showClueToast('Sin Draccoins', 'Necesitas ' + item.price + ' Draccoins.');
+      return false;
+    }
+    shopSystem.addCount(item.id, 1);
+    shopSystem.unlock(item.id);
+    updateHUD();
+    showClueToast('Comprado', item.name + ' · ' + item.price + ' D');
+    return true;
+  }
+  if (shopSystem.isOwned(item.id)) return true;
+  if (!spendDraccoins(player, item.price, true, 'compra_' + type)) {
+    showClueToast('Sin Draccoins', 'Necesitas ' + item.price + ' Draccoins.');
+    return false;
+  }
+  shopSystem.buy(item.id);
+  updateHUD();
+  showClueToast('Comprado', item.name + ' ya es tuyo.');
+  return true;
+}
+
+function useShopItem(type, id) {
+  const item = getShopItem(type, id) || getCafeteriaMenu().find((entry) => entry.id === id);
+  if (!item || !item.effect || !shopSystem) return false;
+  if (shopSystem.count(id) <= 0) return false;
+  shopSystem.useCount(id, 1);
+  applyShopEffect(item.effect);
+  updateHUD();
+  return true;
+}
+
+function applyShopEffect(effect) {
+  if (!effect) return;
+  const mods = effect.mods || {};
+  if (mods.heal) {
+    player.hp = Math.min(player.maxHp, player.hp + mods.heal);
+    showClueToast('Curación', '+' + mods.heal + ' de vida');
+  }
+  if (effect.seconds > 0 && itemEffects) {
+    itemEffects.apply({ id: effect.id, label: effect.label, seconds: effect.seconds, mods });
+    showClueToast('Efecto activo', effect.label + ' · ' + effect.seconds + ' s');
+  } else if (typeof handleInstantShopEffect === 'function') {
+    handleInstantShopEffect(effect);
+  }
+}
+
 function placeParkedCarSafely(car) {
   if (!car || !car.group || !world) return;
   if (world.getGround) car.group.position.y = world.getGround(car.x, car.z, car.group.position.y) + 0.03;
@@ -3119,7 +3522,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started
-    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -3338,7 +3741,7 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -3371,7 +3774,7 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
@@ -3394,7 +3797,7 @@ function bindEvents() {
   });
   window.addEventListener('wheel', e => {
     if (!state.started || state.inventoryOpen || state.mode !== 'foot') return;
-    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
     e.preventDefault();
     if (state.buildMode) {
       const order = ['dirt', 'collector', 'arterial'];
@@ -3407,10 +3810,14 @@ function bindEvents() {
   }, { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
-    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
+    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen && !state.shopOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
   });
 
   window.addEventListener('keydown', e => {
+    if (state.shopOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeShopModal(); }
+      return;
+    }
     if (state.musicShopOpen) {
       if (e.code === 'Escape') { e.preventDefault(); closeMusicShop(); }
       return;
@@ -3742,7 +4149,7 @@ function renderViewmodel(dt, now) {
   const paused = $('pause').classList.contains('show')
     || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
-    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen;
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
   const visible = state.firstPerson
     && state.mode === 'foot'
     && !state.photoMode
@@ -3798,7 +4205,7 @@ function loop() {
     if (state.reloadTimer <= 0) finishReload();
   }
 
-  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
@@ -4107,6 +4514,7 @@ function loop() {
   }
   updatePlayerWeaponModel();
   updateInstrumentAttachment(dt);
+  if (itemEffects) itemEffects.update(dt);
   if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
   updateAdventureProgress(dt);
   if (player.weaponRecoil > 0) {
@@ -5047,7 +5455,7 @@ function deployParachute() {
 }
 
 function interact() {
-  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen) return;
+  if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen) return;
   const piOverlay = document.getElementById('pet-interior');
   if (piOverlay && piOverlay.classList.contains('show')) return;
   if (state.telescopeMode) return;
@@ -5132,6 +5540,18 @@ function interact() {
   const nearMusicShop = nearestMusicShop(7.2);
   if (nearMusicShop) {
     openMusicShop(nearMusicShop);
+    return;
+  }
+
+  const nearCafeteriaShop = nearestCafeteria(7.2);
+  if (nearCafeteriaShop) {
+    openCafeteria(nearCafeteriaShop);
+    return;
+  }
+
+  const nearSpecialty = nearestSpecialtyShop(7.2);
+  if (nearSpecialty) {
+    openSpecialtyShop(nearSpecialty);
     return;
   }
 
@@ -6558,6 +6978,14 @@ function currentContext() {
 }
 
 function startDialogue(npc) {
+  if (npc && npc.cafeId) {
+    const cafe = cafeterias.find((entry) => entry.id === npc.cafeId) || nearestCafeteria(8);
+    if (cafe) { openCafeteria(cafe); return; }
+  }
+  if (npc && npc.shopId) {
+    const shop = specialtyShops.find((entry) => entry.id === npc.shopId) || nearestSpecialtyShop(8);
+    if (shop) { openSpecialtyShop(shop); return; }
+  }
   if (npc && npc.musicShopId) {
     const shop = musicShops.find((entry) => entry.id === npc.musicShopId) || nearestMusicShop(8);
     if (shop) { openMusicShop(shop); return; }
@@ -7047,7 +7475,7 @@ function updatePrompt() {
   const touchHouse = $('touch-house');
   if (touchHouse) touchHouse.hidden = true;
   let text = '';
-  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen) {
+  if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen && !state.shopOpen) {
     if (state.mode === 'drive' && vehicles.active) {
       if (vehicles.active.flight) {
         text = 'Espacio: subir · Ctrl: bajar · Shift: boost · E: saltar';
@@ -7064,6 +7492,8 @@ function updatePrompt() {
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
       const musicShop = nearestMusicShop(7.2);
+      const cafeNearby = nearestCafeteria(7.2);
+      const specialtyNearby = nearestSpecialtyShop(7.2);
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
@@ -7084,6 +7514,10 @@ function updatePrompt() {
         text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (' + realEstate.getCapturedCount() + ')';
       } else if (musicShop) {
         text = 'E: entrar a la lutería · investiga y compra instrumentos';
+      } else if (cafeNearby) {
+        text = SHOP_META.cafeteria.prompt;
+      } else if (specialtyNearby) {
+        text = SHOP_META[specialtyNearby.type].prompt;
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -8091,6 +8525,7 @@ function drawFullMap() {
     const [cx, cy] = toCanvas(lm.x, lm.z);
     if (cx < -40 || cy < -40 || cx > size + 40 || cy > size + 40) continue;
     const isMusic = lm.type === 'music';
+    const isShop = lm.type === 'shop';
     if (isMusic) {
       ctx.save();
       ctx.translate(cx, cy);
@@ -8107,6 +8542,18 @@ function drawFullMap() {
       ctx.fill();
       ctx.fillRect(cx + 2, cy - 24, 2, 10);
       ctx.fillRect(cx + 4, cy - 24, 6, 2);
+    } else if (isShop) {
+      ctx.save();
+      ctx.fillStyle = lm.color || '#5ee7ff';
+      ctx.beginPath();
+      const size2 = 13;
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - size2 / 2, cy - size2 / 2, size2, size2, 3);
+      else ctx.rect(cx - size2 / 2, cy - size2 / 2, size2, size2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
     } else {
       ctx.fillStyle = lm.color;
       ctx.beginPath();
@@ -8116,7 +8563,7 @@ function drawFullMap() {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    if (isMusic || lm.main || lm.wonder || !terrain?.isRegionWorld) {
+    if (isMusic || isShop || lm.main || lm.wonder || !terrain?.isRegionWorld) {
       const label = lm.name;
       ctx.fillStyle = 'rgba(0,0,0,.7)';
       const tw = ctx.measureText(label).width;
@@ -9103,7 +9550,7 @@ function tryNegotiateHouse(npcOverride) {
     showClueToast('Casas', 'El sistema de casas aun no esta listo.');
     return;
   }
-  if (state.realEstateOpen || state.collectionsOpen || state.musicShopOpen) return;
+  if (state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen) return;
   const npc = npcOverride || findNearestNpc(3.6);
   if (!npc) {
     showClueToast('Vecino', 'Acercate a un vecino para que te agradezca.');
@@ -9476,7 +9923,7 @@ function updateTutorialVisibility() {
   const chip = $('tutorial-chip');
   if (!panel || !chip) return;
   const suppress = state.photoMode || state.galleryOpen || state.mapOpen
-    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.inventoryOpen
+    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen || state.inventoryOpen
     || state.codexOpen || state.controlsOpen || state.dialogueState || state.chatOpen
     || $('pause').classList.contains('show');
   const showPanel = state.tutorialOpen && !suppress;
@@ -9489,7 +9936,7 @@ function resumePointerAfterTutorial() {
   if (state.started && !state.touchControlsActive
     && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen
     && !state.inventoryOpen && !state.codexOpen && !state.galleryOpen
-    && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen
+    && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen
     && !$('pause').classList.contains('show')) {
     requestLock();
   }
@@ -9724,6 +10171,54 @@ window.__hiklandSandbox = {
   },
   closeMusicShopDebug() {
     closeMusicShop();
+    return true;
+  },
+  specialtyShopInfo() {
+    return {
+      shops: specialtyShops.map((shop) => ({ id: shop.id, type: shop.type, name: shop.name, x: Math.round(shop.x), z: Math.round(shop.z) })),
+      cafeterias: cafeterias.map((cafe) => ({ id: cafe.id, name: cafe.name, x: Math.round(cafe.x), z: Math.round(cafe.z) })),
+      summary: shopSystem ? shopSystem.summary() : null,
+      open: state.shopOpen
+    };
+  },
+  teleportToSpecialtyShop(index = 0) {
+    const shop = specialtyShops[index];
+    if (!shop) return false;
+    player.x = shop.x + Math.sin(shop.rot) * 4;
+    player.z = shop.z + Math.cos(shop.rot) * 4;
+    player.y = world.getGround(player.x, player.z, player.y) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  openSpecialtyShopDebug(index = 0) {
+    const shop = specialtyShops[index];
+    if (!shop) return false;
+    openSpecialtyShop(shop);
+    return true;
+  },
+  teleportToCafeteria(index = 0) {
+    const cafe = cafeterias[index];
+    if (!cafe) return false;
+    player.x = cafe.x + Math.sin(cafe.rot) * 4;
+    player.z = cafe.z + Math.cos(cafe.rot) * 4;
+    player.y = world.getGround(player.x, player.z, player.y) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  openCafeteriaDebug(index = 0) {
+    const cafe = cafeterias[index];
+    if (!cafe) return false;
+    openCafeteria(cafe);
+    return true;
+  },
+  closeShopDebug() {
+    closeShopModal();
     return true;
   },
   grantDraccoinsDebug(amount = 1000) {

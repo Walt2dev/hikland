@@ -1,6 +1,7 @@
 {
   "mpStartingDraccoins": 150,
-  "grapplePrice": 300,`n  "torchPrice": 30,
+  "grapplePrice": 300,
+  "torchPrice": 30,
   "weaponPrices": {
     "pistol": 0,
     "rifle": 400,
