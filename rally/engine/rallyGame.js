@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VehicleManager } from '../../player/engine/vehicles.js';
+import { VehicleManager } from '../../player/engine/vehicles.js?v=20261217gauges';
 import { createGamepadManager } from '../../player/engine/gamepad.js';
 import { RallyTrack, themeFor } from './rallyTrack.js';
 import { RallyWorld } from './rallyWorld.js';

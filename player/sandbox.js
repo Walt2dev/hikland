@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261216lowgfx';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261216lowgfx';
 import { getTowerMaterial } from './engine/buildingTextures.js';
-import { VehicleManager } from './engine/vehicles.js';
+import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js';
 import { SectorWorld } from './engine/sectorWorld.js';

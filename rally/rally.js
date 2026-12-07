@@ -1,4 +1,4 @@
-import { RallyGame } from './engine/rallyGame.js?v=20261215touch';
+import { RallyGame } from './engine/rallyGame.js?v=20261217gauges';
 import { createRallyTouchControls } from './engine/rallyTouch.js?v=20261215touch';
 
 const $ = id => document.getElementById(id);
