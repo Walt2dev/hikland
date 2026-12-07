@@ -4399,7 +4399,8 @@ function renderViewmodel(dt, now) {
 }
 
 function loop(external = false) {
-  if (!external) {
+  const isExternal = external === true;
+  if (!isExternal) {
     requestAnimationFrame(loop);
     state.rafLastAt = performance.now();
   }
@@ -4407,10 +4408,10 @@ function loop(external = false) {
   const limit = state.graphics ? Number(state.graphics.fpsLimit) : 0;
   if (limit > 0 && now - state.lastFrameAt < 1000 / limit) return;
   state.lastFrameAt = now;
-  const dt = external
+  const dt = isExternal
     ? Math.min(0.1, Math.max(0.02, (now - (state.bgLastAt || now)) / 1000))
     : Math.min(clock.getDelta(), 0.05);
-  if (external) state.bgLastAt = now;
+  if (isExternal) state.bgLastAt = now;
   if (!state.started) {
     if (graphics) graphics.render(scene, camera);
     else if (renderer && scene && camera) renderer.render(scene, camera);
@@ -4816,7 +4817,7 @@ function loop(external = false) {
   updateAudioSfx(dt);
   if (playerRoads && playerRoads.update) playerRoads.update(dt);
 
-  if (!external) {
+  if (!isExternal) {
     const renderStart = performance.now();
     if (!state.renderContextLost) {
       try {
