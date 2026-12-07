@@ -15,7 +15,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216music';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261216adventure';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -117,6 +117,8 @@ import { getInstrument, createInstrumentModel, instrumentHold } from './engine/i
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
+import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
+import { ADVENTURE_ID, loadAdventureSave, saveAdventureProgress } from './engine/adventure.js?v=20261216adventure';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -386,6 +388,7 @@ let instrumentPlayT = 0;
 let instrumentCooldown = 0;
 let petSystem = null;
 let nahualGhosts = null;
+let nahualGuide = null;
 let petQuests = null;
 let observatory = null;
 let observatoryPos = null;
@@ -530,7 +533,9 @@ function initCore() {
   uiNav = createUiNav();
   mirrors = new MirrorSystem(renderer);
   tutorialSystem = new TutorialSystem();
-  musicShopSystem = new MusicShopSystem();
+  musicShopSystem = new MusicShopSystem(
+    params.get('quest') === ADVENTURE_ID ? { storageKey: 'hikland_music_shop_aventura_v1' } : {}
+  );
   musicShopUI = new MusicShopUI();
   bindEvents();
   setupMobileHud();
@@ -819,6 +824,7 @@ async function spawnGarageVehicle() {
 async function startGame() {
   if (state.starting || state.started) return;
   if (state.questMode) { await startQuest(); return; }
+  if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
   state.starting = true;
   if (state.nahual !== 'none') applyNahual('none');
   resetMapState();
@@ -960,8 +966,10 @@ async function buildWorld(opts = {}) {
       celestial: sky.celestial,
       sky,
       radius: 520,
+      storageKey: isAdventureMode() ? 'hikland_astronomy_aventura_v1' : undefined,
       onDiscover: (def) => {
         awardDraccoins(player, 80);
+        adventureFlag('av7_star_discover', 'Miztli: El cielo te ha mostrado su memoria.');
         showClueToast('¡Descubrimiento astronómico!', def.name + ' · ' + (def.fact || '') + ' (+80 Draccoins)');
         updateHUD();
       }
@@ -1096,6 +1104,7 @@ async function buildWorld(opts = {}) {
       } catch (e) { /* noop */ }
       awardDraccoins(player, 25);
       completeTutorialStep('pet');
+      adventureFlag('av3_pet_capture', 'Miztli: La has encontrado. Ahora devuélvela a un hogar.');
       showClueToast('Mascota rescatada', pet.breed + ' (' + pet.species + ') · ' + (pet.fact || ''));
       updateHUD();
     },
@@ -1123,6 +1132,7 @@ async function buildWorld(opts = {}) {
     onCapture: (ghost) => {
       if (realEstate) realEstate.addGhost(ghost);
       completeTutorialStep('pet');
+      adventureFlag('av4_ghost_capture', 'Miztli: El espíritu te sigue. Llévalo a una casa del valle.');
       updateHUD();
     },
     onState: (captureState) => { if (isDeathValley()) updateGhostCaptureUI(captureState); },
@@ -1243,9 +1253,124 @@ function openAudioMenu() {
 }
 
 // ---------- QUEST MODE ----------
+function isAdventureMode() {
+  return !!(state.questMode && state.questId === ADVENTURE_ID);
+}
+
+function adventureFlag(flag, text) {
+  if (!isAdventureMode() || !dialogue || !flag) return false;
+  const slide = state.slide;
+  if (!slide) return false;
+  const all = (slide.complete && slide.complete.flagsAll) || [];
+  const any = (slide.complete && slide.complete.flagsAny) || [];
+  if (!all.includes(flag) && !any.includes(flag)) return false;
+  if (dialogue.hasFlag(flag)) return false;
+  dialogue.setFlag(flag);
+  if (text) showClueToast('Miztli', text);
+  return true;
+}
+
+function maybeResetAdventureWorld(slide) {
+  if (!isAdventureMode() || !slide || slide.id !== 's1') return;
+  const previous = loadAdventureSave();
+  if (previous && !previous.completed) return;
+  const keys = [
+    'hikland_petquests_v1_torre-roja',
+    'hikland_realestate_v1_torre-roja',
+    'hikland_astronomy_aventura_v1',
+    'hikland_music_shop_aventura_v1',
+    'hikland_sandbox_quest_aventura'
+  ];
+  for (const key of keys) {
+    try { localStorage.removeItem(key); } catch (e) { /* noop */ }
+  }
+  musicShopSystem = new MusicShopSystem({ storageKey: 'hikland_music_shop_aventura_v1' });
+}
+
+function spawnSlideVehicles(slide) {
+  if (!slide || !vehicles) return;
+  const defs = Array.isArray(slide.vehicles) ? slide.vehicles : [];
+  for (const def of defs) {
+    if (!def) continue;
+    const offset = Array.isArray(def.offset) ? def.offset : [5, 0, 3];
+    const x = player.x + (Number(offset[0]) || 0);
+    const z = player.z + (Number(offset[2]) || 0);
+    const angle = player.yaw + (Number(def.angle) || 0);
+    try {
+      const car = vehicles.spawnParked({ x, z, angle, preset: def.preset || 'sedan' }, 'quest_' + state.questId);
+      if (!car) continue;
+      if (car.flight) {
+        const ground = world.getGround(x, z, player.y + 2);
+        car.y = ground + 0.05;
+      } else if (car.water) {
+        car.y = SEA_LEVEL;
+      } else {
+        car.y = world.getGround(x, z, player.y + 2) + 0.03;
+      }
+      car.group.position.y = car.y;
+      placeParkedCarSafely(car);
+    } catch (e) {
+      console.warn('[Hikland] vehículo de aventura omitido', def.preset, e);
+    }
+  }
+}
+
+function initAdventureGuide(slide) {
+  if (!isAdventureMode()) return;
+  if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
+  nahualGuide = new NahualGuide({
+    scene,
+    world,
+    player,
+    name: 'Miztli',
+    onToast: (title, text) => showClueToast(title, text),
+    onMark: (x, z, name) => {
+      setWaypoint(x, z, name || 'Objetivo', false);
+      showClueToast('Miztli', 'Destino marcado: ' + (name || 'objetivo'));
+    }
+  });
+  let target = Array.isArray(slide.guide && slide.guide.target) ? slide.guide.target : null;
+  let targetName = (slide.guide && slide.guide.targetName) || 'Objetivo';
+  if (!target && slide.player && slide.player.spawnNear === 'music_shop' && musicShops[0]) {
+    target = [musicShops[0].x, musicShops[0].z];
+    targetName = 'Lutería';
+  }
+  if (!target && slide.player && slide.player.spawnNear === 'observatory' && observatoryPos) {
+    target = [observatoryPos.x, observatoryPos.z];
+    targetName = 'Observatorio';
+  }
+  nahualGuide.setObjective({
+    chapter: 'FASE 1 · ' + (slide.title || ''),
+    title: slide.title || 'El Eterno Ahora',
+    objectives: slide.objectives || [],
+    hint: (slide.guide && slide.guide.hint) || '',
+    target,
+    targetName
+  });
+}
+
+function updateAdventureProgress(dt) {
+  if (!isAdventureMode()) return;
+  const car = state.mode === 'drive' && vehicles ? vehicles.active : null;
+  if (!car || car.destroyed) return;
+  if (!car.flight && !car.water && Math.abs(car.speed || 0) > 4) {
+    adventureFlag('av6_car_drive', 'Miztli: Bien. La carretera también escucha.');
+  }
+  if (car.flight) {
+    const ground = world.getGround(car.x, car.z, car.group.position.y);
+    if (car.group.position.y - ground > 4) {
+      adventureFlag('av8_plane_fly', 'Miztli: El cielo se abre ante ti.');
+    }
+  }
+  if (car.water && Math.abs(car.speed || 0) > 2) {
+    adventureFlag('av9_jetski_move', 'Miztli: El mar te reconoce.');
+  }
+}
+
 async function startQuest() {
   if (state.starting || state.started) return;
   state.starting = true;
+  if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
   resetMapState();
   $('loading').classList.remove('hidden');
   $('loading').textContent = 'Cargando quest...';
@@ -1264,6 +1389,10 @@ async function startQuest() {
     state.questComplete = false;
     state.lastQuestCheck = 0;
     state.transitioning = false;
+    maybeResetAdventureWorld(slide);
+    if (isAdventureMode()) {
+      saveAdventureProgress({ slide: slide.id, title: slide.title || '', completed: false });
+    }
 
     const storyData = Array.isArray(quest.story) ? { nodes: quest.story } : (quest.story || { nodes: [] });
 
@@ -1304,6 +1433,8 @@ async function startQuest() {
       placePlayerAtSlideSpawn(slide);
       water.visible = true;
     }
+    spawnSlideVehicles(slide);
+    initAdventureGuide(slide);
     await spawnGarageVehicle();
 
     applySlideEnter(slide);
@@ -1329,7 +1460,13 @@ async function startQuest() {
 }
 
 function placePlayerAtSlideSpawn(slide) {
-  const sp = slide.player?.spawn || [0, 0, 0];
+  let sp = slide.player?.spawn || [0, 0, 0];
+  if (slide.player?.spawnNear === 'music_shop' && musicShops[0]) {
+    const shop = musicShops[0];
+    sp = [shop.x + Math.sin(shop.rot) * 4.5, 0, shop.z + Math.cos(shop.rot) * 4.5];
+  } else if (slide.player?.spawnNear === 'observatory' && observatoryPos) {
+    sp = [observatoryPos.x - 5, 0, observatoryPos.z];
+  }
   player.x = sp[0] || 0;
   player.z = sp[2] || 0;
   const ground = world.getGround(player.x, player.z, 0);
@@ -1354,7 +1491,18 @@ function applySlideEnter(slide) {
       if (clue) showClueToast('Nueva pista', clue.title);
     }
   }
-  if (enter.toast) showClueToast('Quest', enter.toast);
+  if (enter.toast) showClueToast(isAdventureMode() ? 'Miztli' : 'Quest', enter.toast);
+  if (Number.isFinite(Number(enter.dayTime))) {
+    state.dayTime = Math.max(0, Math.min(0.999, Number(enter.dayTime)));
+    state.timePaused = false;
+  }
+  if (Number.isFinite(Number(enter.dayIndex))) {
+    state.dayIndex = Math.max(0, Math.round(Number(enter.dayIndex)));
+  }
+  if (Number.isFinite(Number(enter.minDraccoins)) && Number(enter.minDraccoins) > player.draccoins) {
+    awardDraccoins(player, Math.round(Number(enter.minDraccoins) - player.draccoins));
+    updateHUD();
+  }
 }
 
 async function buildSectorWorld(slide) {
@@ -1587,7 +1735,13 @@ function advanceQuest() {
 function showQuestComplete() {
   state.questComplete = true;
   document.exitPointerLock();
-  $('quest-complete-text').textContent = 'Has completado "' + (state.quest?.name || state.questId) + '".';
+  if (isAdventureMode()) {
+    saveAdventureProgress({ slide: state.slide?.id || 's10', title: state.slide?.title || '', completed: true });
+    $('quest-complete-text').textContent = 'Has completado la Fase 1 de El Eterno Ahora. Miztli: "Descansa, Viajero. El mar ya nos ha visto."';
+    showClueToast('Miztli', 'Fase 1 completada. El Eterno Ahora seguirá latiendo.');
+  } else {
+    $('quest-complete-text').textContent = 'Has completado "' + (state.quest?.name || state.questId) + '".';
+  }
   $('quest-complete').classList.add('show');
 }
 
@@ -3276,6 +3430,14 @@ function bindEvents() {
     if (e.code === 'KeyL') { e.preventDefault(); toggleFlashlight(); return; }
     if (e.code === 'KeyV') { e.preventDefault(); startRecording(); return; }
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
+    if (e.code === 'KeyU' && isAdventureMode() && nahualGuide) {
+      if (!state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
+        && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        e.preventDefault();
+        nahualGuide.toggleHelp();
+        return;
+      }
+    }
     if (e.code === 'KeyH') { e.preventDefault(); toggleFirstPerson(); return; }
     if (e.code === 'KeyK') { e.preventDefault(); tryAskPetClue(); return; }
     if (e.code === 'KeyY') { e.preventDefault(); toggleBuildMode(); return; }
@@ -3579,7 +3741,10 @@ function loop() {
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
-  if (state.playerMotionSpeed > 0.5) completeTutorialStep('move');
+  if (state.playerMotionSpeed > 0.5) {
+    completeTutorialStep('move');
+    adventureFlag('av1_moved', 'Miztli: Bien. El primer paso siempre despierta algo.');
+  }
   const gp = state.gp && state.gp.connected ? state.gp : null;
   if (gp) {
     if (state.galleryOpen) {
@@ -3881,6 +4046,8 @@ function loop() {
   }
   updatePlayerWeaponModel();
   updateInstrumentAttachment(dt);
+  if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
+  updateAdventureProgress(dt);
   if (player.weaponRecoil > 0) {
     const armR = player.characterApi && player.characterApi.parts && player.characterApi.parts.armR;
     if (armR) armR.rotation.x -= player.weaponRecoil * 0.35;
@@ -4877,7 +5044,7 @@ function interact() {
     return;
   }
 
-  if (isDeathValley() && realEstate && realEstate.getCapturedCount() > 0) {
+  if ((isDeathValley() || isAdventureMode()) && realEstate && realEstate.getCapturedCount() > 0) {
     const house = findNearestHouseForDelivery(12);
     if (house) {
       deliverPetToHouse(house);
@@ -5059,10 +5226,13 @@ function enterVehicle(car) {
   $('dashboard').classList.add('show');
   $('crosshair').classList.add('hidden');
   if (car.flight) {
+    adventureFlag('av8_plane_enter', 'Miztli: El cielo te espera. Despega cuando quieras.');
     showClueToast('Avioneta', 'WASD volar · Espacio subir · Ctrl bajar · Shift boost · E saltar.');
   } else if (car.water) {
+    adventureFlag('av9_jetski_enter', 'Miztli: El agua también recuerda. Navega con cuidado.');
     showClueToast('Moto acuática', 'WASD navegar · Shift boost · E bajar.');
   } else {
+    adventureFlag('av6_car_enter', 'Miztli: La carretera nos llevará más lejos.');
     showClueToast('Auto tomado', 'Conduce con WASD. G recarga en la gasolinera. E baja.');
   }
 }
@@ -5144,6 +5314,7 @@ function tryRefuel() {
     return;
   }
   car.fuel = car.capacity;
+  adventureFlag('av6_car_refuel', 'Miztli: Listo. El viaje continúa.');
   showClueToast('Tanque lleno', 'Combustible al 100%.');
 }
 
@@ -5889,6 +6060,7 @@ function switchPlayerWeapon(indexOrId) {
 function openInventory() {
   if (!state.started || state.inventoryOpen || state.mode === 'talk') return;
   state.inventoryOpen = true;
+  adventureFlag('av2_inventory', 'Miztli: Revisa lo que llevas. Todo cuenta en el Eterno Ahora.');
   document.exitPointerLock();
   $('inventory-modal').classList.add('show');
   if (uiNav) uiNav.open($('inventory-modal'), { onBack: closeInventory, hint: '<b>A</b> ELEGIR · <b>B</b> CERRAR' });
@@ -6051,18 +6223,24 @@ function researchInstrument(id) {
   if (musicShopSystem.research(id)) {
     showClueToast('Investigación musical', item.name + ': ' + item.fact);
   }
+  adventureFlag('av5_research', 'Miztli: Ahora conoces su historia. La memoria también suena.');
   return true;
 }
 
 function buyInstrument(id) {
   if (!musicShopSystem) return false;
   const item = getInstrument(id);
-  if (!item || musicShopSystem.isOwned(id)) return false;
+  if (!item) return false;
+  if (musicShopSystem.isOwned(id)) {
+    adventureFlag('av5_buy', 'Miztli: Ese instrumento ya es tuyo.');
+    return true;
+  }
   if (!spendDraccoins(player, item.price)) {
     showClueToast('Sin Draccoins', 'Necesitas ' + item.price + ' Draccoins para ' + item.name + '.');
     return false;
   }
   musicShopSystem.buy(id);
+  adventureFlag('av5_buy', 'Miztli: El instrumento es tuyo. Ahora hazlo sonar.');
   updateHUD();
   updateEquippedWidget();
   showClueToast('Instrumento comprado', item.name + ' · investígalo o equípalo para tocar.');
@@ -6074,6 +6252,7 @@ function equipInstrument(id) {
   const item = musicShopSystem.equip(id);
   if (!item) return false;
   attachEquippedInstrument();
+  adventureFlag('av5_equip', 'Miztli: Llévalo contigo. La música es parte del viaje.');
   updateEquippedWidget();
   showClueToast('Instrumento equipado', item.name + ' · clic o botón de disparo para tocar.');
   return true;
@@ -6135,6 +6314,7 @@ function playEquippedInstrument() {
   instrumentCooldown = 0.34;
   instrumentPlayT = 0.45;
   if (audio) audio.ensureStarted();
+  adventureFlag('av5_play', 'Miztli: Esa melodía ya forma parte del Eterno Ahora.');
   return playInstrumentSound(musicShopSystem.equippedId, audio, { preview: false });
 }
 
@@ -6415,6 +6595,11 @@ function closeDialogue(completed) {
     for (const id of newClues) {
       const clue = dialogue.clues[id];
       if (clue) showClueToast('Nueva pista', clue.title);
+    }
+    if (d.node.id === 'av_guardian') {
+      adventureFlag('av10_guardian', 'Miztli: La torre no es la causa. El mar guarda el siguiente paso.');
+    } else {
+      adventureFlag('av2_talked', 'Miztli: Bien. Escuchar también es avanzar.');
     }
     updateJournal();
     updateHUD();
@@ -8142,6 +8327,9 @@ function enterTelescope() {
   if (observatory) observatory.setTelescopeMode(true);
   window.addEventListener('keydown', onTelescopeKey, true);
   showClueToast('Telescopio', 'Apunta al cielo y mantén la mira para descubrir constelaciones. Rueda o LB/RB para zoom. Esc o B para salir.');
+  if (isAdventureMode() && observatory && observatory.discoveredCount() > 0) {
+    adventureFlag('av7_star_discover', 'Miztli: El cielo ya te reconoce. Una constelación es tuya.');
+  }
 }
 
 function exitTelescope() {
@@ -8601,8 +8789,10 @@ function deliverPetToHouse(house) {
   const creature = carriedCreatureLabel(pet);
   if (creature.spirit) {
     showClueToast('Espíritu en paz', creature.name + ' descansa en ' + record.name + '. La casa quedó despejada; habla con un vecino (K).');
+    adventureFlag('av4_ghost_deliver', 'Miztli: La casa está en paz. Habla con un vecino para cerrar el trato.');
   } else {
     showClueToast('Mascota a salvo', creature.name + ' está a salvo en ' + record.name + '. Habla con un vecino (K).');
+    adventureFlag('av3_pet_deliver', 'Miztli: La mascota está a salvo. Una vida ha vuelto a casa.');
   }
   if (houseAuras) houseAuras.refresh();
   updateGhostCaptureUI(null);
@@ -8636,6 +8826,7 @@ function tryNegotiateHouse(npcOverride) {
   }
   const spirit = paid.petSpecies === 'Espíritu';
   awardDraccoins(player, 100);
+  if (spirit) adventureFlag('av4_house_sold', 'Miztli: El trato está hecho. El valle respira un poco mejor.');
   showClueToast(spirit ? 'Espíritu en paz' : '¡Gracias!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 Draccoins.');
   updateHUD();
 }

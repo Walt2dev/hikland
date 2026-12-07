@@ -31,9 +31,9 @@ const RADIUS = 520;
 const DISCOVER_KEY = 'hikland_astronomy_v1';
 const DISCOVER_TIME = 1.2;
 
-function loadDiscovered() {
+function loadDiscovered(storageKey = DISCOVER_KEY) {
   try {
-    const raw = JSON.parse(localStorage.getItem(DISCOVER_KEY) || '[]');
+    const raw = JSON.parse(localStorage.getItem(storageKey) || '[]');
     return new Set(Array.isArray(raw) ? raw : []);
   } catch (e) {
     return new Set();
@@ -70,10 +70,11 @@ export class ObservatorySystem {
     this.baseUrl = options.baseUrl || null;
     this.radius = options.radius || RADIUS;
     this.onDiscover = options.onDiscover || null;
+    this.storageKey = options.storageKey || DISCOVER_KEY;
     this.planes = [];
     this.focused = null;
     this.telescopeMode = false;
-    this.discovered = loadDiscovered();
+    this.discovered = loadDiscovered(this.storageKey);
     this.dwell = 0;
     this.lastFocusId = null;
     this.focusedDiscovered = false;

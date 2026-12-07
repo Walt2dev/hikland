@@ -1,5 +1,13 @@
 [
     {
+        "id": "aventura",
+        "name": "Aventura: El Eterno Ahora",
+        "description": "Fase 1: Miztli, el gato nahual, te gu?a por Hikland.",
+        "cover": "",
+        "slides": 10,
+        "updated": 1796663149
+    },
+    {
         "id": "hola_mundo",
         "name": "Hola_mundo",
         "description": "Nuevo mundo",

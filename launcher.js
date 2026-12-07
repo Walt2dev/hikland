@@ -18,6 +18,7 @@ import {
 } from './player/engine/account.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js?v=20261216lowgfx';
 import { loadAutoSave } from './player/engine/saveGame.js';
+import { loadAdventureSave, adventureSlideUrl } from './player/engine/adventure.js?v=20261216adventure';
 import { OUTFITS, createOutfitAvatar } from './player/engine/outfits.js';
 
 const LS_STATE = 'hikland_launcher_v1';
@@ -223,7 +224,19 @@ const Data = {
     return this.json('api/garage.php?action=load&id=' + encodeURIComponent(id)).then(d => (d.design && d.design.params) || null);
   },
   worlds() { return this.json('worlds/index.json').then(d => (Array.isArray(d) ? d : (d.worlds || []))); },
-  quests() { return this.json('api/quests.php?action=list').then(d => d.quests || []); }
+  async quests() {
+    try {
+      const data = await this.json('api/quests.php?action=list');
+      const list = data && Array.isArray(data.quests) ? data.quests : [];
+      if (list.length) return list;
+    } catch (e) { /* fallback estatico */ }
+    try {
+      const data = await this.json('quests/index.json?static=1');
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.quests)) return data.quests;
+    } catch (e) { /* fallback integrado */ }
+    return [{ id: 'aventura', name: 'Aventura: El Eterno Ahora', description: 'Fase 1 con Miztli, el gato nahual.', slides: 10 }];
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -866,9 +879,18 @@ Views.campana = () => {
   });
   const continueBtn = root.querySelector('#story-continue');
   continueBtn.addEventListener('click', () => {
+    const saved = loadAdventureSave();
+    if (saved && !saved.completed) {
+      location.href = adventureSlideUrl(saved.slide || 's1');
+      return;
+    }
     const first = root.querySelector('#quest-grid [data-quest]');
-    if (first) location.href = 'player/sandbox.html?quest=' + encodeURIComponent(first.dataset.quest) + '&autostart=1';
-    else navigate('modos');
+    if (first) {
+      const id = first.dataset.quest;
+      location.href = id === 'aventura' ? adventureSlideUrl('s1') : 'player/sandbox.html?quest=' + encodeURIComponent(id) + '&autostart=1';
+    } else {
+      navigate('modos');
+    }
   });
   return {
     el: root,
@@ -892,13 +914,18 @@ Views.campana = () => {
           const card = el(`
             <div class="quest-card" data-quest="${esc(q.id)}">
               <span class="quest-index">${String(i + 1).padStart(2, '0')}</span>
-              <span class="lk-kicker">${q.id === 'hola_mundo' ? 'Incluida' : 'Comunidad'}</span>
+              <span class="lk-kicker">${q.id === 'hola_mundo' || q.id === 'aventura' ? 'Incluida' : 'Comunidad'}</span>
               <b>${esc(q.name || q.id)}</b>
               <small>${esc(q.description || 'Una nueva historia te espera en Hikland.')}</small>
               <button class="lk-btn primary" type="button">Jugar misión</button>
             </div>`);
           card.querySelector('button').addEventListener('click', () => {
-            location.href = 'player/sandbox.html?quest=' + encodeURIComponent(q.id) + '&autostart=1';
+            if (q.id === 'aventura') {
+              const saved = loadAdventureSave();
+              location.href = adventureSlideUrl(saved && !saved.completed ? (saved.slide || 's1') : 's1');
+            } else {
+              location.href = 'player/sandbox.html?quest=' + encodeURIComponent(q.id) + '&autostart=1';
+            }
           });
           grid.appendChild(card);
         });

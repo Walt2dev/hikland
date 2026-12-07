@@ -1,0 +1,617 @@
+{
+  "version": 1,
+  "id": "aventura",
+  "name": "Aventura: El Eterno Ahora",
+  "description": "Fase 1: despierta en Hikland junto a Miztli, el gato nahual, y aprende las mec?nicas del Eterno Ahora.",
+  "cover": "",
+  "entrySlide": "s1",
+  "characters": [],
+  "story": {
+    "nodes": [
+      {
+        "id": "av_testigo",
+        "name": "Testigo de la Plaza",
+        "role": "witness",
+        "placement": {
+          "zone": "city",
+          "x": 22,
+          "z": -12
+        },
+        "color": "#c58b5a",
+        "turns": [
+          "Dicen que el Eterno Ahora despert? cuando la Torre Roja volvi? a latir.",
+          "Miztli lleva m?s tiempo aqu? que cualquiera de nosotros. Si ?l te gu?a, esc?chalo.",
+          "Yo vi al auto rojo subir a la monta?a. No volvi? a bajar."
+        ],
+        "repeat": "Escucha a Miztli. ?l conoce el camino."
+      },
+      {
+        "id": "av_guardian",
+        "name": "Guardi?n de la Torre",
+        "role": "guardian",
+        "placement": {
+          "zone": "city",
+          "x": 162,
+          "z": 4
+        },
+        "color": "#8a2a2a",
+        "turns": [
+          "As? que Miztli te trajo hasta aqu?. Eso significa que el Eterno Ahora te reconoce.",
+          "La Torre Roja no provoca los apagones: los contiene. Alguien invirti? su se?al desde abajo.",
+          "El auto rojo no huy?. Fue a despertar lo que duerme bajo el mar.",
+          "Has completado la Fase 1. El Eterno Ahora seguir? latiendo... y el mar ya nos ha visto."
+        ],
+        "repeat": "La Torre sigue latiendo. El mar espera."
+      },
+      {
+        "id": "av_mecanico",
+        "name": "Mec?nico del Oeste",
+        "role": "mechanic",
+        "placement": {
+          "zone": "village",
+          "index": 0,
+          "x": 5,
+          "z": 6
+        },
+        "color": "#b07a3a",
+        "turns": [
+          "Los motores se apagan solos desde que la torre cambi? de ritmo.",
+          "Revisa la gasolina antes de salir. En el Eterno Ahora, un dep?sito vac?o pesa como una promesa rota.",
+          "Miztli dice que las m?quinas tambi?n sue?an. No s? si creerle, pero cuido las m?as."
+        ],
+        "repeat": "Motor, gasolina y camino. No hay m?s secreto."
+      },
+      {
+        "id": "av_astronomo",
+        "name": "Astr?nomo del Observatorio",
+        "role": "technician",
+        "placement": {
+          "zone": "city",
+          "x": 60,
+          "z": -62
+        },
+        "color": "#4a8a6a",
+        "turns": [
+          "Las constelaciones se mueven distinto desde el apag?n.",
+          "Busca una estrella que no deber?a estar ah? y el observatorio te mostrar? su nombre.",
+          "Miztli cree que el cielo guarda la memoria del Eterno Ahora. Yo empiezo a creerle."
+        ],
+        "repeat": "El observatorio est? abierto de noche. Mira arriba."
+      },
+      {
+        "id": "av_pescador",
+        "name": "Pescador de la Costa",
+        "role": "fisher",
+        "placement": {
+          "zone": "village",
+          "index": 4,
+          "x": 6,
+          "z": -6
+        },
+        "color": "#3a7a8a",
+        "turns": [
+          "Esta ma?ana el agua brill? con luces que no eran peces.",
+          "El auto rojo pas? junto al muelle. Desde entonces la marea no obedece.",
+          "Si vas a la costa, ll?vate una moto acu?tica. El mar ya no es un lugar tranquilo."
+        ],
+        "repeat": "Las luces bajo el agua no se apagan. El mar guarda algo."
+      },
+      {
+        "id": "av_granjero",
+        "name": "Granjero del Valle",
+        "role": "farmer",
+        "placement": {
+          "zone": "village",
+          "index": 3,
+          "x": -6,
+          "z": 4
+        },
+        "color": "#8a8a3a",
+        "turns": [
+          "Mis animales no duermen desde que la torre zumba.",
+          "De noche se oyen pasos ligeros y un maullido que no es de este mundo.",
+          "Miztli dice que los esp?ritus tambi?n buscan un hogar. Quiz? tenga raz?n."
+        ],
+        "repeat": "El valle respira raro. Sigue a tu gu?a."
+      }
+    ]
+  },
+  "slides": [
+    {
+      "id": "s1",
+      "title": "El despertar del Viajero",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          0,
+          0,
+          0
+        ]
+      },
+      "actors": [],
+      "objectives": [
+        "Camina y mira alrededor",
+        "Escucha a Miztli"
+      ],
+      "guide": {
+        "hint": "Usa WASD para moverte y el rat?n para mirar. Pulsa U si necesitas ayuda.",
+        "line": "Despierta, Viajero. El Eterno Ahora te ha tra?do hasta aqu?. S?gueme."
+      },
+      "enter": {
+        "setFlags": [
+          "av1_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: Despierta, Viajero. El Eterno Ahora te espera."
+      },
+      "complete": {
+        "flagsAll": [
+          "av1_moved"
+        ]
+      },
+      "next": "s2",
+      "branches": []
+    },
+    {
+      "id": "s2",
+      "title": "Leer el mundo",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          20,
+          0,
+          -10
+        ]
+      },
+      "actors": [],
+      "objectives": [
+        "Habla con un vecino (E)",
+        "Abre tu inventario (I)"
+      ],
+      "guide": {
+        "hint": "Los vecinos conocen rumores. H?blales y revisa tu inventario.",
+        "line": "La gente de Hikland guarda pedazos de la historia. Esc?chalos.",
+        "target": [
+          22,
+          -12
+        ],
+        "targetName": "Testigo de la Plaza"
+      },
+      "enter": {
+        "setFlags": [
+          "av2_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: Habla con el testigo de la plaza."
+      },
+      "complete": {
+        "flagsAll": [
+          "av2_talked",
+          "av2_inventory"
+        ]
+      },
+      "next": "s3",
+      "branches": []
+    },
+    {
+      "id": "s3",
+      "title": "La primera noche",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          0,
+          0,
+          0
+        ]
+      },
+      "actors": [],
+      "objectives": [
+        "Fotograf?a a una mascota perdida (P)",
+        "Atr?pala con la linterna (L)",
+        "Ll?vala a una casa (E)"
+      ],
+      "guide": {
+        "hint": "De noche aparecen mascotas. T?males una foto, atr?palas con la linterna y ll?valas a una casa.",
+        "line": "La noche despierta a los perdidos. T? puedes devolverles un hogar.",
+        "target": null
+      },
+      "enter": {
+        "setFlags": [
+          "av3_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: La primera noche empieza. Escucha los pasos peque?os.",
+        "dayTime": 0.9
+      },
+      "complete": {
+        "flagsAll": [
+          "av3_pet_capture",
+          "av3_pet_deliver"
+        ]
+      },
+      "next": "s4",
+      "branches": []
+    },
+    {
+      "id": "s4",
+      "title": "El valle que respira",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          80,
+          0,
+          420
+        ]
+      },
+      "actors": [],
+      "objectives": [
+        "Captura un nahual con la linterna (L)",
+        "Ll?valo a una casa del valle (E)",
+        "Habla con un vecino (K) para vender la casa"
+      ],
+      "guide": {
+        "hint": "Los nahuales espectrales rondan el Valle de la Muerte. Captura uno, ll?valo a una casa roja y habla con un vecino.",
+        "line": "Este valle guarda a los que no pudieron descansar. Ay?dame a calmarlos.",
+        "target": [
+          80,
+          430
+        ],
+        "targetName": "Valle de la Muerte"
+      },
+      "enter": {
+        "setFlags": [
+          "av4_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: Bienvenido al Valle de la Muerte. No temas a los esp?ritus.",
+        "dayTime": 0.9
+      },
+      "complete": {
+        "flagsAll": [
+          "av4_ghost_capture",
+          "av4_ghost_deliver",
+          "av4_house_sold"
+        ]
+      },
+      "next": "s5",
+      "branches": []
+    },
+    {
+      "id": "s5",
+      "title": "La luther?a",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          0,
+          0,
+          0
+        ],
+        "spawnNear": "music_shop"
+      },
+      "actors": [],
+      "objectives": [
+        "Investiga un instrumento",
+        "Compra un instrumento",
+        "Equ?palo y t?calo"
+      ],
+      "guide": {
+        "hint": "Entra a la luter?a con E. Investiga, compra un instrumento y equ?palo para tocarlo.",
+        "line": "La m?sica tambi?n es memoria. Aprende un instrumento y el Eterno Ahora sonar? distinto.",
+        "target": null
+      },
+      "enter": {
+        "setFlags": [
+          "av5_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: La luter?a nos espera. Entra con E.",
+        "dayTime": 0.45,
+        "minDraccoins": 300
+      },
+      "complete": {
+        "flagsAll": [
+          "av5_research",
+          "av5_buy",
+          "av5_equip",
+          "av5_play"
+        ]
+      },
+      "next": "s6",
+      "branches": []
+    },
+    {
+      "id": "s6",
+      "title": "El taller del oeste",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          -80,
+          0,
+          66
+        ]
+      },
+      "vehicles": [
+        {
+          "preset": "sedan",
+          "offset": [
+            3,
+            0,
+            2
+          ],
+          "angle": 0
+        }
+      ],
+      "actors": [],
+      "objectives": [
+        "Sube al coche (E)",
+        "Conduce por la carretera",
+        "Reposta en la gasolinera (G)"
+      ],
+      "guide": {
+        "hint": "Sube al coche, conduce un tramo y reposta en la gasolinera cercana con G.",
+        "line": "Las m?quinas son parte del ciclo. Aprende a moverte con ellas, pero no las dejes consumirte.",
+        "target": [
+          -92,
+          66
+        ],
+        "targetName": "Gasolinera"
+      },
+      "enter": {
+        "setFlags": [
+          "av6_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: El taller del oeste nos dar? un coche. Conduce y reposta.",
+        "dayTime": 0.45
+      },
+      "complete": {
+        "flagsAll": [
+          "av6_car_enter",
+          "av6_car_drive",
+          "av6_car_refuel"
+        ]
+      },
+      "next": "s7",
+      "branches": []
+    },
+    {
+      "id": "s7",
+      "title": "El ojo del cielo",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          62,
+          0,
+          -70
+        ],
+        "spawnNear": "observatory"
+      },
+      "actors": [],
+      "objectives": [
+        "Entra al observatorio (E)",
+        "Descubre una constelaci?n"
+      ],
+      "guide": {
+        "hint": "Ac?rcate al observatorio, pulsa E y apunta al cielo. Mant?n la mira hasta descubrir una constelaci?n.",
+        "line": "Mira arriba. Las estrellas recuerdan lo que el mundo olvid?.",
+        "target": [
+          70,
+          -70
+        ],
+        "targetName": "Observatorio"
+      },
+      "enter": {
+        "setFlags": [
+          "av7_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: El cielo guarda la memoria del Eterno Ahora.",
+        "dayTime": 0.9
+      },
+      "complete": {
+        "flagsAll": [
+          "av7_star_discover"
+        ]
+      },
+      "next": "s8",
+      "branches": []
+    },
+    {
+      "id": "s8",
+      "title": "El cielo de Hikland",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          80,
+          0,
+          520
+        ]
+      },
+      "vehicles": [
+        {
+          "preset": "avioneta",
+          "offset": [
+            3,
+            0,
+            2
+          ],
+          "angle": 0
+        }
+      ],
+      "actors": [],
+      "objectives": [
+        "Sube a la avioneta (E)",
+        "Despega y vuela (Espacio/Ctrl)"
+      ],
+      "guide": {
+        "hint": "Sube a la avioneta y despega. Espacio asciende, Ctrl desciende, Shift da impulso.",
+        "line": "El aire tambi?n forma parte del ciclo. Extiende tus alas, Viajero.",
+        "target": [
+          80,
+          520
+        ],
+        "targetName": "Avioneta"
+      },
+      "enter": {
+        "setFlags": [
+          "av8_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: Una avioneta te espera. Vuela y mira Hikland desde arriba.",
+        "dayTime": 0.45
+      },
+      "complete": {
+        "flagsAll": [
+          "av8_plane_enter",
+          "av8_plane_fly"
+        ]
+      },
+      "next": "s9",
+      "branches": []
+    },
+    {
+      "id": "s9",
+      "title": "Las mareas del Eterno Ahora",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          104,
+          0,
+          659
+        ]
+      },
+      "vehicles": [
+        {
+          "preset": "jetski",
+          "offset": [
+            3,
+            0,
+            2
+          ],
+          "angle": 0
+        }
+      ],
+      "actors": [],
+      "objectives": [
+        "Sube a la moto acu?tica (E)",
+        "Navega por el agua (WASD)"
+      ],
+      "guide": {
+        "hint": "La moto acu?tica est? junto al agua. Sube con E y navega con WASD.",
+        "line": "El mar guarda el siguiente secreto. Aprende a surcarlo.",
+        "target": [
+          106,
+          662
+        ],
+        "targetName": "Moto acu?tica"
+      },
+      "enter": {
+        "setFlags": [
+          "av9_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: El mar nos llama. Sube a la moto acu?tica.",
+        "dayTime": 0.45
+      },
+      "complete": {
+        "flagsAll": [
+          "av9_jetski_enter",
+          "av9_jetski_move"
+        ]
+      },
+      "next": "s10",
+      "branches": []
+    },
+    {
+      "id": "s10",
+      "title": "La Torre Roja",
+      "world": {
+        "type": "procedural",
+        "seed": "torre-roja"
+      },
+      "player": {
+        "character": "",
+        "skin": "",
+        "spawn": [
+          159,
+          0,
+          4
+        ]
+      },
+      "actors": [],
+      "objectives": [
+        "Habla con el Guardi?n de la Torre (E)",
+        "Escucha la revelaci?n de Miztli"
+      ],
+      "guide": {
+        "hint": "Habla con el Guardi?n de la Torre. Miztli tiene algo que decirte despu?s.",
+        "line": "Has llegado, Viajero. La Torre Roja te estaba esperando.",
+        "target": [
+          162,
+          4
+        ],
+        "targetName": "Guardi?n de la Torre"
+      },
+      "enter": {
+        "setFlags": [
+          "av10_start"
+        ],
+        "clues": [],
+        "toast": "Miztli: Esta es la Torre Roja. Escucha al guardi?n.",
+        "dayTime": 0.9
+      },
+      "complete": {
+        "flagsAll": [
+          "av10_guardian"
+        ]
+      },
+      "next": null,
+      "branches": []
+    }
+  ]
+}
