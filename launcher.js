@@ -115,7 +115,7 @@ function defaultState() {
       worldId: '',
       mode: 'clasico'
     },
-    mp: { seed: 'marcopolo', cyprex: false }
+    mp: { seed: 'marcopolo', cyprex: false, mode: 'balloons' }
   };
 }
 
@@ -576,7 +576,7 @@ function shell(kicker, title, bodyHtml) {
 const COVER_SLIDES = [
   { tag: 'HISTORIA', title: 'Aventura', desc: 'Campaña, misiones y secretos de Hikland.', page: 'campana', icon: 'quest', grad: 'linear-gradient(135deg,#a855f7,#6d28d9)' },
   { tag: 'MUNDO LIBRE', title: 'Sandbox', desc: 'Ciudad procedural, vehículos y libertad total.', page: 'sandbox', icon: 'sandbox', grad: 'linear-gradient(135deg,#168CFF,#0b5dc2)' },
-  { tag: '2 JUGADORES', title: 'Multijugador', desc: 'Pantalla dividida con mando local.', page: 'multijugador', icon: 'mp', grad: 'linear-gradient(135deg,#2ec4b6,#1a8f86)' },
+  { tag: '2 JUGADORES', title: 'Multijugador', desc: 'Combate de globos y pantalla dividida con mando local.', page: 'multijugador', icon: 'mp', grad: 'linear-gradient(135deg,#2ec4b6,#1a8f86)' },
   { tag: 'COMPETIR', title: 'Rally Extremo', desc: 'Circuitos, coches y pilotos. Tu aventura, tus reglas.', page: 'rally', icon: 'rally', grad: 'linear-gradient(135deg,#FF7028,#e05a16)' }
 ];
 
@@ -774,7 +774,7 @@ Views.modos = () => {
   const modes = [
     { page: 'campana', icon: 'quest', title: 'Aventura', desc: 'Campaña, misiones e historia.', color: '#be6eff' },
     { page: 'sandbox', icon: 'sandbox', title: 'Sandbox', desc: 'Mundo procedural y libertad total.', color: '#48e0ff' },
-    { page: 'multijugador', icon: 'mp', title: 'Multijugador', desc: 'Pantalla dividida para 2 jugadores.', color: '#2ec4b6' },
+    { page: 'multijugador', icon: 'mp', title: 'Multijugador', desc: 'Combate de 3 globos y pantalla dividida.', color: '#2ec4b6' },
     { page: 'rally', icon: 'rally', title: 'Rally Extremo', desc: 'Circuitos, coches y pilotos.', color: '#ffaa3c' }
   ];
   const root = el(`
@@ -1215,6 +1215,13 @@ Views.multijugador = () => {
     <div class="lk-grid cols-2">
       <div class="lk-card">
         <div class="lk-field"><label>Semilla del mundo</label><input id="mp-seed" value="${esc(state.mp.seed)}" autocomplete="off" /></div>
+        <div class="lk-field" style="margin-top:12px"><label>Modo de combate</label>
+          <select id="mp-mode-launcher">
+            <option value="balloons" ${state.mp.mode === 'balloons' ? 'selected' : ''}>Combate · 3 globos</option>
+            <option value="lives" ${state.mp.mode === 'lives' ? 'selected' : ''}>Vidas</option>
+            <option value="time" ${state.mp.mode === 'time' ? 'selected' : ''}>Contrarreloj</option>
+          </select>
+        </div>
         <label for="mp-cyprex" style="display:flex;align-items:center;gap:8px;margin-top:12px;color:#ff9af0;font-size:.72rem;cursor:pointer;">
           <input type="checkbox" id="mp-cyprex" style="width:auto;margin:0;accent-color:#ff2ec4;" ${state.mp.cyprex ? 'checked' : ''} />
           Modo Cyprex: 4 estaciones por día + nahuales de noche
@@ -1223,26 +1230,34 @@ Views.multijugador = () => {
       </div>
       <div class="lk-card">
         <span class="lk-kicker">Cómo se juega</span>
-        <p style="color:var(--gray-tech);font-size:.7rem;margin-top:8px;line-height:1.6">Conecta 2 mandos antes de entrar. P1 usa el mando 1 o teclado; P2 el mando 2. Cazad draccoins, robad coches y sobrevivid juntos en el mismo mundo.</p>
+        <p style="color:var(--gray-tech);font-size:.7rem;margin-top:8px;line-height:1.6">Conecta 2 mandos antes de entrar. P1 usa el mando 1 o teclado; P2 el mando 2. En <b>Combate · 3 globos</b>, revienta los tres globos del rival para eliminarlo y gana la partida.</p>
       </div>
     </div>
     <div class="lk-prep" id="mp-prep"></div>`);
   const seedInput = root.querySelector('#mp-seed');
   seedInput.addEventListener('input', () => { state.mp.seed = seedInput.value.trim(); persist(); renderMpPrep(); });
+  const modeSelect = root.querySelector('#mp-mode-launcher');
+  modeSelect.addEventListener('change', () => { state.mp.mode = modeSelect.value; persist(); renderMpPrep(); });
   const cyprexBox = root.querySelector('#mp-cyprex');
   cyprexBox.addEventListener('change', () => { state.mp.cyprex = cyprexBox.checked; persist(); renderMpPrep(); });
   const renderMpPrep = () => {
     const prep = root.querySelector('#mp-prep');
     prep.innerHTML = '';
     const summary = el('<div class="summary"></div>');
-    summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>2 JUGADORES</b></span>`));
+    const modeLabel = state.mp.mode === 'balloons' ? 'COMBATE 3 GLOBOS' : (state.mp.mode === 'time' ? 'CONTRARRELOJ' : 'VIDAS');
+    summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>${modeLabel}</b></span>`));
     summary.appendChild(el(`<span class="lk-sum-chip">SEMILLA <b>${esc(state.mp.seed || 'marcopolo')}</b></span>`));
     if (state.mp.cyprex) summary.appendChild(el(`<span class="lk-sum-chip">CYPREX <b>SI</b></span>`));
     const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
-        location.href = 'player/multiplayer.html?seed=' + encodeURIComponent(state.mp.seed || 'marcopolo') + (state.mp.cyprex ? '&cyprex=1' : '');
+        const p = new URLSearchParams({
+          seed: state.mp.seed || 'marcopolo',
+          mode: state.mp.mode || 'balloons'
+        });
+        if (state.mp.cyprex) p.set('cyprex', '1');
+        location.href = 'player/multiplayer.html?' + p.toString();
       }, 350);
     });
     prep.append(summary, btn);

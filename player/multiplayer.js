@@ -31,7 +31,7 @@ const state = {
   garage: [],
   presets: [],
   garageCache: new Map(),
-  mode: 'lives',
+  mode: 'balloons',
   lives: 3,
   timeLimit: 180,
   orientation: 'horizontal',
@@ -283,7 +283,10 @@ function pollPads() {
     start.textContent = ready ? 'Iniciar batalla' : 'Conecta los dos mandos';
   }
   if (!state.starting) {
-    setHint(ready ? 'Listo. Stick izquierdo conduce; botón 1/2 sube o baja del coche; sprint activa turbo.' : 'Conecta dos mandos por Bluetooth y pulsa un botón en cada uno.');
+    const modeHint = state.mode === 'balloons'
+      ? ' Combate: revienta los 3 globos del rival.'
+      : (state.mode === 'time' ? ' Contrarreloj: consigue la mayor puntuación.' : '');
+    setHint(ready ? 'Listo. Stick izquierdo conduce; botón 1/2 sube o baja del coche; sprint activa turbo.' + modeHint : 'Conecta dos mandos por Bluetooth y pulsa un botón en cada uno.');
   }
 }
 
@@ -728,6 +731,8 @@ async function init() {
   const qp = new URLSearchParams(location.search);
   const qSeed = (qp.get('seed') || '').trim();
   if (qSeed) $('mp-seed').value = qSeed;
+  const qMode = qp.get('mode');
+  if (qMode === 'balloons' || qMode === 'lives' || qMode === 'time') $('mp-mode').value = qMode;
   setModeUi();
   bind();
   await loadData();

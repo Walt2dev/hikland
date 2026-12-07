@@ -62,8 +62,8 @@
         <label class="mp-field">
           <span>Modo</span>
           <select id="mp-mode">
+            <option value="balloons" selected>Combate · 3 globos</option>
             <option value="lives">Vidas (3)</option>
-            <option value="balloons">Combate · 3 globos</option>
             <option value="time">Contrarreloj</option>
           </select>
         </label>
@@ -268,7 +268,7 @@
     </div>
   </div>
 
-  <script type="module" src="./multiplayer.js?v=20261216lowgfx"></script>
+  <script type="module" src="./multiplayer.js?v=20261216balloons"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.multijugador');
