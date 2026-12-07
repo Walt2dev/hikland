@@ -100,6 +100,10 @@
     #stamina-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #46e0a0, #9dff6b); transition: width .08s linear; }
     #stamina-wrap.low #stamina-bar { background: linear-gradient(90deg, #ff7b4d, #ffd166); }
     #stamina-wrap.sprint #stamina-track { box-shadow: 0 0 8px rgba(125,255,174,.55); }
+    #buff-bar { display: flex; flex-wrap: wrap; gap: 6px; max-width: min(560px, 62vw); }
+    #buff-bar.hidden { display: none; }
+    .buff-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(0,0,0,.55); border: 1px solid rgba(94,231,255,.45); color: #cfeaff; font: 700 .6rem monospace; letter-spacing: .04em; }
+    .buff-chip .buff-time { color: #7dffae; }
     #season-info { color: #bfffd8; font-weight: 800; font-size: .72rem; letter-spacing: .05em; }
     #season-info.autumn { color: #ffcf8a; }
     #season-info.winter { color: #bfe6ff; }
@@ -1131,6 +1135,7 @@
         <span class="hud-stat hud-clue hud-extra" title="Pistas"><span class="hud-ic clue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a2 2 0 0 1 0 4H8v10a2 2 0 0 1-4 0z"/><path d="M8 8h9"/><path d="M8 12h7"/><path d="M8 16h7"/></svg></span><b id="clue-count">0</b></span>
         <span id="combat-indicator" class="hud-combat" style="display:none;color:#ff6b6b;font-weight:bold;">EN COMBATE</span>
       </div>
+      <div id="buff-bar" class="hidden"></div>
       <div id="wanted-stars" class="hidden">☆☆☆☆☆☆</div>
       <div id="weapon-slots" class="hk-quick-slots"></div>
     </div>

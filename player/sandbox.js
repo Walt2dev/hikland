@@ -119,6 +119,7 @@ import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
 import { ShopUI } from './engine/shopUI.js?v=20261217shops';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
+import { FloraSystem } from './engine/flora.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261217shops';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
@@ -395,8 +396,10 @@ let musicShops = [];
 let shopSystem = null;
 let shopUI = null;
 let itemEffects = null;
+let floraSystem = null;
 let specialtyShops = [];
 let cafeterias = [];
+let buffHudClock = 0;
 let instrumentHolder = null;
 let instrumentModel = null;
 let instrumentPlayT = 0;
@@ -556,7 +559,7 @@ function initCore() {
     storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_shops_aventura_v1' : 'hikland_shops_v1'
   });
   shopUI = new ShopUI();
-  itemEffects = new ItemEffects();
+  itemEffects = new ItemEffects({ onChange: renderBuffBar });
   bindEvents();
   setupMobileHud();
   const touchParam = params.get('touch');
@@ -983,6 +986,18 @@ async function buildWorld(opts = {}) {
   spawnMusicShops();
   spawnSpecialtyShops();
   spawnCafeterias();
+  if (floraSystem) floraSystem.dispose();
+  floraSystem = new FloraSystem({
+    scene,
+    terrain,
+    world,
+    getPlayer: () => player,
+    storageKey: isAdventureMode() ? 'hikland_flora_aventura_v1' : 'hikland_flora_v1',
+    onPickup: (spec) => {
+      showClueToast('Recolectado', spec.name + ' x' + floraSystem.count(spec.id));
+      updateHUD();
+    }
+  });
   if (!observatory && sky && sky.celestial) {
     observatory = new ObservatorySystem({
       celestial: sky.celestial,
@@ -2780,6 +2795,40 @@ function useShopItem(type, id) {
   return true;
 }
 
+function renderBuffBar(list) {
+  const bar = $('buff-bar');
+  if (!bar) return;
+  const items = Array.isArray(list) ? list : (itemEffects ? itemEffects.activeList() : []);
+  if (!items.length) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.innerHTML = items.map((buff) => (
+    '<span class="buff-chip">' + buff.label + ' <b class="buff-time">' + buff.remaining + 's</b></span>'
+  )).join('');
+}
+
+function getFloraSellList() {
+  return floraSystem ? floraSystem.getSellList() : [];
+}
+
+function sellFlora(id, qty) {
+  if (!floraSystem) return 0;
+  const spec = getFloraSpecimen(id);
+  const removed = floraSystem.sell(id, qty);
+  if (!removed) return 0;
+  const gain = removed * (spec ? spec.price : 0);
+  if (gain > 0) {
+    awardDraccoins(player, gain);
+    showClueToast('Vendido', (spec ? spec.name : id) + ' x' + removed + ' · +' + gain + ' D');
+  }
+  if (shopSystem) shopSystem.unlock(id);
+  updateHUD();
+  return removed;
+}
+
 function applyShopEffect(effect) {
   if (!effect) return;
   const mods = effect.mods || {};
@@ -4515,6 +4564,9 @@ function loop() {
   updatePlayerWeaponModel();
   updateInstrumentAttachment(dt);
   if (itemEffects) itemEffects.update(dt);
+  if (floraSystem) floraSystem.update(dt);
+  buffHudClock += dt;
+  if (buffHudClock >= 0.4) { buffHudClock = 0; renderBuffBar(); }
   if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
   updateAdventureProgress(dt);
   if (player.weaponRecoil > 0) {
@@ -4728,14 +4780,16 @@ function updatePlayerOnFoot(dt) {
     state.walkHold = 0;
   }
   const wantsSprint = moving && !player.parachuteActive && !crouchHeld && (state.walkHold >= 3);
+  const drainMul = (itemEffects ? itemEffects.mult('staminaDrain', 1) : 1) * (itemEffects && itemEffects.flag('climateResist') ? 0.85 : 1);
+  const regenMul = itemEffects ? itemEffects.mult('staminaRegen', 1) : 1;
   if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
   if (wantsSprint && !state.exhausted && state.stamina > 0) {
     state.sprinting = true;
-    state.stamina = Math.max(0, state.stamina - 0.22 * dt);
+    state.stamina = Math.max(0, state.stamina - 0.22 * dt * drainMul);
     if (state.stamina <= 0.001) state.exhausted = true;
   } else {
     state.sprinting = false;
-    state.stamina = Math.min(1, state.stamina + 0.14 * dt * (moving ? 0.75 : 1.2));
+    state.stamina = Math.min(1, state.stamina + 0.14 * dt * (moving ? 0.75 : 1.2) * regenMul);
   }
   const sprint = state.sprinting;
   const nahualInfo = state.nahual !== 'none' ? NAHUAL_INFO[state.nahual] : null;
@@ -4745,6 +4799,7 @@ function updatePlayerOnFoot(dt) {
   let speed = (player.parachuteActive
     ? 4.6
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;
+  if (itemEffects) speed *= itemEffects.speedMult();
   if (nahualInfo && nahualInfo.jumpForward && performance.now() < (player.jumpBoostUntil || 0)) {
     speed *= nahualInfo.jumpForward;
   }
@@ -5511,6 +5566,11 @@ function interact() {
     const loot = roofLoot.pickup();
     if (loot) grantRoofLoot(loot);
     return;
+  }
+
+  if (floraSystem && floraSystem.getNear()) {
+    const specimen = floraSystem.pickup();
+    if (specimen) return;
   }
 
   if ((isDeathValley() || isAdventureMode()) && realEstate && realEstate.getCapturedCount() > 0) {
@@ -7494,6 +7554,7 @@ function updatePrompt() {
       const musicShop = nearestMusicShop(7.2);
       const cafeNearby = nearestCafeteria(7.2);
       const specialtyNearby = nearestSpecialtyShop(7.2);
+      const floraNear = floraSystem ? floraSystem.getNear() : null;
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
@@ -7531,6 +7592,7 @@ function updatePrompt() {
       } else if (artifact) text = loreArtifacts.prompt(artifact);
       else if (ammoPrompt) text = ammoPrompt;
       else if (car) text = 'E: subir al auto';
+      else if (floraNear) text = floraSystem.prompt(floraNear);
       else if (npc) text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
       else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
@@ -9218,6 +9280,7 @@ function updateDayNight(dt) {
     scene.background.setRGB(pal.fog[0], pal.fog[1], pal.fog[2]);
     if (hemi) {
       hemi.intensity = pal.hemiIntensity;
+      if (itemEffects && itemEffects.flag('nightVision')) hemi.intensity = Math.max(hemi.intensity, 0.85);
       hemi.color.setRGB(0.5 + pal.day * 0.22, 0.6 + pal.day * 0.2, 0.78 + pal.day * 0.12);
     }
     if (sun) {
