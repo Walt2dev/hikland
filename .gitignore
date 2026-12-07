@@ -65,6 +65,8 @@ player/index_original.html
 texturas/*.jpg
 texturas/*.png
 texturas/*.avif
+# Duplicado en espanol; el observatorio usa content/sky/constellations/
+player/content/sky/constelaciones/
 
 # Solo se conservan los assets que usa el juego
 arboles/*
