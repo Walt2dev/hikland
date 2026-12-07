@@ -5,6 +5,7 @@ let root = null;
 let currentTab = 'photos';
 let options = {};
 let opened = false;
+let frameStyle = null;
 
 function ensureRoot() {
   if (root) return root;
@@ -21,6 +22,8 @@ function ensureRoot() {
     #hk-gallery .hk-gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
     #hk-gallery .hk-gal-card { border-radius: 12px; border: 1px solid rgba(120,150,190,.18); background: rgba(8,14,24,.72); overflow: hidden; display: flex; flex-direction: column; }
     #hk-gallery .hk-gal-card img { width: 100%; height: 130px; object-fit: cover; display: block; background: #05080e; }
+    #hk-gallery .hk-gal-card.hk-frame-wood img { outline: 6px solid #7a5230; outline-offset: -6px; }
+    #hk-gallery .hk-gal-card.hk-frame-metal img { outline: 6px solid #9aa4b2; outline-offset: -6px; }
     #hk-gallery .hk-gal-card .hk-gal-audioart { height: 130px; display: grid; place-items: center; font-size: 2.2rem; background: radial-gradient(circle at 50% 40%, #123047, #060c14); color: #7dffae; }
     #hk-gallery .hk-gal-meta { padding: 8px 10px; font-size: .62rem; color: #9fb4cf; line-height: 1.35; flex: 1; }
     #hk-gallery .hk-gal-meta b { color: #eaf3ff; font-size: .7rem; display: block; margin-bottom: 2px; }
@@ -143,6 +146,7 @@ async function render() {
     for (const item of photos) {
       const card = document.createElement('div');
       card.className = 'hk-gal-card';
+      if (frameStyle) card.classList.add('hk-frame-' + frameStyle);
       const img = document.createElement('img');
       img.src = item.dataUrl;
       img.alt = item.title || 'Foto';
@@ -222,4 +226,9 @@ export function closeGallery() {
 
 export function isGalleryOpen() {
   return opened;
+}
+
+export function setFrameStyle(style) {
+  frameStyle = style || null;
+  if (opened) render();
 }

@@ -93,7 +93,7 @@ import { openAudioPanel } from './engine/audioMenu.js?v=20261216lowgfx';
 import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216lowgfx';
 import { GameRecorder } from './engine/recorder.js';
 import { mediaStore, newMediaId } from './engine/mediaStore.js';
-import { openGallery, closeGallery, isGalleryOpen } from './engine/galleryUI.js';
+import { openGallery, closeGallery, isGalleryOpen, setFrameStyle } from './engine/galleryUI.js';
 import { SeasonClock, SEASONS, seasonFromDayTime } from './engine/seasons.js';
 import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './engine/nahual.js?v=20261210';
 import { createWeather } from './engine/weather.js';
@@ -196,6 +196,9 @@ const state = {
   overcast: 0,
   photoMode: false,
   photoFov: 62,
+  photoFilter: 'none',
+  skateActive: false,
+  skateBattery: 1,
   galleryOpen: false,
   realEstateOpen: false,
   collectionsOpen: false,
@@ -2780,6 +2783,8 @@ function buyShopItem(type, id) {
     return false;
   }
   shopSystem.buy(item.id);
+  if (item.id === 'marco_madera') setFrameStyle('wood');
+  if (item.id === 'marco_metal') setFrameStyle('metal');
   updateHUD();
   showClueToast('Comprado', item.name + ' ya es tuyo.');
   return true;
@@ -2795,19 +2800,69 @@ function useShopItem(type, id) {
   return true;
 }
 
+function handleInstantShopEffect(effect) {
+  const mods = effect && effect.mods ? effect.mods : {};
+  if (mods.paint) {
+    applyVehiclePaint(mods.paint);
+    return;
+  }
+  if (effect && effect.label) showClueToast('Efecto', effect.label);
+}
+
+function applyVehiclePaint(finish) {
+  const active = vehicles && vehicles.active;
+  if (!active || !active.group) {
+    showClueToast('Pintura', 'Sube a un vehículo para repintarlo.');
+    return;
+  }
+  const finishes = {
+    mate: { primary: '#2f333a', accent: '#1c1f24', roughness: 0.9, metalness: 0.05, emissive: 0x000000, glow: 0 },
+    metallic: { primary: '#93a0b0', accent: '#3a3f46', roughness: 0.28, metalness: 0.85, emissive: 0x000000, glow: 0 },
+    neon: { primary: '#2bffc6', accent: '#ff2a3c', roughness: 0.4, metalness: 0.2, emissive: 0x18ffb0, glow: 0.55 },
+    chameleon: { primary: '#6a5cff', accent: '#2ec4b6', roughness: 0.35, metalness: 0.6, emissive: 0x351bff, glow: 0.25 }
+  };
+  const f = finishes[finish];
+  if (!f) return;
+  const ud = active.group.userData;
+  if (ud && ud.paintMaterials) {
+    const primary = ud.paintMaterials.primary;
+    if (primary) {
+      primary.color.set(f.primary);
+      primary.roughness = f.roughness;
+      primary.metalness = f.metalness;
+      if (primary.emissive) {
+        primary.emissive.setHex(f.emissive);
+        primary.emissiveIntensity = f.glow;
+      }
+      primary.needsUpdate = true;
+    }
+    const secondary = ud.paintMaterials.secondary;
+    if (secondary) {
+      secondary.color.set(f.accent);
+      secondary.needsUpdate = true;
+    }
+    if (ud.params) ud.params.color = f.primary;
+  }
+  showClueToast('Pintura aplicada', 'Acabado ' + finish + '.');
+}
+
 function renderBuffBar(list) {
   const bar = $('buff-bar');
   if (!bar) return;
   const items = Array.isArray(list) ? list : (itemEffects ? itemEffects.activeList() : []);
-  if (!items.length) {
+  const chips = items.map((buff) => (
+    '<span class="buff-chip">' + buff.label + ' <b class="buff-time">' + buff.remaining + 's</b></span>'
+  ));
+  if (state.skateActive) {
+    chips.unshift('<span class="buff-chip">Patín <b class="buff-time">' + Math.round(state.skateBattery * 100) + '%</b></span>');
+  }
+  if (!chips.length) {
     bar.classList.add('hidden');
     bar.innerHTML = '';
     return;
   }
   bar.classList.remove('hidden');
-  bar.innerHTML = items.map((buff) => (
-    '<span class="buff-chip">' + buff.label + ' <b class="buff-time">' + buff.remaining + 's</b></span>'
-  )).join('');
+  bar.innerHTML = chips.join('');
 }
 
 function getFloraSellList() {
@@ -3806,12 +3861,14 @@ function bindEvents() {
   window.addEventListener('wheel', (e) => {
     if (state.telescopeMode) {
       e.preventDefault();
-      state.telescopeFov = clamp((state.telescopeFov || 14) + Math.sign(e.deltaY) * 2.5, 5, 40);
+      state.telescopeFov = clamp((state.telescopeFov || 14) + Math.sign(e.deltaY) * 2.5, shopSystem && shopSystem.isOwned('cristal_observatorio') ? 3 : 5, 40);
       return;
     }
     if (!state.photoMode) return;
     e.preventDefault();
-    state.photoFov = clamp(state.photoFov + Math.sign(e.deltaY) * 4, 15, 90);
+    const maxFov = shopSystem && shopSystem.isOwned('lente_gran_angular') ? 118 : 90;
+    const minFov = shopSystem && shopSystem.isOwned('lente_tele') ? 8 : 15;
+    state.photoFov = clamp(state.photoFov + Math.sign(e.deltaY) * 4, minFov, maxFov);
     const fovEl = document.getElementById('ph-fov');
     if (fovEl) fovEl.textContent = Math.round(state.photoFov) + '°';
   }, { passive: false });
@@ -3877,6 +3934,7 @@ function bindEvents() {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); togglePhotoMode(false); }
       else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); capturePhoto(); }
       else if (e.code === 'KeyB') { e.preventDefault(); toggleGallery(); }
+      else if (e.code === 'KeyF') { e.preventDefault(); cyclePhotoFilter(); }
       return;
     }
     if (state.galleryOpen) {
@@ -3947,6 +4005,7 @@ function bindEvents() {
     if (e.code === 'KeyL') { e.preventDefault(); toggleFlashlight(); return; }
     if (e.code === 'KeyV') { e.preventDefault(); startRecording(); return; }
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
+    if (e.code === 'KeyZ') { e.preventDefault(); toggleSkate(); return; }
     if (e.code === 'KeyU' && isAdventureMode() && nahualGuide) {
       if (!state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
         && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
@@ -4797,9 +4856,25 @@ function updatePlayerOnFoot(dt) {
   const waterAtStart = world.terrain.heightAt(player.x, player.z) < SEA_LEVEL - 0.35;
   player.crouch = crouchHeld && !player.parachuteActive;
   let speed = (player.parachuteActive
-    ? 4.6
+    ? (shopSystem && shopSystem.isOwned('planeador') ? 11 : 4.6)
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;
   if (itemEffects) speed *= itemEffects.speedMult();
+  if (state.skateActive) {
+    if (state.mode !== 'foot' || state.swimming) {
+      state.skateActive = false;
+    } else if (moving) {
+      speed *= 1.7;
+      state.skateBattery = Math.max(0, state.skateBattery - dt * 0.04);
+      if (state.skateBattery <= 0) {
+        state.skateActive = false;
+        showClueToast('Patín', 'Batería agotada. Recarga en el laboratorio o espera.');
+      }
+    } else {
+      state.skateBattery = Math.max(0, state.skateBattery - dt * 0.008);
+    }
+  } else {
+    state.skateBattery = Math.min(1, state.skateBattery + dt * 0.015);
+  }
   if (nahualInfo && nahualInfo.jumpForward && performance.now() < (player.jumpBoostUntil || 0)) {
     speed *= nahualInfo.jumpForward;
   }
@@ -4879,8 +4954,14 @@ function updatePlayerOnFoot(dt) {
       player.onGround = false;
     }
     if (player.parachuteActive) {
-      const fallSpeed = getEconomy().parachuteFallSpeed || 2.4;
-      player.velY = Math.max(player.velY - 4.2 * dt, -fallSpeed);
+      const gliderOwned = !!(shopSystem && shopSystem.isOwned('planeador'));
+      const fastChute = !!(shopSystem && shopSystem.isOwned('paracaidas_rapido'));
+      let fallSpeed = getEconomy().parachuteFallSpeed || 2.4;
+      if (gliderOwned) fallSpeed = 1.5;
+      if (fastChute) fallSpeed *= 0.85;
+      const lift = gliderOwned && (keys.Space || state.touchJump);
+      if (lift) player.velY = Math.min(player.velY + 7 * dt, 1.6);
+      else player.velY = Math.max(player.velY - 4.2 * dt, -fallSpeed);
     } else {
       player.velY -= 19 * dt;
     }
@@ -9080,11 +9161,15 @@ function togglePhotoMode(force) {
   overlay.classList.toggle('show', on);
   if (on) {
     state.photoFov = clamp(camera ? camera.fov : 62, 15, 90);
+    state.photoFilter = 'none';
+    applyPhotoFilter();
     updatePhotoFovLabel();
     applyPlayerVisibility();
     showClueToast('Modo foto', 'Mira al cielo o a las flores y captura.');
   } else {
     state.photoFov = 62;
+    state.photoFilter = 'none';
+    if (renderer) renderer.domElement.style.filter = '';
     applyPlayerVisibility();
     const flash = overlay.querySelector('.ph-flash');
     if (flash) {
@@ -9101,8 +9186,61 @@ function updatePhotoFovLabel() {
 }
 
 function adjustPhotoFov(delta) {
-  state.photoFov = clamp(state.photoFov + delta, 15, 90);
+  const maxFov = shopSystem && shopSystem.isOwned('lente_gran_angular') ? 118 : 90;
+  const minFov = shopSystem && shopSystem.isOwned('lente_tele') ? 8 : 15;
+  state.photoFov = clamp(state.photoFov + delta, minFov, maxFov);
   updatePhotoFovLabel();
+}
+
+function photoFilterCss(filter) {
+  if (filter === 'ir') return 'grayscale(1) contrast(1.4) brightness(1.05)';
+  if (filter === 'night') return 'grayscale(0.35) sepia(0.55) hue-rotate(65deg) brightness(1.5) contrast(1.25)';
+  return 'none';
+}
+
+function ownedPhotoFilters() {
+  const list = ['none'];
+  if (shopSystem && shopSystem.isOwned('filtro_ir')) list.push('ir');
+  if (shopSystem && shopSystem.isOwned('filtro_nocturno')) list.push('night');
+  return list;
+}
+
+function applyPhotoFilter() {
+  if (!renderer) return;
+  const css = state.photoMode ? photoFilterCss(state.photoFilter) : 'none';
+  renderer.domElement.style.filter = css === 'none' ? '' : css;
+}
+
+function cyclePhotoFilter() {
+  const list = ownedPhotoFilters();
+  if (list.length <= 1) {
+    showClueToast('Sin filtros', 'Compra filtros en la óptica.');
+    return;
+  }
+  const idx = list.indexOf(state.photoFilter);
+  state.photoFilter = list[(idx + 1) % list.length];
+  applyPhotoFilter();
+  const label = state.photoFilter === 'none' ? 'Sin filtro' : (state.photoFilter === 'ir' ? 'Infrarrojo' : 'Nocturno');
+  showClueToast('Filtro de cámara', label);
+}
+
+function toggleSkate() {
+  if (state.mode !== 'foot') {
+    showClueToast('Patín', 'Bájate del vehículo para usarlo.');
+    return;
+  }
+  if (!shopSystem || !shopSystem.isOwned('patin_electrico')) {
+    showClueToast('Patín', 'Cómpralo en Tecno-Cronología.');
+    return;
+  }
+  if (!state.skateActive && state.skateBattery <= 0.02) {
+    showClueToast('Patín', 'Batería agotada. Espera a que recargue.');
+    return;
+  }
+  state.skateActive = !state.skateActive;
+  showClueToast('Patín', state.skateActive
+    ? 'Patín activo. Batería al ' + Math.round(state.skateBattery * 100) + '%.'
+    : 'Patín guardado.');
 }
 
 function ensureTelescopeOverlay() {
@@ -9127,7 +9265,7 @@ function enterTelescope() {
   if (state.telescopeMode) return;
   if (state.photoMode) togglePhotoMode(false);
   state.telescopeMode = true;
-  state.telescopeFov = state.telescopeFov || 14;
+  state.telescopeFov = state.telescopeFov || (shopSystem && shopSystem.isOwned('cristal_observatorio') ? 9 : 14);
   document.body.classList.add('telescope-mode');
   const overlay = ensureTelescopeOverlay();
   overlay.classList.add('show');
@@ -9194,7 +9332,21 @@ function capturePhoto() {
   try {
     if (graphics) graphics.render(scene, camera);
     else if (renderer) renderer.render(scene, camera);
-    const dataUrl = renderer.domElement.toDataURL('image/png');
+    let dataUrl = null;
+    const filterCss = photoFilterCss(state.photoFilter);
+    if (filterCss !== 'none' && renderer) {
+      const src = renderer.domElement;
+      const shot = document.createElement('canvas');
+      shot.width = src.width;
+      shot.height = src.height;
+      const g = shot.getContext('2d');
+      if (g) {
+        g.filter = filterCss;
+        g.drawImage(src, 0, 0);
+        dataUrl = shot.toDataURL('image/png');
+      }
+    }
+    if (!dataUrl) dataUrl = renderer.domElement.toDataURL('image/png');
     const item = {
       id: newMediaId('photo'),
       type: 'photo',
