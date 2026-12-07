@@ -8944,21 +8944,21 @@ function drawFullMap() {
   ];
   const fullMarks = currentMapMarks();
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
-    ctx.font = 'bold 16px monospace';
+    ctx.font = 'bold 24px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
       const [rx, ry] = toCanvas(reg.center.x, reg.center.z);
       if (rx < -80 || ry < -80 || rx > size + 80 || ry > size + 80) continue;
-      const labelY = ry - 24;
-      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      const labelY = ry - 32;
+      ctx.fillStyle = 'rgba(0,0,0,.62)';
       const tw = ctx.measureText(reg.name).width;
-      ctx.fillRect(rx - tw / 2 - 6, labelY - 11, tw + 12, 22);
+      ctx.fillRect(rx - tw / 2 - 8, labelY - 15, tw + 16, 30);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(reg.name, rx, labelY);
     }
   }
-  ctx.font = 'bold 12px monospace';
+  ctx.font = 'bold 19px monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
@@ -8978,28 +8978,28 @@ function drawFullMap() {
       ctx.restore();
       ctx.fillStyle = '#ffd9a0';
       ctx.beginPath();
-      ctx.arc(cx, cy - 15, 3, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 17, 3.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillRect(cx + 2, cy - 24, 2, 10);
-      ctx.fillRect(cx + 4, cy - 24, 6, 2);
+      ctx.fillRect(cx + 2, cy - 28, 2.5, 12);
+      ctx.fillRect(cx + 4, cy - 28, 7, 2.5);
     } else if (isShop) {
       ctx.save();
-      const s = 17;
+      const s = 21;
       ctx.fillStyle = lm.color || '#5ee7ff';
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 4);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 5);
       else ctx.rect(cx - s / 2, cy - s / 2, s, s);
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#08101e';
-      ctx.font = 'bold 11px monospace';
+      ctx.font = 'bold 14px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
       ctx.restore();
-      ctx.font = 'bold 12px monospace';
+      ctx.font = 'bold 19px monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
     } else {
@@ -9013,11 +9013,11 @@ function drawFullMap() {
     }
     if (isMusic || isShop || lm.main || lm.wonder || !terrain?.isRegionWorld) {
       const label = lm.name;
-      ctx.fillStyle = 'rgba(0,0,0,.7)';
+      ctx.fillStyle = 'rgba(0,0,0,.75)';
       const tw = ctx.measureText(label).width;
-      ctx.fillRect(cx + 12, cy - 9, tw + 8, 18);
+      ctx.fillRect(cx + 14, cy - 13, tw + 12, 26);
       ctx.fillStyle = isMusic ? '#ffd9a0' : '#eaf0ff';
-      ctx.fillText(label, cx + 16, cy);
+      ctx.fillText(label, cx + 20, cy);
     }
   }
   const [px, py] = toCanvas(player.x, player.z);

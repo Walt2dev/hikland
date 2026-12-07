@@ -586,41 +586,41 @@
       border-radius: 18px; padding: 14px; gap: 10px;
     }
     .map-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .map-head h2 { color: #66d9ff; font-size: 1rem; }
+    .map-head h2 { color: #66d9ff; font-size: 1.1rem; }
     .map-zoom { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .map-zoom #map-zoom-label { min-width: 48px; text-align: center; color: #ffd166; font: 800 .64rem monospace; }
-    .map-zoom .btn { padding: 5px 8px; font-size: .62rem; }
+    .map-zoom #map-zoom-label { min-width: 48px; text-align: center; color: #ffd166; font: 800 .72rem monospace; }
+    .map-zoom .btn { padding: 5px 8px; font-size: .7rem; }
     #full-map { cursor: grab; touch-action: none; }
     #full-map:active { cursor: grabbing; }
     #full-map {
       width: 100%; flex: 1; min-height: 0; max-height: 58vh; object-fit: contain;
       background: #05070f; border-radius: 12px; image-rendering: auto;
     }
-    .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .68rem; color: #9fb0d0; }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: #b7c8de; }
     .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
     .map-tools { display: flex; flex-direction: column; gap: 6px; }
     .map-dest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .map-dest-head b { color: #8df4ff; font-size: .64rem; letter-spacing: .14em; }
+    .map-dest-head b { color: #8df4ff; font-size: .74rem; letter-spacing: .12em; }
     .map-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .map-actions .btn { padding: 5px 10px; font-size: .62rem; }
+    .map-actions .btn { padding: 5px 10px; font-size: .68rem; }
     .map-dest-list {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
-      max-height: 128px; overflow-y: auto; padding-right: 4px;
+      max-height: 150px; overflow-y: auto; padding-right: 4px;
     }
     .map-dest-btn {
       display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
-      padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(142,172,220,.2);
-      background: rgba(3,8,16,.5); color: #cfe0fb; font: 700 .62rem monospace; cursor: pointer;
+      padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(142,172,220,.2);
+      background: rgba(3,8,16,.5); color: #cfe0fb; font: 700 .74rem monospace; cursor: pointer;
     }
     .map-dest-btn:hover { border-color: rgba(255,209,102,.7); }
     .map-dest-btn.active { border-color: #ffd166; background: rgba(255,209,102,.12); }
-    .map-dest-btn .md-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+    .map-dest-btn .md-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
     .map-dest-btn .md-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .map-dest-btn .md-dist { color: #8fa2c4; font-size: .56rem; }
+    .map-dest-btn .md-dist { color: #9fb4cf; font-size: .66rem; }
     .map-dest-btn .md-star { color: #ffd166; }
-    .map-shops-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 120px; }
-    .map-shops-count { color: #8fa2c4; font-size: .56rem; }
-    .map-dest-btn .md-glyph { width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 16px; color: #08101e; font: 800 .62rem monospace; }
+    .map-shops-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 140px; }
+    .map-shops-count { color: #9fb4cf; font-size: .66rem; }
+    .map-dest-btn .md-glyph { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 18px; color: #08101e; font: 800 .72rem monospace; }
     @media (max-width: 760px) {
       .map-dest-list { grid-template-columns: 1fr; }
       .map-panel #full-map { max-height: 48vh; }
@@ -1446,7 +1446,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261217bg"></script>
+  <script type="module" src="./sandbox.js?v=20261217mapfont"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');
