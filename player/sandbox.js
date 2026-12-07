@@ -4573,23 +4573,53 @@ function loop() {
               const rp = nearestRoadPoint(tx, tz);
               if (rp) { tx = rp.x; tz = rp.z; }
             }
-            let diff = Math.atan2(tx - car.x, tz - car.z) - car.angle;
+            const desired = Math.atan2(tx - car.x, tz - car.z);
+            let heading = desired;
+            const halfW = (car.width ? car.width * 0.5 : 1.2) + 0.5;
+            const blockedAhead = !car.flight && !car.water
+              && autoVehicleBlocked(car.x, car.z, car.angle, 5.5, halfW);
+            if (blockedAhead) {
+              const leftClear = !autoVehicleBlocked(car.x, car.z, car.angle - 0.55, 5, halfW);
+              const rightClear = !autoVehicleBlocked(car.x, car.z, car.angle + 0.55, 5, halfW);
+              let turn;
+              if (leftClear && !rightClear) turn = -0.55;
+              else if (rightClear && !leftClear) turn = 0.55;
+              else if (leftClear && rightClear) turn = (state.autopilotSide || 1) * 0.55;
+              else turn = (state.autopilotSide || 1) * 0.95;
+              heading = car.angle + turn;
+              if (Math.abs(turn) > 0.01) state.autopilotSide = Math.sign(turn) || state.autopilotSide || 1;
+            }
+            let diff = heading - car.angle;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             steer = clamp(-diff * 1.6, -1, 1);
-            throttle = 1;
-            if (Math.abs(diff) > 1.0) throttle = 0.25;
-            else if (Math.abs(diff) > 0.5) throttle = 0.55;
-            else if (Math.abs(diff) > 0.25) throttle = 0.8;
-            if (dist < 18) throttle = 0.6;
+            throttle = blockedAhead ? 0.5 : 1;
+            if (!blockedAhead) {
+              if (Math.abs(diff) > 1.0) throttle = 0.25;
+              else if (Math.abs(diff) > 0.5) throttle = 0.55;
+              else if (Math.abs(diff) > 0.25) throttle = 0.8;
+              if (dist < 18) throttle = 0.6;
+            }
             brakeInput = false;
             turboInput = false;
             ascendInput = false;
             descendInput = false;
-            if ((state.carStuck || 0) > 4.5) {
-              stopAutopilot('stuck');
-              throttle = 0;
-              brakeInput = true;
+            if (state.autoRecoverUntil && performance.now() < state.autoRecoverUntil) {
+              throttle = -0.7;
+              steer = clamp(steer + (state.autopilotSide || 1) * 0.4, -1, 1);
+              brakeInput = false;
+            } else if (state.autoRecoverUntil) {
+              state.autoRecoverUntil = 0;
+            }
+            if ((state.carStuck || 0) > 1.8) {
+              if ((state.autoRetries || 0) >= 3) {
+                stopAutopilot('stuck');
+                throttle = 0;
+                brakeInput = true;
+              } else if (!state.autoRecoverUntil) {
+                state.autoRetries = (state.autoRetries || 0) + 1;
+                state.autoRecoverUntil = performance.now() + 950;
+              }
             }
           }
         }
@@ -4880,17 +4910,21 @@ function updatePlayerOnFoot(dt) {
       } else {
         const dirx = dx / dist;
         const dirz = dz / dist;
-        f = dirx * Math.sin(cam.yaw) + dirz * Math.cos(cam.yaw);
-        r = dirx * -Math.cos(cam.yaw) + dirz * Math.sin(cam.yaw);
-        player.yaw = Math.atan2(dirx, dirz);
+        const baseAngle = Math.atan2(dirx, dirz);
+        const moveAngle = autoChooseDirection(baseAngle);
+        const mvx = Math.sin(moveAngle);
+        const mvz = Math.cos(moveAngle);
+        f = mvx * Math.sin(cam.yaw) + mvz * Math.cos(cam.yaw);
+        r = mvx * -Math.cos(cam.yaw) + mvz * Math.sin(cam.yaw);
+        player.yaw = Math.atan2(mvx, mvz);
         if (state.autopilotLastDist - dist < 0.08) state.autopilotStuck += dt;
         else state.autopilotStuck = 0;
         state.autopilotLastDist = dist;
-        if (state.autopilotStuck > 2.2 && player.onGround) {
+        if (state.autopilotStuck > 2.5 && player.onGround) {
           player.velY = 6.2;
           player.onGround = false;
           state.autopilotStuck = 0;
-        } else if (state.autopilotStuck > 5) {
+        } else if (state.autopilotStuck > 6) {
           stopAutopilot('stuck');
           f = 0; r = 0;
         }
@@ -5066,10 +5100,15 @@ function updatePlayerOnFoot(dt) {
       if (lift) player.velY = Math.min(player.velY + 7 * dt, 1.6);
       else player.velY = Math.max(player.velY - 4.2 * dt, -fallSpeed);
     } else {
-      player.velY -= 19 * dt;
+      const heightAbove = player.y - newGround;
+      const highFall = player.velY < 0 && heightAbove > 3;
+      const gravity = highFall ? 8.5 : 19;
+      const terminal = highFall ? -7.5 : -26;
+      player.velY = Math.max(player.velY - gravity * dt, terminal);
     }
     let ny = player.y + player.velY * dt;
-    if (player.onGround && newGround - player.y <= 1.35) {
+    const stepDrop = player.y - newGround;
+    if (player.onGround && stepDrop <= 1.35 && stepDrop >= -1.35) {
       ny = newGround;
       player.velY = 0;
     }
@@ -8092,6 +8131,67 @@ function updateWaypointChip() {
   if (nameEl) nameEl.textContent = state.waypoint.name || 'Destino';
   if (distEl) distEl.textContent = Math.round(waypointDistance()) + ' m · ' + (state.autopilotActive ? 'AUTO (clic para parar)' : 'marcado');
 }
+function autoProbeBlocked(x, z, y, pad = 0.45) {
+  if (!world || !world.getCollidersNear) return false;
+  const cols = world.getCollidersNear({ x, z }, 2);
+  for (const c of cols) {
+    if (!c || !c.min || !c.max) continue;
+    if (c.max.y <= y + 0.4) continue;
+    if (c.min.y >= y + 1.7) continue;
+    const r = (player.radius || 0.45) + pad;
+    if (x > c.min.x - r && x < c.max.x + r && z > c.min.z - r && z < c.max.z + r) return true;
+  }
+  return false;
+}
+
+function autoChooseDirection(baseAngle) {
+  const offsets = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4];
+  const side = state.autopilotSide || 1;
+  const ordered = offsets.slice().sort((a, b) => {
+    const sa = Math.abs(a);
+    const sb = Math.abs(b);
+    if (sa !== sb) return sa - sb;
+    return (a * side) - (b * side);
+  });
+  let fallback = baseAngle;
+  let fallbackScore = -1;
+  for (const off of ordered) {
+    const ang = baseAngle + off;
+    const dx = Math.sin(ang);
+    const dz = Math.cos(ang);
+    const p1 = autoProbeBlocked(player.x + dx * 1.8, player.z + dz * 1.8, player.y);
+    const p2 = autoProbeBlocked(player.x + dx * 3.2, player.z + dz * 3.2, player.y);
+    if (!p1 && !p2) {
+      if (Math.abs(off) > 0.01) state.autopilotSide = Math.sign(off) || side;
+      return ang;
+    }
+    const score = (p1 ? 0 : 1) + (p2 ? 0 : 1);
+    if (score > fallbackScore) {
+      fallbackScore = score;
+      fallback = ang;
+    }
+  }
+  return fallback;
+}
+
+function autoVehicleBlocked(x, z, angle, lookAhead, halfWidth) {
+  if (!world || !world.getCollidersNear) return false;
+  const dx = Math.sin(angle);
+  const dz = Math.cos(angle);
+  const px = x + dx * lookAhead;
+  const pz = z + dz * lookAhead;
+  const carY = vehicles && vehicles.active && vehicles.active.group ? vehicles.active.group.position.y : 0;
+  const cols = world.getCollidersNear({ x: px, z: pz }, Math.max(3, halfWidth + 2));
+  for (const c of cols) {
+    if (!c || !c.min || !c.max) continue;
+    if (c.max.y <= carY + 0.5) continue;
+    if (c.min.y >= carY + 2.3) continue;
+    const pad = halfWidth || 1.6;
+    if (px > c.min.x - pad && px < c.max.x + pad && pz > c.min.z - pad && pz < c.max.z + pad) return true;
+  }
+  return false;
+}
+
 function startAutopilot() {
   if (!state.waypoint) {
     showClueToast('Piloto', 'Marca un destino primero.');
@@ -8099,6 +8199,9 @@ function startAutopilot() {
   }
   state.autopilotActive = true;
   state.autopilotStuck = 0;
+  state.autopilotSide = state.autopilotSide || 1;
+  state.autoRecoverUntil = 0;
+  state.autoRetries = 0;
   state.autopilotLastDist = waypointDistance();
   updateWaypointChip();
   showClueToast('Piloto automático', 'Avanzando hacia ' + (state.waypoint.name || 'el destino') + '.');
@@ -8106,6 +8209,7 @@ function startAutopilot() {
 function stopAutopilot(reason) {
   if (!state.autopilotActive) return;
   state.autopilotActive = false;
+  state.autoRecoverUntil = 0;
   updateWaypointChip();
   if (reason === 'arrived') showClueToast('Piloto', 'Destino alcanzado.');
   else if (reason === 'stuck') showClueToast('Piloto', 'Sin camino despejado. Piloto detenido.');
@@ -8114,6 +8218,8 @@ function setWaypoint(x, z, name, auto = false) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return;
   state.waypoint = { x, z, name: name || 'Punto marcado' };
   state.autopilotStuck = 0;
+  state.autoRetries = 0;
+  state.autoRecoverUntil = 0;
   state.autopilotLastDist = waypointDistance();
   saveWaypoint();
   updateWaypointChip();
@@ -10630,6 +10736,35 @@ window.__hiklandSandbox = {
   },
   closeShopDebug() {
     closeShopModal();
+    return true;
+  },
+  setWaypointDebug(x, z, name = 'Prueba') {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    setWaypoint(x, z, name, false);
+    return true;
+  },
+  startAutopilotDebug() {
+    if (!state.waypoint) return false;
+    startAutopilot();
+    return state.autopilotActive;
+  },
+  autopilotInfo() {
+    return {
+      active: state.autopilotActive,
+      stuck: state.autopilotStuck,
+      side: state.autopilotSide || 1,
+      waypoint: state.waypoint || null
+    };
+  },
+  dropFromHeightDebug(height = 12) {
+    if (!world || !world.getGround) return false;
+    const ground = world.getGround(player.x, player.z, player.y);
+    player.y = ground + Math.max(2, Number(height) || 12);
+    player.velY = 0;
+    player.onGround = false;
+    player.parachuteActive = false;
+    if (parachute) parachute.stow();
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
     return true;
   },
   grantDraccoinsDebug(amount = 1000) {
