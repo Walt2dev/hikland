@@ -2263,11 +2263,18 @@ function buildMusicShopStall(shop) {
 
   add(new THREE.BoxGeometry(4.6, 0.22, 3.4), woodDark, 0, 0.11, 0);
   add(new THREE.BoxGeometry(4.2, 2.3, 0.22), wood, 0, 1.3, -1.45);
-  add(new THREE.BoxGeometry(4.2, 2.3, 0.22), wood, 0, 1.3, 1.45);
   add(new THREE.BoxGeometry(0.22, 2.3, 3.1), wood, -2.1, 1.3, 0);
   add(new THREE.BoxGeometry(0.22, 2.3, 3.1), wood, 2.1, 1.3, 0);
-  add(new THREE.BoxGeometry(3.7, 0.85, 0.55), wood, 0, 0.62, 1.06);
-  add(new THREE.BoxGeometry(3.8, 0.08, 0.68), fabricA, 0, 1.08, 1.06);
+  add(new THREE.BoxGeometry(4.2, 0.2, 0.26), woodDark, 0, 2.52, 1.45);
+  add(new THREE.BoxGeometry(0.22, 2.2, 0.26), wood, -1.55, 1.25, 1.45);
+  add(new THREE.BoxGeometry(0.22, 2.2, 0.26), wood, 1.55, 1.25, 1.45);
+  add(new THREE.BoxGeometry(1.9, 0.85, 0.6), wood, -1.0, 0.62, 0.85);
+  add(new THREE.BoxGeometry(2.0, 0.08, 0.72), fabricA, -1.0, 1.08, 0.85);
+  add(new THREE.BoxGeometry(2.2, 0.025, 1.6), fabricA, 0.45, 0.235, 0.15);
+  add(new THREE.CylinderGeometry(0.22, 0.26, 0.42, 10), woodDark, 0.85, 0.45, 0.2);
+  add(new THREE.CylinderGeometry(0.05, 0.06, 1.6, 8), metal, 1.72, 1.0, -1.08);
+  const lampGlow = new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa64a, emissiveIntensity: 0.9, roughness: 0.4 });
+  add(new THREE.SphereGeometry(0.18, 10, 8), lampGlow, 1.72, 1.88, -1.08);
 
   for (const sx of [-2.1, 2.1]) {
     add(new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), woodDark, sx, 1.4, 1.45);
@@ -2343,8 +2350,10 @@ function spawnMusicShops() {
       index
     };
     buildMusicShopStall(shop);
-    const npcX = spot.x + Math.sin(rot) * 2.7;
-    const npcZ = spot.z + Math.cos(rot) * 2.7;
+    const localX = -0.95;
+    const localZ = 0.05;
+    const npcX = spot.x + localX * Math.cos(rot) + localZ * Math.sin(rot);
+    const npcZ = spot.z - localX * Math.sin(rot) + localZ * Math.cos(rot);
     const npc = createNpc({
       x: npcX,
       z: npcZ,
@@ -2353,6 +2362,7 @@ function spawnMusicShops() {
       color: '#c9a07a',
       isKey: true
     });
+    if (npc.group) npc.group.rotation.y = rot;
     npc.musicShopId = shop.id;
     shop.npc = npc;
     musicShops.push(shop);
