@@ -1032,6 +1032,28 @@ export class World {
       };
     }
 
+    const principadoZone = this.terrain.principadoZone;
+    if (principadoZone && principadoZone.contains(centerX, centerZ, 24)) {
+      if (region) {
+        const pal = REGION_PALETTES[region.biome] || REGION_PALETTES.countryside;
+        this.buildRegionLandmark(group, colliders, region, centerX, centerZ, pal, spawns, rng);
+      }
+      this.scene.add(group);
+      return {
+        cx,
+        cz,
+        key: cx + ',' + cz,
+        group,
+        colliders,
+        spawns,
+        features,
+        mapFeatures: features,
+        entities: [],
+        neonAnchors: [],
+        streetLampAnchors: []
+      };
+    }
+
     this._ladderRails = [];
     this._ladderRungs = [];
     this._lightingBuildings = [];

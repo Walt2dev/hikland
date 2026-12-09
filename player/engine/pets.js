@@ -734,6 +734,7 @@ export class PetSystem {
     this.onToast = options.onToast || null;
     this.onPhoto = options.onPhoto || null;
     this.getWantedBreed = options.getWantedBreed || null;
+    this.hasCatMask = options.hasCatMask || (() => false);
     this.maxPets = options.maxPets || 5;
     this.pets = [];
     this.spawnCount = 0;
@@ -777,6 +778,9 @@ export class PetSystem {
     const pz = this.player.z;
     const photoMode = !!(ctx && ctx.photoMode);
     const camPos = ctx && ctx.cameraPos;
+    const targetX = photoMode && camPos ? camPos.x : px;
+    const targetZ = photoMode && camPos ? camPos.z : pz;
+    const masked = !!(photoMode && this.hasCatMask && this.hasCatMask());
     for (let i = this.pets.length - 1; i >= 0; i--) {
       const pet = this.pets[i];
       const distance = Math.hypot(pet.x - px, pet.z - pz);
@@ -785,15 +789,41 @@ export class PetSystem {
         this.pets.splice(i, 1);
         continue;
       }
+      const isCat = !!(pet.def && pet.def.species === 'Gato');
+      let moved = false;
+      if (photoMode && isCat) {
+        const dx = targetX - pet.x;
+        const dz = targetZ - pet.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        if (masked) {
+          if (dist > 3.2) {
+            const step = Math.min(3.2, 1.2 + dist * 0.12) * dt;
+            pet.x += (dx / dist) * step;
+            pet.z += (dz / dist) * step;
+            moved = true;
+          }
+          pet.group.rotation.y = Math.atan2(dx, dz);
+        } else {
+          const step = Math.min(5.2, 3.6 + dist * 0.06) * dt;
+          pet.x -= (dx / dist) * step;
+          pet.z -= (dz / dist) * step;
+          moved = true;
+          pet.group.rotation.y = Math.atan2(-dx, -dz);
+        }
+      } else {
+        pet.group.rotation.y = Math.atan2(targetX - pet.x, targetZ - pet.z);
+      }
+      if (moved) {
+        const ground = this.world.getGround ? this.world.getGround(pet.x, pet.z, pet.group.position.y + 1) : pet.baseY;
+        if (Number.isFinite(ground)) pet.baseY = ground;
+        pet.group.position.x = pet.x;
+        pet.group.position.z = pet.z;
+      }
       if (!photoMode) {
         pet.group.position.y = pet.baseY + Math.sin(now * 0.003 + pet.phase) * 0.05;
       } else {
         pet.group.position.y = pet.baseY;
       }
-      const targetX = photoMode && camPos ? camPos.x : px;
-      const targetZ = photoMode && camPos ? camPos.z : pz;
-      const yaw = Math.atan2(targetX - pet.x, targetZ - pet.z);
-      pet.group.rotation.y = yaw;
       if (photoMode) pet.group.rotation.x = 0;
     }
     this.updateCapture(dt, now);

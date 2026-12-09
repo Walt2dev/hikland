@@ -91,6 +91,7 @@ export function renderInventory(container, player, options = {}) {
   const weaponPrices = options.weaponPrices || {};
   const ammoPacks = options.ammoPacks || {};
   const grappleOwned = !!options.grappleOwned;
+  const catMaskOwned = !!options.catMaskOwned;
   const grappleCost = Math.max(0, Math.round(Number(options.grapplePrice) || 0));
   const torchCount = Math.max(0, Math.round(Number(options.torchCount) || 0));
   const torchPlaced = Math.max(0, Math.round(Number(options.torchPlaced) || 0));
@@ -152,6 +153,10 @@ export function renderInventory(container, player, options = {}) {
         ${grappleOwned
           ? '<span class="hk-inv-owned">COMPRADO</span>'
           : `<button class="hk-inv-buy" data-hk-buy-grapple ${points < grappleCost ? 'disabled' : ''}>${grappleCost} D</button>`}
+      </div>
+      <div class="hk-inv-shop-row">
+        <span><b>Mascara de gato</b><small>${catMaskOwned ? 'Los gatos se acercan a tu camara' : 'Aun no la tienes; habla con Katti en la caverna'}</small></span>
+        ${catMaskOwned ? '<span class="hk-inv-owned">EQUIPADA</span>' : '<span class="hk-inv-owned">BLOQUEADA</span>'}
       </div>
     </div>
     ${instruments.length ? `<div class="hk-inv-section">

@@ -130,6 +130,8 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
 
   const addedColliders = [];
   const foamMeshes = [];
+  const torchLights = [];
+  const torchFlames = [];
   const waterTexture = makeWaterTexture(terrain.seedHash ^ 0x51ed270b);
   const stoneMat = new THREE.MeshLambertMaterial({ color: 0x7a7163, flatShading: true });
   const stoneDarkMat = new THREE.MeshLambertMaterial({ color: 0x5f584d, flatShading: true });
@@ -175,6 +177,11 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
   const berryBlueMat = new THREE.MeshLambertMaterial({ color: 0x4d5fb8, flatShading: true });
   const mushroomStemMat = new THREE.MeshLambertMaterial({ color: 0xe0cba1, flatShading: true });
   const mushroomCapMat = new THREE.MeshLambertMaterial({ color: 0x8a5a36, flatShading: true });
+  const torchWoodMat = new THREE.MeshLambertMaterial({ color: 0x5a3a24, flatShading: true });
+  const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb15a, transparent: true, opacity: 0.95, toneMapped: false });
+  const rugMat = new THREE.MeshLambertMaterial({ color: 0x8a3a6a, flatShading: true });
+  const caveCatMat = new THREE.MeshLambertMaterial({ color: 0x6f6a63, flatShading: true });
+  const canvasMat = new THREE.MeshLambertMaterial({ color: 0xf3e6c8, flatShading: true });
 
   const landmarkAngle = profile.gapCenter;
   const landmarkRadius = cfg.midInner + 18;
@@ -195,6 +202,27 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
   }
   if (Array.isArray(world.landmarks) && !world.landmarks.some((l) => l.id === addedLandmark.id)) {
     world.landmarks.push({ id: addedLandmark.id, name: addedLandmark.name, x: landmarkX, z: landmarkZ, r: 34 });
+  }
+  const kattiSpot = {
+    x: cx + Math.cos(cfg.pathAngle) * 66.1,
+    z: cz + Math.sin(cfg.pathAngle) * 66.1,
+    y: cfg.pathFloor + 0.02,
+    yaw: Math.atan2(-Math.cos(cfg.pathAngle), -Math.sin(cfg.pathAngle))
+  };
+  const kattiLandmark = {
+    id: 'katti_cave',
+    name: 'Caverna de Katti',
+    x: kattiSpot.x,
+    z: kattiSpot.z,
+    color: '#ff9ad5',
+    wonder: true,
+    region: 'ensenarua'
+  };
+  if (Array.isArray(terrain.landmarks) && !terrain.landmarks.some((l) => l.id === kattiLandmark.id)) {
+    terrain.landmarks.push(kattiLandmark);
+  }
+  if (Array.isArray(world.landmarks) && !world.landmarks.some((l) => l.id === kattiLandmark.id)) {
+    world.landmarks.push({ id: kattiLandmark.id, name: kattiLandmark.name, x: kattiSpot.x, z: kattiSpot.z, r: 18 });
   }
 
   function pushCollider(collider) {
@@ -636,7 +664,114 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
     return { id: node.id, name: node.name };
   }
 
+  function addKattiCave() {
+    const caveAngle = cfg.pathAngle;
+    const caveHalf = 0.085;
+    const caveRadius = 66.0;
+    const caveFloor = cfg.pathFloor;
+    const wallRadius = 67.25;
+    const ceilingY = caveFloor + 3.35;
+    const segments = 10;
+    const stepAngle = (caveHalf * 2) / segments;
+    for (let i = 0; i < segments; i++) {
+      const a = caveAngle - caveHalf + stepAngle * (i + 0.5);
+      const p = radialPoint(wallRadius, a);
+      const length = stepAngle * wallRadius + 0.6;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(length, 3.5, 0.8), stoneDarkMat);
+      wall.position.set(p.x, caveFloor + 1.75, p.z);
+      wall.rotation.y = a - Math.PI / 2;
+      group.add(wall);
+    }
+    const ceilingPos = radialPoint(caveRadius, caveAngle);
+    const ceiling = new THREE.Mesh(
+      new THREE.BoxGeometry(caveHalf * 2 * caveRadius + 1.2, 0.4, 3.0),
+      stoneDarkMat
+    );
+    ceiling.position.set(ceilingPos.x, ceilingY, ceilingPos.z);
+    ceiling.rotation.y = caveAngle - Math.PI / 2;
+    group.add(ceiling);
+    pushCollider(boxCollider(ceilingPos.x, ceilingY, ceilingPos.z, caveHalf * caveRadius + 0.6, 0.25, 1.6));
+
+    for (const side of [-1, 1]) {
+      const a = caveAngle + side * caveHalf;
+      const p = radialPoint(wallRadius - 0.4, a);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.4, 1.1), stoneDarkMat);
+      pillar.position.set(p.x, caveFloor + 1.7, p.z);
+      pillar.rotation.y = a - Math.PI / 2;
+      group.add(pillar);
+    }
+
+    const rugPos = radialPoint(65.7, caveAngle);
+    const rug = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 1.5), rugMat);
+    rug.position.set(rugPos.x, caveFloor + 0.04, rugPos.z);
+    rug.rotation.y = caveAngle - Math.PI / 2;
+    group.add(rug);
+
+    const torchAngles = [caveAngle - 0.062, caveAngle - 0.021, caveAngle + 0.021, caveAngle + 0.062];
+    torchAngles.forEach((a, index) => {
+      const p = radialPoint(wallRadius - 0.35, a);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.75, 5), torchWoodMat);
+      stick.position.set(p.x, caveFloor + 1.45, p.z);
+      stick.rotation.z = 0.18;
+      group.add(stick);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.36, 6), flameMat);
+      flame.position.set(p.x, caveFloor + 1.95, p.z);
+      group.add(flame);
+      torchFlames.push({ mesh: flame, phase: index * 1.3 });
+      if (index === 0 || index === 3) {
+        const light = new THREE.PointLight(0xffa54a, 1.5, 9, 2);
+        light.position.set(p.x, caveFloor + 2.1, p.z);
+        group.add(light);
+        torchLights.push({ light, base: 1.5, phase: index * 1.7 });
+      }
+    });
+
+    const bedPos = radialPoint(65.55, caveAngle - 0.052);
+    const bed = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.16, 12), rugMat);
+    bed.position.set(bedPos.x, caveFloor + 0.16, bedPos.z);
+    group.add(bed);
+    const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 7), caveCatMat);
+    catBody.scale.set(1.3, 0.55, 0.8);
+    catBody.position.set(bedPos.x, caveFloor + 0.28, bedPos.z);
+    group.add(catBody);
+    const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 9, 7), caveCatMat);
+    catHead.position.set(bedPos.x + 0.25, caveFloor + 0.32, bedPos.z);
+    group.add(catHead);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4), caveCatMat);
+      ear.position.set(bedPos.x + 0.25 + side * 0.1, caveFloor + 0.43, bedPos.z);
+      group.add(ear);
+    }
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 5), caveCatMat);
+    tail.position.set(bedPos.x - 0.3, caveFloor + 0.22, bedPos.z);
+    tail.rotation.z = 1.2;
+    group.add(tail);
+
+    const easelPos = radialPoint(65.7, caveAngle + 0.06);
+    const easel = new THREE.Group();
+    easel.position.set(easelPos.x, caveFloor, easelPos.z);
+    easel.rotation.y = caveAngle - Math.PI / 2 + 0.4;
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.3, 0.06), torchWoodMat);
+      leg.position.set(side * 0.35, 0.65, 0);
+      leg.rotation.z = -side * 0.08;
+      easel.add(leg);
+    }
+    const canvas = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.05), canvasMat);
+    canvas.position.set(0, 1.0, 0.04);
+    canvas.rotation.x = -0.1;
+    easel.add(canvas);
+    const paintMats = [berryMat, berryBlueMat, cornMat, pumpkinMat, mushroomCapMat];
+    for (let i = 0; i < 5; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), paintMats[i]);
+      dot.position.set(-0.3 + i * 0.15, 1.0 + Math.sin(i * 2) * 0.12, 0.08);
+      easel.add(dot);
+    }
+    group.add(easel);
+  }
+
   addFarm();
+  addKattiCave();
 
   addFall({
     angle: cfg.waterfallAngle,
@@ -750,6 +885,14 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
       const pulse = 1 + Math.sin(time * 3.6 + item.phase) * 0.09;
       item.mesh.scale.set(pulse, 1, pulse);
     }
+    for (const item of torchFlames) {
+      const flicker = 0.85 + Math.sin(time * 12 + item.phase) * 0.12 + Math.sin(time * 23 + item.phase * 2) * 0.05;
+      item.mesh.scale.setScalar(Math.max(0.7, flicker));
+    }
+    for (const item of torchLights) {
+      const flicker = 0.85 + Math.sin(time * 12 + item.phase) * 0.12 + Math.sin(time * 23 + item.phase * 2) * 0.05;
+      item.light.intensity = item.base * Math.max(0.65, flicker);
+    }
     farmClock += step;
     for (const node of foodNodes) {
       if (!node.group) continue;
@@ -798,6 +941,14 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
       const index = world.landmarks.findIndex((l) => l.id === addedLandmark.id);
       if (index >= 0) world.landmarks.splice(index, 1);
     }
+    if (terrain.landmarks) {
+      const index = terrain.landmarks.findIndex((l) => l.id === kattiLandmark.id);
+      if (index >= 0) terrain.landmarks.splice(index, 1);
+    }
+    if (world.landmarks) {
+      const index = world.landmarks.findIndex((l) => l.id === kattiLandmark.id);
+      if (index >= 0) world.landmarks.splice(index, 1);
+    }
     terrain.heightAt = originalHeightAt;
     if (originalColorAt) terrain.regionColorAt = originalColorAt;
     delete terrain.pilotZone;
@@ -810,6 +961,8 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
     config: cfg,
     center: { ...profile.center },
     landmark: addedLandmark,
+    kattiSpot,
+    kattiLandmark,
     colliders: addedColliders,
     foods: foodNodes,
     getNearFood,

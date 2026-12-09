@@ -2,8 +2,9 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261218mesa';
-import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218food';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261218principado';
+import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218katti';
+import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218principado';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -55,11 +56,11 @@ import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
-import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261217ux';
+import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261218katti';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261217breeds';
-import { PetSystem } from './engine/pets.js?v=20261217breeds';
+import { PetSystem } from './engine/pets.js?v=20261218katti';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
@@ -386,6 +387,8 @@ state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profi
 let renderer, scene, camera, clock, world, terrain, vehicles, dialogue, mirrors;
 let hemi, sun, moon, water, gasGroup;
 let terracedRidge = null;
+let kattiNpc = null;
+let principadoExpansion = null;
 let sky = null;
 let audio = null;
 let recorder = null;
@@ -976,6 +979,8 @@ async function ensureAmbient() {
 }
 
 async function buildWorld(opts = {}) {
+  if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
+  if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
@@ -988,6 +993,16 @@ async function buildWorld(opts = {}) {
     } catch (e) {
       console.warn('Mesa pilot:', e);
       terracedRidge = null;
+    }
+  }
+  if (terracedRidge && terracedRidge.kattiSpot) kattiNpc = spawnKatti(terracedRidge.kattiSpot);
+  if (terrain.isRegionWorld && params.get('principado') !== '0') {
+    try {
+      principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, seed: state.seedText });
+      if (params.get('principadodebug') === '1') window.hiklandPrincipado = principadoExpansion;
+    } catch (e) {
+      console.warn('Principado expansion:', e);
+      principadoExpansion = null;
     }
   }
   if (world.setStreetLightBudget) world.setStreetLightBudget(state.quality === 'alta' ? 4 : (state.quality === 'baja' ? 1 : 2));
@@ -1176,6 +1191,7 @@ async function buildWorld(opts = {}) {
       dir: getAimDirection()
     }),
     isFlashlightOn: () => !!(flashlight && flashlight.isOn),
+    hasCatMask: () => hasCatMask(),
     getWantedBreed: () => (petQuests ? petQuests.wantedBreed() : null),
     onPhoto: (pet) => {
       if (petQuests) petQuests.notePhoto(pet.breed);
@@ -1602,6 +1618,8 @@ async function buildSectorWorld(slide) {
   const res = await fetch(state.questBase + path, { cache: 'no-store' });
   if (!res.ok) throw new Error('No se pudo cargar ' + path);
   const sector = await res.json();
+  if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
+  if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
@@ -3203,6 +3221,69 @@ function removeNpc(npc) {
   state.npcs = state.npcs.filter(n => n !== npc);
 }
 
+function spawnKatti(spot) {
+  if (!spot) return null;
+  const npc = createNpc({
+    x: spot.x,
+    y: spot.y,
+    z: spot.z,
+    name: 'Katti',
+    role: 'katti',
+    color: '#d76a8a',
+    isKey: true,
+    faceCategory: 'random'
+  });
+  if (!npc) return null;
+  npc.katti = true;
+  npc.baseYaw = Number.isFinite(spot.yaw) ? spot.yaw : 0;
+  npc.group.rotation.y = npc.baseYaw;
+  decorateKatti(npc);
+  return npc;
+}
+
+function decorateKatti(npc) {
+  const group = npc.group;
+  const skirt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.56, 0.58, 8),
+    new THREE.MeshStandardMaterial({ color: 0xc94f86, roughness: 0.82 })
+  );
+  skirt.position.y = 0.82;
+  group.add(skirt);
+  const belt = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.34, 0.08, 8),
+    new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 })
+  );
+  belt.position.y = 1.08;
+  group.add(belt);
+  const earMat = new THREE.MeshStandardMaterial({ color: 0x3a2417, roughness: 0.9 });
+  const innerMat = new THREE.MeshStandardMaterial({ color: 0xff9ad5, roughness: 0.8 });
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 5), earMat);
+    ear.position.set(side * 0.16, 2.09, 0);
+    group.add(ear);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 5), innerMat);
+    inner.position.set(side * 0.16, 2.1, 0.045);
+    group.add(inner);
+  }
+  const flowerColors = [0xff9ad5, 0xffd166, 0x8df4ff, 0xffb45e];
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * Math.PI * 2;
+    const color = flowerColors[i % flowerColors.length];
+    const flower = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 6, 5),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25 })
+    );
+    flower.position.set(Math.cos(angle) * 0.22, 2.0, Math.sin(angle) * 0.22);
+    group.add(flower);
+  }
+  group.traverse((child) => {
+    if (child.isMesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+}
+
 function createEnemy(x, z) {
   const modelApi = createNpcHumanoid({ category: 'random', seed: 'enemy:' + x + ':' + z, color: '#a02020', role: 'enemy' });
   let group;
@@ -4725,6 +4806,7 @@ function loop(external = false) {
 
   world.update({ x: state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x, z: state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z });
   if (terracedRidge) terracedRidge.update(dt);
+  if (principadoExpansion) principadoExpansion.update(dt);
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
@@ -6481,6 +6563,11 @@ function updateNpcAi(dt) {
       if (npc.modelApi) npc.modelApi.update(dt, { state: npc.hostile && dist > 1.4 ? 'walk' : 'idle', speed: npc.hostile && dist > 1.4 ? 2.0 : 0 });
     }
     npc.group.position.set(npc.x, y, npc.z);
+    if (npc.katti) {
+      npc.group.rotation.y = (npc.baseYaw || 0) + Math.sin(now * 0.0013) * 0.28;
+      npc.group.position.y += Math.abs(Math.sin(now * 0.0027)) * 0.035;
+      if (npc.modelApi) npc.modelApi.update(dt, { state: 'idle', speed: 0 });
+    }
   }
 
   if (crowd) {
@@ -6973,6 +7060,7 @@ function inventoryOptions() {
     extraLives: player.extraLives,
     combat: false,
     grappleOwned: hasGrapple(),
+    catMaskOwned: hasCatMask(),
     weaponPrices,
     ammoPacks,
     grapplePrice: grapplePrice(),
@@ -7384,9 +7472,57 @@ function currentContext() {
   };
 }
 
+function hasCatMask() {
+  return !!(shopSystem && shopSystem.isOwned('mascara_gato'));
+}
+
+function grantCatMask() {
+  if (!shopSystem || hasCatMask()) return;
+  shopSystem.buy('mascara_gato');
+  showClueToast('Máscara de gato', 'Katti te dio su máscara. Los gatos se acercarán cuando les tomes fotos.');
+  updateHUD();
+}
+
+function startKattiDialogue(npc) {
+  const already = hasCatMask();
+  const turns = already
+    ? [
+        '¡Volviste! Qué alegría verte otra vez por la cascada.',
+        'Los gatitos ya conocen tu máscara. Cuando saques la cámara, se acercarán confiados.',
+        'Si quieres, quédate un rato: estoy ensayando una canción para ellos.'
+      ]
+    : [
+        '¡Hola! Soy Katti. Qué bonito encontrarte aquí, entre la cascada y las luces.',
+        'De noche bailo y canto por Ensenarua. La música me lleva a los tejados y callejones donde se esconden los gatitos perdidos.',
+        'Les llevo comida, les hablo bajito y me quedo hasta que se duermen. Amo los gatos y amo el arte; para mí, cuidarlos también es una forma de arte.',
+        'Toma esta máscara de gato. Si te la pones, los gatos se acercarán a tu cámara en vez de huir. Úsala con cariño.'
+      ];
+  state.dialogueState = {
+    turns,
+    index: 0,
+    node: null,
+    npc,
+    locked: false,
+    choices: [],
+    onComplete: already ? null : () => grantCatMask()
+  };
+  state.dialogueTarget = npc;
+  state.mode = 'talk';
+  state.aiming = false;
+  state.mouseAiming = false;
+  $('crosshair').classList.add('hidden');
+  $('dialogue').classList.add('show');
+  document.exitPointerLock();
+  renderDialogueTurn();
+}
+
 function startDialogue(npc) {
   if (itemEffects && itemEffects.flag('stealth')) {
     showClueToast('Capa de refracción', 'Nadie puede verte ahora.');
+    return;
+  }
+  if (npc && npc.katti) {
+    startKattiDialogue(npc);
     return;
   }
   if (npc && npc.cafeId) {
@@ -7490,6 +7626,7 @@ function closeDialogue(completed) {
   state.dialogueTarget = null;
   state.mode = 'foot';
   $('crosshair').classList.remove('hidden');
+  if (completed && d && typeof d.onComplete === 'function') d.onComplete();
   if (completed && d && d.node && !d.locked) {
     const newClues = dialogue.completeNode(d.node) || [];
     for (const id of newClues) {
@@ -10904,6 +11041,9 @@ function maybeAutoOpenTutorial() {
 // ---------- DEBUG LOCAL ----------
 window.__hiklandSandbox = {
   state, player, cam, keys, THREE,
+  startDialogue: (npc) => startDialogue(npc),
+  advanceDialogue: () => advanceDialogue(),
+  hasCatMask: () => hasCatMask(),
   get world() { return world; },
   get terrain() { return terrain; },
   get vehicles() { return vehicles; },
