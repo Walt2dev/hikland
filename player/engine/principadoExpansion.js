@@ -251,11 +251,18 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     addedLandmarks.push(lm);
   }
 
-  function roomShell(x, z, w, d, h, openSide, wallMat, roofMat, floorY = roomFloor) {
+  function addGroup(name, parent = group) {
+    const g = new THREE.Group();
+    g.name = name;
+    parent.add(g);
+    return g;
+  }
+
+  function roomShell(parent, x, z, w, d, h, openSide, wallMat, roofMat, floorY = roomFloor) {
     const t = 0.55;
     const hx = w / 2;
     const hz = d / 2;
-    box(group, w + 0.8, 0.2, d + 0.8, stoneDark, x, ground, z);
+    box(parent, w + 0.8, 0.2, d + 0.8, stoneDark, x, ground, z);
     platformRect(x, z, hx - 0.4, hz - 0.4, 4, floorY, 3.2);
     const walls = [
       { side: 'north', x, z: z - hz, w, d: t },
@@ -265,19 +272,20 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     ];
     for (const wall of walls) {
       if (wall.side === openSide) continue;
-      box(group, wall.w, h, wall.d, wallMat, wall.x, floorY, wall.z);
+      box(parent, wall.w, h, wall.d, wallMat, wall.x, floorY, wall.z);
       addCollider(wall.x, floorY + h / 2, wall.z, wall.w / 2, h / 2, wall.d / 2);
     }
-    box(group, w + 0.6, 0.35, d + 0.6, roofMat, x, floorY + h, z);
+    box(parent, w + 0.6, 0.35, d + 0.6, roofMat, x, floorY + h, z);
     return { x, z, w, d, h, floorY, openSide };
   }
 
-  function buildNature() {
+  function buildMountainRanges() {
+    const group = addGroup('mountain_ranges');
     const peaks = [
-      [-320, -1120, 70, 62], [-180, -1135, 86, 84], [-40, -1140, 92, 90],
-      [120, -1135, 78, 76], [280, -1120, 66, 62], [420, -1105, 60, 52],
-      [-480, -1080, 62, 58], [-540, -980, 74, 72], [-520, -880, 58, 54],
-      [480, -1080, 66, 60], [540, -980, 78, 74], [520, -880, 54, 50]
+      [-320, -1150, 36, 58], [-180, -1150, 40, 70], [-40, -1150, 38, 72],
+      [120, -1150, 40, 68], [280, -1150, 36, 58], [420, -1150, 30, 50],
+      [-520, -1080, 42, 60], [-540, -980, 50, 68], [-520, -880, 40, 55],
+      [480, -1080, 44, 60], [540, -980, 50, 68], [520, -880, 40, 55]
     ];
     for (const [x, z, r, h] of peaks) {
       const base = terrain.heightAt(x, z) - 2;
@@ -287,12 +295,16 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     }
     for (let i = 0; i < 28; i++) {
       const x = -500 + rng() * 1000;
-      const z = -1140 + rng() * 60;
+      const z = -1170 + rng() * 60;
       if (Math.abs(x) < 160) continue;
       const r = 18 + rng() * 34;
       rock(group, r, 20 + rng() * 38, stoneCold, x, terrain.heightAt(x, z) - 2, z, rng() * Math.PI);
     }
 
+  }
+
+  function buildAtenuatasForest() {
+    const group = addGroup('forest_atenuatas');
     const treeCount = 150;
     const trunkGeo = new THREE.CylinderGeometry(0.12, 0.22, 1.8, 6);
     const pineGeo = new THREE.ConeGeometry(1, 1.9, 7);
@@ -308,8 +320,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     let placed = 0;
     let guard = 0;
     while (placed < treeCount && guard++ < 1200) {
-      const x = -320 + rng() * 230;
-      const z = -1090 + rng() * 220;
+      const x = -320 + rng() * 225;
+      const z = -1085 + rng() * 210;
       if (Math.hypot(x + 175, z + 960) < 24) continue;
       if (x > -95) continue;
       const y = terrain.heightAt(x, z);
@@ -340,8 +352,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
 
     const frozenRocks = new THREE.InstancedMesh(UNIT_ROCK, stoneCold, 38);
     for (let i = 0; i < 38; i++) {
-      const x = -330 + rng() * 250;
-      const z = -1090 + rng() * 230;
+      const x = -320 + rng() * 225;
+      const z = -1085 + rng() * 210;
       const y = terrain.heightAt(x, z);
       const s = 0.6 + rng() * 1.8;
       pos.set(x, y + s * 0.4, z);
@@ -355,23 +367,28 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     group.add(frozenRocks);
 
     for (let i = 0; i < 34; i++) {
-      const x = -340 + rng() * 260;
-      const z = -1090 + rng() * 230;
+      const x = -320 + rng() * 225;
+      const z = -1085 + rng() * 210;
       if (Math.hypot(x + 175, z + 960) < 16) continue;
       if (rng() < 0.55) continue;
       box(group, 2.2 + rng() * 3, 0.08, 0.9 + rng() * 1.4, snowBlue, x, terrain.heightAt(x, z) + 0.03, z, rng() * Math.PI);
     }
 
+  }
+
+  function buildRavineBridge() {
+    const group = addGroup('ravine_bridge');
+    const streamGroup = addGroup('stream_water', group);
     const streamY = ground + 0.12;
-    box(group, 5.5, 0.12, 145, waterMat, -175, streamY, -960);
+    box(streamGroup, 5.5, 0.12, 145, waterMat, -175, streamY, -960);
     for (let i = 0; i < 16; i++) {
       const z = -1020 + i * 9;
-      box(group, 3.8 + (i % 3), 0.04, 0.28, mat(0xd9f2ff, { transparent: true, opacity: 0.6 }), -175, streamY + 0.1, z, (i % 2 ? 0.06 : -0.06));
+      box(streamGroup, 3.8 + (i % 3), 0.04, 0.28, mat(0xd9f2ff, { transparent: true, opacity: 0.6 }), -175, streamY + 0.1, z, (i % 2 ? 0.06 : -0.06));
     }
     for (let i = 0; i < 18; i++) {
       const z = -1030 + rng() * 150;
       const x = -175 + (rng() > 0.5 ? 3.6 : -3.6);
-      rock(group, 0.8 + rng() * 1.4, 1.2 + rng() * 1.8, stoneCold, x, ground, z, rng() * Math.PI);
+      rock(streamGroup, 0.8 + rng() * 1.4, 1.2 + rng() * 1.8, stoneCold, x, ground, z, rng() * Math.PI);
     }
 
     const hillA = { x: -205, z: -965 };
@@ -420,7 +437,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     landmark('principado_arroyo', 'Paso del Arroyo', -175, -960, '#8fd0ff', true);
   }
 
-  function buildCastle() {
+  function buildCastleDefenses(castleRoot) {
+    const group = addGroup('castle_defenses', castleRoot);
     const wallH = 10;
     const wallT = 2.4;
     const halfX = 72;
@@ -499,6 +517,13 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (let z = -935; z <= south; z += 3) addPlatform(20, z, 2.5, wallTop);
     box(group, 4.5, 0.25, south + 935 + 2, stoneDark, 20, wallTop - 0.25, (-935 + south) / 2);
 
+    landmark('principado_murallas', 'Murallas del Principado', 0, south, '#d8c8a0', false);
+  }
+
+  function buildCastleInteriors(castleRoot) {
+    const courtyard = addGroup('castle_courtyard', castleRoot);
+    box(courtyard, 140, 0.04, 170, stoneDark, 0, ground + 0.02, -1000);
+    let group = addGroup('castle_keep', castleRoot);
     const keepX = 0;
     const keepZ = -1055;
     const keepH = 34;
@@ -524,6 +549,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     banner(group, keepX - 7, ground + 20, keepZ + 11.8, 2.2, 5.2, clothRed);
     banner(group, keepX + 7, ground + 20, keepZ + 11.8, 2.2, 5.2, clothBlue);
 
+    group = addGroup('great_hall', castleRoot);
     const hallY = castleFloor;
     for (const sx of [-1, 1]) {
       table(group, sx * 8, hallY, -1008, 3.2, 9.5, wood);
@@ -538,7 +564,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
       for (let i = 0; i < 2; i++) candle(group, sx * 6, hallY + 0.85, -1004 - i * 4, 0.5);
     }
 
-    const lord = roomShell(46, -1008, 18, 14, 6.4, 'west', stone, roofRed);
+    group = addGroup('noble_chamber', castleRoot);
+    const lord = roomShell(group, 46, -1008, 18, 14, 6.4, 'west', stone, roofRed);
     bed(group, lord.x + 4.5, lord.floorY, lord.z - 2.5, 4.0, 6.5, woodDark, clothRed, 0);
     box(group, 4.2, 0.55, 6.8, clothRed, lord.x + 4.5, lord.floorY + 0.8, lord.z - 2.5);
     for (const sz of [-1, 1]) {
@@ -553,7 +580,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     chest(group, lord.x - 4.8, lord.floorY, lord.z + 4.2, 1.2, woodDark, gold);
     box(group, 6.5, 0.06, 4.0, clothRed, lord.x + 0.5, lord.floorY + 0.02, lord.z, 0);
 
-    const guest = roomShell(46, -984, 16, 12, 6.0, 'west', stone, roofBlue);
+    group = addGroup('guest_chamber', castleRoot);
+    const guest = roomShell(group, 46, -984, 16, 12, 6.0, 'west', stone, roofBlue);
     for (const sz of [-1, 1]) {
       bed(group, guest.x + 3.4, guest.floorY, guest.z + sz * 2.8, 3.4, 5.2, woodDark, clothBlue, 0);
       chest(group, guest.x - 4.0, guest.floorY, guest.z + sz * 3.2, 1.0, woodDark, gold);
@@ -561,7 +589,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     table(group, guest.x - 3.6, guest.floorY, guest.z, 2.2, 1.4, wood);
     banner(group, guest.x + 7.6, guest.floorY + 1.3, guest.z, 1.8, 4.0, clothBlue, Math.PI / 2);
 
-    const chapel = roomShell(-46, -1000, 18, 24, 7.2, 'east', stoneCold, roofBlue);
+    group = addGroup('castle_chapel', castleRoot);
+    const chapel = roomShell(group, -46, -1000, 18, 24, 7.2, 'east', stoneCold, roofBlue);
     box(group, 5.0, 1.2, 2.2, stoneDark, chapel.x - 5.0, chapel.floorY, chapel.z);
     box(group, 2.2, 4.0, 0.6, gold, chapel.x - 5.0, chapel.floorY + 1.2, chapel.z - 1.0);
     box(group, 1.2, 3.4, 0.4, gold, chapel.x - 5.0, chapel.floorY + 1.4, chapel.z + 0.4);
@@ -579,7 +608,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     }
     banner(group, chapel.x + 8.8, chapel.floorY + 1.5, chapel.z, 2.0, 5.0, clothBlue, Math.PI / 2);
 
-    const barracks = roomShell(46, -1040, 20, 12, 6.2, 'west', stone, roofRed);
+    group = addGroup('barracks', castleRoot);
+    const barracks = roomShell(group, 46, -1040, 20, 12, 6.2, 'west', stone, roofRed);
     for (let i = 0; i < 4; i++) {
       bunk(group, barracks.x - 4.5, barracks.floorY, barracks.z - 3.5 + i * 2.3, 0);
       chest(group, barracks.x + 6.5, barracks.floorY, barracks.z - 3.0 + i * 2.0, 0.9, woodDark, iron);
@@ -588,14 +618,16 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (const sx of [-1, 1]) bench(group, barracks.x - 5.5 + sx * 2.8, barracks.floorY, barracks.z + 3.8, 2.0, wood, Math.PI / 2);
     banner(group, barracks.x + 9.0, barracks.floorY + 2.0, barracks.z, 2.0, 4.4, clothRed, Math.PI / 2);
 
-    const armory = roomShell(46, -1062, 18, 10, 5.6, 'west', stone, roofBlue);
+    group = addGroup('armory', castleRoot);
+    const armory = roomShell(group, 46, -1062, 18, 10, 5.6, 'west', stone, roofBlue);
     for (let i = 0; i < 5; i++) weaponRack(group, armory.x + 3.0, armory.floorY, armory.z - 3.6 + i * 1.8, Math.PI / 2);
     armorStand(group, armory.x - 5.2, armory.floorY, armory.z - 2.8, iron, clothBlue);
     armorStand(group, armory.x - 5.2, armory.floorY, armory.z + 1.0, iron, clothRed);
     for (let i = 0; i < 4; i++) box(group, 1.0, 0.2, 0.3, iron, armory.x - 3.5 + i * 1.1, armory.floorY + 0.8, armory.z + 3.4);
     chest(group, armory.x + 6.4, armory.floorY, armory.z + 3.2, 1.0, woodDark, iron);
 
-    const dungeon = roomShell(-46, -1068, 16, 10, 4.4, 'east', stoneDark, stoneDark);
+    group = addGroup('dungeon', castleRoot);
+    const dungeon = roomShell(group, -46, -1068, 16, 10, 4.4, 'east', stoneDark, stoneDark);
     for (let i = 0; i < 3; i++) {
       const cz = dungeon.z - 3.2 + i * 3.2;
       for (let k = 0; k < 5; k++) box(group, 0.08, 2.4, 0.08, iron, dungeon.x - 5.2, dungeon.floorY, cz - 1.2 + k * 0.6);
@@ -610,7 +642,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     table(group, dungeon.x + 4.8, dungeon.floorY, dungeon.z + 4.0, 2.4, 1.2, woodDark);
     candle(group, dungeon.x + 4.8, dungeon.floorY + 0.8, dungeon.z + 4.0, 0.4);
 
-    const kitchen = roomShell(-46, -1018, 18, 12, 6.0, 'east', stone, roofRed);
+    group = addGroup('kitchen', castleRoot);
+    const kitchen = roomShell(group, -46, -1018, 18, 12, 6.0, 'east', stone, roofRed);
     for (let i = 0; i < 2; i++) {
       box(group, 4.2, 3.2, 2.2, stoneDark, kitchen.x - 5.6, kitchen.floorY, kitchen.z - 3.0 + i * 6.0);
       box(group, 1.7, 1.2, 0.3, mat(0x16100c), kitchen.x - 5.6, kitchen.floorY + 0.8, kitchen.z - 3.0 + i * 6.0 + 1.1);
@@ -621,7 +654,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (let i = 0; i < 4; i++) cyl(group, 0.13, 0.5, mat(0xc8c8b8), kitchen.x + 0.5 + i, kitchen.floorY + 0.8, kitchen.z - 1.0);
     banner(group, kitchen.x + 8.9, kitchen.floorY + 1.2, kitchen.z, 1.6, 3.8, clothGold, Math.PI / 2);
 
-    const pantry = roomShell(-46, -1034, 16, 10, 5.4, 'east', stone, roofRed);
+    group = addGroup('pantry_cellar', castleRoot);
+    const pantry = roomShell(group, -46, -1034, 16, 10, 5.4, 'east', stone, roofRed);
     for (let i = 0; i < 5; i++) barrel(group, pantry.x - 5.0 + i * 1.4, pantry.floorY, pantry.z - 2.8, 0.9, wood, iron);
     for (let i = 0; i < 5; i++) barrel(group, pantry.x + 1.0 + (i % 3) * 1.3, pantry.floorY, pantry.z + 2.8, 0.9, wood, iron);
     sacks(group, pantry.x - 2.0, pantry.floorY, pantry.z + 2.0, mat(0xc8a868), 4);
@@ -632,7 +666,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     }
     table(group, pantry.x - 2.5, pantry.floorY, pantry.z + 3.0, 3.0, 1.3, wood);
 
-    const store = roomShell(-46, -1052, 18, 12, 6.4, 'east', stone, roofRed);
+    group = addGroup('warehouses_granary', castleRoot);
+    const store = roomShell(group, -46, -1052, 18, 12, 6.4, 'east', stone, roofRed);
     for (let i = 0; i < 8; i++) crate(group, store.x - 5.5 + (i % 4) * 3.2, store.floorY, store.z - 3.0 + Math.floor(i / 4) * 3.2, 1.0 + (i % 2) * 0.2, wood, rng() * 0.4);
     sacks(group, store.x + 4.5, store.floorY, store.z - 2.8, mat(0xd8c070), 5);
     sacks(group, store.x + 4.5, store.floorY, store.z + 2.8, mat(0xb89a50), 4);
@@ -640,7 +675,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     box(group, 4.8, 0.2, 1.2, wood, store.x + 2.0, store.floorY + 1.4, store.z + 4.2);
     banner(group, store.x + 8.9, store.floorY + 1.5, store.z, 1.8, 4.0, clothGreen, Math.PI / 2);
 
-    const stable = roomShell(46, -940, 22, 14, 5.4, 'west', wood, roofRed);
+    group = addGroup('stables_well', castleRoot);
+    const stable = roomShell(group, 46, -940, 22, 14, 5.4, 'west', wood, roofRed);
     box(group, 0.3, 3.0, stable.d - 2, woodDark, stable.x - 3.0, stable.floorY, stable.z);
     box(group, 0.3, 3.0, stable.d - 2, woodDark, stable.x + 3.0, stable.floorY, stable.z);
     for (let i = 0; i < 3; i++) {
@@ -652,11 +688,12 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (let i = 0; i < 5; i++) box(group, 1.8, 0.6, 1.0, mat(0xd8b84a), stable.x - 8 + i * 4, stable.floorY, stable.z + 2.5);
 
     well(group, 20, -946, ground, stoneDark, wood, waterMat);
-    landmark('principado_murallas', 'Murallas del Principado', 0, south, '#d8c8a0', false);
     landmark('principado_keep', 'Torre del Homenaje', 0, keepZ, '#d4b25a', true);
   }
 
-  function buildCommercial() {
+  function buildMarketDistrict() {
+    const marketRoot = addGroup('principality_market_district');
+    let group = addGroup('market_square', marketRoot);
     const mx = 0;
     const mz = -865;
     box(group, 118, 0.08, 58, stoneDark, 0, ground + 0.02, -862, 0);
@@ -664,13 +701,15 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     cyl(group, 1.9, 0.12, waterMat, mx, ground + 1.0, mz);
     cyl(group, 0.22, 4.8, stoneDark, mx, ground + 1.0, mz);
     cone(group, 3.2, 2.2, roofBlue, mx, ground + 5.8, mz);
+    group = addGroup('market_stalls', marketRoot);
     const stallColors = [0xb84a6a, 0x4a7ac8, 0x4a9a6a, 0xc88a3a, 0x8a5ab8, 0xb85a4a, 0x3a8a9a, 0x9a7a32];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.22;
       stall(group, mx + Math.cos(a) * 20, mz + Math.sin(a) * 20, ground, stallColors[i % stallColors.length], wood);
     }
 
-    const forge = roomShell(48, -865, 18, 12, 6.2, 'west', stone, roofRed);
+    group = addGroup('shop_blacksmith', marketRoot);
+    const forge = roomShell(group, 48, -865, 18, 12, 6.2, 'west', stone, roofRed);
     box(group, 5.0, 2.0, 2.0, stoneDark, forge.x + 4.8, forge.floorY, forge.z - 2.5);
     box(group, 1.8, 0.8, 0.8, mat(0x16100c), forge.x + 4.8, forge.floorY + 0.5, forge.z - 2.5);
     sphere(group, 0.4, fireMat, forge.x + 4.8, forge.floorY + 1.0, forge.z - 2.5);
@@ -685,7 +724,8 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     table(group, forge.x - 4.0, forge.floorY, forge.z + 3.0, 3.4, 1.5, wood);
     banner(group, forge.x + 8.9, forge.floorY + 1.4, forge.z, 1.8, 4.0, clothGold, Math.PI / 2);
 
-    const workshop = roomShell(-48, -865, 20, 12, 6.0, 'east', wood, roofBlue);
+    group = addGroup('workshops', marketRoot);
+    const workshop = roomShell(group, -48, -865, 20, 12, 6.0, 'east', wood, roofBlue);
     for (let i = 0; i < 4; i++) {
       table(group, workshop.x - 5.0, workshop.floorY, workshop.z - 3.5 + i * 2.4, 3.8, 1.0, wood);
       box(group, 0.2, 0.15, 0.6, iron, workshop.x - 5.5 + i * 0.5, workshop.floorY + 0.9, workshop.z - 3.5 + i * 2.4);
@@ -694,6 +734,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (let i = 0; i < 4; i++) cyl(group, 0.4, 0.8, mat(i % 2 ? 0x7a4a5a : 0x4a5a7a), workshop.x + 4.0 + (i % 2) * 1.2, workshop.floorY, workshop.z + 2.0 + Math.floor(i / 2) * 1.2);
     banner(group, workshop.x + 8.9, workshop.floorY + 1.5, workshop.z, 1.8, 4.0, clothGreen, Math.PI / 2);
 
+    group = addGroup('livestock_pens', marketRoot);
     const penY = ground;
     box(group, 36, 0.1, 14, mat(0x9a8a62), 0, penY + 0.03, -832);
     for (let i = 0; i < 4; i++) {
@@ -711,20 +752,23 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     box(group, 9, 0.3, 6, roofRed, 0, penY + 2.7, -846);
     for (const sx of [-1, 1]) box(group, 0.2, 2.4, 0.2, wood, sx * 4, penY, -846);
 
-    const bakery = roomShell(-32, -888, 12, 8, 5.2, 'south', stone, roofRed);
+    group = addGroup('bakery', marketRoot);
+    const bakery = roomShell(group, -32, -888, 12, 8, 5.2, 'south', stone, roofRed);
     box(group, 3.2, 2.6, 2.0, stoneDark, bakery.x - 3.0, bakery.floorY, bakery.z - 1.8);
     box(group, 1.2, 0.8, 0.25, mat(0x1a100a), bakery.x - 3.0, bakery.floorY + 0.6, bakery.z - 0.8);
     for (let i = 0; i < 4; i++) box(group, 0.7, 0.3, 0.45, mat(0xc89a58), bakery.x + 1.0 + i * 0.8, bakery.floorY + 1.0, bakery.z - 2.5);
     table(group, bakery.x + 2.0, bakery.floorY, bakery.z + 1.0, 3.0, 1.2, wood);
     sacks(group, bakery.x - 4.0, bakery.floorY, bakery.z + 2.2, mat(0xd8c070), 3);
 
-    const brewery = roomShell(0, -888, 14, 8, 5.4, 'south', wood, roofBlue);
+    group = addGroup('brewery', marketRoot);
+    const brewery = roomShell(group, 0, -888, 14, 8, 5.4, 'south', wood, roofBlue);
     for (let i = 0; i < 4; i++) barrel(group, brewery.x - 4.5 + i * 2.2, brewery.floorY, brewery.z - 2.0, 1.1, wood, iron);
     for (let i = 0; i < 2; i++) cyl(group, 1.4, 2.0, woodDark, brewery.x - 3.0 + i * 5.0, brewery.floorY, brewery.z + 1.5);
     table(group, brewery.x, brewery.floorY, brewery.z + 2.6, 3.0, 1.2, wood);
     for (let i = 0; i < 6; i++) cyl(group, 0.12, 0.55, mat(0x3a6a3a), brewery.x - 2.5 + i * 0.8, brewery.floorY + 0.8, brewery.z + 2.6);
 
-    const cheese = roomShell(32, -888, 12, 8, 5.2, 'south', stone, roofRed);
+    group = addGroup('cheese_shop', marketRoot);
+    const cheese = roomShell(group, 32, -888, 12, 8, 5.2, 'south', stone, roofRed);
     for (let i = 0; i < 4; i++) {
       cyl(group, 0.7, 0.6, mat(0xe0c070), cheese.x - 3.5 + i * 1.4, cheese.floorY, cheese.z - 1.8);
       cyl(group, 0.45, 0.4, mat(0xd0b060), cheese.x - 3.5 + i * 1.4, cheese.floorY + 0.6, cheese.z - 1.8);
@@ -732,6 +776,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (let i = 0; i < 3; i++) box(group, 1.4, 0.18, 0.4, wood, cheese.x - 2.0 + i * 1.6, cheese.floorY + 1.6, cheese.z - 2.8);
     table(group, cheese.x, cheese.floorY, cheese.z + 1.8, 3.0, 1.2, wood);
 
+    group = addGroup('orchards', marketRoot);
     for (const sx of [-1, 1]) {
       const ox = sx * 58;
       for (let i = 0; i < 4; i++) {
@@ -746,9 +791,17 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     landmark('principado_corrales', 'Corrales del Principado', 0, -832, '#b8d88a', false);
   }
 
-  buildNature();
-  buildCastle();
-  buildCommercial();
+  function buildPrincipadoExpansion() {
+    buildMountainRanges();
+    buildAtenuatasForest();
+    buildRavineBridge();
+    const castleRoot = addGroup('principality_castle');
+    buildCastleDefenses(castleRoot);
+    buildCastleInteriors(castleRoot);
+    buildMarketDistrict();
+  }
+
+  buildPrincipadoExpansion();
 
   let time = 0;
   function update(dt) {
@@ -795,7 +848,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
   terrain.principadoZone = {
     center: { x: 0, z: -990 },
     contains(x, z, pad = 0) {
-      return x >= -360 - pad && x <= 360 + pad && z >= -1160 - pad && z <= -820 + pad;
+      return x >= -600 - pad && x <= 600 + pad && z >= -1170 - pad && z <= -815 + pad;
     }
   };
 

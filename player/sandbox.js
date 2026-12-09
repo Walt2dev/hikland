@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261218principado';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218katti';
-import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218principado';
+import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218principadogroups';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
