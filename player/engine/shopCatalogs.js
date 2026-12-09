@@ -255,6 +255,53 @@ const CAFE_FLAVORS = [
   { id: 'avellana', name: 'Avellana', price: 7, mods: { photoSharp: true }, scene: 'avellana tostada que afina la mirada' }
 ];
 
+export const MESA_FOODS = [
+  {
+    id: 'mazorca_meseta',
+    name: 'Mazorca de meseta',
+    price: 18,
+    kind: 'consumable',
+    category: 'Cosecha',
+    note: 'Grano dorado de las terrazas.',
+    effect: { id: 'mazorca_meseta', label: 'Mazorca asada', seconds: 0, mods: { heal: 18 } },
+    desc: 'Mazorca cultivada en las mesetas y asada al fuego. Recupera 18 de vida.',
+    fact: 'Las terrazas altas reciben sol directo casi todo el dia.'
+  },
+  {
+    id: 'calabaza_acantilado',
+    name: 'Calabaza del acantilado',
+    price: 24,
+    kind: 'consumable',
+    category: 'Cosecha',
+    note: 'Dulce y densa.',
+    effect: { id: 'calabaza_acantilado', label: 'Calabaza asada', seconds: 0, mods: { heal: 30 } },
+    desc: 'Calabaza de pulpa densa. Recupera 30 de vida.',
+    fact: 'Crece apoyada en el borde de la terraza, donde el aire es mas fresco.'
+  },
+  {
+    id: 'bayas_meseta',
+    name: 'Bayas de la terraza',
+    price: 16,
+    kind: 'consumable',
+    category: 'Cosecha',
+    note: 'Frescas y acidas.',
+    effect: { id: 'bayas_meseta', label: 'Bayas frescas', seconds: 90, mods: { staminaRegen: 1.55 } },
+    desc: 'Bayas frescas que reactivan el aliento durante 90 segundos.',
+    fact: 'Los arbustos de bayas crecen entre las piedras de la meseta.'
+  },
+  {
+    id: 'hongo_terraza',
+    name: 'Hongo de terraza',
+    price: 20,
+    kind: 'consumable',
+    category: 'Cosecha',
+    note: 'Sombrero tostado.',
+    effect: { id: 'hongo_terraza', label: 'Hongo tostado', seconds: 0, mods: { heal: 14 } },
+    desc: 'Hongo tostado y salado. Recupera 14 de vida.',
+    fact: 'Aparece en la sombra de los bloques de roca.'
+  }
+];
+
 export function getCafeteriaMenu() {
   const items = [];
   for (const drink of CAFE_DRINKS) {
@@ -262,7 +309,7 @@ export function getCafeteriaMenu() {
       const mods = Object.assign({}, drink.mods, flavor.mods || {});
       items.push({
         id: drink.id + '_' + flavor.id,
-        name: drink.name + ' · ' + flavor.name,
+        name: drink.name + ' �� ' + flavor.name,
         price: drink.price + flavor.price,
         kind: 'consumable',
         category: drink.name,
@@ -273,11 +320,12 @@ export function getCafeteriaMenu() {
           seconds: (drink.seconds || 90) + (flavor.extraSeconds || 0),
           mods
         },
-        desc: 'Café de especialidad preparado al momento, con ' + (flavor.scene || flavor.name.toLowerCase()) + '. ' + drink.note,
-        fact: 'La dueña, Luz, elige el grano y la escena de cada taza antes de servirlo.'
+        desc: 'CafǸ de especialidad preparado al momento, con ' + (flavor.scene || flavor.name.toLowerCase()) + '. ' + drink.note,
+        fact: 'La due��a, Luz, elige el grano y la escena de cada taza antes de servirlo.'
       });
     }
   }
+  for (const food of MESA_FOODS) items.push({ ...food });
   return items;
 }
 

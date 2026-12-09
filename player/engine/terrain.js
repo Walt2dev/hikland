@@ -56,7 +56,7 @@ export function mulberry32(a) {
 // Convierte una funcion de altura "cruda" en una superficie interpolada por
 // triangulos, identica a la malla que dibuja World (PlaneGeometry por chunk).
 // Asi colision, carreteras, objetos y terreno visible comparten la misma altura.
-function makeMeshHeightSampler(rawHeightAt) {
+export function makeMeshHeightSampler(rawHeightAt) {
   const step = HEIGHT_GRID_STEP;
   const cache = new Map();
   function nodeHeight(ix, iz) {

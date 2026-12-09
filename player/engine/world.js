@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261216lowgfx';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261218mesa';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -576,7 +576,8 @@ export class World {
       if (y < climb.baseY - 0.6 || y > climb.topY + 0.6) continue;
       const dx = x - climb.x;
       const dz = z - climb.z;
-      if (dx * dx + dz * dz > 1.44) continue;
+      const radius = Number.isFinite(climb.radius) ? climb.radius : 1.2;
+      if (dx * dx + dz * dz > radius * radius) continue;
       return climb;
     }
     return null;
@@ -1012,6 +1013,24 @@ export class World {
     terrainMesh.receiveShadow = true;
     terrainMesh.userData.ground = true;
     group.add(terrainMesh);
+
+    const pilotZone = this.terrain.pilotZone;
+    if (pilotZone && pilotZone.contains(centerX, centerZ, 28)) {
+      this.scene.add(group);
+      return {
+        cx,
+        cz,
+        key: cx + ',' + cz,
+        group,
+        colliders,
+        spawns,
+        features,
+        mapFeatures: features,
+        entities: [],
+        neonAnchors: [],
+        streetLampAnchors: []
+      };
+    }
 
     this._ladderRails = [];
     this._ladderRungs = [];

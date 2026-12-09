@@ -1,8 +1,9 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261216lowgfx';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261216lowgfx';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261218mesa';
+import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218food';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -121,7 +122,7 @@ import { ShopUI } from './engine/shopUI.js?v=20261217models';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
 import { FloraSystem } from './engine/flora.js?v=20261217shops';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
-import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261217shops';
+import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261218mesa';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, loadAdventureSave, saveAdventureProgress } from './engine/adventure.js?v=20261216adventure';
@@ -384,6 +385,7 @@ state.quality = state.graphics.profile === 'low' ? 'baja' : state.graphics.profi
 
 let renderer, scene, camera, clock, world, terrain, vehicles, dialogue, mirrors;
 let hemi, sun, moon, water, gasGroup;
+let terracedRidge = null;
 let sky = null;
 let audio = null;
 let recorder = null;
@@ -974,10 +976,20 @@ async function ensureAmbient() {
 }
 
 async function buildWorld(opts = {}) {
+  if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
   if (world && world.disposeNightLights) world.disposeNightLights();
   world = new World(scene, terrain, { onLoad: onChunkLoad, onUnload: onChunkUnload, quality: state.quality });
+  if (terrain.isRegionWorld && params.get('pilot') !== '0' && opts.pilot !== false) {
+    try {
+      terracedRidge = createTerracedRidge({ scene, terrain, world });
+      if (params.get('pilotdebug') === '1') window.hiklandPilot = terracedRidge;
+    } catch (e) {
+      console.warn('Mesa pilot:', e);
+      terracedRidge = null;
+    }
+  }
   if (world.setStreetLightBudget) world.setStreetLightBudget(state.quality === 'alta' ? 4 : (state.quality === 'baja' ? 1 : 2));
   ensureSky();
   await ensureAmbient();
@@ -1590,6 +1602,7 @@ async function buildSectorWorld(slide) {
   const res = await fetch(state.questBase + path, { cache: 'no-store' });
   if (!res.ok) throw new Error('No se pudo cargar ' + path);
   const sector = await res.json();
+  if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
   world = new SectorWorld(scene, sector, { seedHash: hashSeed('quest:' + state.questId) });
@@ -4711,6 +4724,7 @@ function loop(external = false) {
   updateMissionArrow();
 
   world.update({ x: state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x, z: state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z });
+  if (terracedRidge) terracedRidge.update(dt);
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
@@ -5006,8 +5020,9 @@ function updatePlayerOnFoot(dt) {
       player.yaw = Math.atan2(ladder.inX, ladder.inZ);
       if (up > 0 && player.y >= ladder.topY - 0.02) {
         player.y = ladder.topY;
-        player.x += ladder.inX * 0.75;
-        player.z += ladder.inZ * 0.75;
+        const exit = Number.isFinite(ladder.exit) ? ladder.exit : 0.75;
+        player.x += ladder.inX * exit;
+        player.z += ladder.inZ * exit;
         player.onGround = true;
       }
       state.playerMotion = 'walk';
@@ -5877,6 +5892,14 @@ function interact() {
     return;
   }
 
+  if (terracedRidge && terracedRidge.getNearFood) {
+    const crop = terracedRidge.getNearFood(player, 3.2);
+    if (crop) {
+      const food = terracedRidge.harvestFood(crop);
+      if (food) { grantMesaFood(food); return; }
+    }
+  }
+
   if (floraSystem && floraSystem.getNear(shopSystem && shopSystem.isOwned('hilo_invisible') ? 12 : 3.2)) {
     const specimen = floraSystem.pickup();
     if (specimen) return;
@@ -5942,6 +5965,16 @@ function interact() {
 
   const npc = findNearestNpc(3.4);
   if (npc) { startDialogue(npc); return; }
+}
+
+function grantMesaFood(item) {
+  if (!item || !shopSystem) return;
+  shopSystem.addCount(item.id, 1);
+  shopSystem.unlock(item.id);
+  const meta = findConsumableMeta(item.id);
+  showClueToast('Cosechado', meta.name + ' x' + shopSystem.count(item.id));
+  completeTutorialStep('flora');
+  updateHUD();
 }
 
 function grantRoofLoot(loot) {
@@ -7883,6 +7916,7 @@ function updatePrompt() {
       const cafeNearby = nearestCafeteria(7.2);
       const specialtyNearby = nearestSpecialtyShop(7.2);
       const floraNear = floraSystem ? floraSystem.getNear(shopSystem && shopSystem.isOwned('hilo_invisible') ? 12 : 3.2) : null;
+      const mesaFood = terracedRidge && terracedRidge.getNearFood ? terracedRidge.getNearFood(player, 3.2) : null;
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
@@ -7958,6 +7992,9 @@ function updatePrompt() {
       } else if (car) {
         text = 'E: subir al auto';
         ctx = { label: 'Subir', icon: 'car', ready: true };
+      } else if (mesaFood) {
+        text = 'E: cosechar ' + mesaFood.name;
+        ctx = { label: 'Cosechar', icon: 'flora', ready: true };
       } else if (floraNear) {
         text = floraSystem.prompt(floraNear);
         ctx = { label: 'Recoger', icon: 'flora', ready: true };
