@@ -69,6 +69,7 @@ import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217u
 import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
+import { GasCanSystem } from './engine/gasCans.js?v=20261219fuel';
 import { Parachute } from './engine/parachute.js';
 import { GrappleSystem } from './engine/grapple.js';
 import { HiddenGrapple } from './engine/hiddenGrapple.js';
@@ -398,6 +399,7 @@ let seasonClock = null;
 let torchSystem = null;
 let flashlight = null;
 let batterySystem = null;
+let gasCanSystem = null;
 let playerRoads = null;
 let roofLoot = null;
 let viewmodel = null;
@@ -1092,6 +1094,7 @@ async function buildWorld(opts = {}) {
   if (ammoSystem) ammoSystem.dispose();
   if (draccoinSystem) draccoinSystem.dispose();
   if (batterySystem) { batterySystem.dispose(); batterySystem = null; }
+  if (gasCanSystem) { gasCanSystem.dispose(); gasCanSystem = null; }
   if (flashlight) { flashlight.dispose(); flashlight = null; }
   if (playerRoads) { playerRoads.dispose(); playerRoads = null; }
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
@@ -1128,6 +1131,24 @@ async function buildWorld(opts = {}) {
       updateHUD();
     }
   });
+  gasCanSystem = new GasCanSystem(scene, world, terrain, {
+    seed: terrain.seedHash,
+    maxItems: 32,
+    respawnTime: 120,
+    onPickup: (item, car) => {
+      if (!car || !car.capacity || !Number.isFinite(car.fuel)) return;
+      const amount = Math.max(8, Math.round(car.capacity * 0.3));
+      const gained = Math.min(amount, Math.max(0, car.capacity - car.fuel));
+      if (gained <= 0.5) return;
+      car.fuel = Math.min(car.capacity, car.fuel + gained);
+      showFloatingText('+' + Math.round(gained) + ' gasolina', item.group.position, '#ffd166');
+      showClueToast('Galón de gasolina', '+' + Math.round(gained) + ' de combustible. Tanque al ' + Math.round((car.fuel / car.capacity) * 100) + '%.');
+      updateHUD();
+    }
+  });
+  if (world && world.getLoadedChunks) {
+    for (const chunk of world.getLoadedChunks().values()) gasCanSystem.registerChunk(chunk);
+  }
   playerRoads = new PlayerRoads({
     scene,
     terrain,
@@ -3081,6 +3102,7 @@ function onChunkLoad(chunk) {
   if (ammoSystem) ammoSystem.registerChunk(chunk);
   if (draccoinSystem) draccoinSystem.registerChunk(chunk);
   if (batterySystem) batterySystem.registerChunk(chunk);
+  if (gasCanSystem) gasCanSystem.registerChunk(chunk);
   if (destructibles) destructibles.registerChunk(chunk);
   if (roofLoot) roofLoot.registerChunk(chunk);
   if (houseAuras) houseAuras.registerChunk(chunk);
@@ -3129,6 +3151,7 @@ function onChunkUnload(chunk) {
   if (ammoSystem) ammoSystem.unregisterChunk(chunk.key);
   if (draccoinSystem) draccoinSystem.unregisterChunk(chunk.key);
   if (batterySystem) batterySystem.unregisterChunk(chunk.key);
+  if (gasCanSystem) gasCanSystem.unregisterChunk(chunk.key);
   if (destructibles) destructibles.unregisterChunk(chunk.key);
   if (roofLoot) roofLoot.unregisterChunk(chunk.key);
   if (houseAuras) houseAuras.unregisterChunk(chunk.key);
@@ -4863,6 +4886,13 @@ function loop(external = false) {
     batterySystem.update(dt);
     if (!paused) batterySystem.collectNear(focusX, focusZ, player, 2.0);
   }
+  if (gasCanSystem) {
+    gasCanSystem.update(dt);
+    if (!paused && state.mode === 'drive' && vehicles.active) {
+      const car = vehicles.active;
+      if (car.fuel < car.capacity - 0.5) gasCanSystem.collectNear(car.x, car.z, car, 3.6);
+    }
+  }
   if (hiddenGrapple) {
     hiddenGrapple.update(dt);
     if (!paused && !player.grappleOwned && hiddenGrapple.tryCollect(focusX, focusZ)) {
@@ -6227,7 +6257,7 @@ function enterVehicle(car) {
     showClueToast('Moto acuática', 'WASD navegar · Shift boost · E bajar.');
   } else {
     adventureFlag('av6_car_enter', 'Miztli: La carretera nos llevará más lejos.');
-    showClueToast('Auto tomado', 'Conduce con WASD. G recarga en la gasolinera. E baja.');
+    showClueToast('Auto tomado', 'Conduce con WASD. G recarga en la gasolinera. Recoge galones por el mapa. E baja.');
   }
 }
 
@@ -11198,6 +11228,7 @@ window.__hiklandSandbox = {
   get houseAuras() { return houseAuras; },
   get mirrors() { return mirrors; },
   get floraSystem() { return floraSystem; },
+  get gasCanSystem() { return gasCanSystem; },
   get character() { return player.group; },
   info() {
     const active = vehicles && vehicles.active;
@@ -11238,6 +11269,10 @@ window.__hiklandSandbox = {
       nahualNight: nahualIsNight(),
       sector: !!(world && world.isSector)
     };
+  },
+  spawnGasCanNear() {
+    if (!gasCanSystem) return null;
+    return gasCanSystem.spawnAt(player.x + 2.6, player.z);
   },
   spawnCarNear() {
     if (!vehicles || !terrain) return null;
