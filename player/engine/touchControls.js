@@ -491,12 +491,14 @@ export function createTouchControls(options = {}) {
     root.classList.toggle('is-driving', driving);
     root.classList.toggle('is-aiming', !driving && aiming && canGrapple);
     if (driving) toggleMore(false);
+    else { state.touchAccel = false; state.touchBrake = false; }
     if (extra.interact) setContextInteract(extra.interact);
     syncToggleStates();
   }
 
   renderPad();
   renderMore();
+  root.querySelectorAll('#touch-vehicle .touch-btn, .touch-house').forEach(bindButton);
   applyPadStyle();
   syncConfigForm();
 

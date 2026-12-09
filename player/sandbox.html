@@ -332,6 +332,27 @@
     }
     .clue-item b { color: #ffd966; display: block; margin-bottom: 2px; }
     @keyframes clueIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+    #plant-card {
+      position: absolute; left: 50%; top: 46%; transform: translate(-50%, -46%) scale(.94);
+      width: min(430px, calc(100vw - 26px)); display: none; grid-template-columns: 124px 1fr; gap: 14px;
+      padding: 14px; border-radius: 20px; border: 1px solid rgba(94, 231, 255, .45);
+      background: linear-gradient(145deg, rgba(7, 18, 30, .97), rgba(9, 30, 40, .95));
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 36px rgba(94, 231, 255, .16), inset 0 0 24px rgba(94, 231, 255, .05);
+      pointer-events: none; opacity: 0; z-index: 120;
+    }
+    #plant-card.show { display: grid; opacity: 1; transform: translate(-50%, -50%) scale(1); animation: plantCardIn .34s cubic-bezier(.2, .9, .25, 1.15); }
+    #plant-card.new { border-color: rgba(255, 214, 102, .64); box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 42px rgba(255, 214, 102, .2), inset 0 0 24px rgba(255, 214, 102, .06); }
+    @keyframes plantCardIn { from { transform: translate(-50%, -42%) scale(.9); } to { transform: translate(-50%, -50%) scale(1); } }
+    .plant-card-art { width: 124px; height: 124px; align-self: center; border-radius: 15px; overflow: hidden; background: radial-gradient(circle at 50% 42%, rgba(94, 231, 255, .17), rgba(4, 12, 18, .78) 70%); }
+    .plant-card-art svg { width: 100%; height: 100%; display: block; }
+    .plant-card-copy { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+    .plant-card-kicker { color: #8df4ff; font: 800 .56rem/1.1 monospace; letter-spacing: .14em; margin-bottom: 5px; }
+    #plant-card.new .plant-card-kicker { color: #ffd966; }
+    .plant-card-name { margin: 0 0 5px; color: #eaffff; font-size: 1.08rem; line-height: 1.1; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
+    .plant-card-desc { margin: 0; color: #bfe8f4; font-size: .76rem; line-height: 1.35; }
+    .plant-card-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 9px; color: #8fb9c8; font: 700 .62rem monospace; letter-spacing: .03em; }
+    .plant-card-meta span:first-child { color: #7dffae; }
+    .plant-card-meta span:last-child { color: #ffd966; }
 
     #journal {
       position: fixed; top: 50%; right: 18px; transform: translateY(-50%); width: 340px; max-height: 76vh;
@@ -1286,6 +1307,19 @@
       </div>
     </div>
     <button type="button" id="tutorial-chip" class="tutorial-chip hidden">Guía · <b>0/9</b></button>
+  <div id="plant-card" aria-live="polite">
+    <div class="plant-card-art" id="plant-card-art"></div>
+    <div class="plant-card-copy">
+      <div class="plant-card-kicker" id="plant-card-kicker">ESPÉCIMEN RECOLECTADO</div>
+      <h3 class="plant-card-name" id="plant-card-name"></h3>
+      <p class="plant-card-desc" id="plant-card-desc"></p>
+      <div class="plant-card-meta">
+        <span id="plant-card-count"></span>
+        <span id="plant-card-biome"></span>
+        <span id="plant-card-value"></span>
+      </div>
+    </div>
+  </div>
   <div id="clue-toast"></div>
   <div id="damage-flash"></div>
   <div id="respawn-flash"></div>
@@ -1506,7 +1540,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261218magitech"></script>
+  <script type="module" src="./sandbox.js?v=20261219plantcard"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

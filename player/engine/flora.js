@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FLORA_SPECIMENS } from './shopCatalogs.js?v=20261217shops';
+import { FLORA_SPECIMENS } from './shopCatalogs.js?v=20261219plantcard';
 
 const SPEC_BY_ID = new Map(FLORA_SPECIMENS.map((spec) => [spec.id, spec]));
 

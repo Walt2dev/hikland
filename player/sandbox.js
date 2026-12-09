@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261218principado';
-import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218katti';
+import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218magitech';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
@@ -66,7 +66,7 @@ import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
-import { createTouchControls } from './engine/touchControls.js?v=20261218pad2';
+import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -121,9 +121,9 @@ import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
 import { ShopUI } from './engine/shopUI.js?v=20261217models';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
-import { FloraSystem } from './engine/flora.js?v=20261217shops';
+import { FloraSystem } from './engine/flora.js?v=20261219plantcard';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
-import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261218mesa';
+import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261219plantcard';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, loadAdventureSave, saveAdventureProgress } from './engine/adventure.js?v=20261216adventure';
@@ -1048,8 +1048,10 @@ async function buildWorld(opts = {}) {
     world,
     getPlayer: () => player,
     storageKey: isAdventureMode() ? 'hikland_flora_aventura_v1' : 'hikland_flora_v1',
-    onPickup: (spec) => {
-      showClueToast('Recolectado', spec.name + ' x' + floraSystem.count(spec.id));
+    onPickup: (spec, count) => {
+      const total = Number.isFinite(count) ? count : floraSystem.count(spec.id);
+      showPlantCard(spec, total);
+      showClueToast('Recolectado', spec.name + ' x' + total);
       completeTutorialStep('flora');
       updateHUD();
     }
@@ -10321,6 +10323,109 @@ function updateNahualHud() {
   }
 }
 
+const FLORA_BIOME_LABELS = {
+  mountain: 'Montaña',
+  forest: 'Bosque',
+  desert: 'Desierto',
+  coast: 'Costa',
+  highland: 'Altura',
+  cold_plateau: 'Páramo',
+  wasteland: 'Yermo',
+  river_valley: 'Valle',
+  countryside: 'Campo',
+  sacred: 'Sagrado',
+  urban_coast: 'Costa urbana',
+  tropical_coast: 'Costa tropical'
+};
+let plantCardTimer = null;
+
+function floraArt(spec) {
+  const color = spec.color || '#9be36a';
+  const id = spec.id || '';
+  const glow = id === 'hongo_brillante';
+  const star = (x, y, r, o) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="${o}"/>`;
+  let plant = '';
+  if (id.startsWith('hongo')) {
+    plant = `
+      ${glow ? `<circle cx="80" cy="68" r="48" fill="${color}" opacity=".17"/>` : ''}
+      <path d="M78 134 Q68 112 78 88" stroke="#e7f2d8" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M32 92 Q38 46 80 40 Q122 46 128 92 Q104 110 80 110 Q56 110 32 92Z" fill="${color}" stroke="#ffffff" stroke-opacity=".32" stroke-width="2"/>
+      <ellipse cx="62" cy="72" rx="9" ry="5" fill="#ffffff" opacity=".42" transform="rotate(-16 62 72)"/>
+      <ellipse cx="96" cy="82" rx="7" ry="4" fill="#ffffff" opacity=".34" transform="rotate(13 96 82)"/>
+      <ellipse cx="94" cy="58" rx="4" ry="3" fill="#ffffff" opacity=".28"/>
+      <ellipse cx="80" cy="111" rx="14" ry="3" fill="#000000" opacity=".25"/>
+    `;
+  } else if (id.startsWith('alga')) {
+    plant = `
+      <path d="M56 138 Q38 112 52 86 Q64 62 48 42" stroke="${color}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+      <path d="M78 140 Q70 108 84 80 Q94 58 84 32" stroke="#bffcff" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M100 138 Q114 110 98 82 Q88 62 102 38" stroke="${color}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".85"/>
+      <path d="M116 136 Q130 112 118 92" stroke="${color}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>
+      <circle cx="48" cy="58" r="3" fill="#bffcff" opacity=".55"/>
+      <circle cx="114" cy="48" r="2" fill="#bffcff" opacity=".45"/>
+    `;
+  } else {
+    const petals = [];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 - Math.PI / 2;
+      const x = 80 + Math.cos(a) * 23;
+      const y = 70 + Math.sin(a) * 23;
+      petals.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="15" ry="9" fill="${color}" opacity=".9" transform="rotate(${(a * 180 / Math.PI).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`);
+    }
+    plant = `
+      <path d="M80 138 Q72 112 78 94 Q82 82 80 68" stroke="#b9df8a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M78 112 Q55 108 48 90" stroke="#8fcb62" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M80 98 Q104 96 112 78" stroke="#8fcb62" stroke-width="5" fill="none" stroke-linecap="round"/>
+      ${petals.join('')}
+      <circle cx="80" cy="70" r="13" fill="#ffe9a0"/>
+      <circle cx="80" cy="70" r="7" fill="#ffc64d"/>
+    `;
+  }
+  return `<svg viewBox="0 0 160 160" aria-hidden="true">
+    <defs>
+      <radialGradient id="plantCardGlow" cx="50%" cy="40%" r="65%">
+        <stop offset="0%" stop-color="${color}" stop-opacity=".36"/>
+        <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="160" height="160" fill="#07121b"/>
+    <circle cx="80" cy="70" r="62" fill="url(#plantCardGlow)"/>
+    <circle cx="80" cy="80" r="58" fill="none" stroke="${color}" stroke-opacity=".22" stroke-dasharray="3 7"/>
+    <circle cx="80" cy="80" r="49" fill="none" stroke="#ffffff" stroke-opacity=".06"/>
+    ${plant}
+    ${star(30, 36, 2.2, .7)}${star(130, 48, 1.8, .6)}${star(120, 122, 2.4, .5)}${star(40, 118, 1.6, .45)}
+  </svg>`;
+}
+
+function showPlantCard(spec, count) {
+  const card = $('plant-card');
+  if (!card || !spec) return;
+  const art = $('plant-card-art');
+  const kicker = $('plant-card-kicker');
+  const name = $('plant-card-name');
+  const desc = $('plant-card-desc');
+  const countEl = $('plant-card-count');
+  const biomeEl = $('plant-card-biome');
+  const valueEl = $('plant-card-value');
+  const owned = Number.isFinite(count) ? count : (floraSystem ? floraSystem.count(spec.id) : 1);
+  const isNew = owned <= 1;
+  if (art) art.innerHTML = floraArt(spec);
+  if (kicker) kicker.textContent = isNew ? 'NUEVO ESPÉCIMEN' : 'ESPÉCIMEN RECOLECTADO';
+  if (name) name.textContent = spec.name || 'Espécimen';
+  if (desc) desc.textContent = spec.desc || 'Una muestra única del mundo de Hikland.';
+  if (countEl) countEl.textContent = 'x' + owned;
+  if (biomeEl) biomeEl.textContent = FLORA_BIOME_LABELS[spec.biome] || 'Muestra';
+  if (valueEl) valueEl.textContent = (Number(spec.price) || 0) + ' D';
+  card.classList.toggle('new', isNew);
+  card.classList.remove('show');
+  void card.offsetWidth;
+  card.classList.add('show');
+  if (plantCardTimer) clearTimeout(plantCardTimer);
+  plantCardTimer = setTimeout(() => {
+    card.classList.remove('show');
+    plantCardTimer = null;
+  }, 4400);
+}
 function showClueToast(title, text) {
   const box = $('clue-toast');
   const div = document.createElement('div');
@@ -11092,6 +11197,7 @@ window.__hiklandSandbox = {
   get realEstate() { return realEstate; },
   get houseAuras() { return houseAuras; },
   get mirrors() { return mirrors; },
+  get floraSystem() { return floraSystem; },
   get character() { return player.group; },
   info() {
     const active = vehicles && vehicles.active;
@@ -11148,6 +11254,7 @@ window.__hiklandSandbox = {
     if (npc) startDialogue(npc);
     return !!npc;
   },
+  showPlantCard: (spec, count) => showPlantCard(spec, count),
   enterNearestCar() {
     if (!vehicles) return false;
     const car = vehicles.findNearest({ x: player.x, z: player.z }, 10);

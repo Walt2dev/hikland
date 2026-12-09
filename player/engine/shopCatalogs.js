@@ -80,11 +80,11 @@ export const SHOP_META = {
 };
 
 export const FLORA_SPECIMENS = [
-  { id: 'flor_montana', name: 'Flor de montaña', price: 12, biome: 'mountain', color: '#c9e36a' },
-  { id: 'hongo_bosque', name: 'Hongo de bosque', price: 15, biome: 'forest', color: '#b07a4a' },
-  { id: 'flor_desierto', name: 'Flor de desierto', price: 14, biome: 'desert', color: '#e0a35a' },
-  { id: 'hongo_brillante', name: 'Hongo brillante', price: 22, biome: 'forest', color: '#5ee7ff' },
-  { id: 'alga_costera', name: 'Alga costera', price: 10, biome: 'coast', color: '#4fc49a' }
+  { id: 'flor_montana', name: 'Flor de montaña', price: 12, biome: 'mountain', color: '#c9e36a', desc: 'Crece en laderas barridas por el viento. Sus pétalos resisten el frío y guardan un aroma limpio a nieve.' },
+  { id: 'hongo_bosque', name: 'Hongo de bosque', price: 15, biome: 'forest', color: '#b07a4a', desc: 'Sombrero terroso que prospera bajo la hojarasca húmeda. Los boticarios lo buscan por su pulpa densa.' },
+  { id: 'flor_desierto', name: 'Flor de desierto', price: 14, biome: 'desert', color: '#e0a35a', desc: 'Resiste el sol extremo y florece cuando el rocío alcanza sus raíces. Un pequeño milagro de arena.' },
+  { id: 'hongo_brillante', name: 'Hongo brillante', price: 22, biome: 'forest', color: '#5ee7ff', desc: 'Bioluminiscente. Su luz azul tiñe la noche del bosque y guía a quien se atreve a caminar a oscuras.' },
+  { id: 'alga_costera', name: 'Alga costera', price: 10, biome: 'coast', color: '#4fc49a', desc: 'Se mece entre las rocas saladas de la costa. Conserva la humedad y un brillo verde profundo.' }
 ];
 
 const FLORA_BY_ID = new Map(FLORA_SPECIMENS.map((f) => [f.id, f]));

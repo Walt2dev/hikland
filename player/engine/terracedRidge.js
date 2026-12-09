@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeMeshHeightSampler, mulberry32 } from './terrain.js';
 import { createMesaProfile } from './terracedRidgeProfile.js';
-import { MESA_FOODS } from './shopCatalogs.js?v=20261218mesa';
+import { MESA_FOODS } from './shopCatalogs.js?v=20261219plantcard';
 
 const MESA_FOOD_BY_ID = new Map(MESA_FOODS.map((item) => [item.id, item]));
 
