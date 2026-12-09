@@ -1,6 +1,6 @@
 // npcAppearance.js - Genera humanos con rostro (mismo modelo que el jugador).
 import * as THREE from 'three';
-import { createCustomHumanoid } from './characters.js?v=20261216avatar';
+import { createCustomHumanoid } from './characters.js?v=20261218face2';
 import { SKIN_LAYOUT } from './skinTemplate.js';
 
 const FACE_ROOT = new URL('../content/faces/', import.meta.url);

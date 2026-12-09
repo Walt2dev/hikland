@@ -1,4 +1,4 @@
-// touchControls.js - Joysticks y botones táctiles para jugar desde el móvil.
+// touchControls.js - Joysticks y pad de acciones táctiles para jugar desde el móvil.
 const ICONS = {
   fire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>',
   jump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="m5 12 7-7 7 7"/></svg>',
@@ -21,41 +21,101 @@ const ICONS = {
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>',
   house: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>',
   exitCar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l4 4-4 4"/><path d="M14 12H3"/></svg>',
-  paw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="8" r="1.8"/><circle cx="12" cy="6" r="1.8"/><circle cx="17" cy="8" r="1.8"/><path d="M12 11c-3 0-5 2.2-5 4.5 0 1.7 1.4 2.8 3 2.8 1 0 1.4-.4 2-.4s1 .4 2 .4c1.6 0 3-1.1 3-2.8C17 13.2 15 11 12 11z"/></svg>'
+  paw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="8" r="1.8"/><circle cx="12" cy="6" r="1.8"/><circle cx="17" cy="8" r="1.8"/><path d="M12 11c-3 0-5 2.2-5 4.5 0 1.7 1.4 2.8 3 2.8 1 0 1.4-.4 2-.4s1 .4 2 .4c1.6 0 3-1.1 3-2.8C17 13.2 15 11 12 11z"/></svg>',
+  grapple: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v6"/><path d="M9 9h6l-1 4h-4z"/><path d="M12 13v4"/><path d="M8 20a4 4 0 0 0 8 0"/><path d="M6 17a2 2 0 0 1 2 2"/><path d="M18 17a2 2 0 0 0-2 2"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>',
+  shop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M3 9h18"/><path d="M8 20v-6h8v6"/></svg>',
+  talk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/><path d="M8 10h8M8 14h5"/></svg>',
+  audio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>',
+  flora: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V11"/><path d="M12 11C7 11 5 8 5 4c4 0 7 2 7 7z"/><path d="M12 14c4 0 6-2.5 6-6-3.5 0-6 2-6 6z"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg>',
+  config: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>'
 };
 
-const MAIN_ACTIONS = [
-  { action: 'switch', label: 'Arma', cls: 'switch' },
-  { action: 'aim', label: 'Apuntar', cls: 'aim' },
-  { action: 'reload', label: 'Recargar', cls: 'reload' },
-  { action: 'interact', label: 'Usar', cls: 'interact' },
-  { action: 'jump', label: 'Saltar', cls: 'jump' },
-  { action: 'fire', label: 'Disparar', cls: 'fire' },
-  { action: 'more', label: 'Más', cls: 'more' }
-];
+const ACTION_DEFS = {
+  interact: { label: 'Interactuar', icon: ICONS.interact },
+  grapple: { label: 'Gancho', icon: ICONS.grapple },
+  flashlight: { label: 'Linterna', icon: ICONS.flashlight },
+  photo: { label: 'Foto', icon: ICONS.photo },
+  fire: { label: 'Disparar', icon: ICONS.fire, hold: true },
+  jump: { label: 'Saltar', icon: ICONS.jump, hold: true },
+  aim: { label: 'Apuntar', icon: ICONS.aim, hold: true },
+  reload: { label: 'Recargar', icon: ICONS.reload },
+  switch: { label: 'Arma', icon: ICONS.switch },
+  melee: { label: 'Puño', icon: ICONS.melee },
+  kick: { label: 'Patada', icon: ICONS.kick },
+  sprint: { label: 'Correr', icon: ICONS.sprint, toggle: true },
+  crouch: { label: 'Agacharse', icon: ICONS.crouch, toggle: true },
+  gallery: { label: 'Galería', icon: ICONS.gallery },
+  petClue: { label: 'Mascota', icon: ICONS.paw },
+  inventory: { label: 'Inventario', icon: ICONS.inventory },
+  map: { label: 'Mapa', icon: ICONS.map },
+  pause: { label: 'Pausa', icon: ICONS.pause },
+  house: { label: 'Casa', icon: ICONS.house },
+  exitVehicle: { label: 'Bajar', icon: ICONS.exitCar },
+  vehicleAccel: { label: 'Gas', icon: ICONS.gas, hold: true },
+  vehicleBrake: { label: 'Freno', icon: ICONS.brake, hold: true }
+};
 
-const MORE_ACTIONS = [
-  { action: 'flashlight', label: 'Linterna', cls: 'flashlight' },
-  { action: 'photo', label: 'Foto', cls: 'photo' },
-  { action: 'gallery', label: 'Galería', cls: 'gallery' },
-  { action: 'melee', label: 'Puño', cls: 'melee' },
-  { action: 'kick', label: 'Patada', cls: 'kick' },
-  { action: 'petClue', label: 'Mascota', cls: 'paw' },
-  { action: 'sprint', label: 'Correr', cls: 'sprint' },
-  { action: 'crouch', label: 'Agacharse', cls: 'crouch' },
-  { action: 'pause', label: 'Pausa', cls: 'pause' },
-  { action: 'inventory', label: 'Inventario', cls: 'inventory' },
-  { action: 'map', label: 'Mapa', cls: 'map' }
-];
+const ACTION_ORDER = Object.keys(ACTION_DEFS);
+const PAD_SLOTS = ['bottom', 'left', 'top', 'right'];
+const DEFAULT_SLOTS = { bottom: 'interact', left: 'grapple', top: 'flashlight', right: 'photo' };
+const PAD_KEY = 'hikland_touch_pad_v1';
 
-function buttonHtml(item) {
-  return `<button type="button" class="touch-btn ${item.cls}" data-action="${item.action}" aria-label="${item.label}" title="${item.label}">${ICONS[item.cls] || ''}<span>${item.label}</span></button>`;
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
 }
+
+function loadPadConfig() {
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(PAD_KEY) || '{}') || {}; } catch (e) { raw = {}; }
+  const slots = {};
+  const used = new Set();
+  for (const slot of PAD_SLOTS) {
+    let action = raw.slots && raw.slots[slot];
+    if (!ACTION_DEFS[action] || used.has(action)) action = null;
+    if (!action) {
+      action = DEFAULT_SLOTS[slot];
+      if (used.has(action)) {
+        const spare = ACTION_ORDER.find((a) => !used.has(a) && a !== 'interact');
+        action = spare || 'interact';
+      }
+    }
+    used.add(action);
+    slots[slot] = action;
+  }
+  return {
+    slots,
+    scale: clamp(Number(raw.scale) || 1, 0.75, 1.35),
+    opacity: clamp(Number(raw.opacity) || 1, 0.4, 1)
+  };
+}
+
+function savePadConfig(config) {
+  try {
+    localStorage.setItem(PAD_KEY, JSON.stringify(config));
+  } catch (e) { /* noop */ }
+}
+
+function padButtonHtml(action, slot) {
+  const def = ACTION_DEFS[action] || ACTION_DEFS.interact;
+  return `<button type="button" class="touch-btn pad-slot ${def.hold ? 'is-hold' : ''} ${def.toggle ? 'is-toggle' : ''}" data-action="${action}" data-slot="${slot}" aria-label="${def.label}" title="${def.label}">${def.icon}<span>${def.label}</span></button>`;
+}
+
+function moreButtonHtml(action) {
+  const def = ACTION_DEFS[action];
+  if (!def) return '';
+  return `<button type="button" class="touch-btn ${def.hold ? 'is-hold' : ''} ${def.toggle ? 'is-toggle' : ''}" data-action="${action}" aria-label="${def.label}" title="${def.label}">${def.icon}<span>${def.label}</span></button>`;
+}
+
+const CONFIG_BUTTON_HTML = `<button type="button" class="touch-btn config" data-action="config" aria-label="Personalizar pad" title="Personalizar pad">${ICONS.config}<span>Pad</span></button>`;
 
 export function createTouchControls(options = {}) {
   const state = options.state;
   const callbacks = options.callbacks || {};
   if (!state) return null;
+
+  let pad = loadPadConfig();
 
   const root = document.createElement('div');
   root.id = 'touch-controls';
@@ -69,25 +129,80 @@ export function createTouchControls(options = {}) {
       <span class="touch-stick-label">CÁMARA</span>
       <div class="touch-stick-knob"></div>
     </div>
-    <div class="touch-actions">
-      ${MAIN_ACTIONS.map(buttonHtml).join('')}
-    </div>
+    <div class="touch-pad" id="touch-pad" role="group" aria-label="Acciones"></div>
     <div class="touch-vehicle" id="touch-vehicle">
       <button type="button" class="touch-btn vehicle-btn vehicle-exit" data-action="exitVehicle" aria-label="Bajar del vehículo" title="Bajar del vehículo">${ICONS.exitCar}<span>BAJAR</span></button>
       <button type="button" class="touch-btn vehicle-btn vehicle-brake" data-action="vehicleBrake" aria-label="Frenar o retroceder" title="Frenar o retroceder">${ICONS.brake}<span>FRENO</span></button>
       <button type="button" class="touch-btn vehicle-btn vehicle-accel" data-action="vehicleAccel" aria-label="Acelerar" title="Acelerar">${ICONS.gas}<span>GAS</span></button>
     </div>
     <button type="button" class="touch-btn touch-house" data-action="house" aria-label="Negociar casa" title="Negociar casa" hidden>${ICONS.house}<span>Casa</span></button>
-    <div class="touch-more" id="touch-more">
-      ${MORE_ACTIONS.map(buttonHtml).join('')}
+    <div class="touch-more" id="touch-more" role="group" aria-label="Más acciones"></div>
+    <div class="touch-pad-config" id="touch-pad-config" hidden>
+      <div class="tpc-panel" role="dialog" aria-modal="true" aria-label="Personalizar pad de acciones">
+        <div class="tpc-head">
+          <h3>Personalizar pad</h3>
+          <button type="button" class="btn small ghost" data-tpc-close>Cerrar</button>
+        </div>
+        <p class="tpc-note">Elige qué acción va en cada vértice del diamante. Si repites una acción, se intercambian de sitio.</p>
+        <div class="tpc-body">
+          <label>Inferior (principal)<select data-tpc-slot="bottom"></select></label>
+          <label>Izquierda<select data-tpc-slot="left"></select></label>
+          <label>Arriba<select data-tpc-slot="top"></select></label>
+          <label>Derecha<select data-tpc-slot="right"></select></label>
+          <label>Escala <output data-tpc-scale-out>100%</output><input type="range" data-tpc-scale min="0.75" max="1.35" step="0.05"></label>
+          <label>Opacidad <output data-tpc-opacity-out>100%</output><input type="range" data-tpc-opacity min="0.4" max="1" step="0.05"></label>
+        </div>
+        <div class="tpc-actions">
+          <button type="button" class="btn ghost" data-tpc-reset>Restaurar</button>
+          <button type="button" class="btn" data-tpc-done>Listo</button>
+        </div>
+      </div>
     </div>
   `;
   const host = document.getElementById('game-ui') || document.body;
   host.appendChild(root);
 
+  const padEl = root.querySelector('#touch-pad');
   const morePanel = root.querySelector('#touch-more');
-  const moreButton = root.querySelector('[data-action="more"]');
+  const configPanel = root.querySelector('#touch-pad-config');
+  const houseButton = root.querySelector('[data-action="house"]');
+  let moreButton = null;
   let moreOpen = false;
+  let configOpen = false;
+  let cachedContext = null;
+
+  function applyPadStyle() {
+    root.style.setProperty('--pad-scale', String(pad.scale));
+    root.style.setProperty('--pad-opacity', String(pad.opacity));
+  }
+
+  function applyContextTo(scope) {
+    if (!cachedContext) return;
+    scope.querySelectorAll('[data-action="interact"]').forEach((btn) => {
+      btn.innerHTML = cachedContext.icon + '<span>' + cachedContext.label + '</span>';
+      btn.classList.toggle('is-ready', cachedContext.ready);
+      btn.classList.toggle('is-idle', !cachedContext.ready);
+      btn.setAttribute('aria-label', cachedContext.label);
+      btn.title = cachedContext.label;
+    });
+  }
+
+  function renderPad() {
+    padEl.innerHTML = PAD_SLOTS.map((slot) => padButtonHtml(pad.slots[slot], slot)).join('')
+      + `<button type="button" class="touch-btn pad-more" data-action="more" aria-label="Más acciones" title="Más acciones">${ICONS.more}<span>Más</span></button>`;
+    moreButton = padEl.querySelector('[data-action="more"]');
+    applyPadStyle();
+    bindButtons(padEl);
+    applyContextTo(padEl);
+  }
+
+  function renderMore() {
+    const used = new Set(PAD_SLOTS.map((slot) => pad.slots[slot]));
+    const actions = ACTION_ORDER.filter((action) => !used.has(action));
+    morePanel.innerHTML = actions.map(moreButtonHtml).join('') + CONFIG_BUTTON_HTML;
+    bindButtons(morePanel);
+    applyContextTo(morePanel);
+  }
 
   function resetStick(stick, kind) {
     const knob = stick.querySelector('.touch-stick-knob');
@@ -176,8 +291,19 @@ export function createTouchControls(options = {}) {
 
   function bindButton(button) {
     const action = button.dataset.action;
-    const hold = action === 'fire' || action === 'jump' || action === 'aim'
-      || action === 'vehicleAccel' || action === 'vehicleBrake';
+    if (!action) return;
+
+    if (action === 'config') {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openConfig();
+      });
+      return;
+    }
+
+    const def = ACTION_DEFS[action];
+    const hold = !!(def && def.hold);
 
     const down = (event) => {
       event.preventDefault();
@@ -234,7 +360,86 @@ export function createTouchControls(options = {}) {
     });
   }
 
-  root.querySelectorAll('.touch-btn[data-action]').forEach(bindButton);
+  function bindButtons(scope) {
+    scope.querySelectorAll('.touch-btn[data-action]').forEach(bindButton);
+  }
+
+  // ----- Personalización del pad -----
+  const slotSelects = {};
+  const scaleInput = configPanel.querySelector('[data-tpc-scale]');
+  const opacityInput = configPanel.querySelector('[data-tpc-opacity]');
+  const scaleOut = configPanel.querySelector('[data-tpc-scale-out]');
+  const opacityOut = configPanel.querySelector('[data-tpc-opacity-out]');
+
+  for (const slot of PAD_SLOTS) {
+    const select = configPanel.querySelector('[data-tpc-slot="' + slot + '"]');
+    slotSelects[slot] = select;
+    select.innerHTML = ACTION_ORDER.map((action) => `<option value="${action}">${ACTION_DEFS[action].label}</option>`).join('');
+    select.addEventListener('change', () => {
+      const action = select.value;
+      if (!ACTION_DEFS[action]) return;
+      const otherSlot = PAD_SLOTS.find((s) => s !== slot && pad.slots[s] === action);
+      if (otherSlot) pad.slots[otherSlot] = pad.slots[slot];
+      pad.slots[slot] = action;
+      savePadConfig(pad);
+      syncConfigForm();
+      renderPad();
+      renderMore();
+    });
+  }
+
+  function syncConfigForm() {
+    for (const slot of PAD_SLOTS) {
+      if (slotSelects[slot]) slotSelects[slot].value = pad.slots[slot];
+    }
+    if (scaleInput) scaleInput.value = String(pad.scale);
+    if (opacityInput) opacityInput.value = String(pad.opacity);
+    if (scaleOut) scaleOut.textContent = Math.round(pad.scale * 100) + '%';
+    if (opacityOut) opacityOut.textContent = Math.round(pad.opacity * 100) + '%';
+  }
+
+  if (scaleInput) {
+    scaleInput.addEventListener('input', () => {
+      pad.scale = clamp(Number(scaleInput.value) || 1, 0.75, 1.35);
+      if (scaleOut) scaleOut.textContent = Math.round(pad.scale * 100) + '%';
+      applyPadStyle();
+      savePadConfig(pad);
+    });
+  }
+  if (opacityInput) {
+    opacityInput.addEventListener('input', () => {
+      pad.opacity = clamp(Number(opacityInput.value) || 1, 0.4, 1);
+      if (opacityOut) opacityOut.textContent = Math.round(pad.opacity * 100) + '%';
+      applyPadStyle();
+      savePadConfig(pad);
+    });
+  }
+
+  function setConfigOpen(open) {
+    configOpen = open;
+    configPanel.hidden = !open;
+    configPanel.classList.toggle('show', open);
+    if (open) {
+      toggleMore(false);
+      syncConfigForm();
+    }
+    if (callbacks.onPadConfig) callbacks.onPadConfig(open);
+  }
+
+  function openConfig() { setConfigOpen(true); }
+
+  configPanel.querySelector('[data-tpc-close]').addEventListener('click', () => setConfigOpen(false));
+  configPanel.querySelector('[data-tpc-done]').addEventListener('click', () => setConfigOpen(false));
+  configPanel.querySelector('[data-tpc-reset]').addEventListener('click', () => {
+    pad = { slots: { ...DEFAULT_SLOTS }, scale: 1, opacity: 1 };
+    savePadConfig(pad);
+    syncConfigForm();
+    renderPad();
+    renderMore();
+  });
+  configPanel.addEventListener('click', (event) => {
+    if (event.target === configPanel) setConfigOpen(false);
+  });
 
   function setVisible(visible) {
     root.classList.toggle('hidden', !visible);
@@ -249,22 +454,40 @@ export function createTouchControls(options = {}) {
       state.touchAccel = false;
       state.touchBrake = false;
       toggleMore(false);
+      if (configOpen) setConfigOpen(false);
     }
   }
 
+  function setContextInteract(context) {
+    const label = (context && context.label) || 'Interactuar';
+    const iconKey = (context && context.icon) || 'interact';
+    const icon = ICONS[iconKey] || ICONS.interact;
+    const ready = !!(context && context.ready);
+    if (cachedContext && cachedContext.label === label && cachedContext.icon === icon && cachedContext.ready === ready) return;
+    cachedContext = { label, icon, ready };
+    applyContextTo(root);
+  }
+
   function update(extra = {}) {
-    const house = root.querySelector('[data-action="house"]');
-    if (house) house.hidden = !extra.nearNpc;
+    if (houseButton) houseButton.hidden = !extra.nearNpc;
     const driving = !!extra.driving;
     root.classList.toggle('is-driving', driving);
     if (driving) toggleMore(false);
+    if (extra.interact) setContextInteract(extra.interact);
   }
+
+  renderPad();
+  renderMore();
+  applyPadStyle();
+  syncConfigForm();
 
   return {
     root,
     setVisible,
     update,
     toggleMore,
+    setContextInteract,
+    openConfig,
     destroy() {
       root.remove();
     }

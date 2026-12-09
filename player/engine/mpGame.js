@@ -3,7 +3,7 @@ import { createTerrain, SEA_LEVEL, clamp } from './terrain.js?v=20261216lowgfx';
 import { World } from './world.js?v=20261216lowgfx';
 import { VehicleManager } from './vehicles.js';
 import { createGamepadManager } from './gamepad.js?v=20261201c';
-import { createCharacter, loadPngTextureFromUrl } from './characters.js?v=20261216avatar';
+import { createCharacter, loadPngTextureFromUrl } from './characters.js?v=20261218face2';
 import { FootPlayer } from './footPlayer.js';
 import { resolveCarPair, resolveWorldCollision, wallImpactDamage } from './vehicleCollision.js';
 import { AmmoSystem } from './ammoSystem.js';

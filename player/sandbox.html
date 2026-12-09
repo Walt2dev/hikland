@@ -576,56 +576,84 @@
     #clue-toast { top: 330px; }
 
     #map-overlay {
-      position: fixed; inset: 0; z-index: 1550; display: flex; align-items: center; justify-content: center;
-      background: rgba(3,6,12,.82); backdrop-filter: blur(7px); padding: 16px;
+      position: fixed; inset: 0; z-index: 1550; display: flex; align-items: stretch; justify-content: normal;
+      height: 100dvh; width: 100vw; max-width: 100vw; overflow: hidden; background: rgba(3,6,12,.94); backdrop-filter: blur(8px); padding: 0;
+      overscroll-behavior: contain;
     }
     #map-overlay.hidden { display: none; }
     .map-panel {
-      width: min(92vw, 820px); max-height: 94vh; display: flex; flex-direction: column;
-      background: linear-gradient(150deg, #0d1a30, #08111f); border: 2px solid rgba(102,217,255,.5);
-      border-radius: 18px; padding: 14px; gap: 10px;
+      width: 100%; height: 100dvh; max-height: none; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 0; min-width: 0; overflow: hidden; background: linear-gradient(160deg, #0b1728, #060d18);
+      padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
     }
-    .map-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .map-head h2 { color: #66d9ff; font-size: 1.1rem; }
-    .map-zoom { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .map-zoom #map-zoom-label { min-width: 48px; text-align: center; color: #ffd166; font: 800 .72rem monospace; }
-    .map-zoom .btn { padding: 5px 8px; font-size: .7rem; }
-    #full-map { cursor: grab; touch-action: none; }
+    .map-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0;
+      padding: 8px 10px; border-bottom: 1px solid rgba(102,217,255,.16); background: rgba(6,13,24,.72);
+    }
+    .map-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .map-head h2 { color: #66d9ff; font-size: 1rem; letter-spacing: .03em; white-space: nowrap; }
+    .map-zoom-label { min-height: 44px; min-width: 58px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(255,209,102,.3); background: rgba(255,209,102,.06); color: #ffd166; font: 800 .66rem monospace; cursor: pointer; }
+    .map-zoom-label:hover { border-color: rgba(255,209,102,.6); }
+    .map-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+    .map-head-actions .btn { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: .7rem; }
+    .map-stage { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #05070f; }
+    #full-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; cursor: grab; touch-action: none; image-rendering: auto; }
     #full-map:active { cursor: grabbing; }
-    #full-map {
-      width: 100%; flex: 1; min-height: 0; max-height: 58vh; object-fit: contain;
-      background: #05070f; border-radius: 12px; image-rendering: auto;
+    .map-legend {
+      position: absolute; top: 10px; right: 10px; z-index: 3; width: min(250px, 70vw); max-height: 52%;
+      display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 10px 12px;
+      border-radius: 12px; border: 1px solid rgba(102,217,255,.28); background: rgba(6,12,20,.92);
+      backdrop-filter: blur(8px); font-size: .66rem; color: #b7c8de; overscroll-behavior: contain;
     }
-    .map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: #b7c8de; }
-    .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
-    .map-tools { display: flex; flex-direction: column; gap: 6px; }
-    .map-dest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .map-dest-head b { color: #8df4ff; font-size: .74rem; letter-spacing: .12em; }
-    .map-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .map-actions .btn { padding: 5px 10px; font-size: .68rem; }
-    .map-dest-list {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
-      max-height: 150px; overflow-y: auto; padding-right: 4px;
+    .map-legend.collapsed { display: none; }
+    .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .map-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: 0 0 10px; }
+    .map-focus-bar {
+      position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4;
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px;
+      border: 1px solid rgba(125,255,174,.4); background: rgba(6,14,24,.94);
+      box-shadow: 0 10px 26px rgba(0,0,0,.5); backdrop-filter: blur(8px);
     }
-    .map-dest-btn {
-      display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
-      padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(142,172,220,.2);
-      background: rgba(3,8,16,.5); color: #cfe0fb; font: 700 .74rem monospace; cursor: pointer;
+    .map-focus-bar.hidden { display: none; }
+    .map-focus-bar .mfb-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .mfb-info b { color: #b8ffd6; font: 800 .76rem monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mfb-info span { color: #9fb0d0; font: 700 .66rem monospace; }
+    .mfb-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+    .mfb-actions .btn { min-height: 44px; padding: 0 12px; font-size: .7rem; }
+    .map-dock {
+      display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; overflow: hidden;
+      padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+      border-top: 1px solid rgba(102,217,255,.16); background: #08111f;
     }
-    .map-dest-btn:hover { border-color: rgba(255,209,102,.7); }
-    .map-dest-btn.active { border-color: #ffd166; background: rgba(255,209,102,.12); }
-    .map-dest-btn .md-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
-    .map-dest-btn .md-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .map-dest-btn .md-dist { color: #9fb4cf; font-size: .66rem; }
-    .map-dest-btn .md-star { color: #ffd166; }
-    .map-shops-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 140px; }
-    .map-shops-count { color: #9fb4cf; font-size: .66rem; }
-    .map-dest-btn .md-glyph { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 18px; color: #08101e; font: 800 .72rem monospace; }
+    .map-dock-tabs { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; overflow: hidden; }
+    .map-tab {
+      min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(142,172,220,.24);
+      background: rgba(255,255,255,.03); color: #9fb0d0; font: 700 .7rem monospace; cursor: pointer;
+    }
+    .map-tab.active { border-color: #ffd166; color: #ffd166; background: rgba(255,209,102,.1); }
+    .map-dock-count { margin-left: auto; color: #9fb4cf; font: 700 .62rem monospace; white-space: nowrap; }
+    .map-card-track {
+      display: flex; gap: 8px; width: 100%; min-width: 0; max-width: 100%; min-height: 90px; overflow-x: auto; overflow-y: hidden;
+      scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 2px; scrollbar-width: none;
+    }
+    .map-card-track::-webkit-scrollbar { display: none; }
+    .map-card {
+      flex: 0 0 132px; min-height: 86px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 5px;
+      text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(142,172,220,.22);
+      background: rgba(3,8,16,.7); color: #cfe0fb; font: 700 .68rem monospace; cursor: pointer; overflow: hidden;
+    }
+    .map-card.active { border-color: #ffd166; background: rgba(255,209,102,.1); box-shadow: inset 0 0 0 1px rgba(255,209,102,.35); }
+    .map-card .mc-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .map-card .mc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .map-card .mc-glyph { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; flex: 0 0 18px; color: #08101e; font: 800 .68rem monospace; }
+    .map-card .mc-meta { display: flex; align-items: center; gap: 6px; color: #9fb4cf; font-size: .6rem; }
+    .map-card .mc-dist { color: #ffd166; }
+    .map-card .mc-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; }
+    .map-card .mc-star { color: #ffd166; }
     @media (max-width: 760px) {
-      .map-dest-list { grid-template-columns: 1fr; }
-      .map-panel #full-map { max-height: 48vh; }
+      .map-head-actions .btn { min-width: 42px; min-height: 44px; padding: 0 8px; }
+      .map-card { flex-basis: 118px; }
     }
-    .map-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
     .controls-modal {
       position: fixed; inset: 0; z-index: 1750; display: flex; align-items: center; justify-content: center;
@@ -739,8 +767,9 @@
     }
 
     /* Acciones táctiles (solo pantallas táctiles) */
-    .touch-actions { display: none; }
-    body.photo-mode .touch-actions { display: none !important; }
+    body.photo-mode .touch-pad,
+    body.photo-mode .touch-more,
+    body.photo-mode .touch-house { display: none !important; }
 
     @media (max-width: 760px), (pointer: coarse) {
       #hud-left-stack { top: 8px; left: 8px; right: 8px; align-items: stretch; }
@@ -790,7 +819,7 @@
         background: rgba(6,12,20,.72); border-color: rgba(255,190,96,.28);
         backdrop-filter: blur(6px);
       }
-      #clue-toast { top: 268px; right: 8px; max-width: 150px; }
+      #clue-toast { top: calc(env(safe-area-inset-top) + 268px); right: calc(env(safe-area-inset-right) + 8px); max-width: 150px; max-height: 34vh; overflow-y: auto; }
       #clue-toast .clue-item { font-size: .62rem; padding: 6px 8px; }
 
       #lore-tracker {
@@ -806,9 +835,11 @@
       #lore-tracker.is-collapsed { max-width: min(210px, 52vw); }
 
       #prompt {
-        left: 8px; right: 166px; bottom: 84px; transform: none;
-        max-width: none; padding: 6px 10px; font-size: .68rem; text-align: center;
-        background: rgba(6,12,20,.76); border-color: rgba(255,190,96,.32);
+        left: auto; right: calc(env(safe-area-inset-right) + 10px);
+        bottom: calc(env(safe-area-inset-bottom) + 356px);
+        transform: none; max-width: min(56vw, 240px);
+        padding: 6px 10px; font-size: .64rem; text-align: right; line-height: 1.35;
+        background: rgba(6,12,20,.8); border-color: rgba(255,190,96,.32);
         backdrop-filter: blur(8px);
       }
       #equipped-widget {
@@ -821,22 +852,6 @@
       #equipped-widget .equip-icon { width: 34px; height: 34px; flex-basis: 34px; }
       #equipped-widget .equip-icon svg { width: 22px; height: 22px; }
 
-      .touch-actions {
-        display: flex; position: absolute; right: 10px; bottom: 82px; z-index: 125;
-        flex-direction: row; gap: 8px; pointer-events: auto;
-      }
-      .touch-btn {
-        width: 44px; height: 44px; display: grid; place-items: center;
-        border-radius: 50%; border: 1px solid rgba(255,209,102,.4);
-        background: rgba(8,14,24,.78); color: #ffd966;
-        backdrop-filter: blur(8px); box-shadow: 0 8px 20px rgba(0,0,0,.35);
-        transition: transform .1s ease, border-color .15s ease, color .15s ease;
-      }
-      .touch-btn svg { width: 22px; height: 22px; }
-      .touch-btn.is-ready {
-        border-color: #7dffae; color: #7dffae;
-        box-shadow: 0 0 16px rgba(125,255,174,.4);
-      }
       .touch-btn:active { transform: scale(.94); }
     }
 
@@ -960,7 +975,7 @@
     .col-ghost-icon svg { width: 44px; height: 44px; }
     .col-pending { margin-top: 14px; color: #8fa2c4; font-size: .68rem; }
     @media (max-width: 760px) {
-      #ghost-capture { bottom: 180px; min-width: 170px; }
+      #ghost-capture { left: calc(env(safe-area-inset-left) + 8px); right: auto; bottom: calc(env(safe-area-inset-bottom) + 140px); transform: none; min-width: 160px; max-width: 48vw; }
       .re-panel, .col-panel { width: 100%; max-height: 90vh; }
       .re-headline { flex-direction: column; }
       .re-house-meta { text-align: left; }
@@ -1034,17 +1049,32 @@
     }
 
     /* Controles táctiles */
-    .touch-controls { position: fixed; inset: 0; z-index: 140; pointer-events: none; font-family: 'Segoe UI', system-ui, sans-serif; }
+    .touch-controls { position: fixed; inset: 0; z-index: 140; pointer-events: none; font-family: 'Segoe UI', system-ui, sans-serif; --pad-scale: 1; --pad-opacity: 1; }
     .touch-controls.hidden { display: none; }
-    .touch-stick { position: absolute; bottom: 18px; width: 126px; height: 126px; border-radius: 50%; border: 1px solid rgba(126,176,255,.28); background: radial-gradient(circle, rgba(8,14,24,.22), rgba(8,14,24,.5)); backdrop-filter: blur(4px); pointer-events: auto; touch-action: none; }
-    .touch-move { left: 16px; }
-    .touch-look { right: 16px; }
+    .touch-stick { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 16px); width: 126px; height: 126px; border-radius: 50%; border: 1px solid rgba(126,176,255,.28); background: radial-gradient(circle, rgba(8,14,24,.22), rgba(8,14,24,.5)); backdrop-filter: blur(4px); pointer-events: auto; touch-action: none; }
+    .touch-move { left: calc(env(safe-area-inset-left) + 16px); }
+    .touch-look { right: calc(env(safe-area-inset-right) + 16px); }
     .touch-stick.active { border-color: rgba(61,220,255,.6); }
     .touch-stick-knob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 1px solid rgba(61,220,255,.55); background: radial-gradient(circle at 35% 30%, rgba(61,220,255,.35), rgba(8,14,24,.72)); box-shadow: 0 0 16px rgba(61,220,255,.25); }
     .touch-stick-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: rgba(255,255,255,.22); font: 700 .5rem monospace; letter-spacing: .12em; pointer-events: none; }
-    .touch-actions { position: absolute; right: 16px; bottom: 156px; display: grid; grid-template-columns: 52px 52px; grid-auto-rows: 52px; gap: 8px; pointer-events: none; }
-    .touch-vehicle { position: absolute; right: 16px; bottom: 156px; display: none; flex-direction: column; gap: 10px; pointer-events: none; }
-    .touch-controls.is-driving .touch-actions { display: none; }
+
+    /* Pad de acciones en diamante */
+    .touch-pad { position: absolute; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 150px); width: 196px; height: 196px; pointer-events: none; transform: scale(var(--pad-scale)); transform-origin: 100% 100%; opacity: var(--pad-opacity); transition: opacity .15s ease; }
+    .touch-pad .touch-btn { position: absolute; display: grid; place-items: center; }
+    .touch-pad .touch-btn span { display: block; font: 700 .5rem/1.05 monospace; letter-spacing: .01em; margin-top: 2px; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .touch-pad .touch-btn svg { width: 22px; height: 22px; }
+    .touch-pad .pad-slot { width: 50px; height: 50px; }
+    .touch-pad .pad-slot[data-slot="bottom"] { width: 62px; height: 62px; left: 50%; bottom: 0; margin-left: -31px; border-color: rgba(125,255,174,.55); color: #b8ffd6; }
+    .touch-pad .pad-slot[data-slot="bottom"] svg { width: 27px; height: 27px; }
+    .touch-pad .pad-slot[data-slot="bottom"] span { font-size: .54rem; max-width: 74px; }
+    .touch-pad .pad-slot[data-slot="top"] { left: 50%; top: 0; margin-left: -25px; }
+    .touch-pad .pad-slot[data-slot="left"] { left: 0; top: 50%; margin-top: -25px; }
+    .touch-pad .pad-slot[data-slot="right"] { right: 0; top: 50%; margin-top: -25px; }
+    .touch-pad .pad-more { width: 46px; height: 46px; left: 50%; top: 50%; margin: -23px 0 0 -23px; border-radius: 14px; color: #9fb0d0; }
+    .touch-pad .pad-more span { display: block; font: 700 .44rem monospace; margin-top: 0; }
+
+    .touch-vehicle { position: absolute; right: calc(env(safe-area-inset-right) + 16px); bottom: calc(env(safe-area-inset-bottom) + 150px); display: none; flex-direction: column; gap: 10px; pointer-events: none; }
+    .touch-controls.is-driving .touch-pad { display: none; }
     .touch-controls.is-driving .touch-vehicle { display: flex; }
     .touch-vehicle .touch-btn { width: 70px; height: 70px; border-radius: 18px; }
     .touch-vehicle .touch-btn span { display: block; font: 800 .52rem monospace; letter-spacing: .08em; margin-top: 2px; }
@@ -1055,33 +1085,50 @@
     .touch-btn span { display: none; }
     .touch-btn svg { width: 23px; height: 23px; }
     .touch-btn.active { border-color: #7dffae; color: #7dffae; box-shadow: 0 0 16px rgba(125,255,174,.4); }
-    .touch-btn.fire { width: 62px; height: 62px; grid-column: 2; grid-row: 3; justify-self: end; border-color: rgba(61,220,255,.55); color: #8df4ff; }
-    .touch-btn.fire svg { width: 28px; height: 28px; }
-    .touch-btn.switch { grid-column: 1; grid-row: 1; }
-    .touch-btn.aim { grid-column: 2; grid-row: 1; }
-    .touch-btn.reload { grid-column: 1; grid-row: 2; }
-    .touch-btn.interact { grid-column: 2; grid-row: 2; }
-    .touch-btn.jump { grid-column: 1; grid-row: 3; }
-    .touch-btn.more { grid-column: 1 / span 2; grid-row: 4; justify-self: start; width: 44px; height: 26px; border-radius: 8px; color: #9fb0d0; font: 700 .56rem monospace; letter-spacing: .1em; }
-    .touch-btn.more span { display: block; }
-    .touch-btn.more svg { width: 15px; height: 15px; }
-    .touch-house { position: absolute; right: 174px; bottom: 156px; border-color: rgba(125,255,174,.45); color: #7dffae; }
+    .touch-btn.is-ready { border-color: #7dffae; color: #b8ffd6; box-shadow: 0 0 16px rgba(125,255,174,.42); }
+    .touch-btn.is-idle { opacity: .5; }
+    .touch-house { position: absolute; right: calc(env(safe-area-inset-right) + 208px); bottom: calc(env(safe-area-inset-bottom) + 168px); border-color: rgba(125,255,174,.45); color: #7dffae; }
     .touch-house[hidden] { display: none; }
-    .touch-more { position: absolute; right: 16px; bottom: 414px; width: 180px; display: none; grid-template-columns: repeat(3, 46px); gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid rgba(255,190,96,.3); background: rgba(6,12,20,.9); backdrop-filter: blur(10px); pointer-events: auto; }
+    .touch-more { position: absolute; right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 366px); width: 208px; max-height: 44vh; overflow-y: auto; display: none; grid-template-columns: repeat(3, 46px); gap: 8px; padding: 10px; border-radius: 16px; border: 1px solid rgba(255,190,96,.3); background: rgba(6,12,20,.94); backdrop-filter: blur(10px); pointer-events: auto; overscroll-behavior: contain; }
     .touch-more.open { display: grid; }
     .touch-more .touch-btn { width: 46px; height: 46px; }
-    .touch-more .touch-btn span { display: block; font: 700 .42rem monospace; line-height: 1; margin-top: 1px; text-align: center; }
+    .touch-more .touch-btn span { display: block; font: 700 .4rem monospace; line-height: 1.05; margin-top: 1px; text-align: center; max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .touch-more .touch-btn svg { width: 18px; height: 18px; }
+    .touch-more .touch-btn.config { border-color: rgba(102,217,255,.5); color: #8df4ff; }
+
+    /* Panel de personalización del pad */
+    .touch-pad-config { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(3,6,12,.8); backdrop-filter: blur(7px); pointer-events: auto; }
+    .touch-pad-config[hidden] { display: none; }
+    .touch-pad-config .tpc-panel { width: min(420px, 100%); max-height: 88vh; overflow-y: auto; padding: 16px; border-radius: 16px; border: 1px solid rgba(102,217,255,.4); background: linear-gradient(150deg, #0e1a2f, #08111f); color: #eaf0ff; }
+    .touch-pad-config .tpc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .touch-pad-config .tpc-head h3 { color: #5ee7ff; font-size: .96rem; }
+    .touch-pad-config .tpc-note { color: #9fb0d0; font-size: .66rem; line-height: 1.4; margin-bottom: 10px; }
+    .touch-pad-config .tpc-body { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .touch-pad-config .tpc-body label { display: grid; gap: 5px; color: #9fb0d0; font: 700 .64rem monospace; }
+    .touch-pad-config .tpc-body label output { color: #ffd166; }
+    .touch-pad-config select, .touch-pad-config input[type=range] { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(142,172,220,.3); background: rgba(1,5,12,.65); color: #eaf0ff; font: 700 .7rem monospace; }
+    .touch-pad-config input[type=range] { padding: 0; min-height: 44px; accent-color: #5ee7ff; }
+    .touch-pad-config .tpc-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .touch-pad-config .tpc-actions .btn, .touch-pad-config .tpc-head .btn { min-height: 44px; }
+    .touch-pad-config .tpc-actions .btn { flex: 1; }
+
     @media (max-width: 760px) {
-      .touch-stick { width: 112px; height: 112px; bottom: 14px; }
-      .touch-move { left: 12px; }
-      .touch-look { right: 12px; }
+      .touch-stick { width: 112px; height: 112px; bottom: calc(env(safe-area-inset-bottom) + 14px); }
+      .touch-move { left: calc(env(safe-area-inset-left) + 12px); }
+      .touch-look { right: calc(env(safe-area-inset-right) + 12px); }
       .touch-stick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
-      .touch-actions { right: 12px; bottom: 138px; }
-      .touch-vehicle { right: 12px; bottom: 138px; }
+      .touch-pad { right: calc(env(safe-area-inset-right) + 6px); bottom: calc(env(safe-area-inset-bottom) + 132px); width: 178px; height: 178px; }
+      .touch-pad .pad-slot { width: 48px; height: 48px; }
+      .touch-pad .pad-slot[data-slot="bottom"] { width: 58px; height: 58px; margin-left: -29px; }
+      .touch-pad .pad-slot[data-slot="top"] { margin-left: -24px; }
+      .touch-pad .pad-slot[data-slot="left"], .touch-pad .pad-slot[data-slot="right"] { margin-top: -24px; }
+      .touch-pad .pad-more { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+      .touch-vehicle { right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 132px); }
       .touch-vehicle .touch-btn { width: 64px; height: 64px; }
-      .touch-more { right: 12px; bottom: 380px; }
-      .touch-house { right: 160px; bottom: 138px; }
+      .touch-more { right: calc(env(safe-area-inset-right) + 6px); bottom: calc(env(safe-area-inset-bottom) + 326px); width: 198px; grid-template-columns: repeat(3, 44px); gap: 7px; padding: 9px; }
+      .touch-more .touch-btn { width: 44px; height: 44px; }
+      .touch-house { right: calc(env(safe-area-inset-right) + 190px); bottom: calc(env(safe-area-inset-bottom) + 148px); }
+      .touch-pad-config .tpc-body { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -1343,51 +1390,57 @@
   <div id="map-overlay" class="hidden">
     <div class="map-panel">
       <div class="map-head">
-        <h2>Mapa de Hikland</h2>
-        <div class="map-zoom">
-          <button id="map-zoom-out" class="btn small ghost" type="button" title="Alejar">−</button>
-          <span id="map-zoom-label">100%</span>
-          <button id="map-zoom-in" class="btn small ghost" type="button" title="Acercar">+</button>
+        <div class="map-title">
+          <h2>Mapa de Hikland</h2>
+          <button id="map-zoom-label" class="map-zoom-label" type="button" title="Volver al 100%">100%</button>
+        </div>
+        <div class="map-head-actions">
+          <button id="map-zoom-out" class="btn small ghost" type="button" title="Alejar" aria-label="Alejar">−</button>
+          <button id="map-zoom-in" class="btn small ghost" type="button" title="Acercar" aria-label="Acercar">+</button>
           <button id="map-zoom-reset" class="btn small ghost" type="button" title="Centrar en tu posición">Centrar</button>
-          <button id="map-close" class="btn small ghost">Cerrar (M)</button>
+          <button id="map-legend-btn" class="btn small ghost" type="button" aria-expanded="false">Simbología</button>
+          <button id="map-close" class="btn small ghost" type="button">Cerrar</button>
         </div>
       </div>
-      <canvas id="full-map" width="900" height="900"></canvas>
-      <div class="map-tools map-shops-tools">
-        <div class="map-dest-head">
-          <b>TIENDAS Y CAFETERÍAS · CLIC PARA IR</b>
-          <span id="map-shops-count" class="map-shops-count"></span>
+      <div class="map-stage">
+        <canvas id="full-map" width="900" height="900"></canvas>
+        <div id="map-legend" class="map-legend collapsed">
+          <span><i class="map-dot" style="background:#66d9ff"></i> Tu</span>
+          <span><i class="map-dot" style="background:#ff5a5a"></i> Antena de radio</span>
+          <span><i class="map-dot" style="background:#2f6b4a"></i> Torre de San Uriel</span>
+          <span><i class="map-dot" style="background:#ffd966"></i> Gasolinera</span>
+          <span><i class="map-dot" style="background:#ffb45e"></i> Lutería / tienda de música</span>
+          <span><i class="map-dot" style="background:#7ddc8a"></i> Boticario (B)</span>
+          <span><i class="map-dot" style="background:#c58bff"></i> Ilusionismo (I)</span>
+          <span><i class="map-dot" style="background:#5ee7ff"></i> Aeronáutica (A)</span>
+          <span><i class="map-dot" style="background:#6ea8ff"></i> Óptica (O)</span>
+          <span><i class="map-dot" style="background:#ffb45e"></i> Tecno (T)</span>
+          <span><i class="map-dot" style="background:#d9a066"></i> Cafetería (C)</span>
+          <span><i class="map-dot" style="background:#8fd0ff"></i> Observatorio</span>
+          <span><i class="map-dot" style="background:#3a8a4a"></i> Aldea</span>
+          <span><i class="map-dot" style="background:#4a3a6a"></i> Cueva</span>
+          <span><i class="map-dot" style="background:#8a8f96"></i> Edificios</span>
+          <span><i class="map-dot" style="background:#7dffae"></i> Destino / Auto</span>
         </div>
-        <div id="map-shops-list" class="map-dest-list map-shops-list"></div>
-      </div>
-      <div class="map-tools">
-        <div class="map-dest-head">
-          <b>DESTINOS · CLIC PARA IR</b>
-          <div class="map-actions">
-            <button class="btn ghost" id="map-auto-btn">Auto</button>
-            <button class="btn ghost" id="map-stop-btn">Parar</button>
-            <button class="btn ghost" id="map-clear-btn">Limpiar</button>
+        <div id="map-focus-bar" class="map-focus-bar hidden">
+          <div class="mfb-info">
+            <b id="map-focus-name">Destino</b>
+            <span id="map-focus-dist">—</span>
+          </div>
+          <div class="mfb-actions">
+            <button class="btn small" id="map-auto-btn" type="button">Auto</button>
+            <button class="btn small ghost" id="map-stop-btn" type="button">Parar</button>
+            <button class="btn small ghost" id="map-clear-btn" type="button">Limpiar</button>
           </div>
         </div>
-        <div id="map-dest-list" class="map-dest-list"></div>
       </div>
-      <div class="map-legend">
-        <span><i class="map-dot" style="background:#66d9ff"></i> Tu</span>
-        <span><i class="map-dot" style="background:#ff5a5a"></i> Antena de radio</span>
-        <span><i class="map-dot" style="background:#2f6b4a"></i> Torre de San Uriel</span>
-        <span><i class="map-dot" style="background:#ffd966"></i> Gasolinera</span>
-        <span><i class="map-dot" style="background:#ffb45e"></i> Lutería / tienda de música</span>
-        <span><i class="map-dot" style="background:#7ddc8a"></i> Boticario (B)</span>
-        <span><i class="map-dot" style="background:#c58bff"></i> Ilusionismo (I)</span>
-        <span><i class="map-dot" style="background:#5ee7ff"></i> Aeronáutica (A)</span>
-        <span><i class="map-dot" style="background:#6ea8ff"></i> Óptica (O)</span>
-        <span><i class="map-dot" style="background:#ffb45e"></i> Tecno (T)</span>
-        <span><i class="map-dot" style="background:#d9a066"></i> Cafetería (C)</span>
-        <span><i class="map-dot" style="background:#8fd0ff"></i> Observatorio</span>
-        <span><i class="map-dot" style="background:#3a8a4a"></i> Aldea</span>
-        <span><i class="map-dot" style="background:#4a3a6a"></i> Cueva</span>
-        <span><i class="map-dot" style="background:#8a8f96"></i> Edificios</span>
-        <span><i class="map-dot" style="background:#7dffae"></i> Destino / Auto</span>
+      <div class="map-dock">
+        <div class="map-dock-tabs">
+          <button type="button" class="map-tab active" data-map-tab="shops">Tiendas</button>
+          <button type="button" class="map-tab" data-map-tab="destinations">Destinos</button>
+          <span id="map-shops-count" class="map-dock-count"></span>
+        </div>
+        <div id="map-card-track" class="map-card-track"></div>
       </div>
     </div>
   </div>
@@ -1446,7 +1499,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261217breeds"></script>
+  <script type="module" src="./sandbox.js?v=20261218face2"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

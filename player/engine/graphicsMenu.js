@@ -13,6 +13,7 @@ function ensureStyle() {
     #graphics-modal .graphics-panel { width: min(640px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; border-radius: 18px; border: 1px solid rgba(102,217,255,.34); background: linear-gradient(155deg, #0c192d, #060c18); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
     .graphics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
     .graphics-head h2 { color: #5ee7ff; font-size: 1.12rem; letter-spacing: .06em; }
+    .graphics-head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
     .graphics-profile-line { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; color: #9fb0d0; font-size: .72rem; }
     .graphics-profile-line b { color: #ffd166; }
     .graphics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 12px; }
@@ -46,7 +47,10 @@ function ensureModal() {
     <div class="graphics-panel">
       <div class="graphics-head">
         <h2>CONFIGURACIÓN GRÁFICA</h2>
-        <button class="btn small ghost" data-graphics-close>Cerrar</button>
+        <div class="graphics-head-actions">
+          <button class="btn small" data-graphics-apply>Aplicar cambios</button>
+          <button class="btn small ghost" data-graphics-close>Cerrar</button>
+        </div>
       </div>
       <div class="graphics-profile-line">
         <span>Perfil actual: <b data-graphics-profile>Media</b></span>
@@ -140,7 +144,6 @@ function ensureModal() {
       <label class="graphics-check"><input type="checkbox" data-graphics="clouds"> Nubes</label>
       <div class="graphics-warning" data-graphics-warning></div>
       <div class="graphics-actions">
-        <button class="btn" data-graphics-apply>Aplicar cambios</button>
         <button class="btn ghost" data-graphics-restore>Restaurar valores</button>
       </div>
     </div>`;

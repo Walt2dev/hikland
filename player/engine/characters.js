@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIN_LAYOUT } from './skinTemplate.js';
+import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
 
 const gltfLoader = new GLTFLoader();
 let textureLoader = null;
@@ -61,6 +62,21 @@ function disposeNode(node) {
 
 function lerpAngle(current, target, t) {
   return current + (target - current) * Math.min(1, t);
+}
+
+function attachFaceRig(group, config) {
+  if (config === false) return null;
+  const options = config === true ? {} : (config || {});
+  try {
+    return createFaceExpressionRig(group, {
+      autoBlink: true,
+      recomputeNormals: false,
+      ...options
+    });
+  } catch (e) {
+    console.warn('[characters] face rig unavailable:', e);
+    return null;
+  }
 }
 
 const FACE_ORDER = ['right', 'left', 'top', 'bottom', 'front', 'back'];
@@ -178,6 +194,7 @@ export function createCustomHumanoid(texture, opts = {}) {
 
   group.traverse(child => { if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; } });
 
+  const faceRig = opts.faceRig ? attachFaceRig(group, opts.faceRig) : null;
   let phase = 0;
   let time = 0;
   const baseY = 0;
@@ -185,8 +202,14 @@ export function createCustomHumanoid(texture, opts = {}) {
   return {
     group,
     parts: { body, head, armL, armR, legL, legR, face, neck, handL, handR, footL, footR },
+    faceRig,
+    setExpression: (name, weight, options) => (faceRig ? faceRig.setExpression(name, weight, options) : false),
+    blendExpressions: (map, options) => (faceRig ? faceRig.blendExpressions(map, options) : false),
+    resetExpression: (fade) => { if (faceRig) faceRig.reset(fade); return faceRig; },
+    setBlink: (value) => { if (faceRig) faceRig.setBlink(value); return faceRig; },
     update: (dt, motion = {}) => {
       time += dt;
+      if (faceRig) faceRig.update(dt);
       const state = motion.state || 'idle';
       const speed = motion.speed || 0;
       const aiming = !!motion.aiming;
@@ -295,7 +318,10 @@ export function createCustomHumanoid(texture, opts = {}) {
       motionRoot.rotation.z = lerpAngle(motionRoot.rotation.z, roll, dt * 8);
       head.rotation.x = lerpAngle(head.rotation.x, lean * -0.4, dt * 8);
     },
-    dispose: () => group.traverse(disposeNode)
+    dispose: () => {
+      if (faceRig) faceRig.dispose();
+      group.traverse(disposeNode);
+    }
   };
 }
 
@@ -365,6 +391,7 @@ export async function createCharacter(entry, opts = {}) {
     }
   });
 
+  const faceRig = attachFaceRig(group, opts.faceRig);
   let mixer = null;
   if (gltf.animations && gltf.animations.length) {
     mixer = new THREE.AnimationMixer(model);
@@ -377,10 +404,16 @@ export async function createCharacter(entry, opts = {}) {
 
   return {
     group,
+    faceRig,
+    setExpression: (name, weight, options) => (faceRig ? faceRig.setExpression(name, weight, options) : false),
+    blendExpressions: (map, options) => (faceRig ? faceRig.blendExpressions(map, options) : false),
+    resetExpression: (fade) => { if (faceRig) faceRig.reset(fade); return faceRig; },
+    setBlink: (value) => { if (faceRig) faceRig.setBlink(value); return faceRig; },
 
     update: (dt, motion = {}) => {
       time += dt;
       if (mixer) mixer.update(dt);
+      if (faceRig) faceRig.update(dt);
       const state = motion.state || 'idle';
       const speed = motion.speed || 0;
       phase += speed * dt * 2.2;
@@ -415,6 +448,9 @@ export async function createCharacter(entry, opts = {}) {
       motionRoot.rotation.x = lerpAngle(motionRoot.rotation.x, lean, dt * 7);
       motionRoot.rotation.z = lerpAngle(motionRoot.rotation.z, roll, dt * 7);
     },
-    dispose: () => group.traverse(disposeNode)
+    dispose: () => {
+      if (faceRig) faceRig.dispose();
+      group.traverse(disposeNode);
+    }
   };
 }

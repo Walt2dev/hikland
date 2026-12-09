@@ -8,7 +8,7 @@ import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261216avatar';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261218face2';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -48,7 +48,7 @@ import {
   PROFILE_LABELS
 } from './engine/graphics.js?v=20261216lowgfx';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261216lowgfx';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261217applytop';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -64,7 +64,7 @@ import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
-import { createTouchControls } from './engine/touchControls.js?v=20261216petk';
+import { createTouchControls } from './engine/touchControls.js?v=20261218uipad';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -112,7 +112,7 @@ import {
   loadAutoSave,
   clearAutoSave
 } from './engine/saveGame.js';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
@@ -308,6 +308,8 @@ const state = {
   mapLastDraw: 0,
   mapLastFull: 0,
   mapLastDist: 0,
+  mapTab: 'shops',
+  mapFocusAnim: null,
   controlsOpen: false,
   mouseAiming: false,
   gp: null,
@@ -583,6 +585,7 @@ function initCore() {
         interact: () => { if (state.dialogueState) advanceDialogue(); else interact(); },
         reload: () => reloadWeapon(),
         switch: () => switchPlayerWeapon('next'),
+        grapple: () => touchGrapple(),
         flashlight: () => toggleFlashlight(),
         photo: () => togglePhotoMode(),
         gallery: () => toggleGallery(),
@@ -2214,6 +2217,15 @@ async function createPlayerCharacter(entry, texture) {
   scene.add(player.group);
   flattenMaterials(player.group);
   attachPlayerWeapon();
+  if (params.get('facedebug') === '1' && typeof window !== 'undefined') {
+    window.hiklandFace = {
+      set: (name, weight = 1, options) => player.characterApi?.setExpression?.(name, weight, options),
+      blend: (map = {}, options) => player.characterApi?.blendExpressions?.(map, options),
+      reset: (fade) => player.characterApi?.resetExpression?.(fade),
+      blink: (value) => player.characterApi?.setBlink?.(value),
+      state: () => player.characterApi?.faceRig?.getState?.() || null
+    };
+  }
 }
 
 function buildGasStation() {
@@ -3711,25 +3723,11 @@ function setupMobileHud() {
       loreToggle.title = collapsed ? 'Expandir misión' : 'Colapsar misión';
     });
   }
-
-  document.querySelectorAll('#touch-actions .touch-btn').forEach((btn) => {
-    const fire = (event) => {
-      if (event) event.preventDefault();
-      const code = btn.dataset.keyCode;
-      const keyMap = { KeyE: 'e', KeyL: 'l', KeyR: 'r', KeyK: 'k' };
-      window.dispatchEvent(new KeyboardEvent('keydown', {
-        code,
-        key: keyMap[code] || '',
-        bubbles: true
-      }));
-    };
-    btn.addEventListener('pointerdown', fire);
-  });
 }
 
 function updateTouchControls() {
   if (!touchControls) return;
-  const hide = !state.touchControlsActive || !state.started
+  const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
     || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
@@ -3868,6 +3866,30 @@ function bindEvents() {
   $('map-zoom-in').addEventListener('click', () => adjustMapZoom(0.5));
   $('map-zoom-out').addEventListener('click', () => adjustMapZoom(-0.5));
   $('map-zoom-reset').addEventListener('click', () => { resetMapView(); drawFullMap(); });
+  const mapZoom100 = $('map-zoom-label');
+  if (mapZoom100 && mapZoom100.tagName === 'BUTTON') {
+    mapZoom100.addEventListener('click', () => {
+      cancelMapFocus();
+      state.mapZoom = 1;
+      clampMapView();
+      updateMapZoomLabel();
+      drawFullMap();
+    });
+  }
+  const mapLegendBtn = $('map-legend-btn');
+  const mapLegend = $('map-legend');
+  if (mapLegendBtn && mapLegend) {
+    mapLegendBtn.addEventListener('click', () => {
+      const collapsed = mapLegend.classList.toggle('collapsed');
+      mapLegendBtn.setAttribute('aria-expanded', String(!collapsed));
+    });
+  }
+  document.querySelectorAll('[data-map-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mapTab = btn.dataset.mapTab === 'destinations' ? 'destinations' : 'shops';
+      renderMapDock();
+    });
+  });
   $('map-overlay').addEventListener('click', e => {
     if (e.target.id === 'map-overlay') toggleMap(false);
   });
@@ -3877,10 +3899,12 @@ function bindEvents() {
     if (!state.mapOpen) return;
     e.preventDefault();
     e.stopPropagation();
+    cancelMapFocus();
     adjustMapZoom(e.deltaY > 0 ? -0.35 : 0.35);
   }, { passive: false });
   fullMapCanvas.addEventListener('pointerdown', e => {
     if (!state.mapOpen) return;
+    cancelMapFocus();
     const view = currentMapView();
     mapDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: view.cx, cz: view.cz, view };
     state.mapDragMoved = false;
@@ -3925,10 +3949,9 @@ function bindEvents() {
       if (d < bestD) { bestD = d; best = lm; }
     }
     if (best) {
-      setWaypoint(best.x, best.z, best.name, true);
-      toggleMap(false);
+      selectMapDestination({ x: best.x, z: best.z, name: best.name });
     } else {
-      setWaypoint(p.x, p.z, 'Punto marcado');
+      selectMapDestination({ x: p.x, z: p.z, name: 'Punto marcado' });
       showClueToast('Marcador', 'Punto marcado. Pulsa Auto para ir.');
     }
   });
@@ -5760,6 +5783,34 @@ function deployParachute() {
   if (parachute) parachute.deploy();
   showClueToast('Paracaídas', 'Paracaídas abierto. E o Salto en el aire.');
   return true;
+}
+
+function touchGrapple() {
+  if (state.mode !== 'foot' || !hasGrapple() || !grapple) return;
+  if (grapple.attached) {
+    if (grapple.retracting) {
+      grapple.release();
+      showClueToast('Gancho', 'Cuerda suelta.');
+    } else {
+      grapple.startRetract();
+      showClueToast('Gancho', 'Retrayendo... Pulsa de nuevo para soltar.');
+    }
+    return;
+  }
+  const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
+  const cosP = Math.cos(cam.pitch);
+  const dir = new THREE.Vector3(Math.sin(cam.yaw) * cosP, -Math.sin(cam.pitch), Math.cos(cam.yaw) * cosP);
+  if (grapple.tryAttach(origin, dir)) {
+    player.parachuteActive = false;
+    if (parachute) parachute.stow();
+    player.onGround = false;
+    player.velY = 0;
+    grapple.startRetract();
+    completeTutorialStep('grapple');
+    showClueToast('Gancho', 'Enganchado: te lleva al punto.');
+  } else {
+    showClueToast('Gancho', 'Apunta a una pared cercana.');
+  }
 }
 
 function interact() {
@@ -7792,13 +7843,23 @@ function updateDashboard() {
   if (hint) hint.textContent = d.flight ? 'Espacio subir · Ctrl bajar · E saltar' : 'E para bajar · G recargar';
 }
 
+const SPECIALTY_TOUCH_LABELS = {
+  botanica: 'Boticario',
+  ilusionismo: 'Ilusionismo',
+  aeronautica: 'Aeronáutica',
+  optica: 'Óptica',
+  tecno: 'Tecno'
+};
+
 function updatePrompt() {
   const prompt = $('prompt');
   const touchHouse = $('touch-house');
   if (touchHouse) touchHouse.hidden = true;
   let text = '';
+  let ctx = { label: 'Interactuar', icon: 'interact', ready: false };
   if (state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen && !state.shopOpen) {
     if (state.mode === 'drive' && vehicles.active) {
+      ctx = { label: 'Bajar', icon: 'car', ready: true };
       if (vehicles.active.flight) {
         text = 'Espacio: subir · Ctrl: bajar · Shift: boost · E: saltar';
       } else {
@@ -7820,53 +7881,97 @@ function updatePrompt() {
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
         : null;
+      const obsNear = !!observatoryPos && Math.hypot(player.x - observatoryPos.x, player.z - observatoryPos.z) < 7.5;
+      const petOwner = (!isDeathValley() && petQuests && state.mode === 'foot')
+        ? petQuests.nearestOwnerHouse(player.x, player.z, 9)
+        : null;
       if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'
           : 'Nadando en la superficie · Shift: impulso';
+        ctx = car
+          ? { label: 'Subir', icon: 'car', ready: true }
+          : { label: 'Interactuar', icon: 'interact', ready: false };
       } else if (grapple && grapple.attached) {
         text = grapple.retracting ? 'Gancho: te lleva al punto · Espacio/E suelta' : 'Gancho enganchado · Espacio: soltar';
+        ctx = { label: 'Soltar', icon: 'grapple', ready: true };
       } else if (!player.onGround && !player.parachuteActive) {
         text = 'E / Salto: abrir paracaídas';
+        ctx = { label: 'Paracaídas', icon: 'jump', ready: true };
       } else if (portalNear) {
         text = 'E: entrar al rally Villa Hikland';
+        ctx = { label: 'Rally', icon: 'flag', ready: true };
+      } else if (obsNear) {
+        text = 'E: mirar por el telescopio del observatorio';
+        ctx = { label: 'Telescopio', icon: 'map', ready: true };
       } else if (roofPrompt) {
         text = roofPrompt;
+        ctx = { label: 'Recoger', icon: 'inventory', ready: true };
       } else if (deliverHouse) {
         const carried = realEstate ? realEstate.peekCaptured() : null;
         text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (' + realEstate.getCapturedCount() + ')';
+        ctx = { label: 'Entregar', icon: 'paw', ready: true };
+      } else if (petOwner) {
+        text = 'E: hablar con el dueño de la mascota';
+        ctx = { label: 'Mascota', icon: 'paw', ready: true };
       } else if (musicShop) {
         text = 'E: entrar a la lutería · investiga y compra instrumentos';
+        ctx = { label: 'Lutería', icon: 'audio', ready: true };
       } else if (cafeNearby) {
         text = SHOP_META.cafeteria.prompt;
+        ctx = { label: 'Cafetería', icon: 'shop', ready: true };
       } else if (specialtyNearby) {
         text = SHOP_META[specialtyNearby.type].prompt;
+        ctx = { label: SPECIALTY_TOUCH_LABELS[specialtyNearby.type] || 'Tienda', icon: 'shop', ready: true };
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
         const dir = new THREE.Vector3(Math.sin(cam.yaw) * cosP, -Math.sin(cam.pitch), Math.cos(cam.yaw) * cosP);
         const target = grapple.findTarget(origin, dir);
-        if (target) text = 'E: lanzar gancho (' + Math.round(target.t) + ' m)';
-        else if (artifact) text = loreArtifacts.prompt(artifact);
-        else if (ammoPrompt) text = ammoPrompt;
-        else if (car) text = 'E: subir al auto';
-        else if (npc) text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
-      } else if (artifact) text = loreArtifacts.prompt(artifact);
-      else if (ammoPrompt) text = ammoPrompt;
-      else if (car) text = 'E: subir al auto';
-      else if (floraNear) text = floraSystem.prompt(floraNear);
-      else if (npc) text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
-      else {
+        if (target) {
+          text = 'E: lanzar gancho (' + Math.round(target.t) + ' m)';
+          ctx = { label: 'Gancho', icon: 'grapple', ready: true };
+        } else if (artifact) {
+          text = loreArtifacts.prompt(artifact);
+          ctx = { label: 'Escuchar', icon: 'audio', ready: true };
+        } else if (ammoPrompt) {
+          text = ammoPrompt;
+          ctx = { label: 'Recoger', icon: 'inventory', ready: true };
+        } else if (car) {
+          text = 'E: subir al auto';
+          ctx = { label: 'Subir', icon: 'car', ready: true };
+        } else if (npc) {
+          text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
+          ctx = { label: 'Hablar', icon: 'talk', ready: true };
+        }
+      } else if (artifact) {
+        text = loreArtifacts.prompt(artifact);
+        ctx = { label: 'Escuchar', icon: 'audio', ready: true };
+      } else if (ammoPrompt) {
+        text = ammoPrompt;
+        ctx = { label: 'Recoger', icon: 'inventory', ready: true };
+      } else if (car) {
+        text = 'E: subir al auto';
+        ctx = { label: 'Subir', icon: 'car', ready: true };
+      } else if (floraNear) {
+        text = floraSystem.prompt(floraNear);
+        ctx = { label: 'Recoger', icon: 'flora', ready: true };
+      } else if (npc) {
+        text = 'E: hablar con ' + npc.name + ' · K: preguntar por mascotas';
+        ctx = { label: 'Hablar', icon: 'talk', ready: true };
+      } else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
-        if (d < state.gasRadius) text = 'Gasolinera: sube a un auto para recargar';
+        if (d < state.gasRadius) {
+          text = 'Gasolinera: sube a un auto para recargar';
+          ctx = { label: 'Gasolinera', icon: 'shop', ready: true };
+        }
       }
     }
   }
   if (COMPACT_HUD_MQ.matches) text = compactPrompt(text);
   prompt.textContent = text;
   prompt.classList.toggle('show', !!text);
-  const touchInteract = $('touch-interact');
-  if (touchInteract) touchInteract.classList.toggle('is-ready', !!text);
+  if (touchControls && touchControls.setContextInteract) touchControls.setContextInteract(ctx);
 }
 
 function compactPrompt(text) {
@@ -7974,6 +8079,7 @@ function clampMapView() {
 }
 
 function resetMapView() {
+  cancelMapFocus();
   state.mapZoom = 1;
   state.mapCenterX = player.x;
   state.mapCenterZ = player.z;
@@ -7988,6 +8094,7 @@ function updateMapZoomLabel() {
 
 function adjustMapZoom(delta) {
   if (!state.mapOpen) return;
+  cancelMapFocus();
   const next = clamp((Number(state.mapZoom) || 1) + delta, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
   if (Math.abs(next - state.mapZoom) < 0.001) return;
   state.mapZoom = next;
@@ -8151,6 +8258,7 @@ function updateWaypointChip() {
   if (!chip) return;
   if (!state.waypoint) {
     chip.classList.add('hidden');
+    updateMapFocusBar();
     return;
   }
   chip.classList.remove('hidden');
@@ -8159,6 +8267,7 @@ function updateWaypointChip() {
   const distEl = $('waypoint-dist');
   if (nameEl) nameEl.textContent = state.waypoint.name || 'Destino';
   if (distEl) distEl.textContent = Math.round(waypointDistance()) + ' m · ' + (state.autopilotActive ? 'AUTO (clic para parar)' : 'marcado');
+  updateMapFocusBar();
 }
 function autoProbeBlocked(x, z, y, pad = 0.45) {
   if (!world || !world.getCollidersNear) return false;
@@ -8617,9 +8726,7 @@ function sellRealEstate() {
   updateBuildHud();
 }
 
-function renderMapShops() {
-  const box = $('map-shops-list');
-  if (!box) return;
+function getMapShopEntries() {
   const focus = focusPosition();
   const entries = [];
   for (const shop of specialtyShops) {
@@ -8633,67 +8740,148 @@ function renderMapShops() {
   for (const shop of musicShops) {
     entries.push({ x: shop.x, z: shop.z, name: shop.name, color: '#ffb45e', glyph: SHOP_GLYPHS.music });
   }
-  entries.sort((a, b) => Math.hypot(a.x - focus.x, a.z - focus.z) - Math.hypot(b.x - focus.x, b.z - focus.z));
-  const countEl = $('map-shops-count');
-  if (countEl) countEl.textContent = entries.length + ' lugares';
-  box.innerHTML = '';
-  for (const item of entries) {
-    const dist = Math.hypot(item.x - focus.x, item.z - focus.z);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'map-dest-btn';
-    if (state.waypoint && Math.hypot(state.waypoint.x - item.x, state.waypoint.z - item.z) < 3) btn.classList.add('active');
-    btn.dataset.x = String(item.x);
-    btn.dataset.z = String(item.z);
-    btn.dataset.name = item.name;
-    btn.innerHTML = '<i class="md-glyph" style="background:' + item.color + '">' + item.glyph + '</i>'
-      + '<span class="md-name">' + escapeHtml(item.name) + '</span>'
-      + '<span class="md-dist">' + Math.round(dist) + 'm</span>';
-    btn.addEventListener('click', () => {
-      setWaypoint(item.x, item.z, item.name, true);
-      toggleMap(false);
-    });
-    box.appendChild(btn);
-  }
+  for (const item of entries) item.dist = Math.hypot(item.x - focus.x, item.z - focus.z);
+  return entries.sort((a, b) => a.dist - b.dist);
 }
 
-function renderMapDestinations() {
-  renderMapShops();
-  const box = $('map-dest-list');
-  if (!box) return;
+function getMapDestinationEntries() {
   const focus = focusPosition();
-  const marks = currentMapMarks()
-    .map(lm => ({ ...lm, dist: Math.hypot(lm.x - focus.x, lm.z - focus.z) }))
-    .sort((a, b) => a.dist - b.dist);
-  const isActive = (x, z) => state.waypoint && Math.hypot(state.waypoint.x - x, state.waypoint.z - z) < 3;
-  const items = marks.map(lm => ({
+  const marks = currentMapMarks();
+  const items = marks.map((lm) => ({
     x: lm.x, z: lm.z, name: lm.name || 'Destino', color: lm.color || '#8fa2c4',
-    dist: lm.dist, wonder: !!lm.wonder
+    dist: Math.hypot(lm.x - focus.x, lm.z - focus.z), wonder: !!lm.wonder
   }));
-  if (state.waypoint && !marks.some(lm => Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3)) {
+  if (state.waypoint && !marks.some((lm) => Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3)) {
     items.unshift({
       x: state.waypoint.x, z: state.waypoint.z, name: state.waypoint.name || 'Punto marcado',
       color: '#7dffae', dist: waypointDistance(), wonder: false, custom: true
     });
   }
-  box.innerHTML = '';
-  for (const item of items) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'map-dest-btn' + (isActive(item.x, item.z) ? ' active' : '');
-    btn.dataset.x = String(item.x);
-    btn.dataset.z = String(item.z);
-    btn.dataset.name = item.name;
-    btn.innerHTML = '<i class="md-dot" style="background:' + item.color + '"></i>'
-      + (item.wonder ? '<span class="md-star">★</span>' : '')
-      + '<span class="md-name">' + escapeHtml(item.name) + '</span>'
-      + '<span class="md-dist">' + Math.round(item.dist) + 'm</span>';
-    btn.addEventListener('click', () => {
-      setWaypoint(item.x, item.z, item.name, true);
-      toggleMap(false);
-    });
-    box.appendChild(btn);
+  return items.sort((a, b) => a.dist - b.dist);
+}
+
+function mapCardButton(item, active) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'map-card' + (active ? ' active' : '');
+  btn.dataset.x = String(item.x);
+  btn.dataset.z = String(item.z);
+  btn.dataset.name = item.name;
+  const glyph = item.glyph
+    ? '<i class="mc-glyph" style="background:' + item.color + '">' + item.glyph + '</i>'
+    : '<i class="mc-dot" style="background:' + item.color + '"></i>';
+  btn.innerHTML = '<span class="mc-top">' + glyph
+    + (item.wonder ? '<span class="mc-star">★</span>' : '')
+    + '<span class="mc-name">' + escapeHtml(item.name) + '</span></span>'
+    + '<span class="mc-meta"><span class="mc-dist">' + Math.round(item.dist) + ' m</span></span>';
+  btn.addEventListener('click', () => selectMapDestination(item));
+  return btn;
+}
+
+function renderMapDock() {
+  const track = $('map-card-track');
+  if (!track) return;
+  const tab = state.mapTab === 'destinations' ? 'destinations' : 'shops';
+  const items = tab === 'shops' ? getMapShopEntries() : getMapDestinationEntries();
+  const countEl = $('map-shops-count');
+  if (countEl) countEl.textContent = items.length + (tab === 'shops' ? ' tiendas' : ' destinos');
+  document.querySelectorAll('[data-map-tab]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mapTab === tab);
+  });
+  const isActive = (x, z) => !!state.waypoint && Math.hypot(state.waypoint.x - x, state.waypoint.z - z) < 3;
+  track.innerHTML = '';
+  for (const item of items) track.appendChild(mapCardButton(item, isActive(item.x, item.z)));
+}
+
+function renderMapShops() {
+  renderMapDock();
+}
+
+function renderMapDestinations() {
+  renderMapDock();
+}
+
+function updateMapCardDistances() {
+  if (!state.mapOpen) return;
+  const focus = focusPosition();
+  document.querySelectorAll('#map-card-track .map-card').forEach((card) => {
+    const x = Number(card.dataset.x);
+    const z = Number(card.dataset.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const distEl = card.querySelector('.mc-dist');
+    if (distEl) distEl.textContent = Math.round(Math.hypot(x - focus.x, z - focus.z)) + ' m';
+  });
+}
+
+function cancelMapFocus() {
+  if (state.mapFocusAnim) {
+    cancelAnimationFrame(state.mapFocusAnim);
+    state.mapFocusAnim = null;
   }
+}
+
+function focusMapOn(x, z, targetZoom, duration = 420) {
+  const safeX = Number(x);
+  const safeZ = Number(z);
+  if (!Number.isFinite(safeX) || !Number.isFinite(safeZ)) return;
+  cancelMapFocus();
+  const start = currentMapView();
+  const fromZoom = start.zoom;
+  const fromX = start.cx;
+  const fromZ = start.cz;
+  const zoom = clamp(Number(targetZoom) || 2.2, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
+  const t0 = performance.now();
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / duration);
+    const e = ease(t);
+    state.mapZoom = fromZoom + (zoom - fromZoom) * e;
+    state.mapCenterX = fromX + (safeX - fromX) * e;
+    state.mapCenterZ = fromZ + (safeZ - fromZ) * e;
+    clampMapView();
+    updateMapZoomLabel();
+    drawFullMap();
+    if (t < 1) {
+      state.mapFocusAnim = requestAnimationFrame(step);
+    } else {
+      state.mapFocusAnim = null;
+      clampMapView();
+      drawFullMap();
+    }
+  };
+  state.mapFocusAnim = requestAnimationFrame(step);
+}
+
+function selectMapDestination(item) {
+  if (!item) return;
+  setWaypoint(item.x, item.z, item.name, false);
+  focusMapOn(item.x, item.z, Math.max(Number(state.mapZoom) || 1, 2.2));
+  updateMapFocusBar();
+  drawFullMap();
+}
+
+function updateMapFocusBar() {
+  const bar = $('map-focus-bar');
+  if (!bar) return;
+  const hasWaypoint = !!state.waypoint;
+  bar.classList.toggle('hidden', !hasWaypoint);
+  if (!hasWaypoint) return;
+  const nameEl = $('map-focus-name');
+  const distEl = $('map-focus-dist');
+  const name = state.waypoint.name || 'Destino';
+  if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
+  if (distEl) {
+    const dist = Math.round(waypointDistance());
+    distEl.textContent = dist + ' m · ' + (state.autopilotActive ? 'piloto activo · toca Parar' : 'toca Auto para ir');
+  }
+  const autoBtn = $('map-auto-btn');
+  if (autoBtn) {
+    const autoLabel = state.autopilotActive ? 'En ruta' : 'Auto';
+    autoBtn.disabled = state.autopilotActive;
+    if (autoBtn.textContent !== autoLabel) autoBtn.textContent = autoLabel;
+  }
+  const stopBtn = $('map-stop-btn');
+  if (stopBtn) stopBtn.disabled = !state.autopilotActive;
 }
 function fullMapPointFromEvent(e) {
   const canvas = $('full-map');
@@ -8945,8 +9133,10 @@ function drawFullMap() {
     ((z - view.minZ) / view.viewH) * size
   ];
   const fullMarks = currentMapMarks();
+  const zoom = Number(view.zoom) || 1;
+  const markerScale = clamp(1 / Math.pow(zoom, 0.45), 0.55, 1);
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
-    ctx.font = 'bold 24px monospace';
+    ctx.font = 'bold ' + Math.max(12, Math.round(24 * markerScale)) + 'px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
@@ -8960,7 +9150,8 @@ function drawFullMap() {
       ctx.fillText(reg.name, rx, labelY);
     }
   }
-  ctx.font = 'bold 19px monospace';
+  const markerFont = Math.max(11, Math.round(19 * markerScale));
+  ctx.font = 'bold ' + markerFont + 'px monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
@@ -8968,25 +9159,27 @@ function drawFullMap() {
     if (cx < -40 || cy < -40 || cx > size + 40 || cy > size + 40) continue;
     const isMusic = lm.type === 'music';
     const isShop = lm.type === 'shop';
+    const isSelected = !!state.waypoint && Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3;
     if (isMusic) {
+      const ms = Math.max(10, 14 * markerScale);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = lm.color || '#ffb45e';
-      ctx.fillRect(-7, -7, 14, 14);
+      ctx.fillRect(-ms / 2, -ms / 2, ms, ms);
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
-      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.strokeRect(-ms / 2, -ms / 2, ms, ms);
       ctx.restore();
       ctx.fillStyle = '#ffd9a0';
       ctx.beginPath();
-      ctx.arc(cx, cy - 17, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 17 * markerScale, Math.max(2.5, 3.5 * markerScale), 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillRect(cx + 2, cy - 28, 2.5, 12);
-      ctx.fillRect(cx + 4, cy - 28, 7, 2.5);
+      ctx.fillRect(cx + 2, cy - 28 * markerScale, 2.5, 12 * markerScale);
+      ctx.fillRect(cx + 4, cy - 28 * markerScale, 7 * markerScale, 2.5);
     } else if (isShop) {
       ctx.save();
-      const s = 21;
+      const s = Math.max(16, 21 * markerScale);
       ctx.fillStyle = lm.color || '#5ee7ff';
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 5);
@@ -8996,29 +9189,40 @@ function drawFullMap() {
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.fillStyle = '#08101e';
-      ctx.font = 'bold 14px monospace';
+      ctx.font = 'bold ' + Math.max(9, Math.round(14 * markerScale)) + 'px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
       ctx.restore();
-      ctx.font = 'bold 19px monospace';
+      ctx.font = 'bold ' + markerFont + 'px monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
     } else {
+      const radius = Math.max(3.5, (lm.main ? 9 : 6) * markerScale);
       ctx.fillStyle = lm.color;
       ctx.beginPath();
-      ctx.arc(cx, cy, lm.main ? 9 : 6, 0, Math.PI * 2);
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
-    if (isMusic || isShop || lm.main || lm.wonder || !terrain?.isRegionWorld) {
+    if (isSelected) {
+      const pulse = 1 + 0.12 * Math.sin(performance.now() / 260);
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(14, 18 * markerScale) * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = '#7dffae';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    const showLabel = isMusic || isShop || lm.main || lm.wonder || isSelected || zoom >= 1.8 || !terrain?.isRegionWorld;
+    if (showLabel) {
       const label = lm.name;
+      const labelH = Math.max(18, Math.round(26 * markerScale));
       ctx.fillStyle = 'rgba(0,0,0,.75)';
       const tw = ctx.measureText(label).width;
-      ctx.fillRect(cx + 14, cy - 13, tw + 12, 26);
-      ctx.fillStyle = isMusic ? '#ffd9a0' : '#eaf0ff';
+      ctx.fillRect(cx + 14, cy - labelH / 2, tw + 12, labelH);
+      ctx.fillStyle = isMusic ? '#ffd9a0' : (isSelected ? '#b8ffd6' : '#eaf0ff');
       ctx.fillText(label, cx + 20, cy);
     }
   }
@@ -9033,6 +9237,12 @@ function drawFullMap() {
     ctx.lineTo(wx, wy);
     ctx.stroke();
     ctx.setLineDash([]);
+    const waypointPulse = 1 + 0.12 * Math.sin(performance.now() / 260);
+    ctx.beginPath();
+    ctx.arc(wx, wy, Math.max(18, 24 * markerScale) * waypointPulse, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(125,255,174,.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
     drawWaypointFlag(ctx, wx, wy, '#7dffae', state.waypoint.name || 'Destino', 1.25);
   }
   drawPlayerArrow(ctx, px, py, cam.yaw, 1.4);
@@ -9054,6 +9264,8 @@ function updateMapSystem(now) {
   if (state.mapOpen && now - state.mapLastFull > 250) {
     state.mapLastFull = now;
     drawFullMap();
+    updateMapCardDistances();
+    updateMapFocusBar();
   }
   if (now - state.mapLastDist > 500) {
     state.mapLastDist = now;
@@ -9071,11 +9283,13 @@ function resetMapState() {
   state.mapLastDraw = 0;
   state.mapLastFull = 0;
   state.mapLastDist = 0;
+  cancelMapFocus();
   state.mapZoom = 1;
   state.mapCenterX = null;
   state.mapCenterZ = null;
   state.mapDragging = false;
   state.mapDragMoved = false;
+  state.mapTab = 'shops';
   state.wanted = 0;
   state.wantedDecay = 0;
   state.lastCrimeAt = -100000;
@@ -9096,8 +9310,10 @@ function toggleMap(force) {
     resetMapView();
     renderMapDestinations();
     drawFullMap();
+    updateMapFocusBar();
     if (uiNav) uiNav.open($('map-overlay'), { onBack: () => toggleMap(false), hint: '<b>B</b> CERRAR MAPA' });
   } else if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen) {
+    cancelMapFocus();
     if (uiNav) uiNav.close($('map-overlay'));
     requestLock();
   }
