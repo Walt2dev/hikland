@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261218principado';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261218katti';
-import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218principadomountains';
+import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218magitech';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -999,7 +999,7 @@ async function buildWorld(opts = {}) {
   if (terracedRidge && terracedRidge.kattiSpot) kattiNpc = spawnKatti(terracedRidge.kattiSpot);
   if (terrain.isRegionWorld && params.get('principado') !== '0') {
     try {
-      principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, seed: state.seedText });
+      principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, camera, seed: state.seedText });
       if (params.get('principadodebug') === '1') window.hiklandPrincipado = principadoExpansion;
     } catch (e) {
       console.warn('Principado expansion:', e);

@@ -27,7 +27,8 @@ function mat(color, o = {}) {
     opacity: o.opacity != null ? o.opacity : 1,
     emissive: o.emissive != null ? o.emissive : 0x000000,
     emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 0,
-    side: o.side || THREE.FrontSide
+    side: o.side || THREE.FrontSide,
+    fog: o.fog !== false
   });
 }
 
@@ -185,7 +186,7 @@ function fruitTree(parent, x, z, ground, trunk, leaf, fruit) {
   }
 }
 
-export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, config = {} }) {
+export function createPrincipadoExpansion({ scene, terrain, world, camera = null, seed = 1, config = {} }) {
   if (!scene || !terrain) return null;
   const ground = Number.isFinite(terrain.heightAt(CX, CZ)) ? terrain.heightAt(CX, CZ) : 3.0;
   const group = new THREE.Group();
@@ -196,6 +197,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
   const addedPlatforms = [];
   const addedLandmarks = [];
   const forgeLights = [];
+  let magitechState = null;
   const wallTop = ground + 10.2;
   const castleFloor = ground + 1.2;
   const roomFloor = ground + 0.22;
@@ -865,6 +867,134 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     landmark('principado_corrales', 'Corrales del Principado', 0, -832, '#b8d88a', false);
   }
 
+  function buildMagitechRing() {
+    const darkMetal = mat(0x2b3038, { metalness: 0.75, roughness: 0.42, fog: false });
+    const bronze = mat(0x8a5a2a, { metalness: 0.65, roughness: 0.45, fog: false });
+    const cyan = mat(0x27d6ff, { emissive: 0x00b8ff, emissiveIntensity: 1.8, roughness: 0.28, metalness: 0.2, fog: false });
+    const cyanBright = mat(0xbffcff, { emissive: 0x67f2ff, emissiveIntensity: 2.4, roughness: 0.2, fog: false });
+    const beaconCyan = new THREE.MeshBasicMaterial({ color: 0x2adfff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beaconMid = new THREE.MeshBasicMaterial({ color: 0x7ff5ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beaconCore = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+
+    const ringRoot = addGroup('magitech_ring');
+    const ringY = 210;
+    const ringZ = -1220;
+    ringRoot.position.set(0, ringY, ringZ);
+    const outer = addGroup('ring_outer', ringRoot);
+    const inner = addGroup('ring_inner', ringRoot);
+    const spokes = addGroup('ring_spokes', ringRoot);
+    const pylons = addGroup('ring_pylons', ringRoot);
+
+    const glowMaterials = [];
+    const addGlow = (material, base) => {
+      if (!glowMaterials.some((entry) => entry.material === material)) glowMaterials.push({ material, base });
+    };
+    addGlow(cyan, 1.8);
+    addGlow(cyanBright, 2.4);
+
+    const part = (parent, w, h, d, material, x, y, z, rz = 0) => {
+      const m = new THREE.Mesh(UNIT_BOX, material);
+      m.position.set(x, y, z);
+      m.scale.set(w, h, d);
+      m.rotation.z = rz;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      parent.add(m);
+      return m;
+    };
+
+    const buildRing = (parent, radius, count, thickness, depth) => {
+      const step = (Math.PI * 2) / count;
+      const width = step * radius * 0.82;
+      for (let i = 0; i < count; i++) {
+        const a = i * step;
+        const cx = Math.cos(a) * radius;
+        const cy = Math.sin(a) * radius;
+        part(parent, width, thickness, depth, darkMetal, cx, cy, 0, a + Math.PI / 2);
+        part(parent, width * 0.9, thickness * 0.34, depth * 1.12, bronze, cx, cy, 0, a + Math.PI / 2);
+        const innerR = radius - thickness / 2 - 0.8;
+        part(parent, width * 0.52, 1.5, depth * 1.06, cyan, Math.cos(a) * innerR, Math.sin(a) * innerR, 0, a + Math.PI / 2);
+      }
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(radius - thickness / 2 - 1.1, 0.95, 8, 128), cyanBright);
+      glow.castShadow = false;
+      glow.receiveShadow = false;
+      parent.add(glow);
+    };
+
+    const outerRadius = 170;
+    const innerRadius = 118;
+    buildRing(outer, outerRadius, 48, 14, 12);
+    buildRing(inner, innerRadius, 36, 11, 10);
+
+    const spokeCount = 16;
+    for (let i = 0; i < spokeCount; i++) {
+      const a = (i / spokeCount) * Math.PI * 2;
+      const mid = (outerRadius + innerRadius) / 2;
+      const length = outerRadius - innerRadius;
+      part(spokes, length, 4.2, 7, darkMetal, Math.cos(a) * mid, Math.sin(a) * mid, 0, a);
+      part(spokes, length * 0.84, 1.2, 7.6, cyan, Math.cos(a) * mid, Math.sin(a) * mid, 0, a);
+      part(spokes, 7, 8, 9, bronze, Math.cos(a) * mid, Math.sin(a) * mid, 0, a);
+    }
+
+    for (const a of [0, Math.PI / 2, Math.PI]) {
+      const px = Math.cos(a) * (outerRadius + 12);
+      const py = Math.sin(a) * (outerRadius + 12);
+      part(pylons, 34, 34, 24, darkMetal, px, py, 0, a + Math.PI / 2);
+      part(pylons, 38, 10, 26, bronze, px, py, 0, a + Math.PI / 2);
+      part(pylons, 12, 12, 27, cyan, px, py, 0, a + Math.PI / 2);
+      const armLen = 48;
+      const armR = outerRadius + 12 + armLen / 2;
+      part(pylons, armLen, 10, 16, darkMetal, Math.cos(a) * armR, Math.sin(a) * armR, 0, a);
+      part(pylons, armLen * 0.8, 2.2, 17, cyan, Math.cos(a) * armR, Math.sin(a) * armR, 0, a);
+    }
+
+    const beaconGroup = addGroup('energy_beacon');
+    const beaconBase = ground + 38;
+    const beaconHeight = 390;
+    const beaconX = 0;
+    const beaconZ = -1000;
+    const addBeacon = (radius, material) => {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, beaconHeight, 24, 1, true), material);
+      beam.position.set(beaconX, beaconBase + beaconHeight / 2, beaconZ);
+      beam.castShadow = false;
+      beam.receiveShadow = false;
+      beaconGroup.add(beam);
+      return beam;
+    };
+    addBeacon(8.5, beaconCyan);
+    addBeacon(3.4, beaconMid);
+    addBeacon(1.2, beaconCore);
+    const baseGlow = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 10), beaconCyan);
+    baseGlow.position.set(beaconX, beaconBase + 1, beaconZ);
+    baseGlow.castShadow = false;
+    beaconGroup.add(baseGlow);
+    const baseRing = new THREE.Mesh(new THREE.TorusGeometry(14, 1.1, 8, 64), cyanBright);
+    baseRing.rotation.x = Math.PI / 2;
+    baseRing.position.set(beaconX, beaconBase + 2, beaconZ);
+    baseRing.castShadow = false;
+    beaconGroup.add(baseRing);
+    const beaconLight = new THREE.PointLight(0x5ee7ff, 2.4, 140, 2);
+    beaconLight.position.set(beaconX, beaconBase + 6, beaconZ);
+    beaconGroup.add(beaconLight);
+
+    if (camera && camera.far < 2200) {
+      camera.far = 2200;
+      camera.updateProjectionMatrix();
+    }
+    landmark('principado_anillo', 'Anillo del Eterno Ahora', 0, ringZ, '#5ee7ff', true);
+    return {
+      inner,
+      glowMaterials,
+      beaconMaterials: [
+        { material: beaconCyan, base: 0.18 },
+        { material: beaconMid, base: 0.42 },
+        { material: beaconCore, base: 0.9 }
+      ],
+      beaconLight,
+      beaconLightBase: 2.4
+    };
+  }
+
   function buildPrincipadoExpansion() {
     buildMountainRanges();
     buildAtenuatasForest();
@@ -873,6 +1003,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     buildCastleDefenses(castleRoot);
     buildCastleInteriors(castleRoot);
     buildMarketDistrict();
+    magitechState = buildMagitechRing();
   }
 
   buildPrincipadoExpansion();
@@ -884,6 +1015,17 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     for (const item of forgeLights) {
       const flicker = 0.8 + Math.sin(time * 11 + item.phase) * 0.14 + Math.sin(time * 23 + item.phase * 2) * 0.06;
       item.light.intensity = item.base * Math.max(0.55, flicker);
+    }
+    if (magitechState) {
+      if (magitechState.inner) magitechState.inner.rotation.z += step * 0.018;
+      const pulse = 0.85 + Math.sin(time * 1.25) * 0.15;
+      for (const entry of magitechState.glowMaterials) entry.material.emissiveIntensity = entry.base * pulse;
+      for (const entry of magitechState.beaconMaterials) entry.material.opacity = entry.base * (0.8 + 0.2 * pulse);
+      if (magitechState.beaconLight) magitechState.beaconLight.intensity = magitechState.beaconLightBase * pulse;
+    }
+    if (camera && camera.far < 2200) {
+      camera.far = 2200;
+      camera.updateProjectionMatrix();
     }
   }
 
