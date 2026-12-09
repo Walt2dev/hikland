@@ -262,6 +262,7 @@ const state = {
   damageCooldown: 0,
   journalOpen: false,
   flyMode: false,
+  runaway: false,
   chatOpen: false,
   playerMotion: 'idle',
   playerMotionSpeed: 0,
@@ -4336,7 +4337,7 @@ function openChat() {
   input.value = '';
   input.focus();
   if (!$('chat-log').children.length) {
-    appendChat('Comandos: /flywme 1, /flywme 0, /krono is stop, /krono is play, /help');
+    appendChat('Comandos: /flywme 1, /flywme 0, /runaway, /krono is stop, /krono is play, /help');
   }
 }
 
@@ -4435,9 +4436,29 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/runaway') {
+    if (arg === '1') state.runaway = true;
+    else if (arg === '0') state.runaway = false;
+    else if (arg === undefined) state.runaway = !state.runaway;
+    else {
+      appendChat('Uso: /runaway  |  /runaway 1  |  /runaway 0');
+      showClueToast('Runaway', 'Uso: /runaway | /runaway 1 | /runaway 0');
+      return;
+    }
+    if (state.runaway) {
+      state.stamina = 1;
+      state.exhausted = false;
+    }
+    appendChat('Runaway: ' + (state.runaway ? 'activo. Corres sin gastar stamina.' : 'desactivado.'));
+    showClueToast('Runaway', state.runaway ? 'Sprint infinito activado' : 'Sprint infinito desactivado');
+    updateHUD();
+    return;
+  }
+
   if (cmd === '/help') {
     appendChat('/flywme 1  activa el modo vuelo');
     appendChat('/flywme 0  desactiva el modo vuelo');
+    appendChat('/runaway  activa/desactiva sprint infinito');
     appendChat('/callofgaia ice|hot|flower|sunset  cambia la estacion');
     appendChat('/krono at 0000  salta a medianoche');
     appendChat('/krono at 1200  salta a mediodia');
@@ -4449,7 +4470,7 @@ function runChatCommand(text) {
   }
 
   if (cmd === '/status') {
-    appendChat(`Modo: ${state.mode} | Vuelo: ${state.flyMode ? 'SI' : 'NO'} | Zona: ${state.currentZone} | HP: ${Math.round(player.hp)}`);
+    appendChat(`Modo: ${state.mode} | Vuelo: ${state.flyMode ? 'SI' : 'NO'} | Runaway: ${state.runaway ? 'SI' : 'NO'} | Zona: ${state.currentZone} | HP: ${Math.round(player.hp)}`);
     return;
   }
 
@@ -5129,17 +5150,23 @@ function updatePlayerOnFoot(dt) {
   } else {
     state.walkHold = 0;
   }
-  const wantsSprint = moving && !player.parachuteActive && !crouchHeld && (state.walkHold >= 3);
+  const wantsSprint = moving && !player.parachuteActive && !crouchHeld && (state.runaway || state.walkHold >= 3);
   const drainMul = (itemEffects ? itemEffects.mult('staminaDrain', 1) : 1) * (itemEffects && itemEffects.flag('climateResist') ? 0.85 : 1);
   const regenMul = itemEffects ? itemEffects.mult('staminaRegen', 1) : 1;
-  if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
-  if (wantsSprint && !state.exhausted && state.stamina > 0) {
-    state.sprinting = true;
-    state.stamina = Math.max(0, state.stamina - 0.22 * dt * drainMul);
-    if (state.stamina <= 0.001) state.exhausted = true;
+  if (state.runaway) {
+    state.stamina = 1;
+    state.exhausted = false;
+    state.sprinting = wantsSprint;
   } else {
-    state.sprinting = false;
-    state.stamina = Math.min(1, state.stamina + 0.14 * dt * (moving ? 0.75 : 1.2) * regenMul);
+    if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
+    if (wantsSprint && !state.exhausted && state.stamina > 0) {
+      state.sprinting = true;
+      state.stamina = Math.max(0, state.stamina - 0.22 * dt * drainMul);
+      if (state.stamina <= 0.001) state.exhausted = true;
+    } else {
+      state.sprinting = false;
+      state.stamina = Math.min(1, state.stamina + 0.14 * dt * (moving ? 0.75 : 1.2) * regenMul);
+    }
   }
   const sprint = state.sprinting;
   const nahualInfo = state.nahual !== 'none' ? NAHUAL_INFO[state.nahual] : null;
@@ -5171,7 +5198,7 @@ function updatePlayerOnFoot(dt) {
   }
   if (state.swimming || waterAtStart) {
     speed *= 0.55;
-    if (moving) state.stamina = Math.max(0, state.stamina - 0.1 * dt);
+    if (moving && !state.runaway) state.stamina = Math.max(0, state.stamina - 0.1 * dt);
   }
   const nx0 = player.x + move.x * speed * dt;
   const nz0 = player.z + move.z * speed * dt;
