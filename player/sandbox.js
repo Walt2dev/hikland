@@ -1,10 +1,10 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261218mesa';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261218principado';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261219attractions';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261219wildlife';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
-import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261218magitech';
+import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261219wildlife';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -70,6 +70,7 @@ import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { GasCanSystem } from './engine/gasCans.js?v=20261219fuel';
+import { WildlifeSystem, resetMobs } from './engine/wildlife.js?v=20261219wildlife';
 import { Parachute } from './engine/parachute.js';
 import { GrappleSystem } from './engine/grapple.js';
 import { HiddenGrapple } from './engine/hiddenGrapple.js';
@@ -391,6 +392,7 @@ let hemi, sun, moon, water, gasGroup;
 let terracedRidge = null;
 let kattiNpc = null;
 let principadoExpansion = null;
+let wildlife = null;
 let sky = null;
 let audio = null;
 let recorder = null;
@@ -982,6 +984,8 @@ async function ensureAmbient() {
 }
 
 async function buildWorld(opts = {}) {
+  if (wildlife) { wildlife.dispose(); wildlife = null; }
+  resetMobs();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
@@ -1011,6 +1015,7 @@ async function buildWorld(opts = {}) {
   if (world.setStreetLightBudget) world.setStreetLightBudget(state.quality === 'alta' ? 4 : (state.quality === 'baja' ? 1 : 2));
   ensureSky();
   await ensureAmbient();
+  wildlife = new WildlifeSystem(scene, terrain, { maxFlocks: 3, maxLone: 2 });
   world.viewRadius = viewConfigFor(state.graphics).viewRadius;
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
@@ -1637,6 +1642,8 @@ function applySlideEnter(slide) {
 }
 
 async function buildSectorWorld(slide) {
+  if (wildlife) { wildlife.dispose(); wildlife = null; }
+  resetMobs();
   const path = slide.world?.sector;
   if (!path) throw new Error('El slide no tiene mapa .sector');
   const res = await fetch(state.questBase + path, { cache: 'no-store' });
@@ -1652,6 +1659,7 @@ async function buildSectorWorld(slide) {
   ensureSky();
   await ensureAmbient();
   terrain = world.terrain;
+  wildlife = new WildlifeSystem(scene, terrain, { maxFlocks: 3, maxLone: 2 });
   state.mapLandmarks = [];
   state.radioBeacon = null;
   state.towerBeacon = null;
@@ -4856,6 +4864,7 @@ function loop(external = false) {
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
+  if (wildlife && !paused) wildlife.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (vehicles) {
     const lowPerf = !!(perf && perf.avgFps > 0 && perf.avgFps < 38);
     vehicles.updateLOD({ x: focusX, z: focusZ }, performance.now(),
@@ -11229,6 +11238,7 @@ window.__hiklandSandbox = {
   get mirrors() { return mirrors; },
   get floraSystem() { return floraSystem; },
   get gasCanSystem() { return gasCanSystem; },
+  get wildlife() { return wildlife; },
   get character() { return player.group; },
   info() {
     const active = vehicles && vehicles.active;

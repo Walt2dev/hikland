@@ -4,6 +4,8 @@ import { ROAD_CLASSES } from './roadClasses.js';
 
 export const REGION_MAP_BOUNDS = { minX: -1200, maxX: 1200, minZ: -1200, maxZ: 1200 };
 
+export const DUNE_FIELD = { x: -330, z: 225, radius: 135 };
+
 export const REGIONS = [
   {
     id: 'principado',
@@ -162,7 +164,10 @@ export const REGION_LANDMARKS = [
   { id: 'town_hall', name: 'Primer Ayuntamiento', x: -170, z: -80, color: '#d8c8a0', region: 'vida', r: 35, wonder: true },
   { id: 'great_well', name: 'Gran Pozo de Cadenas', x: -120, z: 110, color: '#a8a890', region: 'vida', r: 28, wonder: true },
   { id: 'parque_am', name: 'Parque Andrés Manuel', x: 40, z: 140, color: '#7dffae', region: 'vida', r: 40, wonder: true },
-  { id: 'temple', name: 'Templo de la Vida', x: 0, z: -90, color: '#b08060', region: 'vida', r: 24 }
+  { id: 'temple', name: 'Templo de la Vida', x: 0, z: -90, color: '#b08060', region: 'vida', r: 24 },
+  { id: 'zoologico', name: 'Zoológico de la Abundancia', x: 145, z: -545, color: '#7dd88a', region: 'abundancia', r: 72, wonder: true },
+  { id: 'malecon_union', name: 'Malecón de la Unión', x: -760, z: 890, color: '#5ee7ff', region: 'union', r: 110, wonder: true },
+  { id: 'dunas_sol', name: 'Dunas del Sol', x: -330, z: 225, color: '#f0b060', region: 'valle_sol', r: 135, wonder: true }
 ];
 
 export function pointInPolygon(x, z, poly) {

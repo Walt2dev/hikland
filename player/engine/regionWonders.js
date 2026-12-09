@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { SEA_LEVEL } from './terrain.js';
+import { registerMob } from './wildlife.js?v=20261219wildlife';
+import { SEA_LEVEL } from './terrain.js?v=20261219attractions';
 
 const WONDER_IDS = new Set([
   'castle', 'abundancia', 'arua_temple', 'bazaar', 'golf',
-  'chapel', 'crystal_towers', 'venice', 'town_hall', 'great_well', 'parque_am'
+  'chapel', 'crystal_towers', 'venice', 'town_hall', 'great_well', 'parque_am',
+  'zoologico', 'malecon_union', 'dunas_sol'
 ]);
 
 function mat(color, o = {}) {
@@ -123,6 +125,122 @@ function animal(g, x, y, z, ry, bodyColor, legColor) {
   box(grp, 0.55, 0.5, 0.55, mat(bodyColor, { roughness: 0.9 }), 0.95, 1.15, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(grp, 0.16, 0.9, 0.16, mat(legColor, { roughness: 0.95 }), sx * 0.5, 0.45, sz * 0.22);
   g.add(grp);
+  registerMob(grp, { kind: 'animal', range: 2.0, speed: 0.3, hop: 0.03, hopSpeed: 4 });
+}
+
+function zebra(g, x, y, z, ry = 0, s = 1) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const white = mat(0xf2efe6, { roughness: 0.92 });
+  const dark = mat(0x2a2a2a, { roughness: 0.95 });
+  box(grp, 2.0 * s, 0.8 * s, 0.7 * s, white, 0, 1.05 * s, 0);
+  box(grp, 0.62 * s, 0.56 * s, 0.62 * s, white, 1.2 * s, 1.18 * s, 0);
+  box(grp, 0.54 * s, 0.34 * s, 0.62 * s, dark, 1.42 * s, 0.98 * s, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(grp, 0.17 * s, 0.9 * s, 0.17 * s, white, sx * 0.68 * s, 0.45 * s, sz * 0.22 * s);
+  for (let i = 0; i < 4; i++) box(grp, 0.075 * s, 0.78 * s, 0.73 * s, dark, -0.62 * s + i * 0.42 * s, 1.05 * s, 0);
+  box(grp, 0.12 * s, 1.35 * s, 0.18 * s, dark, 0.92 * s, 1.55 * s, 0);
+  for (const sz of [-1, 1]) cone(grp, 0.065 * s, 0.26 * s, 4, white, 1.42 * s, 1.42 * s, sz * 0.2 * s, { rx: sz * 0.4, cast: false });
+  registerMob(grp, { kind: 'animal', range: 2.5, speed: 0.3, hop: 0.03, hopSpeed: 4 });
+}
+function elephant(g, x, y, z, ry = 0, s = 1) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const gray = mat(0x8f9498, { roughness: 0.9 });
+  const grayDark = mat(0x6f7478, { roughness: 0.95 });
+  const ivory = mat(0xf0e8d0, { roughness: 0.6 });
+  sphere(grp, 0.9 * s, 10, gray, 0, 1.05 * s, 0);
+  sphere(grp, 0.58 * s, 10, grayDark, 1.05 * s, 1.25 * s, 0);
+  for (const sz of [-1, 1]) sphere(grp, 0.42 * s, 8, grayDark, 1.0 * s, 1.35 * s, sz * 0.38 * s);
+  cyl(grp, 0.13 * s, 0.22 * s, 1.55 * s, 7, gray, 1.42 * s, 0.5 * s, 0, { rz: -0.28 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(grp, 0.16 * s, 0.2 * s, 0.95 * s, 6, grayDark, sx * 0.45 * s, 0.35 * s, sz * 0.28 * s);
+  for (const sz of [-1, 1]) cone(grp, 0.07 * s, 0.45 * s, 5, ivory, 1.52 * s, 0.52 * s, sz * 0.22 * s, { rz: -0.4, cast: false });
+  box(grp, 0.08 * s, 0.3 * s, 0.08 * s, grayDark, 0.2 * s, 1.0 * s, 0.9 * s);
+  registerMob(grp, { kind: 'animal', range: 2.2, speed: 0.16, hop: 0.015, hopSpeed: 3.5 });
+}
+function giraffe(g, x, y, z, ry = 0, s = 1) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const gold = mat(0xd8a83e, { roughness: 0.9 });
+  const brown = mat(0x8a5a20, { roughness: 0.95 });
+  box(grp, 2.1 * s, 0.9 * s, 0.72 * s, gold, 0, 1.6 * s, 0);
+  box(grp, 0.44 * s, 2.5 * s, 0.46 * s, gold, 0.98 * s, 2.7 * s, 0);
+  box(grp, 0.66 * s, 0.5 * s, 0.5 * s, gold, 1.0 * s, 4.0 * s, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(grp, 0.16 * s, 1.45 * s, 0.16 * s, gold, sx * 0.7 * s, 0.72 * s, sz * 0.24 * s);
+  for (let i = 0; i < 5; i++) box(grp, 0.18 * s, 0.18 * s, 0.73 * s, brown, -0.72 * s + i * 0.38 * s, 1.7 * s, 0, { cast: false });
+  for (const sz of [-1, 1]) box(grp, 0.12 * s, 0.3 * s, 0.12 * s, brown, 1.0 * s, 4.32 * s, sz * 0.16 * s, { cast: false });
+  registerMob(grp, { kind: 'animal', range: 2.6, speed: 0.2, hop: 0.02, hopSpeed: 3.5 });
+}
+function lion(g, x, y, z, ry = 0, s = 1) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const gold = mat(0xc98a34, { roughness: 0.92 });
+  const mane = mat(0x6a3a18, { roughness: 0.98 });
+  const dark = mat(0x3a2a1a, { roughness: 0.95 });
+  box(grp, 2.0 * s, 0.85 * s, 0.75 * s, gold, 0, 0.85 * s, 0);
+  sphere(grp, 0.72 * s, 9, mane, 1.08 * s, 1.0 * s, 0);
+  sphere(grp, 0.5 * s, 9, gold, 1.22 * s, 1.0 * s, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(grp, 0.18 * s, 0.7 * s, 0.18 * s, gold, sx * 0.62 * s, 0.42 * s, sz * 0.25 * s);
+  box(grp, 0.12 * s, 0.12 * s, 0.9 * s, dark, -1.05 * s, 1.05 * s, 0, { rz: 0.3, cast: false });
+  for (const sz of [-1, 1]) box(grp, 0.1 * s, 0.1 * s, 0.12 * s, dark, 1.42 * s, 1.05 * s, sz * 0.18 * s, { cast: false });
+  registerMob(grp, { kind: 'animal', range: 2.4, speed: 0.25, hop: 0.02, hopSpeed: 4 });
+}
+function flamingo(g, x, y, z, ry = 0, s = 1) {
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const pink = mat(0xef8aa8, { roughness: 0.9 });
+  const pinkDark = mat(0xc85a80, { roughness: 0.92 });
+  const black = mat(0x2a2a2a, { roughness: 0.95 });
+  sphere(grp, 0.48 * s, 8, pink, 0, 1.42 * s, 0);
+  cyl(grp, 0.09 * s, 0.12 * s, 1.7 * s, 6, pink, 0.26 * s, 2.2 * s, 0, { rz: 0.16 });
+  sphere(grp, 0.2 * s, 8, pinkDark, 0.3 * s, 3.1 * s, 0);
+  cone(grp, 0.09 * s, 0.46 * s, 5, black, 0.48 * s, 3.05 * s, 0, { rz: Math.PI / 2, cast: false });
+  for (const sz of [-1, 1]) cyl(grp, 0.045 * s, 0.045 * s, 1.2 * s, 5, pinkDark, -0.1 * s, 0.6 * s, sz * 0.12 * s);
+  registerMob(grp, { kind: 'animal', range: 1.6, speed: 0.2, hop: 0.015, hopSpeed: 3.5 });
+}
+function sailboat(g, x, z, ry = 0, s = 1, hullColor = 0xf4f1e8, sailColor = 0xf3efdc) {
+  const grp = new THREE.Group();
+  grp.position.set(x, SEA_LEVEL + 0.2, z);
+  grp.rotation.y = ry;
+  g.add(grp);
+  const hullMat = mat(hullColor, { roughness: 0.55, metalness: 0.15 });
+  const trimMat = mat(0x5e3f22, { roughness: 0.85 });
+  const mastMat = mat(0x6a4a2a, { roughness: 0.9 });
+  const sailMat = mat(sailColor, { roughness: 0.86, side: THREE.DoubleSide });
+  const accentMat = mat(0x2c6f8a, { roughness: 0.8, side: THREE.DoubleSide });
+  box(grp, 8.2 * s, 0.52 * s, 2.2 * s, hullMat, 0, 0, 0);
+  cone(grp, 1.18 * s, 2.4 * s, 4, hullMat, 4.55 * s, 0, 0, { rz: -Math.PI / 2, ry: Math.PI / 4, cast: false });
+  cone(grp, 1.18 * s, 2.4 * s, 4, hullMat, -4.55 * s, 0, 0, { rz: Math.PI / 2, ry: Math.PI / 4, cast: false });
+  box(grp, 8.0 * s, 0.12 * s, 2.3 * s, trimMat, 0, 0.3 * s, 0, { cast: false });
+  cyl(grp, 0.09 * s, 0.12 * s, 7.2 * s, 7, mastMat, 0.18 * s, 3.8 * s, 0);
+  box(grp, 3.6 * s, 0.1 * s, 0.1 * s, mastMat, -1.55 * s, 1.8 * s, 0, { cast: false });
+  triangleMesh(grp, [
+    new THREE.Vector3(0.12 * s, 1.4 * s, 0),
+    new THREE.Vector3(0.12 * s, 7.3 * s, 0),
+    new THREE.Vector3(3.7 * s, 1.4 * s, 0)
+  ], sailMat, 0, 0, 0);
+  triangleMesh(grp, [
+    new THREE.Vector3(0.1 * s, 1.5 * s, 0),
+    new THREE.Vector3(0.1 * s, 6.4 * s, 0),
+    new THREE.Vector3(-2.8 * s, 1.5 * s, 0)
+  ], accentMat, 0, 0, 0);
+  box(grp, 1.7 * s, 0.65 * s, 1.2 * s, trimMat, -1.9 * s, 0.65 * s, 0);
+  box(grp, 0.55 * s, 0.32 * s, 0.06 * s, mat(0xd84848, { roughness: 0.7, side: THREE.DoubleSide }), 0.2 * s, 7.5 * s, 0, { cast: false });
+}
+
+function triangleMesh(parent, points, material, x, y, z) {
+  const geo = new THREE.BufferGeometry().setFromPoints(points);
+  geo.computeVertexNormals();
+  return addMesh(parent, geo, material, x, y, z, { cast: false });
 }
 
 function buildCastle(ctx) {
@@ -382,6 +500,7 @@ function chicken(g, x, y, z, ry, white, beak) {
   cone(grp, 0.07, 0.18, 5, beak, 0.37, 0.54, 0, { rz: -Math.PI / 2, cast: false });
   for (const s of [-1, 1]) cyl(grp, 0.03, 0.03, 0.26, 4, beak, s * 0.1, 0.13, 0, { cast: false });
   g.add(grp);
+  registerMob(grp, { kind: 'chicken', range: 1.2, speed: 0.4, hop: 0.1, hopSpeed: 8.5 });
 }
 
 function buildGolf(ctx) {
@@ -827,6 +946,224 @@ function buildParque(ctx) {
   }
 }
 
+function buildZoo(ctx) {
+  const { group: g, lm, terrain, rng } = ctx;
+  const bx = lm.x, bz = lm.z;
+  const y0 = terrain.heightAt(bx, bz);
+  const grass = mat(0x4f8f48, { roughness: 0.95 });
+  const dirt = mat(0x9a8a5a, { roughness: 0.98 });
+  const path = mat(0xc8b890, { roughness: 0.92 });
+  const stone = mat(0xd8d0c0, { roughness: 0.85 });
+  const wood = mat(0x7a5230, { roughness: 0.95 });
+  const darkWood = mat(0x4a2e18, { roughness: 0.95 });
+  const fence = mat(0x324a3a, { metalness: 0.35, roughness: 0.5 });
+  const gold = mat(0xd4b25a, { metalness: 0.55, roughness: 0.35 });
+  const water = mat(0x2f8fbf, { roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.82 });
+
+  box(g, 112, 0.12, 86, grass, bx, y0 + 0.05, bz, { cast: false });
+  box(g, 104, 0.1, 5.5, path, bx, y0 + 0.13, bz, { cast: false });
+  box(g, 5.5, 0.1, 78, path, bx, y0 + 0.13, bz, { cast: false });
+  cyl(g, 13, 13, 0.16, 28, stone, bx, y0 + 0.12, bz, { cast: false });
+
+  const ex = bx - 50;
+  for (const sz of [-1, 1]) {
+    box(g, 2.6, 7.2, 2.6, stone, ex, y0 + 3.6, bz + sz * 4.8);
+    solid(ctx, ex, y0 + 3.6, bz + sz * 4.8, 1.3, 3.6, 1.3);
+    box(g, 3.2, 0.5, 3.2, gold, ex, y0 + 7.4, bz + sz * 4.8, { cast: false });
+    cyl(g, 0.34, 0.42, 1.2, 8, darkWood, ex, y0 + 7.8, bz + sz * 4.8);
+  }
+  box(g, 14, 1.2, 2.8, stone, ex, y0 + 7.0, bz);
+  box(g, 11, 2.4, 0.35, mat(0x2f6b4a, { roughness: 0.8 }), ex, y0 + 8.1, bz);
+  box(g, 11.4, 0.25, 0.45, gold, ex, y0 + 9.4, bz, { cast: false });
+
+  const tx = ex - 8, tz = bz - 10;
+  box(g, 7, 3.2, 5.5, wood, tx, y0 + 1.6, tz);
+  solid(ctx, tx, y0 + 1.6, tz, 3.5, 1.6, 2.75);
+  box(g, 7.8, 0.5, 6.2, darkWood, tx, y0 + 3.4, tz, { cast: false });
+  addMesh(g, new THREE.ConeGeometry(5.6, 2.2, 4), mat(0x8a4a2a, { roughness: 0.9 }), tx, y0 + 4.6, tz, { ry: Math.PI / 4 });
+  box(g, 4.5, 1.2, 0.2, mat(0x8ab8d8, { roughness: 0.2, metalness: 0.45 }), tx, y0 + 2.1, tz + 2.8, { cast: false });
+
+  const wall = (x, z, w, d) => {
+    box(g, w, 1.15, d, stone, x, y0 + 0.58, z);
+    solid(ctx, x, y0 + 0.58, z, w / 2, 0.58, d / 2);
+  };
+  const enclosure = (cx, cz, w, d, decorate) => {
+    box(g, w - 2, 0.1, d - 2, dirt, cx, y0 + 0.14, cz, { cast: false });
+    wall(cx, cz - d / 2, w, 0.36);
+    wall(cx, cz + d / 2, w, 0.36);
+    wall(cx - w / 2, cz, 0.36, d);
+    wall(cx + w / 2, cz, 0.36, d);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      box(g, 0.5, 1.35, 0.5, darkWood, cx + sx * w / 2, y0 + 0.68, cz + sz * d / 2);
+      box(g, 0.62, 0.18, 0.62, gold, cx + sx * w / 2, y0 + 1.38, cz + sz * d / 2, { cast: false });
+    }
+    for (let i = -1; i <= 1; i++) {
+      box(g, w - 2, 0.1, 0.1, fence, cx, y0 + 1.45, cz + i * d * 0.28, { cast: false });
+      box(g, 0.1, 0.1, d - 2, fence, cx + i * w * 0.28, y0 + 1.45, cz, { cast: false });
+    }
+    decorate(cx, cz);
+  };
+
+  enclosure(bx - 27, bz - 25, 32, 22, (cx, cz) => {
+    elephant(g, cx - 6, y0 + 0.14, cz, 0.4, 1.05);
+    elephant(g, cx + 7, y0 + 0.14, cz + 2, -1.1, 0.92);
+  });
+  enclosure(bx + 28, bz - 25, 30, 22, (cx, cz) => {
+    giraffe(g, cx - 6, y0 + 0.14, cz, 0.3, 1.0);
+    giraffe(g, cx + 6, y0 + 0.14, cz + 2, -0.7, 0.9);
+  });
+  enclosure(bx - 27, bz + 25, 30, 22, (cx, cz) => {
+    lion(g, cx - 6, y0 + 0.14, cz, 0.5, 1.0);
+    lion(g, cx + 6, y0 + 0.14, cz + 2, -0.9, 0.9);
+  });
+  enclosure(bx + 28, bz + 25, 32, 22, (cx, cz) => {
+    zebra(g, cx - 6, y0 + 0.14, cz, 0.4, 1.0);
+    flamingo(g, cx + 6, y0 + 0.14, cz + 2, -0.5, 1.0);
+  });
+
+  cyl(g, 5.6, 6.0, 0.6, 22, stone, bx, y0 + 0.32, bz);
+  cyl(g, 4.5, 4.5, 0.16, 22, water, bx, y0 + 0.64, bz, { cast: false });
+  cyl(g, 0.7, 0.9, 2.4, 8, stone, bx, y0 + 1.2, bz);
+  sphere(g, 0.6, 8, gold, bx, y0 + 2.55, bz, { cast: false });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x = bx + Math.cos(a) * 16, z = bz + Math.sin(a) * 16;
+    bench(g, x, y0 + 0.14, z, -a, wood);
+    if (i % 2 === 0) lantern(g, bx + Math.cos(a) * 20, y0 + 0.14, bz + Math.sin(a) * 20, 0xffd070, 0xffb040);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.2;
+    const r = 48 + (i % 3) * 4;
+    const x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r;
+    const ty = terrain.heightAt(x, z);
+    cyl(g, 0.18, 0.28, 2.2, 6, mat(0x6a4a2a), x, ty + 1.1, z);
+    cone(g, 1.6, 2.8, 7, mat(0x3f8a4a, { roughness: 0.9 }), x, ty + 3.2, z);
+  }
+  for (const s of [-1, 1]) {
+    barrel(g, bx + s * 46, y0 + 0.12, bz + 34, wood, gold, 0.9);
+    crate(g, bx + s * 42, y0 + 0.12, bz + 32, 0.9, wood, 0.3);
+  }
+  ctx.spawns.push({ type: 'npc', x: ex + 7, z: bz + 10, role: 'ambient_village' });
+  const marker = new THREE.Group();
+  marker.name = 'attraction_zoo';
+  g.add(marker);
+}
+
+function buildMalecon(ctx) {
+  const { group: g, lm, terrain, rng } = ctx;
+  const bx = lm.x, bz = lm.z;
+  const y0 = terrain.heightAt(bx, bz);
+  const deckY = y0 + 0.35;
+  const zDeck = bz + 30;
+  const wood = mat(0x7a5a34, { roughness: 0.92 });
+  const plank = mat(0x9a7642, { roughness: 0.9 });
+  const darkWood = mat(0x4a3020, { roughness: 0.95 });
+  const stone = mat(0xc8c0b0, { roughness: 0.85 });
+  const metal = mat(0x3a4652, { metalness: 0.6, roughness: 0.45 });
+  const railMat = mat(0x2f5a6a, { metalness: 0.35, roughness: 0.55 });
+
+  box(g, 150, 0.35, 18, wood, bx, deckY - 0.18, zDeck, { cast: false });
+  for (let x = -70; x <= 70; x += 3) box(g, 2.8, 0.04, 17, plank, bx + x, deckY + 0.02, zDeck, { cast: false });
+  platformRect(ctx, bx, zDeck, 72, 8, 5, deckY, 3.2);
+  box(g, 16, 0.18, 4, stone, bx, deckY - 0.06, zDeck - 10, { cast: false });
+
+  const railZ = zDeck + 9;
+  for (let x = -73; x <= 73; x += 3.5) {
+    if (Math.abs(x - 20) < 7) continue;
+    box(g, 0.12, 1.15, 0.12, metal, bx + x, deckY + 0.58, railZ);
+  }
+  box(g, 65, 0.1, 0.1, railMat, bx - 35, deckY + 1.12, railZ, { cast: false });
+  box(g, 48, 0.1, 0.1, railMat, bx + 46, deckY + 1.12, railZ, { cast: false });
+  for (const s of [-1, 1]) {
+    box(g, 0.12, 1.15, 0.12, metal, bx + s * 73, deckY + 0.58, zDeck, { cast: false });
+    box(g, 0.1, 0.1, 17, railMat, bx + s * 73, deckY + 1.12, zDeck, { cast: false });
+  }
+
+  const pierX = bx + 20;
+  box(g, 10, 0.32, 64, darkWood, pierX, deckY - 0.15, zDeck + 41, { cast: false });
+  platformRect(ctx, pierX, zDeck + 41, 4, 30, 5, deckY, 3.0);
+  for (let i = 0; i < 5; i++) {
+    const z = zDeck + 16 + i * 13;
+    for (const s of [-1, 1]) {
+      cyl(g, 0.18, 0.22, 6, 7, darkWood, pierX + s * 4.4, deckY - 2.8, z);
+      box(g, 0.1, 1.1, 0.1, metal, pierX + s * 4.7, deckY + 0.55, z, { cast: false });
+    }
+    box(g, 0.1, 0.1, 13, railMat, pierX - 4.7, deckY + 1.1, z + 6.5, { cast: false });
+    box(g, 0.1, 0.1, 13, railMat, pierX + 4.7, deckY + 1.1, z + 6.5, { cast: false });
+  }
+
+  const kx = bx - 55, kz = zDeck - 2;
+  box(g, 12, 3.4, 8, wood, kx, deckY + 1.7, kz);
+  solid(ctx, kx, deckY + 1.7, kz, 6, 1.7, 4);
+  box(g, 13, 0.5, 9, darkWood, kx, deckY + 3.5, kz, { cast: false });
+  addMesh(g, new THREE.ConeGeometry(8.4, 2.6, 4), mat(0x2f5a6a, { roughness: 0.8 }), kx, deckY + 4.8, kz, { ry: Math.PI / 4 });
+  box(g, 5.4, 1.5, 0.2, mat(0x8ab8d8, { roughness: 0.2, metalness: 0.4 }), kx, deckY + 2.1, kz + 4.1, { cast: false });
+
+  for (let i = 0; i < 4; i++) {
+    const x = bx - 55 + i * 35;
+    bench(g, x, deckY, zDeck - 4, Math.PI, darkWood);
+    lantern(g, x + 12, deckY, zDeck - 4, 0xffd070, 0xffb040);
+  }
+  sailboat(g, bx - 35, zDeck + 25, 0.45, 1.05, 0xf4f1e8, 0xf3efdc);
+  sailboat(g, bx + 58, zDeck + 38, -0.6, 0.9, 0xf0e8d8, 0xf8f2e4);
+  sailboat(g, bx - 8, zDeck + 52, 2.4, 1.0, 0xe8eef0, 0xffffff);
+  ctx.spawns.push({ type: 'npc', x: bx + 10, z: zDeck - 2, role: 'ambient_city' });
+  const marker = new THREE.Group();
+  marker.name = 'attraction_malecon';
+  g.add(marker);
+}
+
+function buildDunas(ctx) {
+  const { group: g, lm, terrain, rng } = ctx;
+  const bx = lm.x, bz = lm.z;
+  const wood = mat(0x7a5230, { roughness: 0.95 });
+  const dark = mat(0x4a3020, { roughness: 0.95 });
+  const fabric = mat(0xf0a83a, { roughness: 0.85, side: THREE.DoubleSide });
+
+  const flag = (ox, oz, color) => {
+    const x = bx + ox, z = bz + oz;
+    const y = terrain.heightAt(x, z);
+    cyl(g, 0.08, 0.12, 4.2, 6, dark, x, y + 2.1, z);
+    box(g, 1.7, 0.75, 0.06, mat(color, { roughness: 0.8, side: THREE.DoubleSide }), x + 0.85, y + 3.6, z, { cast: false });
+  };
+  flag(-46, 4, 0xffaa33);
+  flag(30, -28, 0xff5a3a);
+  flag(12, 52, 0xffd166);
+
+  const gx = bx - 78, gz = bz - 34;
+  const gy = terrain.heightAt(gx, gz);
+  for (const sz of [-1, 1]) {
+    cyl(g, 0.32, 0.46, 5.2, 7, dark, gx, gy + 2.6, gz + sz * 5);
+    box(g, 0.8, 0.24, 0.8, wood, gx, gy + 5.2, gz + sz * 5, { cast: false });
+  }
+  box(g, 10, 1.1, 1.6, wood, gx, gy + 5.4, gz);
+  box(g, 8, 0.3, 1.8, fabric, gx, gy + 6.1, gz, { cast: false });
+
+  const sx = bx - 72, sz = bz - 22;
+  const sy = terrain.heightAt(sx, sz);
+  for (const s of [-1, 1]) cyl(g, 0.12, 0.16, 2.4, 6, wood, sx + s * 2.2, sy + 1.2, sz);
+  box(g, 5.6, 1.3, 0.2, fabric, sx, sy + 2.4, sz);
+  box(g, 6.1, 0.18, 0.28, dark, sx, sy + 1.8, sz, { cast: false });
+
+  for (const [ox, oz, s] of [[-30, -6, 1], [48, 20, 0.8], [-58, 44, 0.9]]) {
+    const x = bx + ox, z = bz + oz;
+    const y = terrain.heightAt(x, z);
+    barrel(g, x, y, z, wood, dark, s);
+    crate(g, x + 1.8, y, z + 0.8, 0.8 * s, wood, rng() * Math.PI);
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const x = bx + Math.cos(a) * 92, z = bz + Math.sin(a) * 92;
+    const y = terrain.heightAt(x, z);
+    cyl(g, 0.22, 0.3, 2.8, 6, mat(0x5a6a3a), x, y + 1.4, z);
+    cone(g, 0.7, 1.4, 6, mat(0x6a8a4a), x, y + 2.8, z);
+  }
+  ctx.spawns.push({ type: 'car', x: bx - 62, z: bz - 36, angle: 0.4, preset: 'pickup' });
+  const marker = new THREE.Group();
+  marker.name = 'attraction_dunas';
+  g.add(marker);
+}
+
 const BUILDERS = {
   castle: buildCastle,
   abundancia: buildAbundancia,
@@ -838,7 +1175,10 @@ const BUILDERS = {
   venice: buildVenice,
   town_hall: buildTownHall,
   great_well: buildGreatWell,
-  parque_am: buildParque
+  parque_am: buildParque,
+  zoologico: buildZoo,
+  malecon_union: buildMalecon,
+  dunas_sol: buildDunas
 };
 
 export function buildRegionWonder(ctx) {

@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261218mesa';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261219attractions';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -22,8 +22,8 @@ import {
   SIDEWALK_W,
   FURNITURE_OFFSET
 } from './urbanLayout.js';
-import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js';
-import { buildRegionWonder } from './regionWonders.js';
+import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js?v=20261219attractions';
+import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
 import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216lowgfx';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';

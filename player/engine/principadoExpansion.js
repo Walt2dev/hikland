@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerMob } from './wildlife.js?v=20261219wildlife';
 
 const CX = 0;
 const CZ = -1000;
@@ -159,6 +160,7 @@ function animal(parent, x, y, z, ry, bodyColor, legColor, headColor) {
   box(g, 0.52, 0.44, 0.52, mat(headColor || bodyColor, { roughness: 0.9 }), 0.85, 0.7, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 0.14, 0.58, 0.14, mat(legColor, { roughness: 0.95 }), sx * 0.45, 0, sz * 0.2);
   parent.add(g);
+  registerMob(g, { kind: 'animal', range: 1.5 + Math.random() * 1.2, speed: 0.24 + Math.random() * 0.16, hop: 0.025, hopSpeed: 3.5 });
   return g;
 }
 function chicken(parent, x, y, z, ry, bodyColor) {
@@ -169,6 +171,7 @@ function chicken(parent, x, y, z, ry, bodyColor) {
   sphere(g, 0.13, mat(bodyColor, { roughness: 0.9 }), 0.18, 0.4, 0);
   cone(g, 0.06, 0.15, mat(0xe0b23a), 0.31, 0.38, 0, 0, Math.PI / 2);
   parent.add(g);
+  registerMob(g, { kind: 'chicken', range: 1.15, speed: 0.42, hop: 0.1, hopSpeed: 8.5 });
 }
 function stall(parent, x, z, ground, color, wood) {
   const cloth = mat(color, { roughness: 0.9 });

@@ -6,13 +6,14 @@ import {
   REGION_CAVES,
   REGION_LANDMARKS,
   REGION_ROADS,
+  DUNE_FIELD,
   regionAt as regionDefAt,
   roadMaskAt,
   roadDistanceAt,
   distanceToPolygonEdge,
   isBridgePath,
   isDarkBand
-} from './regions.js';
+} from './regions.js?v=20261219attractions';
 
 export const CITY_RADIUS = 220;
 export const WORLD_RADIUS = 760;
@@ -163,6 +164,30 @@ function createRegionTerrain(seedText) {
   const caves = REGION_CAVES.map(c => ({ ...c }));
   const landmarks = REGION_LANDMARKS.map(l => ({ ...l }));
 
+  function valleyDuneHeight(x, z) {
+    const dx = x - DUNE_FIELD.x;
+    const dz = z - DUNE_FIELD.z;
+    const r = Math.hypot(dx, dz);
+    const mask = 1 - smoothstep(DUNE_FIELD.radius * 0.72, DUNE_FIELD.radius, r);
+    if (mask <= 0.001) return 0;
+    const dunes = [
+      [-46, 4, 14, 42, 30],
+      [30, -28, 10.5, 36, 26],
+      [12, 52, 12, 34, 28],
+      [-58, 58, 8, 30, 22],
+      [58, 38, 7, 26, 20]
+    ];
+    let h = 0;
+    for (const [ox, oz, amp, rx, rz] of dunes) {
+      const ex = (dx - ox) / rx;
+      const ez = (dz - oz) / rz;
+      h += amp * Math.exp(-(ex * ex + ez * ez));
+    }
+    h += noise.noise3D(x * 0.045, z * 0.045, 41) * 1.4;
+    h += noise.noise3D(x * 0.11, z * 0.11, 42) * 0.45;
+    return Math.max(0, h) * mask;
+  }
+
   function rawHeightAt(x, z) {
     if (isBridgePath(x, z)) {
       const t = Math.max(0, Math.min(1, (-650 - z) / 170));
@@ -174,6 +199,7 @@ function createRegionTerrain(seedText) {
 
     const region = regionDefAt(x, z);
     if (!region) return -3.5;
+    if (region.id === 'valle_sol') return 3.0 + valleyDuneHeight(x, z);
     return 3.0;
   }
 
