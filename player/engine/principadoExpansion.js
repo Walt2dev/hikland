@@ -279,6 +279,53 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
     return { x, z, w, d, h, floorY, openSide };
   }
 
+  function solidMountain(parent, x, z, radius, height, options = {}) {
+    const baseY = terrain.heightAt(x, z) - (options.bury != null ? options.bury : 5);
+    const segments = options.segments || 10;
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.14, radius, height, segments, 2, false),
+      options.material || stoneCold
+    );
+    body.position.set(x, baseY + height / 2, z);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    parent.add(body);
+    const skirtHeight = Math.min(height * 0.28, 16);
+    const skirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.9, radius * 1.18, skirtHeight, segments, 1, false),
+      options.material || stoneCold
+    );
+    skirt.position.set(x, baseY + skirtHeight / 2, z);
+    skirt.castShadow = true;
+    skirt.receiveShadow = true;
+    parent.add(skirt);
+    const cap = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(2, radius * 0.2), Math.max(5, height * 0.22), segments),
+      snowBlue
+    );
+    cap.position.set(x, baseY + height * 0.93, z);
+    cap.castShadow = true;
+    parent.add(cap);
+    const summit = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(1, radius * 0.1), Math.max(3, height * 0.1), segments),
+      snow
+    );
+    summit.position.set(x, baseY + height * 1.03, z);
+    parent.add(summit);
+    if (options.collider !== false) {
+      const top = terrain.heightAt(x, z) + (options.colliderHeight != null ? options.colliderHeight : 7);
+      const bottom = baseY;
+      addCollider(
+        x,
+        (bottom + top) / 2,
+        z,
+        radius * (options.colliderScale || 0.7),
+        (top - bottom) / 2,
+        radius * (options.colliderScale || 0.7)
+      );
+    }
+    return body;
+  }
   function buildMountainRanges() {
     const group = addGroup('mountain_ranges');
     const peaks = [
@@ -288,17 +335,23 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
       [480, -1080, 44, 60], [540, -980, 50, 68], [520, -880, 40, 55]
     ];
     for (const [x, z, r, h] of peaks) {
-      const base = terrain.heightAt(x, z) - 2;
-      rock(group, r, h, stoneCold, x, base, z, rng() * Math.PI);
-      cone(group, r * 0.54, h * 0.72, snowBlue, x, base + h * 0.42, z, rng() * Math.PI);
-      cone(group, r * 0.26, h * 0.34, snow, x, base + h * 0.82, z, rng() * Math.PI);
+      solidMountain(group, x, z, r, h, {
+        segments: 10,
+        colliderScale: 0.85,
+        colliderHeight: h
+      });
     }
     for (let i = 0; i < 28; i++) {
       const x = -500 + rng() * 1000;
       const z = -1170 + rng() * 60;
       if (Math.abs(x) < 160) continue;
       const r = 18 + rng() * 34;
-      rock(group, r, 20 + rng() * 38, stoneCold, x, terrain.heightAt(x, z) - 2, z, rng() * Math.PI);
+      const h = 20 + rng() * 38;
+      solidMountain(group, x, z, r, h, {
+        segments: 8,
+        colliderScale: 0.8,
+        colliderHeight: h
+      });
     }
 
   }
@@ -391,29 +444,31 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
       rock(streamGroup, 0.8 + rng() * 1.4, 1.2 + rng() * 1.8, stoneCold, x, ground, z, rng() * Math.PI);
     }
 
-    const hillA = { x: -205, z: -965 };
-    const hillB = { x: -145, z: -955 };
-    rock(group, 28, 17, stoneCold, hillA.x, ground - 1, hillA.z, rng() * Math.PI);
-    rock(group, 26, 15, stoneCold, hillB.x, ground - 1, hillB.z, rng() * Math.PI);
-    cone(group, 16, 10, snowBlue, hillA.x, ground + 8, hillA.z, 0.4);
-    cone(group, 14, 8, snowBlue, hillB.x, ground + 7, hillB.z, 1.1);
+    const hillA = { x: -215, z: -965 };
+    const hillB = { x: -135, z: -955 };
+    solidMountain(group, hillA.x, hillA.z, 32, 48, { segments: 12, colliderScale: 0.7, colliderHeight: 8 });
+    solidMountain(group, hillB.x, hillB.z, 30, 44, { segments: 12, colliderScale: 0.7, colliderHeight: 8 });
+    solidMountain(group, -198, -960, 12, 26, { segments: 8, colliderScale: 0.7, colliderHeight: 6 });
+    solidMountain(group, -152, -960, 12, 24, { segments: 8, colliderScale: 0.7, colliderHeight: 6 });
 
-    const deckY = ground + 1.2;
-    const deckX0 = -191;
-    const deckX1 = -159;
+    const deckY = ground + 18;
+    const deckX0 = -186;
+    const deckX1 = -164;
     const deckZ = -960;
-    for (let x = deckX0; x <= deckX1; x += 1.35) {
-      box(group, 1.15, 0.18, 3.4, woodLight, x, deckY, deckZ, 0.02);
+    for (let x = deckX0; x <= deckX1; x += 1.3) {
+      box(group, 1.05, 0.18, 3.4, woodLight, x, deckY, deckZ, 0.02);
     }
-    for (const sx of [-1, 1]) {
-      box(group, deckX1 - deckX0, 0.2, 0.18, woodDark, (deckX0 + deckX1) / 2, deckY - 0.16, deckZ + sx * 1.7);
+    for (const sz of [-1, 1]) {
+      box(group, deckX1 - deckX0, 0.22, 0.22, woodDark, (deckX0 + deckX1) / 2, deckY - 0.16, deckZ + sz * 1.7);
     }
-    for (const x of [-191, -159]) {
+    for (const x of [deckX0, deckX1]) {
       for (const sz of [-1, 1]) {
-        box(group, 0.35, 5.4, 0.35, woodDark, x, deckY, deckZ + sz * 1.8);
-        addCollider(x, deckY + 2.7, deckZ + sz * 1.8, 0.35, 2.7, 0.35);
+        const columnHeight = deckY - ground + 6;
+        box(group, 0.85, columnHeight, 0.85, stoneDark, x, ground, deckZ + sz * 1.8);
+        addCollider(x, ground + columnHeight / 2, deckZ + sz * 1.8, 0.5, columnHeight / 2, 0.5);
+        box(group, 1.25, 0.35, 1.25, woodDark, x, deckY + 4.4, deckZ + sz * 1.8);
       }
-      box(group, 0.32, 4.6, 0.32, woodDark, x, deckY + 4.9, deckZ);
+      box(group, 0.45, 5.2, 0.45, woodDark, x, deckY + 4.9, deckZ);
     }
     for (const sz of [-1, 1]) {
       for (let x = deckX0; x <= deckX1; x += 2.2) {
@@ -424,15 +479,34 @@ export function createPrincipadoExpansion({ scene, terrain, world, seed = 1, con
       addCollider((deckX0 + deckX1) / 2, deckY + 0.55, deckZ + sz * 1.8, (deckX1 - deckX0) / 2, 0.55, 0.18);
     }
     for (let x = deckX0 + 1; x <= deckX1 - 1; x += 2) addPlatform(x, deckZ, 2.0, deckY);
-    for (const dir of [-1, 1]) {
-      const x = dir < 0 ? deckX0 : deckX1;
-      for (let i = 0; i < 4; i++) {
-        const stepY = ground + 0.28 + i * 0.28;
-        const stepX = x + dir * (2.2 - i * 0.5);
-        box(group, 2.8, 0.22, 3.2, stoneDark, stepX, stepY - 0.22, deckZ);
-        addPlatform(stepX, deckZ, 1.9, stepY);
+
+    const stairX = -188;
+    const stairStartZ = -940;
+    const stairEndZ = -960;
+    const stairSteps = 36;
+    const stairRise = 18 / stairSteps;
+    const stairRun = (stairStartZ - stairEndZ) / stairSteps;
+    for (let i = 0; i < stairSteps; i++) {
+      const y = ground + stairRise * (i + 1);
+      const z = stairStartZ - stairRun * i;
+      box(group, 2.5, 0.22, Math.max(0.6, stairRun + 0.25), stoneDark, stairX, y - 0.22, z);
+      addPlatform(stairX, z, 1.7, y);
+      if (i % 6 === 0) {
+        box(group, 0.28, Math.max(0.5, y - ground), 0.28, woodDark, stairX - 1.3, ground, z);
+        box(group, 0.28, Math.max(0.5, y - ground), 0.28, woodDark, stairX + 1.3, ground, z);
       }
     }
+    box(group, 3.2, 0.3, 2.6, stoneDark, stairX, deckY - 0.3, deckZ + 0.1);
+    addPlatform(stairX, deckZ, 2.0, deckY);
+    addPlatform(deckX0, deckZ, 2.0, deckY);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= stairSteps; i += 4) {
+        const y = ground + stairRise * (i + 1);
+        const z = stairStartZ - stairRun * i;
+        box(group, 0.12, 1.0, 0.12, woodDark, stairX + side * 1.25, y, z);
+      }
+    }
+    addCollider(deckX1 + 2, deckY + 1.5, deckZ, 0.5, 1.5, 2.0);
     landmark('principado_bosque', 'Bosque de las Atenuatas', -210, -990, '#cfe8ff', true);
     landmark('principado_arroyo', 'Paso del Arroyo', -175, -960, '#8fd0ff', true);
   }
