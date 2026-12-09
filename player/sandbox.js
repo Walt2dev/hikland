@@ -64,7 +64,7 @@ import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
-import { createTouchControls } from './engine/touchControls.js?v=20261218uipad';
+import { createTouchControls } from './engine/touchControls.js?v=20261218pad2';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { Parachute } from './engine/parachute.js';
@@ -3732,7 +3732,12 @@ function updateTouchControls() {
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
-  if (!hide) touchControls.update({ nearNpc: !!findNearestNpc(3.6), driving: state.mode === 'drive' });
+  if (!hide) touchControls.update({
+    nearNpc: !!findNearestNpc(3.6),
+    driving: state.mode === 'drive',
+    aiming: !!(state.touchAiming || state.aiming),
+    canGrapple: state.mode === 'foot' && hasGrapple()
+  });
 }
 
 function bindEvents() {

@@ -1072,6 +1072,12 @@
     .touch-pad .pad-slot[data-slot="right"] { right: 0; top: 50%; margin-top: -25px; }
     .touch-pad .pad-more { width: 46px; height: 46px; left: 50%; top: 50%; margin: -23px 0 0 -23px; border-radius: 14px; color: #9fb0d0; }
     .touch-pad .pad-more span { display: block; font: 700 .44rem monospace; margin-top: 0; }
+    .touch-pad .pad-grapple { width: 50px; height: 50px; left: 0; top: 0; display: none; border-color: rgba(94,231,255,.6); color: #8df4ff; background: rgba(10,30,44,.86); }
+    .touch-pad .pad-grapple svg { width: 24px; height: 24px; }
+    .touch-controls.is-aiming .touch-pad .pad-grapple {
+      display: grid;
+      box-shadow: 0 0 18px rgba(94,231,255,.45);
+    }
 
     .touch-vehicle { position: absolute; right: calc(env(safe-area-inset-right) + 16px); bottom: calc(env(safe-area-inset-bottom) + 150px); display: none; flex-direction: column; gap: 10px; pointer-events: none; }
     .touch-controls.is-driving .touch-pad { display: none; }
@@ -1123,6 +1129,7 @@
       .touch-pad .pad-slot[data-slot="top"] { margin-left: -24px; }
       .touch-pad .pad-slot[data-slot="left"], .touch-pad .pad-slot[data-slot="right"] { margin-top: -24px; }
       .touch-pad .pad-more { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+      .touch-pad .pad-grapple { width: 48px; height: 48px; }
       .touch-vehicle { right: calc(env(safe-area-inset-right) + 12px); bottom: calc(env(safe-area-inset-bottom) + 132px); }
       .touch-vehicle .touch-btn { width: 64px; height: 64px; }
       .touch-more { right: calc(env(safe-area-inset-right) + 6px); bottom: calc(env(safe-area-inset-bottom) + 326px); width: 198px; grid-template-columns: repeat(3, 44px); gap: 7px; padding: 9px; }
@@ -1499,7 +1506,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261218face2"></script>
+  <script type="module" src="./sandbox.js?v=20261218pad2"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

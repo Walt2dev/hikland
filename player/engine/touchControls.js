@@ -39,7 +39,7 @@ const ACTION_DEFS = {
   photo: { label: 'Foto', icon: ICONS.photo },
   fire: { label: 'Disparar', icon: ICONS.fire, hold: true },
   jump: { label: 'Saltar', icon: ICONS.jump, hold: true },
-  aim: { label: 'Apuntar', icon: ICONS.aim, hold: true },
+  aim: { label: 'Apuntar', icon: ICONS.aim, toggle: true },
   reload: { label: 'Recargar', icon: ICONS.reload },
   switch: { label: 'Arma', icon: ICONS.switch },
   melee: { label: 'Puño', icon: ICONS.melee },
@@ -58,9 +58,10 @@ const ACTION_DEFS = {
 };
 
 const ACTION_ORDER = Object.keys(ACTION_DEFS);
+const PAD_ACTION_ORDER = ACTION_ORDER.filter((action) => action !== 'grapple');
 const PAD_SLOTS = ['bottom', 'left', 'top', 'right'];
-const DEFAULT_SLOTS = { bottom: 'interact', left: 'grapple', top: 'flashlight', right: 'photo' };
-const PAD_KEY = 'hikland_touch_pad_v1';
+const DEFAULT_SLOTS = { bottom: 'interact', left: 'jump', top: 'photo', right: 'aim' };
+const PAD_KEY = 'hikland_touch_pad_v2';
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -73,11 +74,11 @@ function loadPadConfig() {
   const used = new Set();
   for (const slot of PAD_SLOTS) {
     let action = raw.slots && raw.slots[slot];
-    if (!ACTION_DEFS[action] || used.has(action)) action = null;
+    if (!PAD_ACTION_ORDER.includes(action) || used.has(action)) action = null;
     if (!action) {
       action = DEFAULT_SLOTS[slot];
       if (used.has(action)) {
-        const spare = ACTION_ORDER.find((a) => !used.has(a) && a !== 'interact');
+        const spare = PAD_ACTION_ORDER.find((a) => !used.has(a) && a !== 'interact');
         action = spare || 'interact';
       }
     }
@@ -143,7 +144,7 @@ export function createTouchControls(options = {}) {
           <h3>Personalizar pad</h3>
           <button type="button" class="btn small ghost" data-tpc-close>Cerrar</button>
         </div>
-        <p class="tpc-note">Elige qué acción va en cada vértice del diamante. Si repites una acción, se intercambian de sitio.</p>
+        <p class="tpc-note">Elige qué acción va en cada vértice del diamante. Si repites una acción, se intercambian de sitio. El gancho aparece arriba a la izquierda mientras apuntas.</p>
         <div class="tpc-body">
           <label>Inferior (principal)<select data-tpc-slot="bottom"></select></label>
           <label>Izquierda<select data-tpc-slot="left"></select></label>
@@ -187,21 +188,34 @@ export function createTouchControls(options = {}) {
     });
   }
 
+  let toggleStateKey = '';
+  function syncToggleStates(force = false) {
+    const key = (state.touchAiming ? 1 : 0) + '|' + (state.touchSprint ? 1 : 0) + '|' + (state.touchCrouch ? 1 : 0);
+    if (!force && key === toggleStateKey) return;
+    toggleStateKey = key;
+    root.querySelectorAll('[data-action="aim"]').forEach((btn) => btn.classList.toggle('active', !!state.touchAiming));
+    root.querySelectorAll('[data-action="sprint"]').forEach((btn) => btn.classList.toggle('active', !!state.touchSprint));
+    root.querySelectorAll('[data-action="crouch"]').forEach((btn) => btn.classList.toggle('active', !!state.touchCrouch));
+  }
+
   function renderPad() {
     padEl.innerHTML = PAD_SLOTS.map((slot) => padButtonHtml(pad.slots[slot], slot)).join('')
+      + `<button type="button" class="touch-btn pad-grapple" data-action="grapple" aria-label="Gancho" title="Gancho">${ICONS.grapple}<span>Gancho</span></button>`
       + `<button type="button" class="touch-btn pad-more" data-action="more" aria-label="Más acciones" title="Más acciones">${ICONS.more}<span>Más</span></button>`;
     moreButton = padEl.querySelector('[data-action="more"]');
     applyPadStyle();
     bindButtons(padEl);
     applyContextTo(padEl);
+    syncToggleStates(true);
   }
 
   function renderMore() {
     const used = new Set(PAD_SLOTS.map((slot) => pad.slots[slot]));
-    const actions = ACTION_ORDER.filter((action) => !used.has(action));
+    const actions = ACTION_ORDER.filter((action) => action !== 'grapple' && !used.has(action));
     morePanel.innerHTML = actions.map(moreButtonHtml).join('') + CONFIG_BUTTON_HTML;
     bindButtons(morePanel);
     applyContextTo(morePanel);
+    syncToggleStates(true);
   }
 
   function resetStick(stick, kind) {
@@ -319,7 +333,8 @@ export function createTouchControls(options = {}) {
       } else if (action === 'jump') {
         state.touchJump = true;
       } else if (action === 'aim') {
-        state.touchAiming = true;
+        state.touchAiming = !state.touchAiming;
+        button.classList.toggle('active', state.touchAiming);
       } else if (action === 'sprint') {
         state.touchSprint = !state.touchSprint;
         button.classList.toggle('active', state.touchSprint);
@@ -346,7 +361,6 @@ export function createTouchControls(options = {}) {
       }
       if (action === 'fire') state.touchFire = false;
       if (action === 'jump') state.touchJump = false;
-      if (action === 'aim') state.touchAiming = false;
       if (action === 'vehicleAccel') state.touchAccel = false;
       if (action === 'vehicleBrake') state.touchBrake = false;
       if (hold) button.classList.remove('active');
@@ -374,10 +388,10 @@ export function createTouchControls(options = {}) {
   for (const slot of PAD_SLOTS) {
     const select = configPanel.querySelector('[data-tpc-slot="' + slot + '"]');
     slotSelects[slot] = select;
-    select.innerHTML = ACTION_ORDER.map((action) => `<option value="${action}">${ACTION_DEFS[action].label}</option>`).join('');
+    select.innerHTML = PAD_ACTION_ORDER.map((action) => `<option value="${action}">${ACTION_DEFS[action].label}</option>`).join('');
     select.addEventListener('change', () => {
       const action = select.value;
-      if (!ACTION_DEFS[action]) return;
+      if (!PAD_ACTION_ORDER.includes(action)) return;
       const otherSlot = PAD_SLOTS.find((s) => s !== slot && pad.slots[s] === action);
       if (otherSlot) pad.slots[otherSlot] = pad.slots[slot];
       pad.slots[slot] = action;
@@ -454,6 +468,7 @@ export function createTouchControls(options = {}) {
       state.touchAccel = false;
       state.touchBrake = false;
       toggleMore(false);
+      syncToggleStates(true);
       if (configOpen) setConfigOpen(false);
     }
   }
@@ -471,9 +486,13 @@ export function createTouchControls(options = {}) {
   function update(extra = {}) {
     if (houseButton) houseButton.hidden = !extra.nearNpc;
     const driving = !!extra.driving;
+    const aiming = !!extra.aiming;
+    const canGrapple = extra.canGrapple === undefined ? true : !!extra.canGrapple;
     root.classList.toggle('is-driving', driving);
+    root.classList.toggle('is-aiming', !driving && aiming && canGrapple);
     if (driving) toggleMore(false);
     if (extra.interact) setContextInteract(extra.interact);
+    syncToggleStates();
   }
 
   renderPad();
