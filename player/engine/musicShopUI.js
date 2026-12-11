@@ -5,6 +5,7 @@ import {
   getInstrument,
   createInstrumentModel
 } from './instruments.js?v=20261216music';
+import { ACOUSTIC_PHYSICS_BY_FAMILY } from './exoskeleton.js?v=20261222curiosidad';
 
 const FAMILY_COLORS = {
   'Cuerda': '#ffb45e',
@@ -315,14 +316,24 @@ export class MusicShopUI {
     const reveal = researched
       ? `<p class="ms-desc">${esc(item.description)}</p><div class="ms-fact"><b>Dato:</b> ${esc(item.fact)}</div>`
       : '<div class="ms-locked">Investiga este instrumento para revelar su historia y su dato curioso. La investigación es gratuita.</div>';
+    const phys = ACOUSTIC_PHYSICS_BY_FAMILY[item.family] || ACOUSTIC_PHYSICS_BY_FAMILY['Cuerda'];
+    const acousticCard = `
+      <div class="ms-fact" style="border-left-color:#ffb45e;background:rgba(255,180,94,.08);color:#ffe4be;">
+        <b>Física del Sonido · ${phys.baseHz} Hz (${esc(phys.harmonics)})</b><br>
+        ${esc(phys.principle)}<br>
+        <code style="color:#7dffae;font-size:.66rem;">acousticFreqHz = ${phys.baseHz}; // Alimenta Pulso Sónico [1]</code>
+      </div>
+    `;
 
     this.infoEl.innerHTML = `
       <span class="ms-family-tag" style="color:${color}">${esc(item.family.toUpperCase())}</span>
       <h3>${esc(item.name)}</h3>
       <p class="ms-origin">${esc(item.origin)} · ${esc(item.era)} · ${price} Draccoins</p>
       ${reveal}
+      ${acousticCard}
       <div class="ms-actions">
         ${researchButton}
+        <button type="button" class="ms-btn good" data-ms-acoustics>ESTUDIAR ACÚSTICA (CÓDIGO EXO)</button>
         <button type="button" class="ms-btn" data-ms-listen>ESCUCHAR MUESTRA</button>
         ${buyButton}
         ${equipButton}
@@ -337,6 +348,11 @@ export class MusicShopUI {
     const researchBtn = this.infoEl.querySelector('[data-ms-research]');
     if (researchBtn) researchBtn.addEventListener('click', () => {
       if (typeof this.callbacks.onResearch === 'function') this.callbacks.onResearch(item.id);
+      this.refresh();
+    });
+    const acousticsBtn = this.infoEl.querySelector('[data-ms-acoustics]');
+    if (acousticsBtn) acousticsBtn.addEventListener('click', () => {
+      if (typeof this.callbacks.onStudyAcoustics === 'function') this.callbacks.onStudyAcoustics(item, phys);
       this.refresh();
     });
     const listenBtn = this.infoEl.querySelector('[data-ms-listen]');

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FLORA_SPECIMENS } from './shopCatalogs.js?v=20261219plantcard';
+import { FLORA_SPECIMENS } from './shopCatalogs.js?v=20261222curiosidad';
 
 const SPEC_BY_ID = new Map(FLORA_SPECIMENS.map((spec) => [spec.id, spec]));
 
@@ -179,14 +179,54 @@ export class FloraSystem {
         if (Math.hypot(node.x - x, node.z - z) < 3) { tooClose = true; break; }
       }
       if (tooClose) continue;
-      const id = pool[Math.floor(Math.random() * pool.length)];
+    const id = this.pickSpecimenForEnv(pool, this.lastEnv);
       return this.spawnAt(x, z, id);
     }
     return null;
   }
 
-  update(dt) {
+  pickSpecimenForEnv(pool, env = {}) {
+    if (!pool || !pool.length) return null;
+    const isNight = typeof env.dayFactor === 'number' && env.dayFactor < 0.35;
+    const isRain = (Number(env.rain) || 0) > 0.15;
+    if (isNight && pool.includes('hongo_brillante') && Math.random() < 0.65) return 'hongo_brillante';
+    if (isRain && pool.includes('hongo_bosque') && Math.random() < 0.6) return 'hongo_bosque';
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  getEcologyReport(node, env = null) {
+    const e = env || this.lastEnv || {};
+    const spec = node ? node.spec : null;
+    if (!spec) return null;
+    const dayFactor = typeof e.dayFactor === 'number' ? e.dayFactor : 0.7;
+    const rain = Number(e.rain) || 0;
+    const snow = Number(e.snow) || 0;
+    const overcast = Number(e.overcast) || 0;
+    let photo = Math.round(25 + dayFactor * 65 - overcast * 22 + rain * 12);
+    if (spec.id === 'hongo_brillante') {
+      photo = Math.round(35 + (1 - dayFactor) * 58 + rain * 15);
+    } else if (spec.id === 'flor_desierto') {
+      photo = Math.round(40 + (1 - Math.abs(dayFactor - 0.45)) * 45 + rain * 25);
+    }
+    photo = Math.max(12, Math.min(99, photo));
+    const weatherTag = snow > 0.2 ? 'nieve' : (rain > 0.15 ? 'lluvia' : (dayFactor < 0.3 ? 'noche' : 'despejado'));
+    return {
+      photosynthesis: photo,
+      nutrientCycle: spec.nutrientCycle || 'Ciclo carbono-nitrógeno local.',
+      adaptation: spec.adaptation || 'Adaptación dinámica al bioma y microclima.',
+      weatherTag,
+      season: e.season || 'spring'
+    };
+  }
+
+  update(dt, env = null) {
     this.time += dt;
+    if (env) this.lastEnv = env;
+    const e = this.lastEnv || {};
+    const dayFactor = typeof e.dayFactor === 'number' ? e.dayFactor : 0.7;
+    const rain = Number(e.rain) || 0;
+    const snow = Number(e.snow) || 0;
+    const isNight = dayFactor < 0.35;
     const p = this.getPlayer();
     if (this.initialBurst < 8) {
       this.initialBurst += 1;
@@ -205,8 +245,15 @@ export class FloraSystem {
         continue;
       }
       if (node.group) {
+        const pulse = 1 + Math.sin(this.time * 2.1 + node.phase) * 0.05;
+        let ecoScale = 1.0;
+        if (node.id === 'hongo_brillante') ecoScale = isNight ? 1.24 * pulse : 0.85;
+        else if (node.id === 'flor_desierto') ecoScale = rain > 0.12 ? 1.22 : (isNight ? 0.82 : 1.05);
+        else if (node.id === 'flor_montana') ecoScale = snow > 0.15 ? 1.15 : 1.0;
+        else if (node.id === 'hongo_bosque') ecoScale = rain > 0.12 ? 1.2 : 0.96;
+        node.group.scale.setScalar(ecoScale);
         node.group.position.y = node.y + Math.sin(this.time * 1.6 + node.phase) * 0.03;
-        node.group.rotation.y += dt * 0.15;
+        node.group.rotation.y += dt * (0.15 + rain * 0.35);
       }
     }
   }
@@ -224,7 +271,15 @@ export class FloraSystem {
 
   prompt(node) {
     if (!node) return '';
-    return 'E: recolectar ' + node.spec.name;
+    return 'E: recolectar y escanear ' + node.spec.name + ' · F: escáner eco';
+  }
+
+  scanNear(radius = 8.5, env = null) {
+    const node = this.getNear(radius);
+    if (!node) return null;
+    const report = this.getEcologyReport(node, env);
+    this.markKnown(node.id);
+    return { node, spec: node.spec, report };
   }
 
   pickup() {

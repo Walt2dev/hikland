@@ -112,7 +112,52 @@
     #season-info .hud-ic svg { width: 17px; height: 17px; }
     body.photo-mode #hud-left-stack, body.photo-mode #hud, body.photo-mode #prompt, body.photo-mode #top-right-stack,
     body.photo-mode #zone-info, body.photo-mode #waypoint-chip, body.photo-mode #equipped-widget, body.photo-mode #mission-arrow,
-    body.photo-mode #lore-tracker, body.photo-mode #weapon-slots { display: none !important; }
+    body.photo-mode #lore-tracker, body.photo-mode #weapon-slots, body.photo-mode #exo-hud { display: none !important; }
+
+    /* Exoesqueleto & Bitácora de Planes Paralelos HUD */
+    #exo-hud {
+      position: absolute; left: 14px; bottom: 16px; z-index: 122;
+      display: flex; flex-direction: column; gap: 6px; width: min(328px, 68vw);
+      padding: 10px 12px; border-radius: 16px;
+      border: 1px solid rgba(94, 231, 255, .36);
+      background: linear-gradient(155deg, rgba(10, 18, 32, .84), rgba(5, 10, 18, .86));
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+    .exo-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+    .exo-hud-plan { display: flex; flex-direction: column; min-width: 0; }
+    .exo-hud-plan small { color: #5ee7ff; font: 800 .52rem monospace; letter-spacing: .16em; }
+    .exo-hud-plan b { color: #f0f6ff; font-size: .74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .exo-hud-fw { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(125,255,174,.45); background: rgba(125,255,174,.1); color: #7dffae; font: 800 .56rem monospace; white-space: nowrap; }
+    .exo-energy-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .exo-energy-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #5ee7ff, #7dffae); transition: width .15s linear; }
+    .exo-mods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .exo-mod-btn {
+      padding: 5px 4px; border-radius: 9px; border: 1px solid rgba(142,172,220,.24);
+      background: rgba(255,255,255,.04); color: #cfe0fb; font: 800 .54rem/1.15 monospace;
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .exo-mod-btn:hover { border-color: var(--mc, #5ee7ff); color: #fff; }
+    .exo-mod-btn.active { border-color: var(--mc, #5ee7ff); background: color-mix(in srgb, var(--mc, #5ee7ff) 22%, transparent); color: #fff; box-shadow: 0 0 12px color-mix(in srgb, var(--mc, #5ee7ff) 32%, transparent); }
+    .exo-mod-btn span { display: block; color: var(--mc, #5ee7ff); font-size: .5rem; margin-bottom: 1px; }
+    #spectral-vignette {
+      position: fixed; inset: 0; z-index: 90; pointer-events: none; display: none;
+      box-shadow: inset 0 0 95px rgba(197, 139, 255, .42), inset 0 0 28px rgba(94, 231, 255, .35);
+      border: 2px solid rgba(197, 139, 255, .32);
+    }
+    #spectral-vignette.show { display: block; }
+    #spectral-vignette::after {
+      content: 'LECTURA ESPECTRAL ACTIVA · NODOS OCULTOS Y REFRACCIÓN';
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      padding: 5px 14px; border-radius: 999px;
+      border: 1px solid rgba(197, 139, 255, .6); background: rgba(12, 6, 26, .78);
+      color: #e4c7ff; font: 800 .62rem monospace; letter-spacing: .12em;
+    }
+    @media (max-width: 760px) {
+      #exo-hud { left: 8px; bottom: 148px; width: min(260px, 60vw); padding: 7px 9px; }
+      body.touch-mode #exo-hud { bottom: 158px; }
+    }
     #photo-overlay { position: fixed; inset: 0; z-index: 1800; display: none; pointer-events: none; }
     #photo-overlay.show { display: block; }
     #photo-overlay .ph-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; }
@@ -1336,7 +1381,7 @@
     <span class="menu-kicker">DRACXGAMES · SANDBOX</span>
     <h1>HIKLAND · AÑO 3000</h1>
     <p class="sub" style="letter-spacing:.28em;color:#5ee7ff;font-size:.62rem;">DRACXGAMES</p>
-    <p class="sub">Arüa Rüa Rüa, año 3000: ciudad procedural, vitrales verdes y el Eterno Ahora. Explora, conversa con los viajeros y reúne los tomos del Códice.</p>
+    <p class="sub">Ecosistema de curiosidad viva: tus tiendas son nodos de conocimiento, tu exoesqueleto se programa con código y cada imprevisto se convierte en perspectiva para tus planes paralelos.</p>
     <div class="panel">
       <label for="seed">Semilla del mundo</label>
       <input id="seed" placeholder="Ej: marcopolo" autocomplete="off" />
@@ -1362,7 +1407,7 @@
       <button class="btn ghost" id="menu-multiplayer">Multijugador local · 2 mandos</button>
       <button class="btn ghost" id="menu-taller">Taller de Vehículos</button>
       <button class="btn ghost" id="back-btn">Volver al launcher</button>
-      <p class="sub" style="font-size:.74rem; color:#7c8fb0;">Click para capturar el raton. Esc libera el cursor. WASD mover, Shift correr, Espacio saltar, E interactuar/gancho, N antorcha, B galería, P foto, V grabar (mantener), X nahual (modo Cyprex, de noche), clic derecho apuntar, clic izquierdo disparar, I inventario, J bitacora.</p>
+      <p class="sub" style="font-size:.74rem; color:#7c8fb0;">Click para capturar el raton. Esc libera el cursor. WASD mover, Espacio saltar, E interactuar/escanear, 1 Pulso Sónico, 2 Lectura Espectral, 3 Bio-Purificación, F Escáner Eco, J Bitácora de Planes y Código Exo, M mapa, P foto, B galería, I inventario.</p>
     </div>
   </div>
 
@@ -1444,6 +1489,23 @@
       <div class="gc-name">Fantasma</div>
       <div class="gc-bar"><i></i></div>
       <div class="gc-hint">Mantén la linterna apuntando</div>
+    </div>
+    <div id="spectral-vignette"></div>
+    <div id="exo-hud" aria-label="Estado del Exoesqueleto y Plan Paralelo">
+      <div class="exo-hud-top" id="exo-hud-open" title="Abrir Bitácora de Planes Paralelos y Código (J)">
+        <div class="exo-hud-plan">
+          <small id="exo-plan-slot">PLAN A · EN FOCO (J: BITÁCORA)</small>
+          <b id="exo-plan-title">Torre de San Uriel · Armonización</b>
+        </div>
+        <span class="exo-hud-fw" id="exo-fw-badge">EXO v1.0</span>
+      </div>
+      <div class="exo-energy-track" title="Energía del Exoesqueleto"><i class="exo-energy-bar" id="exo-energy-bar"></i></div>
+      <div class="exo-mods">
+        <button type="button" class="exo-mod-btn" id="exo-btn-sonic" style="--mc:#ffb45e"><span>[1]</span>Sónico</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-spectral" style="--mc:#c58bff"><span>[2]</span>Espectral</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-bio" style="--mc:#7ddc8a"><span>[3]</span>Bio-Purif</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-scan" style="--mc:#5ee7ff"><span>[F]</span>Escáner</button>
+      </div>
     </div>
     <div id="equipped-widget" class="equipped-widget" aria-live="polite">
       <div class="equip-icon" id="equip-icon"></div>
@@ -1574,6 +1636,7 @@
         <button class="btn ghost" id="pause-load">Cargar (.hik)</button>
       </div>
       <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
+      <button class="btn ghost" id="pause-parallel-log">Bitácora de Planes y Código Exo (J)</button>
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
       <button class="btn ghost" id="pause-collections">Colecciones · Casas y Mascotas</button>
       <button class="btn ghost" id="pause-discoveries">Descubrimientos astronómicos</button>
@@ -1710,7 +1773,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261221anillo"></script>
+  <script type="module" src="./sandbox.js?v=20261222curiosidad"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

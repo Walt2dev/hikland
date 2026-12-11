@@ -17,7 +17,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261217bg';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261222curiosidad';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -119,16 +119,20 @@ import {
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
-import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
+import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
-import { ShopUI } from './engine/shopUI.js?v=20261217models';
+import { ShopUI } from './engine/shopUI.js?v=20261222curiosidad';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
-import { FloraSystem } from './engine/flora.js?v=20261221anillo';
+import { FloraSystem } from './engine/flora.js?v=20261222curiosidad';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
-import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261219plantcard';
+import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261222curiosidad';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261222curiosidad';
+import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
+import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
+import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261222curiosidad';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -414,6 +418,12 @@ let shopUI = null;
 let itemEffects = null;
 let floraSystem = null;
 let anomalies = null;
+let exoskeleton = null;
+let parallelLog = null;
+let resilienceLoop = null;
+let parallelLogUI = null;
+let lastWeatherState = { rain: 0, snow: 0, leaves: 0, overcast: 0 };
+let exoHudSig = '';
 let specialtyShops = [];
 let cafeterias = [];
 let buffHudClock = 0;
@@ -578,6 +588,68 @@ function initCore() {
   });
   shopUI = new ShopUI();
   itemEffects = new ItemEffects({ onChange: renderBuffBar });
+  exoskeleton = new ExoskeletonSystem({
+    storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_exo_aventura_v1' : 'hikland_exoskeleton_v1',
+    onToast: (title, text) => showClueToast(title, text),
+    onChange: () => {
+      if (parallelLog) parallelLog.syncWithExoskeleton();
+      updateExoHud();
+      if (parallelLogUI && parallelLogUI.opened) parallelLogUI.render();
+    }
+  });
+  parallelLog = new ParallelLogSystem({
+    storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_plog_aventura_v1' : 'hikland_parallel_log_v1',
+    exoskeleton,
+    onToast: (title, text) => showClueToast(title, text),
+    onChange: () => {
+      updateExoHud();
+      if (parallelLogUI && parallelLogUI.opened) parallelLogUI.render();
+    }
+  });
+  resilienceLoop = new ResilienceLoopSystem({
+    exoskeleton,
+    parallelLog,
+    onToast: (title, text) => showClueToast(title, text),
+    onReprogram: ({ obstacleId, harvested }) => {
+      player.hp = player.maxHp;
+      state.stamina = 1;
+      state.exhausted = false;
+      showClueToast('Exoesqueleto reprogramado', `EXO ${exoskeleton.firmwareLabel} compilado (+${harvested} perspectiva). Listo para reintentar.`);
+      updateExoHud();
+      updateHUD();
+    },
+    onDivert: ({ targetPlanId }) => {
+      player.hp = player.maxHp;
+      state.stamina = 1;
+      state.exhausted = false;
+      const targetPlan = parallelLog ? parallelLog.getPlan(targetPlanId) : null;
+      if (targetPlan) navigateToParallelPlan(targetPlan, false);
+      updateExoHud();
+      updateHUD();
+    },
+    onClose: () => {
+      if (state.started && !state.journalOpen && !state.dialogueState && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
+  parallelLogUI = new ParallelLogUI({
+    exoskeleton,
+    parallelLog,
+    getClues: () => (dialogue ? dialogue.getClueList() : []),
+    onNavigate: (plan, toast) => navigateToParallelPlan(plan, toast),
+    onSimulateIncident: () => {
+      const active = parallelLog ? parallelLog.activePlan() : null;
+      const kind = active && active.id === 'plan_c' ? 'tormenta_ionosferica' : (active && active.id === 'plan_a' ? 'barrera_armonica' : 'sobrecarga_termica');
+      if (resilienceLoop) resilienceLoop.triggerIncident(kind, { player });
+    },
+    onClose: () => {
+      state.journalOpen = false;
+      if (state.started && !state.dialogueState && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show') && !(resilienceLoop && resilienceLoop.opened)) {
+        requestLock();
+      }
+    }
+  });
   bindEvents();
   setupMobileHud();
   const touchParam = params.get('touch');
@@ -1057,10 +1129,26 @@ async function buildWorld(opts = {}) {
     storageKey: isAdventureMode() ? 'hikland_flora_aventura_v1' : 'hikland_flora_v1',
     onPickup: (spec, count, firstTime) => {
       const total = Number.isFinite(count) ? count : floraSystem.count(spec.id);
-      if (firstTime) showPlantCard(spec, total, true);
-      else showClueToast('Recolectado', spec.name + ' x' + total);
+      const env = currentEcologyEnv();
+      const report = floraSystem.getEcologyReport ? floraSystem.getEcologyReport({ spec }, env) : null;
+      const scanRes = exoskeleton ? exoskeleton.recordFloraScan(spec, report || {}) : null;
+      if (exoskeleton && scene) {
+        exoskeleton.spawnScanBeam(scene, new THREE.Vector3(player.x, player.y + 1.25, player.z), new THREE.Vector3(player.x + Math.sin(player.yaw) * 1.6, player.y + 0.3, player.z + Math.cos(player.yaw) * 1.6));
+      }
+      if (parallelLog) {
+        parallelLog.completeStep('plan_b', 'b1', 'Primer espécimen botánico escaneado con el exoesqueleto.');
+        if (exoskeleton && Object.keys(exoskeleton.state.scannedSpecies || {}).length >= 2) {
+          parallelLog.completeStep('plan_b', 'b2', 'Ciclos de fotosíntesis y nutrientes registrados en la Bitácora.');
+        }
+      }
+      const enrichedSpec = report
+        ? { ...spec, desc: `${spec.desc} · Fotosíntesis: ${report.photosynthesis}% (${report.weatherTag}). ${report.adaptation}` }
+        : spec;
+      if (firstTime || (scanRes && scanRes.firstScan)) showPlantCard(enrichedSpec, total, true);
+      else showClueToast('Escaneo botánico', `${spec.name} x${total} · Fotosíntesis ${report ? report.photosynthesis : 70}%`);
       if (isAdventureMode()) adventureFlag('av11_harvest', 'Miztli: El buitre del jardin ya te reconoce.');
       completeTutorialStep('flora');
+      updateExoHud();
       updateHUD();
     }
   });
@@ -1071,8 +1159,10 @@ async function buildWorld(opts = {}) {
     getPlayer: () => player,
     onDiscover: (info) => {
       awardDraccoins(player, 150);
+      if (exoskeleton) exoskeleton.addKnowledge('astronomia', 24, `Anomalía celeste registrada: ${info.name}`);
+      if (parallelLog) parallelLog.completeStep('plan_c', 'c3', 'Anomalía registrada en la Calibración Astronómica.');
       updateHUD();
-      showClueToast('Anomalía registrada', info.name + ' · +150 Draccoins');
+      showClueToast('Anomalía registrada', info.name + ' · +150 Draccoins · +24 Astronomía');
     },
     onSpawn: (info) => showClueToast('Anomalía en el cielo', info.name + ' · fotografía el cielo nocturno.')
   });
@@ -1085,10 +1175,27 @@ async function buildWorld(opts = {}) {
       storageKey: isAdventureMode() ? 'hikland_astronomy_aventura_v1' : undefined,
       onDiscover: (def) => {
         awardDraccoins(player, 80);
+        if (exoskeleton) exoskeleton.addKnowledge('astronomia', 28, `Constelación calibrada: ${def.name}`);
+        if (parallelLog) parallelLog.completeStep('plan_c', 'c3', `Constelación ${def.name} calibrada desde la Cima Astronómica.`);
         adventureFlag('av7_star_discover', 'Miztli: El cielo te ha mostrado su memoria.');
-        showClueToast('¡Descubrimiento astronómico!', def.name + ' · ' + (def.fact || '') + ' (+80 Draccoins)');
+        showClueToast('¡Descubrimiento astronómico!', def.name + ' · ' + (def.fact || '') + ' (+80 D · +28 Astronomía)');
         updateHUD();
       }
+    });
+  }
+  if (exoskeleton) {
+    exoskeleton.buildSpectralNodes(scene, terrain, [
+      { id: 'spec_plaza', name: 'Prisma de la Plaza', x: 18, z: -18, discipline: 'optica', note: 'Patrón de interferencia luminosa de los primeros ópticos.' },
+      { id: 'spec_tower_n', name: 'Nodo Resonante de la Torre', x: 152, z: 12, discipline: 'acustica', note: 'Armónico estructural de la Torre de San Uriel (528 Hz).' },
+      { id: 'spec_obs_lens', name: 'Espectro de la Cima', x: (observatoryPos ? observatoryPos.x + 8 : 74), z: (observatoryPos ? observatoryPos.z + 8 : -62), discipline: 'astronomia', note: 'Refracción atmosférica medida sobre la cúpula del Observatorio.' },
+      { id: 'spec_garden', name: 'Aura Fotosintética', x: 8, z: -76, discipline: 'botanica', note: 'Flujo bioluminiscente de clorofila y nutrientes del jardín.' },
+      { id: 'spec_ilusion', name: 'Espejo de Snell', x: 56, z: 8, discipline: 'optica', note: 'Microprisma de refracción oculto junto a la Casa de Ilusionismo.' }
+    ]);
+  }
+  if (resilienceLoop) {
+    resilienceLoop.buildWorldHazards(scene, terrain, {
+      towerPos: { x: 172, z: 4 },
+      obsPos: observatoryPos
     });
   }
   await setupLore();
@@ -2319,6 +2426,7 @@ async function createPlayerCharacter(entry, texture) {
   scene.add(player.group);
   flattenMaterials(player.group);
   attachPlayerWeapon();
+  if (exoskeleton) exoskeleton.attachVisual(player.characterApi, scene);
   if (params.get('facedebug') === '1' && typeof window !== 'undefined') {
     window.hiklandFace = {
       set: (name, weight = 1, options) => player.characterApi?.setExpression?.(name, weight, options),
@@ -2874,8 +2982,13 @@ function openSpecialtyShop(shop) {
     getItems: () => specialtyCatalog(shop.type),
     getSellItems: canSell ? () => getFloraSellList() : null,
     onResearch: (id) => {
-      if (shopSystem.research(id)) showClueToast('Investigación', 'Anotaste los detalles de esta pieza.');
+      if (shopSystem.research(id)) {
+        const info = SHOP_KNOWLEDGE_PRINCIPLES[shop.type];
+        if (info && exoskeleton) exoskeleton.addKnowledge(info.discipline, 10, `Investigación en ${meta.short}: ${id}`, id);
+        showClueToast('Investigación', 'Anotaste los detalles científicos de esta pieza.');
+      }
     },
+    onExperiment: (id) => experimentAtShop(shop.type, id),
     onBuy: (id, qty) => buyShopItem(shop.type, id, qty),
     onUse: (id) => useShopItem(shop.type, id),
     onSell: canSell ? (id, qty) => sellFlora(id, qty) : null,
@@ -3927,6 +4040,18 @@ function bindEvents() {
   $('pause-taller').addEventListener('click', openWorkshop);
   const codexBtn = $('pause-codex');
   if (codexBtn) codexBtn.addEventListener('click', openCodex);
+  const pauseParallelBtn = $('pause-parallel-log');
+  if (pauseParallelBtn) pauseParallelBtn.addEventListener('click', () => { hidePause(); toggleJournal(true); });
+  const exoHudOpen = $('exo-hud-open');
+  if (exoHudOpen) exoHudOpen.addEventListener('click', (e) => { e.stopPropagation(); toggleJournal(true); });
+  const exoBtnSonic = $('exo-btn-sonic');
+  if (exoBtnSonic) exoBtnSonic.addEventListener('click', (e) => { e.stopPropagation(); useExoSonicPulse(); });
+  const exoBtnSpectral = $('exo-btn-spectral');
+  if (exoBtnSpectral) exoBtnSpectral.addEventListener('click', (e) => { e.stopPropagation(); toggleExoSpectral(); });
+  const exoBtnBio = $('exo-btn-bio');
+  if (exoBtnBio) exoBtnBio.addEventListener('click', (e) => { e.stopPropagation(); useExoBioPurify(); });
+  const exoBtnScan = $('exo-btn-scan');
+  if (exoBtnScan) exoBtnScan.addEventListener('click', (e) => { e.stopPropagation(); scanNearbyFlora(); });
   const codexClose = $('codex-close');
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
@@ -4144,7 +4269,8 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    const resOpen = !!(resilienceLoop && resilienceLoop.opened);
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4183,8 +4309,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#exo-hud,#parallel-log-modal,#resilience-modal')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -4219,10 +4345,21 @@ function bindEvents() {
   }, { passive: false });
   document.addEventListener('contextmenu', e => e.preventDefault());
   renderer.domElement.addEventListener('click', () => {
-    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen && !state.shopOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
+    if (state.started && !state.pointerLocked && state.mode !== 'talk' && !state.journalOpen && !(resilienceLoop && resilienceLoop.opened) && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.realEstateOpen && !state.collectionsOpen && !state.musicShopOpen && !state.shopOpen && !state.tutorialOpen && !state.touchControlsActive) requestLock();
   });
 
   window.addEventListener('keydown', e => {
+    if (resilienceLoop && resilienceLoop.opened) {
+      if (e.code === 'Escape') { e.preventDefault(); resilienceLoop.close('esc'); }
+      return;
+    }
+    if (state.journalOpen) {
+      if (e.code === 'Escape' || (e.code === 'KeyJ' && document.activeElement?.tagName !== 'TEXTAREA' && document.activeElement?.tagName !== 'INPUT')) {
+        e.preventDefault();
+        toggleJournal(false);
+      }
+      return;
+    }
     if (state.shopOpen) {
       if (e.code === 'Escape') { e.preventDefault(); closeShopModal(); }
       return;
@@ -4332,9 +4469,25 @@ function bindEvents() {
       setBuildClass(e.code === 'Digit1' ? 'dirt' : e.code === 'Digit2' ? 'collector' : 'arterial');
       return;
     }
-    if (e.code === 'Digit1') { switchPlayerWeapon(0); return; }
-    if (e.code === 'Digit2') { switchPlayerWeapon(1); return; }
-    if (e.code === 'Digit3') { switchPlayerWeapon(2); return; }
+    if (e.code === 'Digit1') {
+      if (state.mode === 'foot') useExoSonicPulse();
+      else switchPlayerWeapon(0);
+      return;
+    }
+    if (e.code === 'Digit2') {
+      if (state.mode === 'foot') toggleExoSpectral();
+      else switchPlayerWeapon(1);
+      return;
+    }
+    if (e.code === 'Digit3') {
+      if (state.mode === 'foot') useExoBioPurify();
+      else switchPlayerWeapon(2);
+      return;
+    }
+    if (e.code === 'KeyF' && !e.repeat && state.mode === 'foot') {
+      scanNearbyFlora();
+      return;
+    }
     if (e.code === 'KeyE' && !e.repeat) interact();
     else if (e.code === 'KeyR') reloadWeapon();
     else if (e.code === 'KeyJ') toggleJournal();
@@ -4527,7 +4680,16 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/imprevisto') {
+    const map = { tormenta: 'tormenta_ionosferica', barrera: 'barrera_armonica', sistema: 'sobrecarga_termica' };
+    const id = map[arg] || 'tormenta_ionosferica';
+    if (resilienceLoop) resilienceLoop.triggerIncident(id, { player });
+    appendChat('Bucle de Resiliencia activado: ' + id);
+    return;
+  }
+
   if (cmd === '/help') {
+    appendChat('/imprevisto [tormenta|barrera|sistema]  prueba el Bucle de Resiliencia');
     appendChat('/flywme 1  activa el modo vuelo');
     appendChat('/flywme 0  desactiva el modo vuelo');
     appendChat('/runaway  activa/desactiva sprint infinito');
@@ -4650,7 +4812,7 @@ function loop(external = false) {
   }
 
   const mapAuto = state.mapOpen && state.autopilotActive;
-  const paused = $('pause').classList.contains('show') || state.journalOpen || state.chatOpen || (state.mapOpen && !mapAuto) || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || !!(resilienceLoop && resilienceLoop.opened) || state.chatOpen || (state.mapOpen && !mapAuto) || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
@@ -5007,10 +5169,27 @@ function loop(external = false) {
       applyPlayerVisibility();
     }
   }
-  if (floraSystem) floraSystem.update(dt);
+  if (floraSystem) floraSystem.update(dt, currentEcologyEnv());
   if (anomalies) anomalies.update(dt, { dayFactor: state.dayFactor });
+  if (exoskeleton) {
+    exoskeleton.update(dt, { player, state });
+    const specVig = $('spectral-vignette');
+    if (specVig) specVig.classList.toggle('show', !!exoskeleton.spectralActive && !state.photoMode);
+    if (!state.photoMode && renderer) {
+      const targetFilter = exoskeleton.getSpectralCssFilter();
+      if (renderer.domElement.style.filter !== targetFilter) {
+        renderer.domElement.style.filter = targetFilter;
+      }
+    }
+    const exoStealth = !!(exoskeleton.spectralActive && exoskeleton.state.codeConfig.spectralBand === 'sigilo');
+    if (exoStealth !== state._exoStealth) {
+      state._exoStealth = exoStealth;
+      applyPlayerVisibility();
+    }
+  }
+  if (resilienceLoop && !paused) resilienceLoop.update(dt, { player, state });
   buffHudClock += dt;
-  if (buffHudClock >= 0.4) { buffHudClock = 0; renderBuffBar(); }
+  if (buffHudClock >= 0.4) { buffHudClock = 0; renderBuffBar(); updateExoHud(); }
   if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
   updateAdventureProgress(dt);
   if (player.weaponRecoil > 0) {
@@ -5776,7 +5955,8 @@ function applyPlayerVisibility() {
   const car = vehicles && vehicles.active;
   const closedCar = state.mode === 'drive' && car && !isRiderVehicle(car);
   const hasNahual = state.nahual !== 'none';
-  const stealth = !!(itemEffects && itemEffects.flag('stealth'));
+  const stealth = !!(itemEffects && itemEffects.flag('stealth'))
+    || !!(exoskeleton && exoskeleton.spectralActive && exoskeleton.state.codeConfig.spectralBand === 'sigilo');
   if (player.group) player.group.visible = !state.firstPerson && !state.photoMode && !hasNahual && !closedCar && !stealth;
   if (nahualGroup) nahualGroup.visible = hasNahual && !state.firstPerson;
 }
@@ -6038,6 +6218,20 @@ function interact() {
   if (state.mode === 'foot' && nearRallyPortal()) {
     enterRallyPortal();
     return;
+  }
+
+  if (state.mode === 'foot' && exoskeleton) {
+    const specNode = exoskeleton.getNearSpectralNode(player, 4.4);
+    if (specNode) {
+      const res = exoskeleton.collectSpectralNode(specNode);
+      if (res) {
+        if (audio && audio.playCue) audio.playCue('discover');
+        showClueToast('Lectura Espectral', `${res.def.name}: ${res.def.note}`);
+        if (parallelLog) parallelLog.completeStep('plan_d', 'd3', `Nodo espectral "${res.def.name}" decodificado.`);
+        updateExoHud();
+      }
+      return;
+    }
   }
 
   if (state.mode === 'foot' && observatoryPos) {
@@ -7304,6 +7498,8 @@ function researchInstrument(id) {
   const item = getInstrument(id);
   if (!item) return false;
   if (musicShopSystem.research(id)) {
+    if (exoskeleton) exoskeleton.addKnowledge('acustica', 10, `Investigación en Lutería: ${item.name}`, id);
+    if (parallelLog) parallelLog.completeStep('plan_a', 'a1', 'Fundamentos acústicos estudiados en Lutería.');
     showClueToast('Investigación musical', item.name + ': ' + item.fact);
   }
   adventureFlag('av5_research', 'Miztli: Ahora conoces su historia. La memoria también suena.');
@@ -7398,6 +7594,13 @@ function playEquippedInstrument() {
   instrumentPlayT = 0.45;
   if (audio) audio.ensureStarted();
   adventureFlag('av5_play', 'Miztli: Esa melodía ya forma parte del Eterno Ahora.');
+  if (exoskeleton) {
+    const nowMs = performance.now();
+    if (!state._lastMusicExoAt || nowMs - state._lastMusicExoAt > 5000) {
+      state._lastMusicExoAt = nowMs;
+      exoskeleton.addKnowledge('acustica', 4, 'Práctica acústica en campo');
+    }
+  }
   return playInstrumentSound(musicShopSystem.equippedId, audio, { preview: false });
 }
 
@@ -7410,6 +7613,7 @@ function openMusicShop(shop) {
     callbacks: {
       getDraccoins: () => player.draccoins,
       onResearch: researchInstrument,
+      onStudyAcoustics: studyInstrumentAcoustics,
       onBuy: buyInstrument,
       onEquip: equipInstrument,
       onUnequip: unequipInstrument,
@@ -7546,6 +7750,11 @@ function damagePlayer(dmg) {
         state.wantedDecay = 0;
         updateWantedRoster(true);
         showClueToast('Te atraparon', 'La policía te derrotó; la búsqueda terminó.');
+      } else if (resilienceLoop) {
+        resilienceLoop.triggerIncident('sobrecarga_termica', {
+          player,
+          reason: 'El esfuerzo superó la tolerancia actual del exoesqueleto. Tus datos de campo quedaron a salvo para reprogramarte.'
+        });
       } else {
         showClueToast('Caiste', 'Despertaste en la plaza de la ciudad.');
       }
@@ -7793,9 +8002,20 @@ function closeDialogue(completed) {
 }
 
 function toggleJournal(force) {
-  if (state.chatOpen || state.mapOpen || state.controlsOpen) return;
+  if (state.chatOpen || state.mapOpen || state.controlsOpen || (resilienceLoop && resilienceLoop.opened)) return;
+  const open = typeof force === 'boolean' ? force : !state.journalOpen;
+  if (open === state.journalOpen) return;
+  state.journalOpen = open;
+  if (parallelLogUI) {
+    if (open) {
+      document.exitPointerLock();
+      parallelLogUI.open();
+    } else {
+      parallelLogUI.close();
+    }
+    return;
+  }
   const panel = $('journal');
-  state.journalOpen = typeof force === 'boolean' ? force : !state.journalOpen;
   panel.classList.toggle('show', state.journalOpen);
   if (state.journalOpen) {
     document.exitPointerLock();
@@ -8176,6 +8396,7 @@ function updatePrompt() {
         ? findNearestHouseForDelivery(12)
         : null;
       const obsNear = !!observatoryPos && Math.hypot(player.x - observatoryPos.x, player.z - observatoryPos.z) < 7.5;
+      const specNode = exoskeleton ? exoskeleton.getNearSpectralNode(player, 4.4) : null;
       const petOwner = (!isDeathValley() && petQuests && state.mode === 'foot')
         ? petQuests.nearestOwnerHouse(player.x, player.z, 9)
         : null;
@@ -8192,6 +8413,9 @@ function updatePrompt() {
       } else if (!player.onGround && !player.parachuteActive) {
         text = 'E / Salto: abrir paracaídas';
         ctx = { label: 'Paracaídas', icon: 'jump', ready: true };
+      } else if (specNode) {
+        text = 'E: analizar nodo espectral · ' + specNode.def.name;
+        ctx = { label: 'Espectral', icon: 'map', ready: true };
       } else if (portalNear) {
         text = 'E: entrar al rally Villa Hikland';
         ctx = { label: 'Rally', icon: 'flag', ready: true };
@@ -8704,6 +8928,8 @@ function currentSavePayload() {
     waypoint: state.waypoint,
     playerRoads: playerRoads ? playerRoads.serialize() : { segments: [], soldHouses: [], connectedHouses: [] },
     clues: dialogue ? dialogue.getClueList() : [],
+    exoskeleton: exoskeleton ? exoskeleton.serialize() : null,
+    parallelLog: parallelLog ? parallelLog.serialize() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -8789,6 +9015,8 @@ function applySaveData(save) {
       if (clue && clue.id) dialogue.addClue(clue.id);
     }
   }
+  if (exoskeleton && save.exoskeleton) exoskeleton.restore(save.exoskeleton);
+  if (parallelLog && save.parallelLog) parallelLog.restore(save.parallelLog);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -9812,7 +10040,9 @@ function updateAmbientSystems(dt) {
   }
   if (weatherSystem) {
     const w = weatherSystem.update(dt, focus, state.season, biome, state.dayIndex, state.dayTime);
-    state.overcast = w.overcast || 0;
+    lastWeatherState = w || { rain: 0, snow: 0, leaves: 0, overcast: 0 };
+    const purified = !!(exoskeleton && exoskeleton.bioDomeActive);
+    state.overcast = purified ? (w.overcast || 0) * 0.15 : (w.overcast || 0);
     const dim = 1 - Math.min(0.55, state.overcast * 0.45);
     if (sun) sun.intensity *= dim;
     if (hemi) hemi.intensity *= dim;
@@ -10103,6 +10333,7 @@ function onTelescopeKey(e) {
 
 function enterTelescope() {
   if (state.telescopeMode) return;
+  if (resilienceLoop && !resilienceLoop.checkObservatoryAccess(player)) return;
   if (state.photoMode) togglePhotoMode(false);
   state.telescopeMode = true;
   state.telescopeFov = state.telescopeFov || (shopSystem && shopSystem.isOwned('cristal_observatorio') ? 9 : 14);
@@ -11320,9 +11551,203 @@ function maybeAutoOpenTutorial() {
   updateTutorialVisibility();
 }
 
+// ---------- ECOSISTEMA DE CURIOSIDAD VIVA · EXOESQUELETO Y PLANES PARALELOS ----------
+function currentEcologyEnv() {
+  return {
+    dayFactor: state.dayFactor,
+    dayTime: state.dayTime,
+    season: state.season,
+    rain: lastWeatherState ? lastWeatherState.rain : 0,
+    snow: lastWeatherState ? lastWeatherState.snow : 0,
+    overcast: lastWeatherState ? lastWeatherState.overcast : 0
+  };
+}
+
+function studyInstrumentAcoustics(item, phys) {
+  if (!exoskeleton || !item) return;
+  const hz = (phys && phys.baseHz) || 432;
+  exoskeleton.applyCodePatchObject({ acousticFreqHz: hz });
+  const res = exoskeleton.addKnowledge('acustica', 16, `Estudio acústico de ${item.name} (${hz} Hz)`, 'ac_' + item.id);
+  if (parallelLog) parallelLog.completeStep('plan_a', 'a1', `Frecuencia ${hz} Hz codificada en el módulo de Pulso Sónico.`);
+  if (audio) {
+    audio.ensureStarted();
+    exoskeleton.playAcousticSynth(audio, hz, exoskeleton.state.codeConfig.acousticMode);
+  }
+  showClueToast('Acústica ➔ Código Exo', `${item.name} (${hz} Hz) integrado al Pulso Sónico. Acústica: ${exoskeleton.progressFor('acustica')}%${res.leveledUp ? ' · ¡NIVEL ' + res.newLevel + '!' : ''}`);
+  updateExoHud();
+}
+
+function experimentAtShop(shopType, itemId) {
+  if (!exoskeleton) return;
+  const info = SHOP_KNOWLEDGE_PRINCIPLES[shopType];
+  if (!info) return;
+  const item = getShopItem(shopType, itemId);
+  const label = item ? item.name : itemId;
+  if (shopType === 'ilusionismo') {
+    exoskeleton.applyCodePatchObject({ opticRefractionN: 1.72, spectralBand: 'sigilo' });
+  } else if (shopType === 'optica') {
+    exoskeleton.applyCodePatchObject({ opticRefractionN: 1.88, spectralBand: 'espectral' });
+  } else if (shopType === 'botanica') {
+    exoskeleton.applyCodePatchObject({ bioPurifyRadius: 16, bioConversionRate: 1.5 });
+  } else if (shopType === 'aeronautica') {
+    exoskeleton.applyCodePatchObject({ acousticMode: 'impulso', acousticFreqHz: 528 });
+  } else if (shopType === 'tecno') {
+    exoskeleton.applyCodePatchObject({ resilienceProfile: 'adaptacion_total' });
+  }
+  const res = exoskeleton.addKnowledge(info.discipline, 18, `Experimento en ${shopType}: ${label}`, 'exp_' + itemId);
+  if (parallelLog) {
+    if (shopType === 'ilusionismo' || shopType === 'optica') {
+      parallelLog.completeStep('plan_d', 'd1', `Principio óptico de ${label} codificado en el exoesqueleto.`);
+    } else if (shopType === 'botanica') {
+      parallelLog.completeStep('plan_b', 'b1', `Bioquímica de ${label} integrada al exoesqueleto.`);
+    }
+  }
+  if (audio && audio.ctx) {
+    if (info.discipline === 'optica') exoskeleton.playOpticalChime(audio);
+    else if (info.discipline === 'botanica') exoskeleton.playBioHarmonic(audio);
+    else exoskeleton.playAcousticSynth(audio, exoskeleton.state.codeConfig.acousticFreqHz, exoskeleton.state.codeConfig.acousticMode);
+  }
+  const disc = DISCIPLINES[info.discipline];
+  showClueToast('Código del Exoesqueleto', `${label} ➔ ${disc ? disc.moduleName : info.discipline} (${exoskeleton.progressFor(info.discipline)}%).`);
+  updateExoHud();
+}
+
+function useExoSonicPulse() {
+  if (!exoskeleton || !state.started || state.mode !== 'foot') return;
+  const res = exoskeleton.triggerSonicPulse({
+    scene,
+    player,
+    destructibles,
+    audio,
+    onBarrierPulse: (info) => (resilienceLoop ? resilienceLoop.handleSonicPulseNearBarrier(player, info) : false)
+  });
+  if (!res.ok) {
+    showClueToast('Pulso Sónico', res.reason);
+    return;
+  }
+  if (parallelLog) parallelLog.completeStep('plan_a', 'a1');
+  const details = [];
+  if (res.broken > 0) details.push(`${res.broken} obstáculo(s) fracturado(s)`);
+  if (res.barrierHit) details.push('¡Barrera de la Torre superada!');
+  else if (res.propelled) details.push('impulso de onda');
+  showClueToast('Pulso Sónico · ' + Math.round(res.freqHz) + ' Hz', details.length ? details.join(' · ') : 'Onda acústica emitida.');
+  updateExoHud();
+}
+
+function toggleExoSpectral() {
+  if (!exoskeleton || !state.started || state.mode !== 'foot') return;
+  const res = exoskeleton.toggleSpectralReading({ audio });
+  if (!res.ok) {
+    showClueToast('Lectura Espectral', res.reason);
+    return;
+  }
+  if (res.active) {
+    if (parallelLog) parallelLog.completeStep('plan_d', 'd2', 'Lectura Espectral activada: busca los nodos luminosos ocultos.');
+    showClueToast('Lectura Espectral', `Banda "${res.band}" activa (${res.duration} s). Los nodos invisibles son ahora visibles.`);
+  } else {
+    showClueToast('Lectura Espectral', 'Visor espectral desactivado.');
+  }
+  applyPlayerVisibility();
+  updateExoHud();
+}
+
+function useExoBioPurify() {
+  if (!exoskeleton || !state.started || state.mode !== 'foot') return;
+  const res = exoskeleton.triggerBioPurification({ scene, player, state, audio });
+  if (!res.ok) {
+    showClueToast('Bio-Purificación', res.reason);
+    return;
+  }
+  if (parallelLog) parallelLog.completeStep('plan_b', 'b3', 'Cúpula de Bio-Purificación activa: protege contra tormentas climáticas.');
+  showClueToast('Bio-Energía y Purificación', `Cúpula activa (${res.duration} s · ${res.radius} m). Energía regenerada y microclima purificado.`);
+  updateExoHud();
+  updateHUD();
+}
+
+function scanNearbyFlora() {
+  if (!exoskeleton || !floraSystem || !state.started || state.mode !== 'foot') return;
+  const hit = floraSystem.scanNear(9.5, currentEcologyEnv());
+  if (!hit) {
+    showClueToast('Escáner Ecológico', 'Acércate a una planta o hongo (< 9 m) para escanear fotosíntesis y adaptación.');
+    return;
+  }
+  exoskeleton.spawnScanBeam(
+    scene,
+    new THREE.Vector3(player.x, player.y + 1.25, player.z),
+    new THREE.Vector3(hit.node.x, hit.node.y + 0.35, hit.node.z),
+    0x7ddc8a
+  );
+  if (audio && audio.ctx) exoskeleton.playBioHarmonic(audio);
+  const scanRes = exoskeleton.recordFloraScan(hit.spec, hit.report);
+  if (parallelLog) {
+    parallelLog.completeStep('plan_b', 'b1', `Escaneo ecológico de ${hit.spec.name}.`);
+    if (Object.keys(exoskeleton.state.scannedSpecies || {}).length >= 2) {
+      parallelLog.completeStep('plan_b', 'b2', 'Ciclos ecológicos documentados en Ciencia Viva.');
+    }
+  }
+  const enriched = {
+    ...hit.spec,
+    desc: `Fotosíntesis: ${hit.report.photosynthesis}% (${hit.report.weatherTag}). ${hit.report.nutrientCycle} ${hit.report.adaptation}`
+  };
+  showPlantCard(enriched, floraSystem.count(hit.spec.id), !!(scanRes && scanRes.firstScan));
+  updateExoHud();
+}
+
+function navigateToParallelPlan(plan, showToast = true) {
+  if (!plan) return;
+  let coords = plan.fallbackCoords || { x: 0, z: 0, name: plan.title };
+  if (plan.targetId === 'observatory' && observatoryPos) {
+    coords = { x: observatoryPos.x, z: observatoryPos.z, name: 'Observatorio de Hikland' };
+  } else if (plan.targetId) {
+    const marks = (terrain && terrain.landmarks && terrain.landmarks.length) ? terrain.landmarks : (state.mapLandmarks || []);
+    const found = marks.find((m) => m && m.id === plan.targetId);
+    if (found) coords = { x: found.x, z: found.z, name: found.name || plan.title };
+  }
+  setWaypoint(coords.x, coords.z, `${plan.slot} · ${coords.name}`, false);
+  if (showToast) {
+    showClueToast('Ruta paralela marcada', `${plan.slot}: ${coords.name}. Pulsa M para ver el mapa o seguir el marcador.`);
+  }
+}
+
+function updateExoHud() {
+  if (!exoskeleton || !parallelLog) return;
+  const plan = parallelLog.activePlan();
+  const energyPct = Math.round((exoskeleton.state.energy / Math.max(1, exoskeleton.state.maxEnergy)) * 100);
+  const sig = `${plan ? plan.id + ':' + plan.status + ':' + plan.progress : ''}|${exoskeleton.firmwareLabel}|${energyPct}|${exoskeleton.spectralActive ? 1 : 0}|${exoskeleton.bioDomeActive ? 1 : 0}|${Math.ceil(exoskeleton.cooldowns.pulso_sonico)}`;
+  if (exoHudSig === sig) return;
+  exoHudSig = sig;
+  const slotEl = $('exo-plan-slot');
+  const titleEl = $('exo-plan-title');
+  const fwEl = $('exo-fw-badge');
+  const barEl = $('exo-energy-bar');
+  if (slotEl && plan) {
+    const st = plan.status === 'blocked' ? ' · BLOQUEADO (J: DESVIAR)' : (plan.status === 'completed' ? ' · COMPLETADO' : ` · ${plan.progress}% (J: BITÁCORA)`);
+    slotEl.textContent = `${plan.slot}${st}`;
+    slotEl.style.color = plan.status === 'blocked' ? '#ff8f8f' : (plan.color || '#5ee7ff');
+  }
+  if (titleEl && plan) titleEl.textContent = plan.title;
+  if (fwEl) fwEl.textContent = 'EXO ' + exoskeleton.firmwareLabel;
+  if (barEl) barEl.style.width = energyPct + '%';
+  const bSpec = $('exo-btn-spectral');
+  if (bSpec) bSpec.classList.toggle('active', !!exoskeleton.spectralActive);
+  const bBio = $('exo-btn-bio');
+  if (bBio) bBio.classList.toggle('active', !!exoskeleton.bioDomeActive);
+  const bSonic = $('exo-btn-sonic');
+  if (bSonic) bSonic.classList.toggle('active', exoskeleton.cooldowns.pulso_sonico > 0);
+}
+
 // ---------- DEBUG LOCAL ----------
 window.__hiklandSandbox = {
   state, player, cam, keys, THREE,
+  get exoskeleton() { return exoskeleton; },
+  get parallelLog() { return parallelLog; },
+  get resilienceLoop() { return resilienceLoop; },
+  get parallelLogUI() { return parallelLogUI; },
+  triggerExoSonic: () => useExoSonicPulse(),
+  toggleExoSpectral: () => toggleExoSpectral(),
+  triggerExoBio: () => useExoBioPurify(),
+  scanFlora: () => scanNearbyFlora(),
+  triggerResilience: (id = 'tormenta_ionosferica') => resilienceLoop ? resilienceLoop.triggerIncident(id, { player }) : false,
   startDialogue: (npc) => startDialogue(npc),
   advanceDialogue: () => advanceDialogue(),
   hasCatMask: () => hasCatMask(),

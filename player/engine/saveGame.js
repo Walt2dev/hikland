@@ -53,6 +53,8 @@ export function buildSavePayload(input = {}) {
       ? input.playerRoads
       : { segments: [], soldHouses: [], connectedHouses: [] },
     clues: Array.isArray(input.clues) ? input.clues : [],
+    exoskeleton: input.exoskeleton && typeof input.exoskeleton === 'object' ? input.exoskeleton : null,
+    parallelLog: input.parallelLog && typeof input.parallelLog === 'object' ? input.parallelLog : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }

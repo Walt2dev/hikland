@@ -80,11 +80,41 @@ export const SHOP_META = {
 };
 
 export const FLORA_SPECIMENS = [
-  { id: 'flor_montana', name: 'Flor de montaña', price: 12, biome: 'mountain', color: '#c9e36a', desc: 'Crece en laderas barridas por el viento. Sus pétalos resisten el frío y guardan un aroma limpio a nieve.' },
-  { id: 'hongo_bosque', name: 'Hongo de bosque', price: 15, biome: 'forest', color: '#b07a4a', desc: 'Sombrero terroso que prospera bajo la hojarasca húmeda. Los boticarios lo buscan por su pulpa densa.' },
-  { id: 'flor_desierto', name: 'Flor de desierto', price: 14, biome: 'desert', color: '#e0a35a', desc: 'Resiste el sol extremo y florece cuando el rocío alcanza sus raíces. Un pequeño milagro de arena.' },
-  { id: 'hongo_brillante', name: 'Hongo brillante', price: 22, biome: 'forest', color: '#5ee7ff', desc: 'Bioluminiscente. Su luz azul tiñe la noche del bosque y guía a quien se atreve a caminar a oscuras.' },
-  { id: 'alga_costera', name: 'Alga costera', price: 10, biome: 'coast', color: '#4fc49a', desc: 'Se mece entre las rocas saladas de la costa. Conserva la humedad y un brillo verde profundo.' }
+  {
+    id: 'flor_montana', name: 'Flor de montaña', price: 12, biome: 'mountain', color: '#c9e36a',
+    desc: 'Crece en laderas barridas por el viento. Sus pétalos resisten el frío y guardan un aroma limpio a nieve.',
+    nutrientCycle: 'Fijación simbiótica de nitrógeno en suelos rocosos de alta montaña.',
+    adaptation: 'Tricomas térmicos y pigmentos UV que convierten radiación intensa en bio-energía.',
+    preferredTime: 'day', preferredWeather: 'snow'
+  },
+  {
+    id: 'hongo_bosque', name: 'Hongo de bosque', price: 15, biome: 'forest', color: '#b07a4a',
+    desc: 'Sombrero terroso que prospera bajo la hojarasca húmeda. Los boticarios lo buscan por su pulpa densa.',
+    nutrientCycle: 'Red micorrízica que recicla lignina y carbono orgánico hacia las raíces vecinas.',
+    adaptation: 'Esporulación acelerada con humedad atmosférica y lluvia ligera.',
+    preferredTime: 'dusk', preferredWeather: 'rain'
+  },
+  {
+    id: 'flor_desierto', name: 'Flor de desierto', price: 14, biome: 'desert', color: '#e0a35a',
+    desc: 'Resiste el sol extremo y florece cuando el rocío alcanza sus raíces. Un pequeño milagro de arena.',
+    nutrientCycle: 'Metabolismo CAM: absorbe CO₂ nocturno para minimizar la pérdida de agua diurna.',
+    adaptation: 'Apertura estomática nocturna y almacenamiento osmótico tras lluvias breves.',
+    preferredTime: 'dawn', preferredWeather: 'clear'
+  },
+  {
+    id: 'hongo_brillante', name: 'Hongo brillante', price: 22, biome: 'forest', color: '#5ee7ff',
+    desc: 'Bioluminiscente. Su luz azul tiñe la noche del bosque y guía a quien se atreve a caminar a oscuras.',
+    nutrientCycle: 'Oxidación enzimática de luciferina acoplada a la descomposición mineral.',
+    adaptation: 'Emisión espectral nocturna (~480 nm) que purifica aerosoles del sotobosque.',
+    preferredTime: 'night', preferredWeather: 'rain'
+  },
+  {
+    id: 'alga_costera', name: 'Alga costera', price: 10, biome: 'coast', color: '#4fc49a',
+    desc: 'Se mece entre las rocas saladas de la costa. Conserva la humedad y un brillo verde profundo.',
+    nutrientCycle: 'Alta captura de CO₂ disuelto y liberación directa de oxígeno costero.',
+    adaptation: 'Ficobilinas capaces de realizar fotosíntesis incluso bajo niebla o luz crepuscular.',
+    preferredTime: 'day', preferredWeather: 'rain'
+  }
 ];
 
 const FLORA_BY_ID = new Map(FLORA_SPECIMENS.map((f) => [f.id, f]));

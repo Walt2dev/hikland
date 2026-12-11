@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShopItemModel, disposeModel } from './shopModels.js?v=20261217models';
+import { SHOP_KNOWLEDGE_PRINCIPLES } from './exoskeleton.js?v=20261222curiosidad';
 
 let stylesInjected = false;
 
@@ -197,6 +198,7 @@ export class ShopUI {
         return;
       }
       if (act === 'research' && this.options.onResearch) this.options.onResearch(id);
+      else if (act === 'experiment' && this.options.onExperiment) this.options.onExperiment(id);
       else if (act === 'buy' && this.options.onBuy) this.options.onBuy(id, Number(btn.dataset.qty) || 1);
       else if (act === 'use' && this.options.onUse) this.options.onUse(id);
       else if (act === 'sell') this.options.onSell && this.options.onSell(id, Number(btn.dataset.qty) || 1);
@@ -406,6 +408,10 @@ export class ShopUI {
     if (!item.researched && this.options.onResearch) {
       actions.push(`<button type="button" class="hk-btn" data-act="research" data-id="${esc(item.id)}">INVESTIGAR</button>`);
     }
+    const knowledgeInfo = this.shopType ? SHOP_KNOWLEDGE_PRINCIPLES[this.shopType] : null;
+    if (knowledgeInfo && this.options.onExperiment) {
+      actions.push(`<button type="button" class="hk-btn good" data-act="experiment" data-id="${esc(item.id)}">EXPERIMENTAR · CODIFICAR EXO</button>`);
+    }
     if (locked) {
       actions.push('<button type="button" class="hk-btn" disabled>BLOQUEADO</button>');
     } else if (item.kind === 'consumable') {
@@ -428,6 +434,7 @@ export class ShopUI {
       <div class="hk-shop-price">${money(item.price)} Draccoins</div>
       <p class="hk-shop-desc">${esc(item.desc || '')}</p>
       ${item.fact ? `<div class="hk-shop-fact">${esc(item.fact)}</div>` : ''}
+      ${knowledgeInfo ? `<div class="hk-shop-fact" style="border-left-color:#7dffae;background:rgba(125,255,174,.07);"><b style="color:#7dffae;">NODO DE CONOCIMIENTO · ${esc(knowledgeInfo.formula)}</b><br>${esc(knowledgeInfo.principle)}<br><code style="color:#8df4ff;font-size:.66rem;">${esc(knowledgeInfo.codeHint)}</code></div>` : ''}
       ${locked ? `<div class="hk-shop-locked">${esc(item.lockText || 'Aún no está disponible.')}</div>` : ''}
       ${status.length ? `<div class="hk-shop-status">${status.join(' · ')}</div>` : ''}
       <div class="hk-shop-actions">${actions.join('')}</div>
