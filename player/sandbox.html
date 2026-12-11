@@ -332,6 +332,139 @@
     }
     .clue-item b { color: #ffd966; display: block; margin-bottom: 2px; }
     @keyframes clueIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- COMIC UI ---------- */
+    :root {
+      --comic-ink: #07111c;
+      --comic-paper: #fff4c7;
+      --comic-paper-2: #ffd166;
+      --comic-cyan: #7ef9ff;
+      --comic-red: #b3261e;
+      --comic-tilt: 0deg;
+    }
+    .comic-text,
+    .comic-item,
+    #dialogue.comic-dialogue,
+    #comic-bubble,
+    #comic-pop,
+    #plant-card.comic-card,
+    #quest-panel,
+    #quest-complete .panel {
+      font-family: "Trebuchet MS", "Comic Sans MS", "Segoe UI", sans-serif;
+    }
+    .comic-item {
+      border: 3px solid var(--comic-ink) !important;
+      border-left-width: 7px !important;
+      border-radius: 14px !important;
+      background: linear-gradient(145deg, var(--comic-paper), var(--comic-paper-2)) !important;
+      color: #131b24 !important;
+      box-shadow: 4px 4px 0 var(--comic-ink), 0 12px 26px rgba(0, 0, 0, .36) !important;
+      transform: rotate(var(--comic-tilt, 0deg));
+      font-weight: 700;
+      -webkit-text-stroke: .2px rgba(255, 255, 255, .35);
+    }
+    .comic-item b {
+      color: var(--comic-red) !important;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      text-shadow: 1px 1px 0 rgba(255, 255, 255, .55);
+    }
+    #plant-card.comic-card {
+      border: 4px solid var(--comic-ink);
+      background: linear-gradient(145deg, #fffdf1, #ffe9a6);
+      box-shadow: 6px 6px 0 var(--comic-ink), 0 18px 46px rgba(0, 0, 0, .45);
+      color: #111a22;
+    }
+    #plant-card.comic-card .plant-card-name { color: #101a24; text-shadow: 2px 2px 0 rgba(255, 255, 255, .5); }
+    #plant-card.comic-card .plant-card-desc { color: #243240; }
+    #plant-card.comic-card .plant-card-kicker { color: #8a1f16; }
+    body.nahual-mode .comic-item,
+    body.nahual-mode #dialogue.comic-dialogue,
+    body.nahual-mode #comic-bubble,
+    body.nahual-mode #plant-card.comic-card {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border-color: #000000 !important;
+      box-shadow: 6px 6px 0 #000000, 0 0 0 2px #ffffff !important;
+    }
+    body.nahual-mode .comic-item b,
+    body.nahual-mode #dialogue.comic-dialogue #dialogue-name { color: #000000 !important; }
+    body.nahual-mode #dialogue.comic-dialogue #dialogue-text,
+    body.nahual-mode #comic-bubble { color: #000000 !important; }
+
+    #comic-bubble {
+      position: fixed;
+      z-index: 1500;
+      max-width: min(360px, 82vw);
+      padding: 11px 15px 12px;
+      border: 3px solid var(--comic-ink);
+      border-radius: 20px 20px 20px 5px;
+      background: linear-gradient(155deg, #fffdf0, #ffdf8a);
+      color: #111a22;
+      box-shadow: 5px 5px 0 var(--comic-ink), 0 14px 30px rgba(0, 0, 0, .42);
+      transform: translate(-50%, -100%) rotate(var(--comic-tilt, 0deg));
+      pointer-events: none;
+      font-weight: 800;
+      line-height: 1.28;
+      animation: comicBubbleIn .28s cubic-bezier(.2, 1.4, .3, 1) both;
+    }
+    #comic-bubble::after {
+      content: '';
+      position: absolute;
+      left: 20px;
+      bottom: -13px;
+      border: 8px solid transparent;
+      border-top: 11px solid var(--comic-ink);
+    }
+    #comic-bubble .comic-bubble-kicker {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--comic-red);
+      font-size: .62rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      text-shadow: 1px 1px 0 rgba(255, 255, 255, .6);
+    }
+    @keyframes comicBubbleIn {
+      from { opacity: 0; transform: translate(-50%, -92%) scale(.82) rotate(var(--comic-tilt, 0deg)); }
+      to { opacity: 1; transform: translate(-50%, -100%) scale(1) rotate(var(--comic-tilt, 0deg)); }
+    }
+    #comic-pop {
+      position: fixed;
+      z-index: 1600;
+      font-family: "Trebuchet MS", "Comic Sans MS", sans-serif;
+      font-weight: 900;
+      font-size: clamp(2rem, 7vw, 4.6rem);
+      letter-spacing: .04em;
+      color: #ffffff;
+      -webkit-text-stroke: 3px var(--comic-ink);
+      text-shadow: 5px 5px 0 var(--comic-ink), -2px -2px 0 var(--comic-ink);
+      transform: translate(-50%, -50%) rotate(var(--comic-tilt, 0deg));
+      pointer-events: none;
+      animation: comicPop .55s cubic-bezier(.2, 1.6, .3, 1) both;
+    }
+    @keyframes comicPop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(var(--comic-tilt, 0deg)); }
+      60% { opacity: 1; transform: translate(-50%, -50%) scale(1.16) rotate(var(--comic-tilt, 0deg)); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(var(--comic-tilt, 0deg)); }
+    }
+    #quest-panel {
+      border: 3px solid var(--comic-ink) !important;
+      background: linear-gradient(150deg, #fffdf1, #ffe7a1) !important;
+      box-shadow: 4px 4px 0 var(--comic-ink), 0 12px 26px rgba(0, 0, 0, .35) !important;
+    }
+    #quest-panel #quest-name-label { color: #8a1f16 !important; -webkit-text-stroke: .3px #fff; }
+    #quest-panel #quest-slide-label { color: #101a24 !important; }
+    #quest-panel #quest-objectives { color: #243240 !important; }
+    #quest-panel #quest-objectives div::before { color: #b3261e !important; }
+    #quest-complete .panel {
+      border: 4px solid var(--comic-ink) !important;
+      background: linear-gradient(150deg, #fffdf1, #ffdf8a) !important;
+      box-shadow: 6px 6px 0 var(--comic-ink) !important;
+    }
+    #quest-complete .panel h2, #quest-complete .panel p { color: #101a24; }
+
     #plant-card {
       position: absolute; left: 50%; top: 46%; transform: translate(-50%, -46%) scale(.94);
       width: min(430px, calc(100vw - 26px)); display: none; grid-template-columns: 124px 1fr; gap: 14px;
@@ -455,6 +588,38 @@
     #dialogue-text { color: #e6edf8; font-size: .95rem; line-height: 1.5; min-height: 46px; }
     #dialogue-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     #dialogue-hint { color: #7c8fb0; font-size: .7rem; margin-top: 10px; text-align: right; }
+    #dialogue.comic-dialogue {
+      border: 4px solid var(--comic-ink);
+      border-radius: 22px 22px 22px 6px;
+      background: linear-gradient(160deg, #fffdf1, #ffe6a0);
+      box-shadow: 6px 6px 0 var(--comic-ink), 0 22px 44px rgba(0, 0, 0, .42);
+      transform: translateX(-50%) rotate(var(--comic-tilt, 0deg));
+      color: #111a22;
+    }
+    #dialogue.comic-dialogue #dialogue-name {
+      color: #a31a12;
+      font-size: 1.02rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      -webkit-text-stroke: .7px rgba(255, 255, 255, .65);
+      text-shadow: 1px 1px 0 rgba(255, 255, 255, .7);
+    }
+    #dialogue.comic-dialogue #dialogue-text {
+      color: #101a24;
+      font-weight: 700;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    #dialogue.comic-dialogue #dialogue-hint { color: #3a4a5e; font-weight: 700; }
+    #dialogue.comic-dialogue .btn {
+      border: 2px solid var(--comic-ink);
+      background: #fffdf1;
+      color: #101a24;
+      font-weight: 800;
+      box-shadow: 2px 2px 0 var(--comic-ink);
+    }
+    body.nahual-mode #dialogue.comic-dialogue #dialogue-hint { color: #000; }
 
     #pause {
       position: fixed; inset: 0; z-index: 1400; display: none; align-items: center; justify-content: center;
@@ -528,6 +693,10 @@
     #quest-slide-label { color: #ffd966; font-weight: bold; font-size: .86rem; margin-top: 2px; }
     #quest-objectives { color: #b9cbe6; font-size: .74rem; line-height: 1.4; margin-top: 6px; }
     #quest-objectives div::before { content: '· '; color: #66d9ff; }
+    #quest-halo {
+      margin-top: 7px; color: #8a1f16; font-weight: 900; font-size: .7rem;
+      letter-spacing: .05em; text-transform: uppercase;
+    }
     #quest-next {
       margin-top: 8px; width: 100%; padding: 7px 10px; border: 1px solid rgba(102,217,255,.4);
       border-radius: 8px; background: rgba(102,217,255,.12); color: #66d9ff; cursor: pointer;
@@ -1266,6 +1435,7 @@
       <div id="quest-name-label">Quest</div>
       <div id="quest-slide-label">Slide</div>
       <div id="quest-objectives"></div>
+      <div id="quest-halo">Anillo: 0/12</div>
       <button id="quest-next">Siguiente slide</button>
     </div>
     <div id="crosshair"></div>
@@ -1540,7 +1710,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261219wildlife"></script>
+  <script type="module" src="./sandbox.js?v=20261221anillo"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

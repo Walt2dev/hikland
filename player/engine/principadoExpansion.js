@@ -8,6 +8,7 @@ const UNIT_CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 const UNIT_CONE = new THREE.ConeGeometry(1, 1, 8);
 const UNIT_SPHERE = new THREE.SphereGeometry(1, 8, 6);
 const UNIT_ROCK = new THREE.DodecahedronGeometry(1, 0);
+const UNIT_GEM = new THREE.OctahedronGeometry(1, 0);
 
 function mulberry32(a) {
   return function () {
@@ -189,7 +190,7 @@ function fruitTree(parent, x, z, ground, trunk, leaf, fruit) {
   }
 }
 
-export function createPrincipadoExpansion({ scene, terrain, world, camera = null, seed = 1, config = {} }) {
+export function createPrincipadoExpansion({ scene, terrain, world, camera = null, seed = 1, config = {}, progress = null }) {
   if (!scene || !terrain) return null;
   const ground = Number.isFinite(terrain.heightAt(CX, CZ)) ? terrain.heightAt(CX, CZ) : 3.0;
   const group = new THREE.Group();
@@ -201,6 +202,12 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
   const addedLandmarks = [];
   const forgeLights = [];
   let magitechState = null;
+  function normalizeHaloProgress(input, fallbackTotal = 12) {
+    const total = Math.max(1, Math.min(24, Math.round(Number(input && input.total) || Number(fallbackTotal) || 12)));
+    const completed = Math.max(0, Math.min(total, Math.round(Number(input && input.completed) || 0)));
+    return { completed, total };
+  }
+  let haloProgress = normalizeHaloProgress(progress || config.haloProgress, config.missionsTotal || 12);
   const wallTop = ground + 10.2;
   const castleFloor = ground + 1.2;
   const roomFloor = ground + 0.22;
@@ -873,11 +880,11 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
   function buildMagitechRing() {
     const darkMetal = mat(0x2b3038, { metalness: 0.75, roughness: 0.42, fog: false });
     const bronze = mat(0x8a5a2a, { metalness: 0.65, roughness: 0.45, fog: false });
-    const cyan = mat(0x27d6ff, { emissive: 0x00b8ff, emissiveIntensity: 1.8, roughness: 0.28, metalness: 0.2, fog: false });
-    const cyanBright = mat(0xbffcff, { emissive: 0x67f2ff, emissiveIntensity: 2.4, roughness: 0.2, fog: false });
-    const beaconCyan = new THREE.MeshBasicMaterial({ color: 0x2adfff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const beaconMid = new THREE.MeshBasicMaterial({ color: 0x7ff5ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const beaconCore = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const cyan = mat(0x5a2222, { emissive: 0x2a0808, emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.2, fog: false });
+    const cyanBright = mat(0x7a3232, { emissive: 0x3a0c0c, emissiveIntensity: 0.4, roughness: 0.2, fog: false });
+    const beaconCyan = new THREE.MeshBasicMaterial({ color: 0x2adfff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beaconMid = new THREE.MeshBasicMaterial({ color: 0x7ff5ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const beaconCore = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
     const ringRoot = addGroup('magitech_ring');
     const ringY = 210;
@@ -888,12 +895,20 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     const spokes = addGroup('ring_spokes', ringRoot);
     const pylons = addGroup('ring_pylons', ringRoot);
 
-    const glowMaterials = [];
-    const addGlow = (material, base) => {
-      if (!glowMaterials.some((entry) => entry.material === material)) glowMaterials.push({ material, base });
-    };
-    addGlow(cyan, 1.8);
-    addGlow(cyanBright, 2.4);
+    const structuralLights = [
+      {
+        material: cyan,
+        offColor: new THREE.Color(0x5a2222), onColor: new THREE.Color(0x27d6ff),
+        offEmissive: new THREE.Color(0x2a0808), onEmissive: new THREE.Color(0x00b8ff),
+        offIntensity: 0.25, onIntensity: 1.8
+      },
+      {
+        material: cyanBright,
+        offColor: new THREE.Color(0x7a3232), onColor: new THREE.Color(0xbffcff),
+        offEmissive: new THREE.Color(0x3a0c0c), onEmissive: new THREE.Color(0x67f2ff),
+        offIntensity: 0.4, onIntensity: 2.4
+      }
+    ];
 
     const part = (parent, w, h, d, material, x, y, z, rz = 0) => {
       const m = new THREE.Mesh(UNIT_BOX, material);
@@ -951,6 +966,42 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
       part(pylons, armLen * 0.8, 2.2, 17, cyan, Math.cos(a) * armR, Math.sin(a) * armR, 0, a);
     }
 
+    const missionLightsGroup = addGroup('ring_mission_lights', ringRoot);
+    const missionLightRadius = (outerRadius + innerRadius) / 2;
+    let missionLights = [];
+    const lightOffColor = new THREE.Color(0x4a1c1c);
+    const lightOnColor = new THREE.Color(0x2adfff);
+    const lightOffEmissive = new THREE.Color(0x240606);
+    const lightOnEmissive = new THREE.Color(0x2adfff);
+    function rebuildMissionLights(total) {
+      for (const light of missionLights) {
+        missionLightsGroup.remove(light.mesh);
+        light.material.dispose();
+      }
+      missionLights = [];
+      const count = Math.max(1, Math.min(24, Math.round(Number(total) || 12)));
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+        const material = new THREE.MeshStandardMaterial({
+          color: lightOffColor.clone(),
+          emissive: lightOffEmissive.clone(),
+          emissiveIntensity: 0.2,
+          roughness: 0.28,
+          metalness: 0.35,
+          fog: false
+        });
+        const gem = new THREE.Mesh(UNIT_GEM, material);
+        gem.position.set(Math.cos(a) * missionLightRadius, Math.sin(a) * missionLightRadius, 0);
+        gem.scale.setScalar(4.8);
+        gem.rotation.z = a;
+        gem.castShadow = false;
+        gem.receiveShadow = false;
+        missionLightsGroup.add(gem);
+        missionLights.push({ mesh: gem, material, on: i < haloProgress.completed, value: i < haloProgress.completed ? 1 : 0 });
+      }
+    }
+    rebuildMissionLights(haloProgress.total);
+
     const beaconGroup = addGroup('energy_beacon');
     const beaconBase = ground + 38;
     const beaconHeight = 390;
@@ -967,7 +1018,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     addBeacon(8.5, beaconCyan);
     addBeacon(3.4, beaconMid);
     addBeacon(1.2, beaconCore);
-    const baseGlow = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 10), beaconCyan);
+    const baseGlow = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 10), beaconCyan.clone());
     baseGlow.position.set(beaconX, beaconBase + 1, beaconZ);
     baseGlow.castShadow = false;
     beaconGroup.add(baseGlow);
@@ -980,22 +1031,62 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     beaconLight.position.set(beaconX, beaconBase + 6, beaconZ);
     beaconGroup.add(beaconLight);
 
+    const activatedNow = haloProgress.completed >= haloProgress.total;
+    baseGlow.visible = activatedNow;
+    baseRing.visible = activatedNow;
+    beaconLight.intensity = activatedNow ? 2.4 : 0;
+
     if (camera && camera.far < 2200) {
       camera.far = 2200;
       camera.updateProjectionMatrix();
     }
     landmark('principado_anillo', 'Anillo del Eterno Ahora', 0, ringZ, '#5ee7ff', true);
-    return {
+    const state = {
+      ringRoot,
+      outer,
       inner,
-      glowMaterials,
+      spokes,
+      structuralLights,
+      missionLightsGroup,
+      lightOffColor,
+      lightOnColor,
+      lightOffEmissive,
+      lightOnEmissive,
+      get missionLights() { return missionLights; },
       beaconMaterials: [
         { material: beaconCyan, base: 0.18 },
         { material: beaconMid, base: 0.42 },
         { material: beaconCore, base: 0.9 }
       ],
       beaconLight,
-      beaconLightBase: 2.4
+      beaconLightBase: 2.4,
+      baseGlow,
+      baseRing,
+      total: haloProgress.total,
+      completed: haloProgress.completed,
+      activated: activatedNow,
+      activation: activatedNow ? 1 : 0,
+      spin: activatedNow ? 1 : 0,
+      setHaloProgress(nextCompleted, nextTotal) {
+        const next = normalizeHaloProgress(
+          { completed: nextCompleted, total: nextTotal != null ? nextTotal : state.total },
+          state.total
+        );
+        const totalChanged = next.total !== state.total;
+        haloProgress = next;
+        state.total = next.total;
+        state.completed = next.completed;
+        if (totalChanged) rebuildMissionLights(next.total);
+        for (let i = 0; i < missionLights.length; i++) missionLights[i].on = i < next.completed;
+        state.activated = next.completed >= next.total;
+        if (!state.activated) {
+          state.activation = 0;
+          state.spin = 0;
+        }
+        return { completed: next.completed, total: next.total };
+      }
     };
+    return state;
   }
 
   function buildPrincipadoExpansion() {
@@ -1020,11 +1111,43 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
       item.light.intensity = item.base * Math.max(0.55, flicker);
     }
     if (magitechState) {
-      if (magitechState.inner) magitechState.inner.rotation.z += step * 0.018;
+      const s = magitechState;
+      const targetActivation = s.activated ? 1 : 0;
+      s.activation += (targetActivation - s.activation) * Math.min(1, step * 1.6);
+      if (s.activation < 0.001 && !s.activated) s.activation = 0;
+      const targetSpin = s.activated ? 1 : 0;
+      s.spin += (targetSpin - s.spin) * Math.min(1, step * 1.1);
+      const spinSpeed = s.spin * 0.075;
+      if (s.ringRoot) s.ringRoot.rotation.z += step * spinSpeed * 0.35;
+      if (s.outer) s.outer.rotation.z += step * spinSpeed * 0.8;
+      if (s.inner) s.inner.rotation.z -= step * spinSpeed;
+      if (s.missionLightsGroup) s.missionLightsGroup.rotation.z += step * spinSpeed * 0.45;
       const pulse = 0.85 + Math.sin(time * 1.25) * 0.15;
-      for (const entry of magitechState.glowMaterials) entry.material.emissiveIntensity = entry.base * pulse;
-      for (const entry of magitechState.beaconMaterials) entry.material.opacity = entry.base * (0.8 + 0.2 * pulse);
-      if (magitechState.beaconLight) magitechState.beaconLight.intensity = magitechState.beaconLightBase * pulse;
+      const activation = s.activation;
+      for (const entry of s.structuralLights) {
+        const material = entry.material;
+        material.color.copy(entry.offColor).lerp(entry.onColor, activation);
+        material.emissive.copy(entry.offEmissive).lerp(entry.onEmissive, activation);
+        material.emissiveIntensity = (entry.offIntensity + (entry.onIntensity - entry.offIntensity) * activation) * (0.85 + 0.15 * pulse);
+      }
+      for (const light of s.missionLights) {
+        const target = light.on ? 1 : 0;
+        light.value += (target - light.value) * Math.min(1, step * 6);
+        if (light.value < 0.001 && !light.on) light.value = 0;
+        if (light.value > 0.999 && light.on) light.value = 1;
+        light.material.color.copy(s.lightOffColor).lerp(s.lightOnColor, light.value);
+        light.material.emissive.copy(s.lightOffEmissive).lerp(s.lightOnEmissive, light.value);
+        light.material.emissiveIntensity = 0.18 + light.value * (1.8 + Math.sin(time * 3 + light.mesh.rotation.z) * 0.25);
+      }
+      for (const entry of s.beaconMaterials) {
+        entry.material.opacity = entry.base * activation * (0.8 + 0.2 * pulse);
+      }
+      if (s.baseGlow) {
+        s.baseGlow.visible = activation > 0.02;
+        s.baseGlow.material.opacity = 0.18 * activation * pulse;
+      }
+      if (s.baseRing) s.baseRing.visible = activation > 0.02;
+      if (s.beaconLight) s.beaconLight.intensity = s.beaconLightBase * activation * pulse;
     }
     if (camera && camera.far < 2200) {
       camera.far = 2200;
@@ -1035,7 +1158,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
   function dispose() {
     scene.remove(group);
     group.traverse((child) => {
-      if (child.geometry && child.geometry !== UNIT_BOX && child.geometry !== UNIT_CYL && child.geometry !== UNIT_CONE && child.geometry !== UNIT_SPHERE && child.geometry !== UNIT_ROCK) {
+      if (child.geometry && child.geometry !== UNIT_BOX && child.geometry !== UNIT_CYL && child.geometry !== UNIT_CONE && child.geometry !== UNIT_SPHERE && child.geometry !== UNIT_ROCK && child.geometry !== UNIT_GEM) {
         child.geometry.dispose();
       }
       if (child.material) {
@@ -1062,6 +1185,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
       }
     }
     delete terrain.principadoZone;
+    magitechState = null;
   }
 
   terrain.principadoZone = {
@@ -1078,6 +1202,16 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     colliders: addedColliders,
     platforms: addedPlatforms,
     landmarks: addedLandmarks,
-    center: { x: CX, z: CZ }
+    center: { x: CX, z: CZ },
+    get halo() { return magitechState; },
+    getHaloProgress() {
+      return magitechState ? { completed: magitechState.completed, total: magitechState.total } : null;
+    },
+    setHaloProgress(completed, total) {
+      if (magitechState && typeof magitechState.setHaloProgress === 'function') {
+        return magitechState.setHaloProgress(completed, total);
+      }
+      return null;
+    }
   };
 }

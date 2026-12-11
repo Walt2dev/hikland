@@ -25,9 +25,11 @@ export class FloraSystem {
     this.world = options.world || null;
     this.getPlayer = options.getPlayer || (() => ({ x: 0, z: 0 }));
     this.storageKey = options.storageKey || DEFAULT_KEY;
+    this.knownKey = options.knownKey || (this.storageKey + '_known');
     this.onPickup = options.onPickup || null;
     this.maxNodes = options.maxNodes || 22;
     this.counts = this.load();
+    this.known = this.loadKnown();
     this.nodes = [];
     this.spawnTimer = 0;
     this.time = 0;
@@ -47,6 +49,32 @@ export class FloraSystem {
     try {
       localStorage.setItem(this.storageKey, JSON.stringify(this.counts));
     } catch (e) { /* noop */ }
+  }
+
+  loadKnown() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(this.knownKey) || '[]');
+      return new Set(Array.isArray(raw) ? raw.filter((id) => typeof id === 'string') : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  saveKnown() {
+    try {
+      localStorage.setItem(this.knownKey, JSON.stringify([...this.known]));
+    } catch (e) { /* noop */ }
+  }
+
+  isKnown(id) {
+    return this.known.has(id);
+  }
+
+  markKnown(id) {
+    if (!id || this.known.has(id)) return false;
+    this.known.add(id);
+    this.saveKnown();
+    return true;
   }
 
   count(id) {
@@ -202,12 +230,14 @@ export class FloraSystem {
   pickup() {
     const node = this.getNear(3.2);
     if (!node) return null;
+    const firstTime = !this.isKnown(node.id);
     this.counts[node.id] = this.count(node.id) + 1;
     this.save();
+    this.markKnown(node.id);
     if (node.group && node.group.parent) this.scene.remove(node.group);
     const idx = this.nodes.indexOf(node);
     if (idx >= 0) this.nodes.splice(idx, 1);
-    if (this.onPickup) this.onPickup(node.spec, this.count(node.id));
+    if (this.onPickup) this.onPickup(node.spec, this.count(node.id), firstTime);
     return node.spec;
   }
 

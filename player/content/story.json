@@ -1,162 +1,177 @@
 {
-  "version": 1,
-  "title": "La Torre Roja y el apagon",
+  "version": 2,
+  "title": "El Anillo Dormido y las doce voces del cielo",
   "nodes": [
     {
-      "id": "testigo_plaza",
-      "name": "Testigo de la Plaza",
+      "id": "av1_vigia",
+      "name": "Vigía del Amanecer",
       "role": "witness",
       "placement": { "zone": "city", "x": 22, "z": -12 },
       "color": "#c58b5a",
       "turns": [
-        "Vi como se apagaba todo, {player}. Primero la torre roja, luego las calles.",
-        "{context.zone} no estaba asi la semana pasada. Algo consume la corriente desde abajo.",
-        "El mecanico del oeste sabe de cables. Si vienes de robar un auto, ni se te ocurra decirlo.",
-        "Busca al mecanico en la aldea al oeste de la torre roja. Y no dispares cerca de el."
+        "Antes de que hubiera sombra, alguien tuvo que decidir cuándo mirar al cielo.",
+        "Los kiliwa cuentan que el día y la noche no siempre estuvieron separados. Dos fuerzas discutían quién calentaba la tierra y quién la dejaba descansar.",
+        "El acuerdo dejó una señal: cuando el sol se va, la luna toma el turno. Por eso el cielo nunca se queda sin testigo.",
+        "El Anillo del Eterno Ahora perdió sus doce luces. Si quieres despertarlo, escucha los acertijos."
       ],
-      "effects": { "setFlags": ["hablo_testigo"], "addClues": ["apagon_plaza"] },
-      "repeat": "El mecanico esta al oeste de la torre roja. Llevale la pieza que falta."
+      "effects": { "setFlags": ["hablo_vigia"], "addClues": ["astro_sol"] },
+      "repeat": "El sol y la luna se turnan. El anillo espera tu primer paso."
     },
     {
-      "id": "guardia_noche",
-      "name": "Guardia Nocturno",
-      "role": "guard",
-      "placement": { "zone": "city", "x": -34, "z": 18 },
-      "color": "#3f5f9f",
-      "conditions": { "requireFlags": ["hablo_testigo"] },
-      "turns": [
-        "Asi que el testigo ya te hablo. Bien. Yo solo vigilo que nadie toque la torre.",
-        "El mecanico vive en la aldea del oeste. Tiene la pieza del generador.",
-        "Si llevas el arma en la mano, guardala. En las aldeas se asustan rapido.",
-        "Y si oyes un motor robado acercarse, alejate del centro."
-      ],
-      "effects": { "setFlags": ["sabe_mecanico"], "addClues": ["ruta_mecanico"] },
-      "repeat": "Aldea del oeste. Mecanico. Pieza del generador. No hay mas."
-    },
-    {
-      "id": "mecanico",
-      "name": "Mecanico del Oeste",
-      "role": "mechanic",
-      "placement": { "zone": "village", "index": 0, "x": 5, "z": 6 },
-      "color": "#b07a3a",
-      "conditions": { "requireFlags": ["hablo_testigo"] },
-      "turns": [
-        "Alto ahi. Si vienes por la torre, ya era hora.",
-        "Necesito una pieza del generador. La escondieron en la cueva de la montana partida.",
-        "Con eso puedo devolver la luz al centro, pero la torre seguira roja.",
-        "Lleva esta llave. Abre la reja de la torre cuando tengas la pieza."
-      ],
-      "effects": { "setFlags": ["pieza_generador"], "addClues": ["pieza_generador", "cueva_montana"] },
-      "repeat": "La cueva esta bajo la montana partida. Lleva linterna y no te pierdas."
-    },
-    {
-      "id": "anciano_norte",
-      "name": "Anciano del Norte",
+      "id": "av2_tejedora",
+      "name": "Tejedora del Espinazo",
       "role": "elder",
-      "placement": { "zone": "village", "index": 1, "x": -4, "z": 8 },
+      "placement": { "zone": "village", "index": 0, "x": 5, "z": 6 },
       "color": "#8a7a5a",
-      "conditions": { "requireFlags": ["hablo_testigo"] },
       "turns": [
-        "La torre roja no es una torre. Es una herida, {player}.",
-        "Los tuneles de la montana partida conectan con su base.",
-        "Si bajas a la cueva, escucha el agua. Donde suena, hay salida.",
-        "Lleva el arma guardada. Los mineros no perdonan sustos."
+        "Toda historia necesita una espalda que la sostenga. En el cielo hay una columna de polvo blanco: los kumiai la llaman Hat-tat-kurr, el espinazo.",
+        "No se camina sobre ella, pero se dibuja en la tierra para recordar que las historias también tienen huesos.",
+        "Los anzuelos de los acertijos no siempre son preguntas. A veces son nombres que ya llevas contigo."
       ],
-      "effects": { "setFlags": ["sabe_cueva"], "addClues": ["tuneles_montana"] },
-      "repeat": "Montana partida, cueva, agua. Ese es el camino."
+      "effects": { "setFlags": ["hablo_tejedora"], "addClues": ["astro_via_lactea"] },
+      "repeat": "El espinazo del cielo sostiene la memoria. Abre tu inventario y mira con calma."
     },
     {
-      "id": "pescador_costa",
-      "name": "Pescador de la Costa",
-      "role": "fisher",
-      "placement": { "zone": "village", "index": 4, "x": 6, "z": -6 },
-      "color": "#3a7a8a",
-      "turns": [
-        "El mar esta tranquilo, pero los peces huyen del centro.",
-        "Vi luces bajo el agua cerca de la montana. O un tunel, o algo peor.",
-        "Si vas a la cueva, lleva una cuerda. Yo no entro ahi ni por monedas.",
-        "Dile al anciano que el agua sigue subiendo."
-      ],
-      "effects": { "setFlags": ["hablo_pescador"], "addClues": ["luces_bajo_agua"] },
-      "repeat": "El agua sigue subiendo. La montana tiene la respuesta."
-    },
-    {
-      "id": "minero_cueva",
-      "name": "Minero Perdido",
-      "role": "miner",
-      "placement": { "zone": "cave", "index": 0, "x": 0, "z": 6 },
-      "color": "#6a6a6a",
-      "conditions": { "requireFlags": ["sabe_cueva"] },
-      "turns": [
-        "No grites. Llevo tres dias aqui abajo.",
-        "La pieza del generador esta en la sala del fondo, junto al agua.",
-        "Toma mi linterna. Y si ves a la nina de la aldea, dile que estoy vivo.",
-        "La reja de la torre se abre con la llave del mecanico. Ya la tienes, verdad?"
-      ],
-      "effects": { "setFlags": ["llave_torre", "minero_salvado"], "addClues": ["sala_fondo"] },
-      "repeat": "La sala del fondo. Sigue el sonido del agua."
-    },
-    {
-      "id": "nina_aldea",
-      "name": "Nina de la Aldea",
+      "id": "av3_ninera",
+      "name": "Niñera de las Seis Risas",
       "role": "child",
       "placement": { "zone": "village", "index": 2, "x": 2, "z": 4 },
       "color": "#d48a9a",
       "turns": [
-        "Mi papa fue a la montana y no volvio.",
-        "Dijo que el agua sonaba dentro de la piedra.",
-        "Si ves a un minero, dile que su hija lo espera.",
-        "No me gusta la torre roja. Zumba cuando hay apagones."
+        "De noche se oyen risas pequeñas en el cielo.",
+        "Los kumiai llaman Hatca a las seis muchachas que ríen juntas; en el oeste son las Pléyades. Un carnero celoso, Amu, las persigue por el cielo sin alcanzarlas nunca.",
+        "Los pai pai cuentan otra historia de dos estrellas celosas: su pleito dejó caer los celos sobre la tierra.",
+        "Las mascotas perdidas también buscan su lugar. Una foto, una linterna y una casa pueden devolverles el hogar."
       ],
-      "effects": { "setFlags": ["hablo_nina"], "addClues": ["papa_minero"] },
-      "repeat": "El minero esta en la cueva. Dile que lo espero."
+      "effects": { "setFlags": ["hablo_ninera"], "addClues": ["astro_pleyades"] },
+      "repeat": "Seis risas, un carnero celoso. Lo pequeño también merece un hogar."
     },
     {
-      "id": "radio_tecnico",
-      "name": "Tecnico de Radio",
-      "role": "technician",
-      "placement": { "zone": "city", "x": 58, "z": 58 },
-      "color": "#4a8a6a",
-      "conditions": { "requireFlags": ["pieza_generador"] },
+      "id": "av4_guardian_valle",
+      "name": "Guardián del Valle",
+      "role": "guardian",
+      "placement": { "zone": "city", "x": -34, "z": 18 },
+      "color": "#3f5f9f",
       "turns": [
-        "Con la pieza del generador podemos encender la radio.",
-        "La senal viene de la torre roja, pero esta invertida.",
-        "Alguien esta usando los tuneles como antena. Eso explica los apagones.",
-        "Cuando entres a la torre, apaga el transmisor antes de subir."
+        "Cuando el cielo se rompe, una chispa cruza la oscuridad. Los kumiai la llaman Chaup, el hijo de Sin-yo-hauch.",
+        "Chaup no es una estrella quieta: es fuego que viaja. Su historia recuerda que lo que cae también puede iluminar.",
+        "En el valle hay espíritus que no descansan. Captura uno con la linterna y llévalo a una casa roja."
       ],
-      "effects": { "setFlags": ["torre_ubicacion"], "addClues": ["transmisor_torre"] },
-      "repeat": "Torre roja, transmisor invertido. Apagalo antes de subir."
+      "effects": { "setFlags": ["hablo_valle"], "addClues": ["astro_chaup"] },
+      "repeat": "La chispa que cae también busca hogar. El valle guarda a los que no descansan."
     },
     {
-      "id": "granjero",
-      "name": "Granjero del Sur",
+      "id": "av5_laudero",
+      "name": "Laudero del Lucero",
+      "role": "mechanic",
+      "placement": { "zone": "city", "x": 58, "z": 58 },
+      "color": "#b07a3a",
+      "turns": [
+        "Hay una estrella que llega tarde y se va temprano. Los kumiai la llaman Kwellyap miwan, la estrella perezosa; los mexicas la veían como el lucero de la mañana.",
+        "Su ciclo de ocho años enseña paciencia: no todo lo que tarda está perdido.",
+        "La madera recuerda lo que la boca olvida. Un instrumento bien afinado también es una pista."
+      ],
+      "effects": { "setFlags": ["hablo_laudero"], "addClues": ["astro_venus"] },
+      "repeat": "El lucero perezoso vuelve cada ocho años. La música también sabe esperar."
+    },
+    {
+      "id": "av6_pastor",
+      "name": "Pastor de Tres Piedras",
       "role": "farmer",
       "placement": { "zone": "village", "index": 3, "x": -6, "z": 4 },
       "color": "#8a8a3a",
       "turns": [
-        "Mis animales no duermen desde el apagon.",
-        "Dicen que un auto rojo cruzo el campo a toda velocidad. Nadie lo vio bajar.",
-        "Si lo ves, no lo sigas. Esa carretera termina en la montana.",
-        "Yo solo quiero que vuelva la luz."
+        "En el cielo hay tres piedras alineadas que sostienen un carnero. Los kumiai ven a Amu, la cabra de montaña, en las tres estrellas del cinturón de Orión.",
+        "Amu persigue a las seis risas, pero nunca las alcanza. Por eso el invierno llega cuando el carnero está más alto.",
+        "Las máquinas también sueñan. El motor de un coche repite el mismo ciclo: subir, avanzar, reposar."
       ],
-      "effects": { "setFlags": ["hablo_granjero"], "addClues": ["auto_rojo"] },
-      "repeat": "El auto rojo subio a la montana. No lo sigas."
+      "effects": { "setFlags": ["hablo_pastor"], "addClues": ["astro_orion"] },
+      "repeat": "Tres piedras, un carnero, seis risas. La carretera también persigue algo."
     },
     {
-      "id": "torre_roja",
-      "name": "Guardian de la Torre",
+      "id": "av7_astronoma",
+      "name": "Astrónoma de la Cara Rota",
+      "role": "technician",
+      "placement": { "zone": "city", "x": 60, "z": -62 },
+      "color": "#4a8a6a",
+      "turns": [
+        "La luna no siempre tuvo una sola cara. Los mexicas contaban que Coyolxauhqui, la de los cascabeles, fue desmembrada y su cabeza quedó en el cielo.",
+        "Sus pedazos brillan sobre el agua: por eso la luna parece rota y entera al mismo tiempo.",
+        "El observatorio guarda la memoria de esas heridas. Apunta al cielo y descubre una constelación."
+      ],
+      "effects": { "setFlags": ["hablo_astronoma"], "addClues": ["astro_luna"] },
+      "repeat": "La cara rota de la luna sigue brillando. El observatorio te espera de noche."
+    },
+    {
+      "id": "av8_mensajera",
+      "name": "Mensajera del Sol Devorado",
+      "role": "guard",
+      "placement": { "zone": "city", "x": 58, "z": 34 },
+      "color": "#8a5a8a",
+      "turns": [
+        "Cuando una sombra muerde el sol, los mexicas decían que las Tzitzimimeh, estrellas oscuras, bajaban a probar el mundo.",
+        "El eclipse no dura para siempre: la luz vuelve cuando alguien la sostiene.",
+        "Si quieres subir, aprende a leer el viento. Las alas del cielo no son un premio: son una responsabilidad."
+      ],
+      "effects": { "setFlags": ["hablo_mensajera"], "addClues": ["astro_eclipse"] },
+      "repeat": "La sombra muerde, pero no traga. Vuela y devuelve la luz."
+    },
+    {
+      "id": "av9_remera",
+      "name": "Remera de la Serpiente",
+      "role": "fisher",
+      "placement": { "zone": "village", "index": 4, "x": 6, "z": -6 },
+      "color": "#3a7a8a",
+      "turns": [
+        "En el agua hay una serpiente que dispara flechas de lluvia. Los kumiai llaman Shuluk a Escorpio: un muchacho con arco que hiende el cielo cuando llega el verano.",
+        "Su cola marca el solsticio; su historia enseña que la tormenta también es una forma de memoria.",
+        "El mar guarda caminos que la arena borró. Quien sabe esperar la marea encuentra la salida."
+      ],
+      "effects": { "setFlags": ["hablo_remera"], "addClues": ["astro_escorpio"] },
+      "repeat": "La serpiente de agua dispara lluvia. El mar recuerda el camino."
+    },
+    {
+      "id": "av10_guardian_torre",
+      "name": "Guardián de la Torre",
       "role": "guardian",
       "placement": { "zone": "city", "x": 162, "z": 4 },
       "color": "#8a2a2a",
-      "conditions": { "requireFlags": ["llave_torre", "torre_ubicacion"] },
       "turns": [
-        "Llegaste. La torre ya te estaba esperando.",
-        "El transmisor alimenta los tuneles. Si lo apagas, el agua se detiene.",
-        "Pero alguien tiene que quedarse a sostener la reja.",
-        "Decide: apagar la torre o bajar a la sala del fondo."
+        "Hay una serpiente de estrellas que se enrosca alrededor del norte. Los kumiai la llaman Awi, la serpiente de cascabel; en el oeste es Draco.",
+        "No muerde, pero avisa: cuando el cielo cambia, la tierra también.",
+        "La Torre Roja no provoca los apagones: los contiene. Alguien invirtió su señal desde abajo."
       ],
-      "effects": { "setFlags": ["final_torre"], "addClues": ["verdad_torre"] },
-      "repeat": "La decision sigue en pie. Apagar la torre o bajar a la sala."
+      "effects": { "setFlags": ["hablo_torre"], "addClues": ["astro_draco"] },
+      "repeat": "La serpiente del norte avisa. La torre late, pero no es la causa."
+    },
+    {
+      "id": "av11_jardinera",
+      "name": "Jardinera del Buitre",
+      "role": "farmer",
+      "placement": { "zone": "village", "index": 1, "x": -4, "z": 8 },
+      "color": "#6a8a3a",
+      "turns": [
+        "Un buitre de estrellas vigila el jardín. Los kumiai llaman Sair a la estrella del buitre; algunos la ven en Spica, la espiga que brilla en Virgo.",
+        "Cuando el buitre pasa, las hojas cambian de color. Quien conoce las hojas conoce la estación.",
+        "No todas las preguntas se responden con la voz. A veces el jardín contesta con una muestra."
+      ],
+      "effects": { "setFlags": ["hablo_jardinera"], "addClues": ["astro_spica"] },
+      "repeat": "El buitre cuenta hojas. El jardín ya sabe tu nombre."
+    },
+    {
+      "id": "av12_guardian_anillo",
+      "name": "Guardián del Anillo",
+      "role": "guardian",
+      "placement": { "zone": "city", "x": 0, "z": -1000 },
+      "color": "#5ee7ff",
+      "turns": [
+        "Los kukapa cuentan que Sipa y su hermano Komat dieron forma a la primera gente bajo un gran techo de cielo.",
+        "Ese techo tiene doce voces. Cada una es un astro, un mito y una memoria que no debe apagarse.",
+        "Cuando las doce luces despierten, el Anillo del Eterno Ahora recordará cómo girar.",
+        "Mira arriba, Viajero: la luz central también despierta."
+      ],
+      "effects": { "setFlags": ["hablo_anillo"], "addClues": ["astro_sipa"] },
+      "repeat": "Doce voces, un solo latido. El anillo ya sabe girar."
     }
   ]
 }

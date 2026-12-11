@@ -11,7 +11,19 @@ const CLUES = {
   papa_minero: { title: 'El padre minero', text: 'La nina espera a su padre, perdido en la cueva.' },
   transmisor_torre: { title: 'Transmisor invertido', text: 'La torre roja emite una senal invertida que alimenta los tuneles.' },
   auto_rojo: { title: 'Auto rojo', text: 'Un auto rojo subio a la montana y no volvio a bajar.' },
-  verdad_torre: { title: 'La verdad de la torre', text: 'Apagar el transmisor detiene el agua, pero alguien debe sostener la reja.' }
+  verdad_torre: { title: 'La verdad de la torre', text: 'Apagar el transmisor detiene el agua, pero alguien debe sostener la reja.' },
+  astro_sol: { title: 'El sol y la noche (kiliwa)', text: 'Los kiliwa cuentan que el día y la noche se turnan para que el cielo nunca se quede sin testigo.' },
+  astro_via_lactea: { title: 'El espinazo del cielo (kumiai)', text: 'Hat-tat-kurr es la columna de polvo blanco que sostiene la memoria; se dibuja en la tierra para recordar sus huesos.' },
+  astro_pleyades: { title: 'Las seis risas (kumiai y pai pai)', text: 'Hatca son seis muchachas que ríen juntas; Amu, el carnero celoso, las persigue por el cielo sin alcanzarlas.' },
+  astro_chaup: { title: 'Chaup, la chispa que cae (kumiai)', text: 'Chaup es el fuego que cruza el cielo; su historia recuerda que lo que cae también puede iluminar.' },
+  astro_venus: { title: 'El lucero perezoso (kumiai y mexica)', text: 'Kwellyap miwan llega tarde y se va temprano; su ciclo de ocho años enseña paciencia.' },
+  astro_orion: { title: 'Amu, el carnero de tres piedras (kumiai y pai pai)', text: 'En el cinturón de Orión los kumiai ven a Amu, el carnero que persigue a las seis risas.' },
+  astro_luna: { title: 'La cara rota de la luna (mexica)', text: 'Coyolxauhqui fue desmembrada; su cabeza quedó en el cielo y sus pedazos brillan sobre el agua.' },
+  astro_eclipse: { title: 'El sol devorado (mexica)', text: 'Durante el eclipse, las Tzitzimimeh, estrellas oscuras, bajan a probar el mundo; la luz vuelve cuando alguien la sostiene.' },
+  astro_escorpio: { title: 'Shuluk, el arquero de lluvia (kumiai)', text: 'Shuluk es el muchacho con arco que hiende el cielo; su cola marca el solsticio de verano.' },
+  astro_draco: { title: 'Awi, la serpiente del norte (kumiai)', text: 'Awi es la serpiente de cascabel que se enrosca alrededor del norte; no muerde, pero avisa.' },
+  astro_spica: { title: 'Sair, el buitre de las hojas (kumiai)', text: 'Sair es la estrella del buitre, asociada a Spica; cuando pasa, las hojas cambian de color.' },
+  astro_sipa: { title: 'Sipa y la primera gente (kukapa)', text: 'Los kukapa cuentan que Sipa y su hermano Komat dieron forma a la primera gente bajo un gran techo de cielo.' }
 };
 
 const ACTION_LABELS = {
@@ -179,18 +191,18 @@ export class DialogueEngine {
   ambientConversation(role, ctx) {
     const lines = [];
     if (role === 'ambient_city') {
-      lines.push(`Buenas, ${ctx.player}. ${ctx.timeOfDay} en la ciudad y la torre sigue apagada.`);
-      if (ctx.lastAction === 'stole_car') lines.push('Ese motor que traes... no me suena de fabrica.');
-      else if (ctx.hasWeapon === 'arma en mano') lines.push('Guarda eso, aqui la gente se pone nerviosa.');
-      else lines.push('Dicen que el mecanico del oeste sabe lo del generador.');
-      lines.push('Si vas a las aldeas, no robes autos frente a los ancianos.');
-      lines.push('La montana partida tiene una cueva. Yo no entraria sin luz.');
+      lines.push(`Buenas, ${ctx.player}. ${ctx.timeOfDay} y el Anillo del Eterno Ahora sigue dormido.`);
+      if (ctx.lastAction === 'stole_car') lines.push('Ese motor que traes... no suena a fábrica, pero el cielo no juzga.');
+      else if (ctx.hasWeapon === 'arma en mano') lines.push('Guarda eso. En el Eterno Ahora las historias se abren con preguntas, no con balas.');
+      else lines.push('Dicen que sus doce luces no se encienden con fuerza, sino con memoria.');
+      lines.push('El sol y la luna se turnan; quien no escucha, se queda a oscuras.');
+      lines.push('Busca a quien guarda nombres en la plaza y a quien cuenta hojas en el jardín.');
     } else if (role === 'ambient_village') {
-      lines.push(`Hola, ${ctx.player}. ${ctx.timeOfDay} y el campo esta raro.`);
-      if (ctx.stoleCar === 'si') lines.push('Escuche un auto ajeno bajar por el camino. Mejor no cuentes nada.');
-      else lines.push('La tierra tiembla cuando la torre zumba.');
-      lines.push('El anciano sabe de los tuneles. Preguntale con respeto.');
-      lines.push('Si vas a la costa, el pescador vio luces en el agua.');
+      lines.push(`Hola, ${ctx.player}. ${ctx.timeOfDay} y el cielo está inquieto.`);
+      if (ctx.stoleCar === 'si') lines.push('Escuché un auto ajeno bajar por el camino. Mejor no cuentes nada.');
+      else lines.push('Las seis risas del cielo se esconden de un carnero celoso.');
+      lines.push('La chispa que cae también busca hogar entre los que no descansan.');
+      lines.push('Si ves un buitre de estrellas, no lo espantes: está contando hojas.');
     } else {
       lines.push('...');
     }

@@ -20,6 +20,14 @@
   licencias independientes. Verifica su procedencia antes de reutilizarlos fuera de este
   proyecto.
 
+## Mitologías y astronomía
+
+Las misiones de "El Anillo Dormido" se inspiran en relatos de tradición oral y saberes
+astronómicos de los pueblos kiliwa, pai pai, kumiai (kumeyaay) y kukapa (cucapá) de Baja
+California, así como en tradiciones mexicas. Son adaptaciones educativas para el juego, no
+versiones oficiales ni ceremoniales. Se reconoce y agradece a las comunidades y a las fuentes
+etnográficas que preservan estas historias; cualquier corrección es bienvenida.
+
 ## Nota
 
 Este archivo no sustituye el analisis legal de cada asset. Antes de distribuir el juego de

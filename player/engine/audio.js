@@ -36,6 +36,8 @@ export class AudioManager {
     this._variantBase = null;
     this._variantKey = null;
     this._loading = null;
+    this._cueLast = new Map();
+    this._cueVariant = new Map();
   }
 
   load() {
@@ -421,6 +423,56 @@ export class AudioManager {
     } catch (e) { /* noop */ }
     el.play().catch(() => {});
     return entry;
+  }
+
+  playCue(kind, opts = {}) {
+    if (!this.ensureStarted() || !this.ctx) return false;
+    const key = kind || 'npc';
+    const now = this.ctx.currentTime;
+    const last = this._cueLast.get(key) || 0;
+    const cooldown = Math.max(0.2, Math.min(1.2, Number(opts.cooldown) || 0.45));
+    if (now - last < cooldown) return false;
+    this._cueLast.set(key, now);
+    const variant = ((this._cueVariant.get(key) || 0) + 1) % 3;
+    this._cueVariant.set(key, variant);
+    const volume = Math.max(0, Math.min(1, opts.volume != null ? Number(opts.volume) : 0.55));
+    if (volume <= 0) return false;
+    const profiles = {
+      npc: { type: ['triangle', 'sine', 'square'][variant], freq: [520, 620, 700][variant], end: [380, 480, 540][variant], dur: 0.36 },
+      light: { type: ['sine', 'triangle', 'sine'][variant], freq: [880, 990, 1046][variant], end: [1320, 1480, 1568][variant], dur: 0.42 },
+      photo: { type: ['square', 'sawtooth', 'triangle'][variant], freq: [1400, 1200, 1600][variant], end: [300, 260, 340][variant], dur: 0.38 },
+      discover: { type: ['sine', 'triangle', 'sine'][variant], freq: [660, 740, 784][variant], end: [990, 1180, 1318][variant], dur: 0.46 },
+      mission: { type: ['triangle', 'sine', 'triangle'][variant], freq: [440, 523, 392][variant], end: [880, 1046, 784][variant], dur: 0.5 },
+      halo: { type: 'sine', freq: [220, 330, 440][variant], end: [880, 990, 1320][variant], dur: 0.5 }
+    };
+    const p = profiles[key] || profiles.npc;
+    const t0 = now + 0.01;
+    const out = this.ctx.createGain();
+    out.gain.value = volume;
+    out.connect(this.sfxGain || this.master);
+    const makeTone = (type, from, to, dur, level, delay = 0) => {
+      const osc = this.ctx.createOscillator();
+      const env = this.ctx.createGain();
+      const start = t0 + delay;
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, from), start);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, to), start + dur * 0.9);
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(level, start + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(env);
+      env.connect(out);
+      osc.start(start);
+      osc.stop(start + dur + 0.03);
+    };
+    makeTone(p.type, p.freq, p.end, p.dur, 0.9);
+    if (key === 'light' || key === 'halo' || key === 'mission') {
+      makeTone('sine', p.freq * 2, p.end * 1.5, p.dur * 0.72, 0.28, 0.05);
+    }
+    setTimeout(() => {
+      try { out.disconnect(); } catch (e) { /* noop */ }
+    }, Math.ceil((p.dur + 0.12) * 1000));
+    return true;
   }
 
   setLoop(name, active, opts = {}) {

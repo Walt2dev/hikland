@@ -945,3 +945,12 @@ body.select-mode #main { flex: 1; min-height: 0; padding: 0; overflow-y: auto; }
 
 .preview-stage { position: absolute; inset: 0; }
 .preview-stage canvas { display: block; width: 100%; height: 100%; }
+/* Comic accents for narrative surfaces */
+.story-hero h2, .quest-card b, .sel-brand b {
+  font-family: "Trebuchet MS", "Comic Sans MS", "Segoe UI", sans-serif;
+  letter-spacing: .01em;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, .55);
+}
+.quest-card b { -webkit-text-stroke: .25px rgba(255, 255, 255, .22); }
+.quest-card:hover b, .quest-card.focused b { transform: rotate(-1deg); }
+.quest-card .quest-index { text-shadow: 2px 2px 0 rgba(0, 0, 0, .35); }

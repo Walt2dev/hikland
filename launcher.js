@@ -18,7 +18,7 @@ import {
 } from './player/engine/account.js';
 import { loadGraphics, PROFILE_LABELS, profileOf } from './player/engine/graphics.js?v=20261216lowgfx';
 import { loadAutoSave } from './player/engine/saveGame.js';
-import { loadAdventureSave, adventureSlideUrl } from './player/engine/adventure.js?v=20261216adventure';
+import { loadAdventureSave, adventureSlideUrl } from './player/engine/adventure.js?v=20261221anillo';
 import { OUTFITS, createOutfitAvatar } from './player/engine/outfits.js';
 
 const LS_STATE = 'hikland_launcher_v1';
@@ -235,7 +235,7 @@ const Data = {
       if (Array.isArray(data)) return data;
       if (data && Array.isArray(data.quests)) return data.quests;
     } catch (e) { /* fallback integrado */ }
-    return [{ id: 'aventura', name: 'Aventura: El Eterno Ahora', description: 'Fase 1 con Miztli, el gato nahual.', slides: 10 }];
+    return [{ id: 'aventura', name: 'Aventura: El Anillo Dormido', description: 'Doce astros y doce mitos con Miztli.', slides: 12 }];
   }
 };
 

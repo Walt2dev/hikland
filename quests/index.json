@@ -1,10 +1,10 @@
 [
     {
         "id": "aventura",
-        "name": "Aventura: El Eterno Ahora",
-        "description": "Fase 1: Miztli, el gato nahual, te gu?a por Hikland.",
+        "name": "Aventura: El Anillo Dormido",
+        "description": "Doce astros, doce mitos: enciende las luces del Anillo del Eterno Ahora.",
         "cover": "",
-        "slides": 10,
+        "slides": 12,
         "updated": 1796663149
     },
     {

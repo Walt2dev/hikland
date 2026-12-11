@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261219attractions';
 import { World, CHUNK_SIZE } from './engine/world.js?v=20261219wildlife';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
-import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261219wildlife';
+import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
-import { DialogueEngine } from './engine/dialogue.js';
+import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261218face2';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
@@ -92,7 +92,7 @@ import {
 } from './engine/economy.js';
 import { createSky } from './engine/sky.js?v=20261216lowgfx';
 import { dampAngle } from './engine/cameraFollow.js';
-import { AudioManager } from './engine/audio.js';
+import { AudioManager } from './engine/audio.js?v=20261221anillo';
 import { openAudioPanel } from './engine/audioMenu.js?v=20261216lowgfx';
 import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216lowgfx';
 import { GameRecorder } from './engine/recorder.js';
@@ -123,12 +123,12 @@ import { MusicShopUI } from './engine/musicShopUI.js?v=20261216music';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
 import { ShopUI } from './engine/shopUI.js?v=20261217models';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
-import { FloraSystem } from './engine/flora.js?v=20261219plantcard';
+import { FloraSystem } from './engine/flora.js?v=20261221anillo';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261219plantcard';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
-import { ADVENTURE_ID, loadAdventureSave, saveAdventureProgress } from './engine/adventure.js?v=20261216adventure';
+import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -1005,7 +1005,7 @@ async function buildWorld(opts = {}) {
   if (terracedRidge && terracedRidge.kattiSpot) kattiNpc = spawnKatti(terracedRidge.kattiSpot);
   if (terrain.isRegionWorld && params.get('principado') !== '0') {
     try {
-      principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, camera, seed: state.seedText });
+      principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, camera, seed: state.seedText, progress: adventureHaloProgress() });
       if (params.get('principadodebug') === '1') window.hiklandPrincipado = principadoExpansion;
     } catch (e) {
       console.warn('Principado expansion:', e);
@@ -1055,10 +1055,11 @@ async function buildWorld(opts = {}) {
     world,
     getPlayer: () => player,
     storageKey: isAdventureMode() ? 'hikland_flora_aventura_v1' : 'hikland_flora_v1',
-    onPickup: (spec, count) => {
+    onPickup: (spec, count, firstTime) => {
       const total = Number.isFinite(count) ? count : floraSystem.count(spec.id);
-      showPlantCard(spec, total);
-      showClueToast('Recolectado', spec.name + ' x' + total);
+      if (firstTime) showPlantCard(spec, total, true);
+      else showClueToast('Recolectado', spec.name + ' x' + total);
+      if (isAdventureMode()) adventureFlag('av11_harvest', 'Miztli: El buitre del jardin ya te reconoce.');
       completeTutorialStep('flora');
       updateHUD();
     }
@@ -1393,6 +1394,23 @@ function isAdventureMode() {
   return !!(state.questMode && state.questId === ADVENTURE_ID);
 }
 
+function adventureTotalSlides() {
+  if (Array.isArray(state.quest && state.quest.slides) && state.quest.slides.length) return state.quest.slides.length;
+  const save = loadAdventureSave();
+  return (save && save.totalSlides) || ADVENTURE_TOTAL_SLIDES;
+}
+
+function adventureHaloProgress() {
+  return getAdventureHaloProgress(adventureTotalSlides());
+}
+
+function syncHaloProgress() {
+  if (principadoExpansion && typeof principadoExpansion.setHaloProgress === 'function') {
+    const halo = adventureHaloProgress();
+    principadoExpansion.setHaloProgress(halo.completed, halo.total);
+  }
+}
+
 function adventureFlag(flag, text) {
   if (!isAdventureMode() || !dialogue || !flag) return false;
   const slide = state.slide;
@@ -1420,6 +1438,7 @@ function maybeResetAdventureWorld(slide) {
   for (const key of keys) {
     try { localStorage.removeItem(key); } catch (e) { /* noop */ }
   }
+  resetAdventureProgress(adventureTotalSlides());
   musicShopSystem = new MusicShopSystem({ storageKey: 'hikland_music_shop_aventura_v1' });
 }
 
@@ -1476,8 +1495,8 @@ function initAdventureGuide(slide) {
     targetName = 'Observatorio';
   }
   nahualGuide.setObjective({
-    chapter: 'FASE 1 · ' + (slide.title || ''),
-    title: slide.title || 'El Eterno Ahora',
+    chapter: 'EL ANILLO DORMIDO · ' + (slide.title || ''),
+    title: slide.title || 'El Anillo Dormido',
     objectives: slide.objectives || [],
     hint: (slide.guide && slide.guide.hint) || '',
     target,
@@ -1527,7 +1546,7 @@ async function startQuest() {
     state.transitioning = false;
     maybeResetAdventureWorld(slide);
     if (isAdventureMode()) {
-      saveAdventureProgress({ slide: slide.id, title: slide.title || '', completed: false });
+      saveAdventureProgress({ slide: slide.id, title: slide.title || '', completed: false, totalSlides: adventureTotalSlides() });
     }
 
     const storyData = Array.isArray(quest.story) ? { nodes: quest.story } : (quest.story || { nodes: [] });
@@ -1586,6 +1605,13 @@ async function startQuest() {
     $('game-ui').classList.remove('hidden');
     $('loading').classList.add('hidden');
     showClueToast('Quest: ' + (quest.name || state.questId), slide.title || slide.id);
+    if (isAdventureMode()) {
+      const halo = adventureHaloProgress();
+      if (halo.completed > 0) {
+        showClueToast('Anillo del Eterno Ahora', 'Luces encendidas: ' + halo.completed + '/' + halo.total + '.');
+        if (audio && audio.playCue) audio.playCue('light');
+      }
+    }
   } catch (err) {
     console.error(err);
     state.starting = false;
@@ -1863,6 +1889,8 @@ function advanceQuest() {
   state.transitioning = true;
   const next = resolveNextSlide();
   const nextSlide = next ? (state.quest?.slides || []).find(s => s.id === next) : null;
+  if (isAdventureMode()) recordAdventureSlideComplete(state.slide?.id, adventureTotalSlides());
+  if (audio && audio.playCue) audio.playCue('mission');
   if (!nextSlide) {
     showQuestComplete();
     state.transitioning = false;
@@ -1878,9 +1906,14 @@ function showQuestComplete() {
   state.questComplete = true;
   document.exitPointerLock();
   if (isAdventureMode()) {
-    saveAdventureProgress({ slide: state.slide?.id || 's10', title: state.slide?.title || '', completed: true });
-    $('quest-complete-text').textContent = 'Has completado la Fase 1 de El Eterno Ahora. Miztli: "Descansa, Viajero. El mar ya nos ha visto."';
-    showClueToast('Miztli', 'Fase 1 completada. El Eterno Ahora seguirá latiendo.');
+    const total = adventureTotalSlides();
+    recordAdventureSlideComplete(state.slide?.id || 's12', total);
+    saveAdventureProgress({ slide: state.slide?.id || 's12', title: state.slide?.title || '', completed: true, totalSlides: total });
+    syncHaloProgress();
+    const halo = adventureHaloProgress();
+    $('quest-complete-text').textContent = 'Has completado "El Anillo Dormido". Miztli: "Doce astros, doce mitos, una sola memoria. El rayo ya mira al cielo."';
+    showClueToast('Anillo del Eterno Ahora', 'Luces encendidas: ' + halo.completed + '/' + halo.total + '. El halo empieza a girar y el rayo central despierta.');
+    if (audio) audio.playCue && audio.playCue('halo');
   } else {
     $('quest-complete-text').textContent = 'Has completado "' + (state.quest?.name || state.questId) + '".';
   }
@@ -1896,10 +1929,16 @@ function updateQuestHUD() {
   $('quest-objectives').innerHTML = objectives.length
     ? objectives.map(o => '<div>' + escapeHtml(o) + '</div>').join('')
     : '<div>Sin objetivo definido</div>';
+  const haloEl = $('quest-halo');
+  if (haloEl) {
+    const halo = adventureHaloProgress();
+    haloEl.textContent = 'Anillo del Eterno Ahora: ' + halo.completed + '/' + halo.total + ' luces';
+  }
 }
 
 function restartQuest() {
   try { localStorage.removeItem('hikland_sandbox_quest_' + state.questId); } catch (e) { /* noop */ }
+  if (isAdventureMode()) resetAdventureProgress(adventureTotalSlides());
   const u = new URLSearchParams({ quest: state.questId, autostart: '1' });
   location.href = location.pathname + '?' + u.toString();
 }
@@ -7626,13 +7665,19 @@ function startDialogue(npc) {
     }
   }
 
+  const firstLine = String((conv.turns && conv.turns[0]) || '...').split(/[.!?]/)[0].slice(0, 96);
+  const anchor = npc && npc.group && npc.group.position
+    ? npc.group.position.clone().add(new THREE.Vector3(0, 2.25, 0))
+    : null;
+  if (npc) showComicBubble({ title: npc.name || '', text: firstLine, anchor, duration: 2400, tone: 'npc' });
+
   state.dialogueState = { turns: conv.turns || ['...'], index: 0, node: conv.node, npc, locked: !!conv.locked, choices: conv.choices || [] };
   state.dialogueTarget = npc;
   state.mode = 'talk';
   state.aiming = false;
   state.mouseAiming = false;
   $('crosshair').classList.add('hidden');
-  $('dialogue').classList.add('show');
+  $('dialogue').classList.add('show', 'comic-dialogue', 'comic-text');
   document.exitPointerLock();
   renderDialogueTurn();
 }
@@ -7640,6 +7685,11 @@ function startDialogue(npc) {
 function renderDialogueTurn() {
   const d = state.dialogueState;
   if (!d) return;
+  const box = $('dialogue');
+  if (box) {
+    box.classList.add('comic-dialogue', 'comic-text');
+    box.style.setProperty('--comic-tilt', comicTilt());
+  }
   const npc = d.npc;
   $('dialogue-name').textContent = npc ? npc.name : 'Voz';
   $('dialogue-text').textContent = d.turns[d.index] || '...';
@@ -7701,7 +7751,7 @@ function closeDialogue(completed) {
       const clue = dialogue.clues[id];
       if (clue) showClueToast('Nueva pista', clue.title);
     }
-    if (d.node.id === 'av_guardian') {
+    if (d.node.id === 'av10_guardian_torre' || d.node.id === 'av_guardian') {
       adventureFlag('av10_guardian', 'Miztli: La torre no es la causa. El mar guarda el siguiente paso.');
     } else {
       adventureFlag('av2_talked', 'Miztli: Bien. Escuchar también es avanzar.');
@@ -10154,6 +10204,8 @@ function capturePhoto() {
     const taggedHouse = realEstate ? realEstate.tagPhoto(item, player.x, player.z) : null;
     mediaStore.put('photos', item);
     flashPhoto();
+    const pops = ['¡CLIC!', '¡FLASH!', '¡ZAS!'];
+    showOnomatopoeia(pops[Math.floor(Math.random() * pops.length)], { cue: 'photo' });
     const photographedPet = petSystem && petSystem.photograph ? petSystem.photograph(item.id) : null;
     if (photographedPet) {
       recordPetPhoto(photographedPet);
@@ -10294,6 +10346,8 @@ function toggleNahualFromHud() {
 }
 
 function applyNahual(form, reason) {
+  const isNahual = form !== 'none' && !!NAHUAL_INFO[form];
+  document.body.classList.toggle('nahual-mode', isNahual);
   if (form === 'none') {
     state.nahual = 'none';
     if (nahualApi) { nahualApi.dispose(); nahualApi = null; }
@@ -10436,9 +10490,11 @@ function floraArt(spec) {
   </svg>`;
 }
 
-function showPlantCard(spec, count) {
+function showPlantCard(spec, count, firstTime = true) {
   const card = $('plant-card');
   if (!card || !spec) return;
+  card.classList.add('comic-card', 'comic-text');
+  card.style.setProperty('--comic-tilt', comicTilt());
   const art = $('plant-card-art');
   const kicker = $('plant-card-kicker');
   const name = $('plant-card-name');
@@ -10447,7 +10503,8 @@ function showPlantCard(spec, count) {
   const biomeEl = $('plant-card-biome');
   const valueEl = $('plant-card-value');
   const owned = Number.isFinite(count) ? count : (floraSystem ? floraSystem.count(spec.id) : 1);
-  const isNew = owned <= 1;
+  const isNew = !!firstTime;
+  if (isNew && audio && audio.playCue) audio.playCue('discover');
   if (art) art.innerHTML = floraArt(spec);
   if (kicker) kicker.textContent = isNew ? 'NUEVO ESPÉCIMEN' : 'ESPÉCIMEN RECOLECTADO';
   if (name) name.textContent = spec.name || 'Espécimen';
@@ -10465,10 +10522,64 @@ function showPlantCard(spec, count) {
     plantCardTimer = null;
   }, 4400);
 }
+function comicTilt() {
+  return (Math.random() * 16 - 8).toFixed(2) + 'deg';
+}
+
+function projectWorldToScreen(position) {
+  if (!position || !camera) return null;
+  const v = position.clone().project(camera);
+  return {
+    x: Math.max(110, Math.min(innerWidth - 110, (v.x + 1) * innerWidth / 2)),
+    y: Math.max(90, Math.min(innerHeight - 80, (-v.y + 1) * innerHeight / 2))
+  };
+}
+
+function showComicBubble({ title = '', text = '', anchor = null, duration = 2600, tone = 'npc' } = {}) {
+  const el = document.createElement('div');
+  el.id = 'comic-bubble';
+  el.style.setProperty('--comic-tilt', comicTilt());
+  el.innerHTML = (title ? `<span class="comic-bubble-kicker">${escapeHtml(title)}</span>` : '') + escapeHtml(text || '');
+  document.body.appendChild(el);
+  const place = () => {
+    let x = innerWidth / 2;
+    let y = innerHeight * 0.32;
+    if (anchor) {
+      const p = projectWorldToScreen(anchor);
+      if (p) { x = p.x; y = p.y - 22; }
+    }
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+  };
+  place();
+  const follow = anchor ? setInterval(place, 140) : null;
+  setTimeout(() => {
+    if (follow) clearInterval(follow);
+    el.remove();
+  }, Math.max(900, Number(duration) || 2600));
+  if (audio && audio.playCue) audio.playCue(tone);
+  return el;
+}
+
+function showOnomatopoeia(text, { x = null, y = null, color = '', cue = 'photo', duration = 900 } = {}) {
+  const el = document.createElement('div');
+  el.id = 'comic-pop';
+  el.textContent = text || '¡ZAS!';
+  el.style.setProperty('--comic-tilt', comicTilt());
+  if (color) el.style.color = color;
+  el.style.left = (x != null ? x : innerWidth / 2) + 'px';
+  el.style.top = (y != null ? y : innerHeight * 0.44) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), Math.max(650, Number(duration) || 900));
+  if (audio && audio.playCue) audio.playCue(cue);
+  return el;
+}
+
 function showClueToast(title, text) {
   const box = $('clue-toast');
   const div = document.createElement('div');
-  div.className = 'clue-item';
+  div.className = 'clue-item comic-item comic-text';
+  div.style.setProperty('--comic-tilt', comicTilt());
   div.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(text || '')}`;
   box.appendChild(div);
   setTimeout(() => div.remove(), 5200);
@@ -11299,7 +11410,7 @@ window.__hiklandSandbox = {
     if (npc) startDialogue(npc);
     return !!npc;
   },
-  showPlantCard: (spec, count) => showPlantCard(spec, count),
+  showPlantCard: (spec, count, firstTime) => showPlantCard(spec, count, firstTime),
   enterNearestCar() {
     if (!vehicles) return false;
     const car = vehicles.findNearest({ x: player.x, z: player.z }, 10);

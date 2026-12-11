@@ -1,615 +1,476 @@
 {
   "version": 1,
   "id": "aventura",
-  "name": "Aventura: El Eterno Ahora",
-  "description": "Fase 1: despierta en Hikland junto a Miztli, el gato nahual, y aprende las mec?nicas del Eterno Ahora.",
+  "name": "Aventura: El Anillo Dormido",
+  "description": "Doce voces, doce astros, doce mitos. Recorre Hikland escuchando acertijos inspirados en tradiciones mesoamericanas y de los pueblos kiliwa, pai pai, kumiai y kukapa. Cada capÃ­tulo enciende una luz del Anillo del Eterno Ahora.",
   "cover": "",
   "entrySlide": "s1",
   "characters": [],
   "story": {
     "nodes": [
       {
-        "id": "av_testigo",
-        "name": "Testigo de la Plaza",
+        "id": "av1_vigia",
+        "name": "Vigia del Amanecer",
         "role": "witness",
-        "placement": {
-          "zone": "city",
-          "x": 22,
-          "z": -12
-        },
+        "placement": { "zone": "city", "x": 22, "z": -12 },
         "color": "#c58b5a",
         "turns": [
-          "Dicen que el Eterno Ahora despert? cuando la Torre Roja volvi? a latir.",
-          "Miztli lleva m?s tiempo aqu? que cualquiera de nosotros. Si ?l te gu?a, esc?chalo.",
-          "Yo vi al auto rojo subir a la monta?a. No volvi? a bajar."
+          "Antes de que hubiera sombra, alguien tuvo que decidir cuando mirar al cielo.",
+          "Los kiliwa cuentan que el dia y la noche no siempre estuvieron separados. Dos fuerzas discutian quien calentaba la tierra y quien la dejaba descansar.",
+          "El acuerdo dejo una senal: cuando el sol se va, la luna toma el turno. Por eso el cielo nunca se queda sin testigo.",
+          "Si quieres despertar el anillo, primero aprende a caminar sin miedo a la sombra."
         ],
-        "repeat": "Escucha a Miztli. ?l conoce el camino."
+        "repeat": "El sol y la luna se turnan. El anillo espera tu primer paso.",
+        "effects": { "setFlags": ["hablo_vigia"], "addClues": ["astro_sol"] }
       },
       {
-        "id": "av_guardian",
-        "name": "Guardi?n de la Torre",
+        "id": "av2_tejedora",
+        "name": "Tejedora del Espinazo",
+        "role": "elder",
+        "placement": { "zone": "village", "index": 0, "x": 5, "z": 6 },
+        "color": "#8a7a5a",
+        "conditions": { "requireFlags": ["av1_moved"] },
+        "turns": [
+          "Toda historia necesita una espalda que la sostenga. En el cielo hay una columna de polvo blanco: los kumiai la llaman Hat-tat-kurr, el espinazo.",
+          "No se camina sobre ella, pero se dibuja en la tierra para recordar que las historias tambien tienen huesos.",
+          "Quien guarda nombres en la plaza sabe donde empieza el hilo. Lleva tu inventario abierto: a veces la pista ya esta en tus manos."
+        ],
+        "repeat": "Busca a quien guarda nombres en la plaza. El espinazo del cielo te sostiene.",
+        "effects": { "setFlags": ["hablo_tejedora"], "addClues": ["astro_via_lactea"] }
+      },
+      {
+        "id": "av3_ninera",
+        "name": "Ninera de las Seis Risas",
+        "role": "child",
+        "placement": { "zone": "village", "index": 2, "x": 2, "z": 4 },
+        "color": "#d48a9a",
+        "conditions": { "requireFlags": ["av2_talked"] },
+        "turns": [
+          "De noche, cuando el sol se esconde, se oyen risas pequenas en el cielo.",
+          "Los kumiai llaman Hatca a las seis muchachas que rien juntas; en el oeste son las PlÃ©yades. Un carnero celoso, Amu, las persigue por el cielo sin alcanzarlas nunca.",
+          "Las mascotas perdidas tambien buscan su lugar. Toma una foto, atrapala con la linterna y devuelvela a una casa."
+        ],
+        "repeat": "Seis risas, un carnero celoso. Lo pequeno tambien merece un hogar.",
+        "effects": { "setFlags": ["hablo_ninera"], "addClues": ["astro_pleyades"] }
+      },
+      {
+        "id": "av4_guardian_valle",
+        "name": "Guardian del Valle",
         "role": "guardian",
-        "placement": {
-          "zone": "city",
-          "x": 162,
-          "z": 4
-        },
-        "color": "#8a2a2a",
+        "placement": { "zone": "city", "x": -34, "z": 18 },
+        "color": "#3f5f9f",
+        "conditions": { "requireFlags": ["av3_pet_deliver"] },
         "turns": [
-          "As? que Miztli te trajo hasta aqu?. Eso significa que el Eterno Ahora te reconoce.",
-          "La Torre Roja no provoca los apagones: los contiene. Alguien invirti? su se?al desde abajo.",
-          "El auto rojo no huy?. Fue a despertar lo que duerme bajo el mar.",
-          "Has completado la Fase 1. El Eterno Ahora seguir? latiendo... y el mar ya nos ha visto."
+          "Cuando el cielo se rompe, una chispa cruza la oscuridad. Los kumiai la llaman Chaup, el hijo de Sin-yo-hauch.",
+          "Chaup no es una estrella quieta: es fuego que viaja. Su historia recuerda que lo que cae tambien puede iluminar.",
+          "En el valle hay espiritus que no descansan. Captura uno con la linterna, llevaselo a una casa roja y cierra el trato con un vecino."
         ],
-        "repeat": "La Torre sigue latiendo. El mar espera."
+        "repeat": "La chispa que cae tambien busca hogar. El valle guarda a los que no descansan.",
+        "effects": { "setFlags": ["hablo_valle"], "addClues": ["astro_chaup"] }
       },
       {
-        "id": "av_mecanico",
-        "name": "Mec?nico del Oeste",
+        "id": "av5_laudero",
+        "name": "Laudero del Lucero",
         "role": "mechanic",
-        "placement": {
-          "zone": "village",
-          "index": 0,
-          "x": 5,
-          "z": 6
-        },
+        "placement": { "zone": "city", "x": 58, "z": 58 },
         "color": "#b07a3a",
+        "conditions": { "requireFlags": ["av4_house_sold"] },
         "turns": [
-          "Los motores se apagan solos desde que la torre cambi? de ritmo.",
-          "Revisa la gasolina antes de salir. En el Eterno Ahora, un dep?sito vac?o pesa como una promesa rota.",
-          "Miztli dice que las m?quinas tambi?n sue?an. No s? si creerle, pero cuido las m?as."
+          "Hay una estrella que llega tarde y se va temprano. Los kumiai la llaman Kwellyap miwan, la estrella perezosa; los mexicas la veian como el lucero de la manana.",
+          "Su ciclo de ocho anos ensena paciencia: no todo lo que tarda esta perdido.",
+          "La madera recuerda lo que la boca olvida. Entra a la luteria, investiga un instrumento, compralo, equipalo y hazlo sonar."
         ],
-        "repeat": "Motor, gasolina y camino. No hay m?s secreto."
+        "repeat": "El lucero perezoso vuelve cada ocho anos. La musica tambien sabe esperar.",
+        "effects": { "setFlags": ["hablo_laudero"], "addClues": ["astro_venus"] }
       },
       {
-        "id": "av_astronomo",
-        "name": "Astr?nomo del Observatorio",
-        "role": "technician",
-        "placement": {
-          "zone": "city",
-          "x": 60,
-          "z": -62
-        },
-        "color": "#4a8a6a",
-        "turns": [
-          "Las constelaciones se mueven distinto desde el apag?n.",
-          "Busca una estrella que no deber?a estar ah? y el observatorio te mostrar? su nombre.",
-          "Miztli cree que el cielo guarda la memoria del Eterno Ahora. Yo empiezo a creerle."
-        ],
-        "repeat": "El observatorio est? abierto de noche. Mira arriba."
-      },
-      {
-        "id": "av_pescador",
-        "name": "Pescador de la Costa",
-        "role": "fisher",
-        "placement": {
-          "zone": "village",
-          "index": 4,
-          "x": 6,
-          "z": -6
-        },
-        "color": "#3a7a8a",
-        "turns": [
-          "Esta ma?ana el agua brill? con luces que no eran peces.",
-          "El auto rojo pas? junto al muelle. Desde entonces la marea no obedece.",
-          "Si vas a la costa, ll?vate una moto acu?tica. El mar ya no es un lugar tranquilo."
-        ],
-        "repeat": "Las luces bajo el agua no se apagan. El mar guarda algo."
-      },
-      {
-        "id": "av_granjero",
-        "name": "Granjero del Valle",
+        "id": "av6_pastor",
+        "name": "Pastor de Tres Piedras",
         "role": "farmer",
-        "placement": {
-          "zone": "village",
-          "index": 3,
-          "x": -6,
-          "z": 4
-        },
+        "placement": { "zone": "village", "index": 3, "x": -6, "z": 4 },
         "color": "#8a8a3a",
+        "conditions": { "requireFlags": ["av5_play"] },
         "turns": [
-          "Mis animales no duermen desde que la torre zumba.",
-          "De noche se oyen pasos ligeros y un maullido que no es de este mundo.",
-          "Miztli dice que los esp?ritus tambi?n buscan un hogar. Quiz? tenga raz?n."
+          "En el cielo hay tres piedras alineadas que sostienen un carnero. Los kumiai ven a Amu, la cabra de montana, en las tres estrellas del cinturon de Orion.",
+          "Amu persigue a las seis risas, pero nunca las alcanza. Por eso el invierno llega cuando el carnero esta mas alto.",
+          "Las maquinas tambien suenan. Sube al coche, conduce un tramo y reposta en la gasolinera."
         ],
-        "repeat": "El valle respira raro. Sigue a tu gu?a."
+        "repeat": "Tres piedras, un carnero, seis risas. La carretera tambien persigue algo.",
+        "effects": { "setFlags": ["hablo_pastor"], "addClues": ["astro_orion"] }
+      },
+      {
+        "id": "av7_astronoma",
+        "name": "Astronoma de la Cara Rota",
+        "role": "technician",
+        "placement": { "zone": "city", "x": 60, "z": -62 },
+        "color": "#4a8a6a",
+        "conditions": { "requireFlags": ["av6_car_refuel"] },
+        "turns": [
+          "La luna no siempre tuvo una sola cara. Los mexicas contaban que Coyolxauhqui, la de los cascabeles, fue desmembrada y su cabeza quedo en el cielo.",
+          "Sus pedazos brillan sobre el agua: por eso la luna parece rota y entera al mismo tiempo.",
+          "El observatorio guarda la memoria de esas heridas. Entra, apunta al cielo y descubre una constelacion."
+        ],
+        "repeat": "La cara rota de la luna sigue brillando. El observatorio te espera de noche.",
+        "effects": { "setFlags": ["hablo_astronoma"], "addClues": ["astro_luna"] }
+      },
+      {
+        "id": "av8_mensajera",
+        "name": "Mensajera del Sol Devorado",
+        "role": "guard",
+        "placement": { "zone": "city", "x": 58, "z": 34 },
+        "color": "#8a5a8a",
+        "conditions": { "requireFlags": ["av7_star_discover"] },
+        "turns": [
+          "Cuando una sombra muerde el sol, los mexicas decian que las Tzitzimimeh, estrellas oscuras, bajaban a probar el mundo.",
+          "El eclipse no dura para siempre: la luz vuelve cuando alguien la sostiene.",
+          "Toma la avioneta y vuela antes de que el cielo se cierre. Espacio asciende, Ctrl desciende."
+        ],
+        "repeat": "La sombra muerde, pero no traga. Vuela y devuelve la luz.",
+        "effects": { "setFlags": ["hablo_mensajera"], "addClues": ["astro_eclipse"] }
+      },
+      {
+        "id": "av9_remera",
+        "name": "Remera de la Serpiente",
+        "role": "fisher",
+        "placement": { "zone": "village", "index": 4, "x": 6, "z": -6 },
+        "color": "#3a7a8a",
+        "conditions": { "requireFlags": ["av8_plane_fly"] },
+        "turns": [
+          "En el agua hay una serpiente que dispara flechas de lluvia. Los kumiai llaman Shuluk a Escorpio: un muchacho con arco que hiende el cielo cuando llega el verano.",
+          "Su cola marca el solsticio; su historia ensena que la tormenta tambien es una forma de memoria.",
+          "El mar guarda caminos que la arena borro. Sube a la moto acuatica y navega."
+        ],
+        "repeat": "La serpiente de agua dispara lluvia. El mar recuerda el camino.",
+        "effects": { "setFlags": ["hablo_remera"], "addClues": ["astro_escorpio"] }
+      },
+      {
+        "id": "av10_guardian_torre",
+        "name": "Guardian de la Torre",
+        "role": "guardian",
+        "placement": { "zone": "city", "x": 162, "z": 4 },
+        "color": "#8a2a2a",
+        "conditions": { "requireFlags": ["av9_jetski_move"] },
+        "turns": [
+          "Hay una serpiente de estrellas que se enrosca alrededor del norte. Los kumiai la llaman Awi, la serpiente de cascabel; en el oeste es Draco.",
+          "No muerde, pero avisa: cuando el cielo cambia, la tierra tambien.",
+          "La Torre Roja no provoca los apagones: los contiene. Alguien invirtio su senal desde abajo. Escucha y completa la mision."
+        ],
+        "repeat": "La serpiente del norte avisa. La torre late, pero no es la causa.",
+        "effects": { "setFlags": ["hablo_torre"], "addClues": ["astro_draco"] }
+      },
+      {
+        "id": "av11_jardinera",
+        "name": "Jardinera del Buitre",
+        "role": "farmer",
+        "placement": { "zone": "village", "index": 1, "x": -4, "z": 8 },
+        "color": "#6a8a3a",
+        "conditions": { "requireFlags": ["av10_guardian"] },
+        "turns": [
+          "Un buitre de estrellas vigila el jardin. Los kumiai llaman Sair a la estrella del buitre; algunos la ven en Spica, la espiga que brilla en Virgo.",
+          "Cuando el buitre pasa, las hojas cambian de color. Quien conoce las hojas conoce la estacion.",
+          "Recolecta una planta con E. No todas las preguntas se responden con la voz."
+        ],
+        "repeat": "El buitre cuenta hojas. El jardin ya sabe tu nombre.",
+        "effects": { "setFlags": ["hablo_jardinera"], "addClues": ["astro_spica"] }
+      },
+      {
+        "id": "av12_guardian_anillo",
+        "name": "Guardian del Anillo",
+        "role": "guardian",
+        "color": "#5ee7ff",
+        "turns": [
+          "Los kukapa cuentan que Sipa y su hermano Komat dieron forma a la primera gente bajo un gran techo de cielo.",
+          "Ese techo tiene doce voces. Cada una es un astro, un mito y una memoria que no debe apagarse.",
+          "Has reunido las doce. El Anillo del Eterno Ahora puede recordar como girar.",
+          "Mira arriba, Viajero: la luz central tambien despierta."
+        ],
+        "repeat": "Doce voces, un solo latido. El anillo ya sabe girar.",
+        "effects": { "setFlags": ["hablo_anillo"], "addClues": ["astro_sipa"] }
       }
     ]
   },
   "slides": [
     {
       "id": "s1",
-      "title": "El despertar del Viajero",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          0,
-          0,
-          0
-        ]
-      },
+      "title": "El primer latido del cielo",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [0, 0, 0] },
       "actors": [],
-      "objectives": [
-        "Camina y mira alrededor",
-        "Escucha a Miztli"
-      ],
+      "objectives": ["Camina y mira alrededor", "Escucha a Miztli"],
       "guide": {
-        "hint": "Usa WASD para moverte y el rat?n para mirar. Pulsa U si necesitas ayuda.",
-        "line": "Despierta, Viajero. El Eterno Ahora te ha tra?do hasta aqu?. S?gueme."
+        "hint": "Usa WASD para moverte y el raton para mirar. Pulsa U si necesitas ayuda.",
+        "line": "Despierta, Viajero. Los kiliwa dicen que el dia y la noche se turnan desde el principio. Hoy empieza tu turno."
       },
       "enter": {
-        "setFlags": [
-          "av1_start"
-        ],
+        "setFlags": ["av1_start"],
         "clues": [],
-        "toast": "Miztli: Despierta, Viajero. El Eterno Ahora te espera."
+        "toast": "Miztli: El sol y la luna se turnan. Da el primer paso."
       },
-      "complete": {
-        "flagsAll": [
-          "av1_moved"
-        ]
-      },
+      "complete": { "flagsAll": ["av1_moved"] },
       "next": "s2",
       "branches": []
     },
     {
       "id": "s2",
-      "title": "Leer el mundo",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          20,
-          0,
-          -10
-        ]
-      },
+      "title": "El espinazo del cielo",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [20, 0, -10] },
       "actors": [],
-      "objectives": [
-        "Habla con un vecino (E)",
-        "Abre tu inventario (I)"
-      ],
+      "objectives": ["Habla con la Vigia del Amanecer (E)", "Abre tu inventario (I)"],
       "guide": {
-        "hint": "Los vecinos conocen rumores. H?blales y revisa tu inventario.",
-        "line": "La gente de Hikland guarda pedazos de la historia. Esc?chalos.",
-        "target": [
-          22,
-          -12
-        ],
-        "targetName": "Testigo de la Plaza"
+        "hint": "Los vecinos conocen rumores. Habla con la Vigia y revisa tu inventario.",
+        "line": "Los kumiai llaman Hat-tat-kurr al espinazo del cielo. Busca a quien guarda nombres en la plaza.",
+        "target": [22, -12],
+        "targetName": "Vigia del Amanecer"
       },
       "enter": {
-        "setFlags": [
-          "av2_start"
-        ],
+        "setFlags": ["av2_start"],
         "clues": [],
-        "toast": "Miztli: Habla con el testigo de la plaza."
+        "toast": "Miztli: Hat-tat-kurr, el espinazo del cielo, sostiene la memoria."
       },
-      "complete": {
-        "flagsAll": [
-          "av2_talked",
-          "av2_inventory"
-        ]
-      },
+      "complete": { "flagsAll": ["av2_talked", "av2_inventory"] },
       "next": "s3",
       "branches": []
     },
     {
       "id": "s3",
-      "title": "La primera noche",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          0,
-          0,
-          0
-        ]
-      },
+      "title": "Las seis que rien",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [0, 0, 0] },
       "actors": [],
-      "objectives": [
-        "Fotograf?a a una mascota perdida (P)",
-        "Atr?pala con la linterna (L)",
-        "Ll?vala a una casa (E)"
-      ],
+      "objectives": ["Fotografia a una mascota perdida (P)", "Atrapala con la linterna (L)", "Llevala a una casa (E)"],
       "guide": {
-        "hint": "De noche aparecen mascotas. T?males una foto, atr?palas con la linterna y ll?valas a una casa.",
-        "line": "La noche despierta a los perdidos. T? puedes devolverles un hogar.",
+        "hint": "De noche aparecen mascotas. Tomales una foto, atrapalas con la linterna y llevalas a una casa.",
+        "line": "Los kumiai llaman Hatca a las seis risas; los pai pai cuentan que Amu las persigue. Lo pequeno tambien busca hogar.",
         "target": null
       },
       "enter": {
-        "setFlags": [
-          "av3_start"
-        ],
+        "setFlags": ["av3_start"],
         "clues": [],
-        "toast": "Miztli: La primera noche empieza. Escucha los pasos peque?os.",
+        "toast": "Miztli: Las PlÃ©yades rien. Escucha los pasos pequenos.",
         "dayTime": 0.9
       },
-      "complete": {
-        "flagsAll": [
-          "av3_pet_capture",
-          "av3_pet_deliver"
-        ]
-      },
+      "complete": { "flagsAll": ["av3_pet_capture", "av3_pet_deliver"] },
       "next": "s4",
       "branches": []
     },
     {
       "id": "s4",
-      "title": "El valle que respira",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          80,
-          0,
-          420
-        ]
-      },
+      "title": "La chispa que no cae",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [80, 0, 420] },
       "actors": [],
-      "objectives": [
-        "Captura un nahual con la linterna (L)",
-        "Ll?valo a una casa del valle (E)",
-        "Habla con un vecino (K) para vender la casa"
-      ],
+      "objectives": ["Captura un nahual con la linterna (L)", "Llevalo a una casa del valle (E)", "Habla con un vecino (K) para vender la casa"],
       "guide": {
-        "hint": "Los nahuales espectrales rondan el Valle de la Muerte. Captura uno, ll?valo a una casa roja y habla con un vecino.",
-        "line": "Este valle guarda a los que no pudieron descansar. Ay?dame a calmarlos.",
-        "target": [
-          80,
-          430
-        ],
+        "hint": "Los nahuales espectrales rondan el Valle de la Muerte. Captura uno, llevalo a una casa roja y habla con un vecino.",
+        "line": "Los kumiai ven en Chaup la chispa que cruza el cielo. Este valle guarda a los que no pudieron descansar.",
+        "target": [80, 430],
         "targetName": "Valle de la Muerte"
       },
       "enter": {
-        "setFlags": [
-          "av4_start"
-        ],
+        "setFlags": ["av4_start"],
         "clues": [],
-        "toast": "Miztli: Bienvenido al Valle de la Muerte. No temas a los esp?ritus.",
+        "toast": "Miztli: Chaup, la chispa que cae, tambien busca hogar.",
         "dayTime": 0.9
       },
-      "complete": {
-        "flagsAll": [
-          "av4_ghost_capture",
-          "av4_ghost_deliver",
-          "av4_house_sold"
-        ]
-      },
+      "complete": { "flagsAll": ["av4_ghost_capture", "av4_ghost_deliver", "av4_house_sold"] },
       "next": "s5",
       "branches": []
     },
     {
       "id": "s5",
-      "title": "La luther?a",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          0,
-          0,
-          0
-        ],
-        "spawnNear": "music_shop"
-      },
+      "title": "El lucero perezoso",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [0, 0, 0], "spawnNear": "music_shop" },
       "actors": [],
-      "objectives": [
-        "Investiga un instrumento",
-        "Compra un instrumento",
-        "Equ?palo y t?calo"
-      ],
+      "objectives": ["Investiga un instrumento", "Compra un instrumento", "Equipalo y tocalo"],
       "guide": {
-        "hint": "Entra a la luter?a con E. Investiga, compra un instrumento y equ?palo para tocarlo.",
-        "line": "La m?sica tambi?n es memoria. Aprende un instrumento y el Eterno Ahora sonar? distinto.",
+        "hint": "Entra a la luteria con E. Investiga, compra un instrumento y equipalo para tocarlo.",
+        "line": "Kwellyap miwan, la estrella perezosa, tarda ocho anos en volver. La musica tambien sabe esperar.",
         "target": null
       },
       "enter": {
-        "setFlags": [
-          "av5_start"
-        ],
+        "setFlags": ["av5_start"],
         "clues": [],
-        "toast": "Miztli: La luter?a nos espera. Entra con E.",
+        "toast": "Miztli: El lucero perezoso nos espera en la luteria.",
         "dayTime": 0.45,
         "minDraccoins": 300
       },
-      "complete": {
-        "flagsAll": [
-          "av5_research",
-          "av5_buy",
-          "av5_equip",
-          "av5_play"
-        ]
-      },
+      "complete": { "flagsAll": ["av5_research", "av5_buy", "av5_equip", "av5_play"] },
       "next": "s6",
       "branches": []
     },
     {
       "id": "s6",
-      "title": "El taller del oeste",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          -80,
-          0,
-          66
-        ]
-      },
-      "vehicles": [
-        {
-          "preset": "sedan",
-          "offset": [
-            3,
-            0,
-            2
-          ],
-          "angle": 0
-        }
-      ],
+      "title": "El carnero y las seis risas",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [-80, 0, 66] },
+      "vehicles": [{ "preset": "sedan", "offset": [3, 0, 2], "angle": 0 }],
       "actors": [],
-      "objectives": [
-        "Sube al coche (E)",
-        "Conduce por la carretera",
-        "Reposta en la gasolinera (G)"
-      ],
+      "objectives": ["Sube al coche (E)", "Conduce por la carretera", "Reposta en la gasolinera (G)"],
       "guide": {
         "hint": "Sube al coche, conduce un tramo y reposta en la gasolinera cercana con G.",
-        "line": "Las m?quinas son parte del ciclo. Aprende a moverte con ellas, pero no las dejes consumirte.",
-        "target": [
-          -92,
-          66
-        ],
+        "line": "Los kumiai y los pai pai ven a Amu, el carnero, en el cinturon de Orion. Las maquinas tambien persiguen algo.",
+        "target": [-92, 66],
         "targetName": "Gasolinera"
       },
       "enter": {
-        "setFlags": [
-          "av6_start"
-        ],
+        "setFlags": ["av6_start"],
         "clues": [],
-        "toast": "Miztli: El taller del oeste nos dar? un coche. Conduce y reposta.",
+        "toast": "Miztli: El cinturon de Orion es el carnero Amu. Conduce y reposta.",
         "dayTime": 0.45
       },
-      "complete": {
-        "flagsAll": [
-          "av6_car_enter",
-          "av6_car_drive",
-          "av6_car_refuel"
-        ]
-      },
+      "complete": { "flagsAll": ["av6_car_enter", "av6_car_drive", "av6_car_refuel"] },
       "next": "s7",
       "branches": []
     },
     {
       "id": "s7",
-      "title": "El ojo del cielo",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          62,
-          0,
-          -70
-        ],
-        "spawnNear": "observatory"
-      },
+      "title": "La cara rota de la luna",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [62, 0, -70], "spawnNear": "observatory" },
       "actors": [],
-      "objectives": [
-        "Entra al observatorio (E)",
-        "Descubre una constelaci?n"
-      ],
+      "objectives": ["Entra al observatorio (E)", "Descubre una constelacion"],
       "guide": {
-        "hint": "Ac?rcate al observatorio, pulsa E y apunta al cielo. Mant?n la mira hasta descubrir una constelaci?n.",
-        "line": "Mira arriba. Las estrellas recuerdan lo que el mundo olvid?.",
-        "target": [
-          70,
-          -70
-        ],
+        "hint": "Acercate al observatorio, pulsa E y apunta al cielo. Manten la mira hasta descubrir una constelacion.",
+        "line": "Los mexicas contaban que Coyolxauhqui fue desmembrada y su cabeza quedo en la luna. Mira arriba.",
+        "target": [70, -70],
         "targetName": "Observatorio"
       },
       "enter": {
-        "setFlags": [
-          "av7_start"
-        ],
+        "setFlags": ["av7_start"],
         "clues": [],
-        "toast": "Miztli: El cielo guarda la memoria del Eterno Ahora.",
+        "toast": "Miztli: La luna cuenta una herida que sigue brillando.",
         "dayTime": 0.9
       },
-      "complete": {
-        "flagsAll": [
-          "av7_star_discover"
-        ]
-      },
+      "complete": { "flagsAll": ["av7_star_discover"] },
       "next": "s8",
       "branches": []
     },
     {
       "id": "s8",
-      "title": "El cielo de Hikland",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          80,
-          0,
-          520
-        ]
-      },
-      "vehicles": [
-        {
-          "preset": "avioneta",
-          "offset": [
-            3,
-            0,
-            2
-          ],
-          "angle": 0
-        }
-      ],
+      "title": "El sol devorado",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [80, 0, 520] },
+      "vehicles": [{ "preset": "avioneta", "offset": [3, 0, 2], "angle": 0 }],
       "actors": [],
-      "objectives": [
-        "Sube a la avioneta (E)",
-        "Despega y vuela (Espacio/Ctrl)"
-      ],
+      "objectives": ["Sube a la avioneta (E)", "Despega y vuela (Espacio/Ctrl)"],
       "guide": {
         "hint": "Sube a la avioneta y despega. Espacio asciende, Ctrl desciende, Shift da impulso.",
-        "line": "El aire tambi?n forma parte del ciclo. Extiende tus alas, Viajero.",
-        "target": [
-          80,
-          520
-        ],
+        "line": "Los mexicas decian que las Tzitzimimeh muerden el sol en el eclipse. Vuela y devuelve la luz.",
+        "target": [80, 520],
         "targetName": "Avioneta"
       },
       "enter": {
-        "setFlags": [
-          "av8_start"
-        ],
+        "setFlags": ["av8_start"],
         "clues": [],
-        "toast": "Miztli: Una avioneta te espera. Vuela y mira Hikland desde arriba.",
+        "toast": "Miztli: La sombra muerde el sol, pero no lo traga. Vuela.",
         "dayTime": 0.45
       },
-      "complete": {
-        "flagsAll": [
-          "av8_plane_enter",
-          "av8_plane_fly"
-        ]
-      },
+      "complete": { "flagsAll": ["av8_plane_enter", "av8_plane_fly"] },
       "next": "s9",
       "branches": []
     },
     {
       "id": "s9",
-      "title": "Las mareas del Eterno Ahora",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          104,
-          0,
-          659
-        ]
-      },
-      "vehicles": [
-        {
-          "preset": "jetski",
-          "offset": [
-            3,
-            0,
-            2
-          ],
-          "angle": 0
-        }
-      ],
+      "title": "La serpiente de agua",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [104, 0, 659] },
+      "vehicles": [{ "preset": "jetski", "offset": [3, 0, 2], "angle": 0 }],
       "actors": [],
-      "objectives": [
-        "Sube a la moto acu?tica (E)",
-        "Navega por el agua (WASD)"
-      ],
+      "objectives": ["Sube a la moto acuatica (E)", "Navega por el agua (WASD)"],
       "guide": {
-        "hint": "La moto acu?tica est? junto al agua. Sube con E y navega con WASD.",
-        "line": "El mar guarda el siguiente secreto. Aprende a surcarlo.",
-        "target": [
-          106,
-          662
-        ],
-        "targetName": "Moto acu?tica"
+        "hint": "La moto acuatica esta junto al agua. Sube con E y navega con WASD.",
+        "line": "Los kumiai llaman Shuluk a Escorpio, el muchacho con arco que dispara lluvia. El mar guarda el siguiente secreto.",
+        "target": [106, 662],
+        "targetName": "Moto acuatica"
       },
       "enter": {
-        "setFlags": [
-          "av9_start"
-        ],
+        "setFlags": ["av9_start"],
         "clues": [],
-        "toast": "Miztli: El mar nos llama. Sube a la moto acu?tica.",
+        "toast": "Miztli: La serpiente de agua marca el verano. Navega.",
         "dayTime": 0.45
       },
-      "complete": {
-        "flagsAll": [
-          "av9_jetski_enter",
-          "av9_jetski_move"
-        ]
-      },
+      "complete": { "flagsAll": ["av9_jetski_enter", "av9_jetski_move"] },
       "next": "s10",
       "branches": []
     },
     {
       "id": "s10",
-      "title": "La Torre Roja",
-      "world": {
-        "type": "procedural",
-        "seed": "torre-roja"
-      },
-      "player": {
-        "character": "",
-        "skin": "",
-        "spawn": [
-          159,
-          0,
-          4
-        ]
-      },
+      "title": "La serpiente del norte",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [159, 0, 4] },
       "actors": [],
-      "objectives": [
-        "Habla con el Guardi?n de la Torre (E)",
-        "Escucha la revelaci?n de Miztli"
-      ],
+      "objectives": ["Habla con el Guardian de la Torre (E)", "Escucha la revelacion de Miztli"],
       "guide": {
-        "hint": "Habla con el Guardi?n de la Torre. Miztli tiene algo que decirte despu?s.",
-        "line": "Has llegado, Viajero. La Torre Roja te estaba esperando.",
-        "target": [
-          162,
-          4
-        ],
-        "targetName": "Guardi?n de la Torre"
+        "hint": "Habla con el Guardian de la Torre. Miztli tiene algo que decirte despues.",
+        "line": "Los kumiai llaman Awi a la serpiente del norte; en el oeste es Draco. La Torre Roja tambien avisa.",
+        "target": [162, 4],
+        "targetName": "Guardian de la Torre"
       },
       "enter": {
-        "setFlags": [
-          "av10_start"
-        ],
+        "setFlags": ["av10_start"],
         "clues": [],
-        "toast": "Miztli: Esta es la Torre Roja. Escucha al guardi?n.",
+        "toast": "Miztli: La serpiente del cielo avisa. Escucha al guardian.",
         "dayTime": 0.9
       },
-      "complete": {
-        "flagsAll": [
-          "av10_guardian"
-        ]
+      "complete": { "flagsAll": ["av10_guardian"] },
+      "next": "s11",
+      "branches": []
+    },
+    {
+      "id": "s11",
+      "title": "El buitre que cuenta hojas",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [0, 0, 0] },
+      "actors": [],
+      "objectives": ["Recolecta una planta (E)"],
+      "guide": {
+        "hint": "Acercate a una planta y pulsa E para recolectarla. El jardin guarda la pista.",
+        "line": "Los kumiai ven en Sair la estrella del buitre. Quien conoce las hojas conoce la estacion.",
+        "target": null
       },
+      "enter": {
+        "setFlags": ["av11_start"],
+        "clues": [],
+        "toast": "Miztli: El buitre cuenta hojas. Recolecta una planta.",
+        "dayTime": 0.45
+      },
+      "complete": { "flagsAll": ["av11_harvest"] },
+      "next": "s12",
+      "branches": []
+    },
+    {
+      "id": "s12",
+      "title": "La asamblea de las doce luces",
+      "world": { "type": "procedural", "seed": "torre-roja" },
+      "player": { "character": "", "skin": "", "spawn": [0, 0, -880] },
+      "actors": [
+        {
+          "id": "guardian_anillo",
+          "name": "Guardian del Anillo",
+          "role": "guardian",
+          "position": [0, 0, -940],
+          "rotation": 180,
+          "dialogueNodeId": "av12_guardian_anillo",
+          "isKey": true,
+          "flagsOnTalk": ["av12_assembly"]
+        }
+      ],
+      "objectives": ["Llega al Anillo del Eterno Ahora", "Habla con el Guardian del Anillo (E)"],
+      "guide": {
+        "hint": "Sigue el marcador hasta el Anillo del Eterno Ahora y habla con su guardian.",
+        "line": "Los kukapa cuentan que Sipa y su hermano Komat dieron forma a la primera gente bajo el cielo. Doce voces esperan en el anillo.",
+        "target": [0, -940],
+        "targetName": "Anillo del Eterno Ahora"
+      },
+      "enter": {
+        "setFlags": ["av12_start"],
+        "clues": [],
+        "toast": "Miztli: La asamblea de las doce luces empieza. Ve al anillo.",
+        "dayTime": 0.9
+      },
+      "complete": { "flagsAll": ["av12_assembly"] },
       "next": null,
       "branches": []
     }
