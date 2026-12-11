@@ -1,7 +1,7 @@
 // parallelLogUI.js - Interfaz de la Bitacora de Exploracion (Planes Paralelos,
 // Matriz de Sinergia de Datos, Consola de Codigo del Exoesqueleto y Pistas).
 
-import { DISCIPLINES } from './exoskeleton.js?v=20261222curiosidad';
+import { DISCIPLINES } from './exoskeleton.js?v=20261223exo3d';
 import { SYNERGY_MATRIX } from './parallelLog.js?v=20261222curiosidad';
 
 let stylesInjected = false;
@@ -137,6 +137,8 @@ export class ParallelLogUI {
     this.log = options.parallelLog || null;
     this.getClues = options.getClues || (() => []);
     this.onNavigate = options.onNavigate || (() => {});
+    this.onLocateExo = options.onLocateExo || (() => {});
+    this.onToggleExo = options.onToggleExo || (() => {});
     this.onSimulateIncident = options.onSimulateIncident || (() => {});
     this.onClose = options.onClose || (() => {});
 
@@ -335,11 +337,14 @@ export class ParallelLogUI {
         </div>
         <div class="hk-code-side">
           <div class="hk-code-card">
-            <b style="color:#ffd166;">Controles del Exoesqueleto</b><br>
-            <b>[1]</b> Pulso Sónico (rompe obstáculos / impulso de onda)<br>
-            <b>[2]</b> Lectura Espectral (ver nodos ocultos + refracción)<br>
-            <b>[3]</b> Bio-Purificación (regenera energía/HP + despeja tormentas)<br>
-            <b>[F]</b> Escáner Ecológico de Flora cercana
+            <b style="color:#ffd166;">Exoesqueleto (${this.exo && this.exo.isEquipped ? 'ACOPLADO ✓' : 'EN G. DE LA UNIÓN'})</b><br>
+            ${this.exo && this.exo.isEquipped
+              ? '<b>Super Velocidad + Super Salto + Doble Salto (Espacio en aire)</b><br><b>[1]</b> Pulso Sónico · <b>[2]</b> Lectura Espectral<br><b>[3]</b> Bio-Purificación · <b>[4]</b> Propulsores Jet · <b>[F]</b> Escáner'
+              : 'Encuéntralo en el centro de los edificios <b>Azul, Amarillo, Verde y Rojo</b> de <b>G. De la Unión</b> y pulsa <b>E</b> para colocártelo.'}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <button type="button" class="hk-plog-btn primary" id="hk-locate-exo">MARCAR G. DE LA UNIÓN</button>
+              ${this.exo && this.exo.isDiscovered ? `<button type="button" class="hk-plog-btn" id="hk-toggle-exo">${this.exo.isEquipped ? 'QUITARSE TRAJE' : 'COLOCARSE TRAJE'}</button>` : ''}
+            </div>
           </div>
           <div class="hk-code-card">
             <b style="color:#7dffae;">Firmware de Resiliencia (${this.exo ? this.exo.firmwareLabel : 'v1.0'})</b><br>
@@ -385,6 +390,20 @@ export class ParallelLogUI {
         statusEl.textContent = '✓ Preset aplicado y compilado.';
       });
     });
+    const locateBtn = this.bodyEl.querySelector('#hk-locate-exo');
+    if (locateBtn) {
+      locateBtn.addEventListener('click', () => {
+        this.close();
+        this.onLocateExo();
+      });
+    }
+    const toggleExoBtn = this.bodyEl.querySelector('#hk-toggle-exo');
+    if (toggleExoBtn) {
+      toggleExoBtn.addEventListener('click', () => {
+        this.onToggleExo();
+        this.render();
+      });
+    }
     const simBtn = this.bodyEl.querySelector('#hk-sim-resilience');
     if (simBtn) {
       simBtn.addEventListener('click', () => {

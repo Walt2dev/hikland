@@ -1,10 +1,10 @@
-// exoskeleton.js - Exoesqueleto como instrumento de exploracion cientifica y artistica.
+// exoskeleton.js - Exoesqueleto 3D articulado de cuerpo completo + Santuario en G. De la Union.
 // Integra el Nexo de Disciplinas (Acustica, Optica/Ilusionismo, Botanica, Astronomia),
-// codigo vivo editable, modulos activos en 3D y firmware evolutivo del Bucle de Resiliencia.
+// codigo vivo editable, superpoderes, modulos 3D y firmware evolutivo del Bucle de Resiliencia.
 
 import * as THREE from 'three';
 
-const STORAGE_KEY = 'hikland_exoskeleton_v1';
+const STORAGE_KEY = 'hikland_exoskeleton_v2';
 
 export const DISCIPLINES = {
   acustica: {
@@ -95,7 +95,9 @@ export const SHOP_KNOWLEDGE_PRINCIPLES = {
 
 function defaultState() {
   return {
-    version: 1,
+    version: 2,
+    discovered: false,
+    equipped: false,
     firmwareVersion: 1,
     firmwareMinor: 0,
     perspectivePoints: 0,
@@ -118,12 +120,12 @@ function defaultState() {
     },
     codeConfig: {
       acousticFreqHz: 432,
-      acousticMode: 'equilibrado', // 'ruptura' | 'impulso' | 'equilibrado'
+      acousticMode: 'equilibrado',
       opticRefractionN: 1.52,
-      spectralBand: 'espectral', // 'espectral' | 'infrarrojo' | 'sigilo'
+      spectralBand: 'espectral',
       bioPurifyRadius: 12,
       bioConversionRate: 1.2,
-      resilienceProfile: 'estandar' // 'estandar' | 'tormenta_ionosferica' | 'barrera_armonica' | 'adaptacion_total'
+      resilienceProfile: 'estandar'
     },
     synergies: {
       acustica_astronomia: false,
@@ -138,6 +140,318 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
+// ---------- CONSTRUCTORES 3D DEL EXOESQUELETO DE CUERPO COMPLETO ----------
+function makeExoMaterials() {
+  return {
+    titanium: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.34, metalness: 0.78 }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52, metalness: 0.45 }),
+    chrome: new THREE.MeshStandardMaterial({ color: 0xdbe6f4, roughness: 0.2, metalness: 0.9 }),
+    gold: new THREE.MeshStandardMaterial({ color: 0xf4c44e, roughness: 0.28, metalness: 0.82 }),
+    cyanGlow: new THREE.MeshStandardMaterial({ color: 0x5ee7ff, emissive: 0x38d9ff, emissiveIntensity: 1.55, roughness: 0.18, metalness: 0.25 }),
+    amberGlow: new THREE.MeshStandardMaterial({ color: 0xffb45e, emissive: 0xff8c24, emissiveIntensity: 1.35, roughness: 0.22, metalness: 0.2 }),
+    violetGlow: new THREE.MeshStandardMaterial({ color: 0xc58bff, emissive: 0x9b59ff, emissiveIntensity: 1.35, roughness: 0.22, metalness: 0.2 }),
+    bioGlow: new THREE.MeshStandardMaterial({ color: 0x7ddc8a, emissive: 0x36e67a, emissiveIntensity: 1.35, roughness: 0.22, metalness: 0.2 }),
+    visor: new THREE.MeshStandardMaterial({
+      color: 0x5ee7ff, emissive: 0x38d9ff, emissiveIntensity: 1.15,
+      transparent: true, opacity: 0.78, roughness: 0.08, metalness: 0.35
+    }),
+    flame: new THREE.MeshBasicMaterial({
+      color: 0x6ef2ff, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }),
+    holoWing: new THREE.MeshBasicMaterial({
+      color: 0x5ee7ff, transparent: true, opacity: 0.24,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  };
+}
+
+function buildTorsoArmor(mats) {
+  const g = new THREE.Group();
+  g.name = 'exo_torso';
+
+  // Coraza pectoral esculpida
+  const chestMain = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.5, 0.44), mats.titanium);
+  chestMain.position.set(0, 0.16, 0.01);
+  g.add(chestMain);
+
+  // Placas pectorales anguladas + ribetes dorados
+  for (const s of [-1, 1]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.1), mats.carbon);
+    plate.position.set(s * 0.2, 0.2, 0.21);
+    plate.rotation.y = s * -0.18;
+    plate.rotation.z = s * -0.08;
+    g.add(plate);
+
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.04, 0.05), mats.gold);
+    trim.position.set(s * 0.2, 0.37, 0.23);
+    trim.rotation.z = s * -0.14;
+    g.add(trim);
+
+    // Claviculas hidraulicas
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.34, 8), mats.chrome);
+    strut.position.set(s * 0.26, 0.44, 0.04);
+    strut.rotation.z = s * 0.65;
+    g.add(strut);
+  }
+
+  // Reactor central en el pecho (Arc/Prism Core)
+  const coreHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 12), mats.chrome);
+  coreHousing.rotation.x = Math.PI / 2;
+  coreHousing.position.set(0, 0.2, 0.23);
+  g.add(coreHousing);
+
+  const chestRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 24), mats.cyanGlow);
+  chestRing.position.set(0, 0.2, 0.27);
+  g.add(chestRing);
+
+  const chestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.068), mats.cyanGlow);
+  chestGem.position.set(0, 0.2, 0.28);
+  g.add(chestGem);
+
+  // Arnés abdominal y cinturon tactico con celdas de energia
+  const waist = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.18, 0.42), mats.carbon);
+  waist.position.set(0, -0.34, 0);
+  g.add(waist);
+
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.13, 0.08), mats.gold);
+  buckle.position.set(0, -0.34, 0.21);
+  g.add(buckle);
+
+  for (const s of [-1, 1]) {
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 8), mats.bioGlow);
+    cell.position.set(s * 0.39, -0.32, 0.06);
+    g.add(cell);
+  }
+
+  // Columna dorsal articulada (vertebras de titanio)
+  const spineBase = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.78, 0.18), mats.carbon);
+  spineBase.position.set(0, 0.04, -0.24);
+  g.add(spineBase);
+
+  for (let i = 0; i < 5; i++) {
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.32 - i * 0.02, 0.09, 0.12), mats.chrome);
+    v.position.set(0, 0.32 - i * 0.15, -0.31);
+    g.add(v);
+  }
+
+  // Propulsores dorsales gemelos + alas holograficas
+  const flames = [];
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const pod = new THREE.Group();
+    pod.position.set(s * 0.29, 0.22, -0.29);
+    pod.rotation.z = s * -0.22;
+    pod.rotation.x = 0.14;
+
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 0.56, 10), mats.titanium);
+    pod.add(shell);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.18, 10), mats.gold);
+    cap.position.y = 0.36;
+    pod.add(cap);
+
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.065, 0.12, 10), mats.chrome);
+    nozzle.position.y = -0.31;
+    pod.add(nozzle);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.52, 8), mats.flame);
+    flame.rotation.x = Math.PI;
+    flame.position.y = -0.58;
+    flame.scale.set(0.7, 0.4, 0.7);
+    pod.add(flame);
+    flames.push(flame);
+
+    // Aleta energetica / ala desplegable
+    const wingFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.045), mats.chrome);
+    wingFrame.position.set(s * 0.32, 0.14, -0.02);
+    wingFrame.rotation.z = s * 0.32;
+    pod.add(wingFrame);
+
+    const wingBlade = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.28), mats.holoWing);
+    wingBlade.position.set(s * 0.38, 0.02, -0.03);
+    wingBlade.rotation.z = s * 0.28;
+    wingBlade.rotation.y = s * -0.18;
+    pod.add(wingBlade);
+    wings.push(wingBlade);
+
+    g.add(pod);
+  }
+
+  // 3 Anillos orbitales de disciplina en el nucleo dorsal
+  const rings = [];
+  const ringSpecs = [
+    { id: 'acustica', mat: mats.amberGlow, r: 0.23, y: 0.18 },
+    { id: 'optica', mat: mats.violetGlow, r: 0.17, y: 0.04 },
+    { id: 'botanica', mat: mats.bioGlow, r: 0.13, y: -0.1 }
+  ];
+  for (const rs of ringSpecs) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rs.r, 0.02, 8, 24), rs.mat);
+    ring.position.set(0, rs.y, -0.38);
+    g.add(ring);
+    rings.push({ id: rs.id, mesh: ring, mat: rs.mat });
+  }
+
+  const dorsalCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.085), mats.cyanGlow);
+  dorsalCore.position.set(0, 0.05, -0.39);
+  g.add(dorsalCore);
+
+  return { group: g, rings, flames, wings, cores: [chestGem, dorsalCore] };
+}
+
+function buildHeadArmor(mats) {
+  const g = new THREE.Group();
+  g.name = 'exo_head';
+
+  // Diadema / casco tactico superior (deja ver el rostro con visor luminoso)
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.56), mats.titanium);
+  crown.position.set(0, 0.24, 0);
+  g.add(crown);
+
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.58), mats.gold);
+  crest.position.set(0, 0.33, -0.02);
+  g.add(crest);
+
+  // Visor holografico frontal
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.12), mats.visor);
+  visor.position.set(0, 0.04, 0.24);
+  g.add(visor);
+
+  // Aletas auriculares / antenas de telemetria
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10), mats.chrome);
+    ear.rotation.z = Math.PI / 2;
+    ear.position.set(s * 0.29, 0.05, 0);
+    g.add(ear);
+
+    const ant = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.06), mats.cyanGlow);
+    ant.position.set(s * 0.32, 0.22, -0.08);
+    ant.rotation.x = -0.35;
+    g.add(ant);
+  }
+
+  return { group: g, visor };
+}
+
+function buildArmArmor(mats, side) {
+  const g = new THREE.Group();
+  g.name = side < 0 ? 'exo_armL' : 'exo_armR';
+
+  // Hombrera blindada con aleta
+  const pauldron = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.32), mats.titanium);
+  pauldron.position.set(side * 0.04, -0.04, 0);
+  pauldron.rotation.z = side * -0.18;
+  g.add(pauldron);
+
+  const shoulderGlow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.045, 0.12), side > 0 ? mats.amberGlow : mats.violetGlow);
+  shoulderGlow.position.set(side * 0.05, 0.05, 0);
+  shoulderGlow.rotation.z = side * -0.18;
+  g.add(shoulderGlow);
+
+  // Piston hidraulico lateral del brazo
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.66, 8), mats.chrome);
+  piston.position.set(side * 0.13, -0.4, -0.02);
+  g.add(piston);
+
+  // Guantelete de antebrazo con anillo emisor
+  const gauntlet = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.28), mats.carbon);
+  gauntlet.position.set(0, -0.62, 0);
+  g.add(gauntlet);
+
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 8, 16), side > 0 ? mats.amberGlow : mats.violetGlow);
+  cuff.rotation.x = Math.PI / 2;
+  cuff.position.set(0, -0.76, 0);
+  g.add(cuff);
+
+  return g;
+}
+
+function buildLegArmor(mats, side) {
+  const g = new THREE.Group();
+  g.name = side < 0 ? 'exo_legL' : 'exo_legR';
+
+  // Armadura de muslo y piston lateral
+  const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.34), mats.titanium);
+  thigh.position.set(0, -0.2, 0);
+  g.add(thigh);
+
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.72, 8), mats.chrome);
+  piston.position.set(side * 0.15, -0.38, 0);
+  g.add(piston);
+
+  // Servo-articulacion de rodilla
+  const knee = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12), mats.cyanGlow);
+  knee.rotation.z = Math.PI / 2;
+  knee.position.set(side * 0.15, -0.4, 0.04);
+  g.add(knee);
+
+  const kneeCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.08), mats.gold);
+  kneeCap.position.set(0, -0.4, 0.17);
+  g.add(kneeCap);
+
+  // Greba y bota propulsora
+  const boot = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.32, 0.38), mats.carbon);
+  boot.position.set(0, -0.72, 0.05);
+  g.add(boot);
+
+  const bootTrim = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.05, 0.4), mats.cyanGlow);
+  bootTrim.position.set(0, -0.82, 0.05);
+  g.add(bootTrim);
+
+  const bootFlame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.36, 8), mats.flame);
+  bootFlame.rotation.x = Math.PI;
+  bootFlame.position.set(0, -1.04, 0.04);
+  bootFlame.scale.set(0.7, 0.3, 0.7);
+  g.add(bootFlame);
+
+  return { group: g, flame: bootFlame };
+}
+
+// Crea una estatua completa del Exoesqueleto (para exhibirla flotando en G. De la Union)
+export function createStandaloneExoskeletonModel() {
+  const mats = makeExoMaterials();
+  const root = new THREE.Group();
+  root.name = 'exo_standalone_suit';
+
+  const torso = buildTorsoArmor(mats);
+  torso.group.position.set(0, 1.02, 0);
+  root.add(torso.group);
+
+  const head = buildHeadArmor(mats);
+  head.group.position.set(0, 1.76, 0);
+  root.add(head.group);
+
+  // Visor interior oscuro para la estatua hueca
+  const innerHead = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), mats.carbon);
+  innerHead.position.set(0, 1.76, 0);
+  root.add(innerHead);
+
+  const armL = buildArmArmor(mats, -1);
+  armL.position.set(-0.52, 1.45, 0);
+  armL.rotation.z = 0.14;
+  root.add(armL);
+
+  const armR = buildArmArmor(mats, 1);
+  armR.position.set(0.52, 1.45, 0);
+  armR.rotation.z = -0.14;
+  root.add(armR);
+
+  const legL = buildLegArmor(mats, -1);
+  legL.group.position.set(-0.2, 0.78, 0);
+  root.add(legL.group);
+
+  const legR = buildLegArmor(mats, 1);
+  legR.group.position.set(0.2, 0.78, 0);
+  root.add(legR.group);
+
+  return {
+    group: root,
+    rings: torso.rings,
+    cores: torso.cores,
+    flames: [...torso.flames, legL.flame, legR.flame]
+  };
+}
+
 export class ExoskeletonSystem {
   constructor(options = {}) {
     this.storageKey = options.storageKey || STORAGE_KEY;
@@ -145,17 +459,31 @@ export class ExoskeletonSystem {
     this.onToast = options.onToast || (() => {});
     this.state = this.load();
 
-    // Runtime states (non-persisted)
+    // Runtime states
     this.spectralActive = false;
     this.spectralTimer = 0;
     this.bioDomeActive = false;
     this.bioDomeTimer = 0;
-    this.cooldowns = { pulso_sonico: 0, lectura_espectral: 0, bio_energia: 0 };
+    this.jetBoostTimer = 0;
+    this.doubleJumpUsed = false;
+    this.cooldowns = { pulso_sonico: 0, lectura_espectral: 0, bio_energia: 0, jet_boost: 0 };
     this.activePulseWaves = [];
     this.scanBeams = [];
     this.bioDomeMesh = null;
-    this.visualGroup = null;
+
+    // Player-attached 3D armor parts
+    this.visualParts = [];
     this.visualRings = [];
+    this.visualCores = [];
+    this.visualFlames = [];
+    this.visualWings = [];
+    this.visualVisor = null;
+    this.characterApi = null;
+
+    // World Shrine in G. De la Union
+    this.shrine = null;
+    this.shrinePos = null;
+
     this.spectralNodes = [];
     this.time = 0;
     this.scene = null;
@@ -169,6 +497,8 @@ export class ExoskeletonSystem {
       return {
         ...base,
         ...raw,
+        discovered: !!raw.discovered,
+        equipped: !!raw.equipped,
         knowledge: { ...base.knowledge, ...(raw.knowledge || {}) },
         studiedNodes: { ...(raw.studiedNodes || {}) },
         scannedSpecies: { ...(raw.scannedSpecies || {}) },
@@ -199,6 +529,8 @@ export class ExoskeletonSystem {
     this.state = {
       ...base,
       ...snapshot,
+      discovered: !!snapshot.discovered,
+      equipped: !!snapshot.equipped,
       knowledge: { ...base.knowledge, ...(snapshot.knowledge || {}) },
       studiedNodes: { ...(snapshot.studiedNodes || {}) },
       scannedSpecies: { ...(snapshot.scannedSpecies || {}) },
@@ -209,6 +541,7 @@ export class ExoskeletonSystem {
       history: Array.isArray(snapshot.history) ? snapshot.history.slice(-24) : []
     };
     this.evaluateSynergies(true);
+    this.syncVisualVisibility();
     this.save();
     this.emit('restore');
   }
@@ -219,8 +552,65 @@ export class ExoskeletonSystem {
     }
   }
 
+  get isEquipped() {
+    return !!this.state.equipped;
+  }
+
+  get isDiscovered() {
+    return !!this.state.discovered;
+  }
+
   get firmwareLabel() {
     return `v${this.state.firmwareVersion}.${this.state.firmwareMinor}`;
+  }
+
+  equip(ctx = {}) {
+    const firstTime = !this.state.discovered;
+    this.state.discovered = true;
+    this.state.equipped = true;
+    this.state.energy = this.state.maxEnergy;
+    this.syncVisualVisibility();
+    if (ctx.scene && ctx.player) {
+      this.spawnSonicWaveMesh(ctx.scene, ctx.player.x, ctx.player.y + 1.0, ctx.player.z, 10, 0x5ee7ff);
+    }
+    if (ctx.audio && ctx.audio.ctx) {
+      this.playPowerUpChord(ctx.audio);
+    }
+    this.state.history.push({
+      at: Date.now(),
+      discipline: 'exoesqueleto',
+      delta: 1,
+      text: firstTime ? 'Exoesqueleto encontrado y acoplado en G. De la Unión.' : 'Exoesqueleto acoplado.'
+    });
+    if (this.state.history.length > 24) this.state.history.shift();
+    this.save();
+    this.emit('equip', { equipped: true, firstTime });
+    return { firstTime, equipped: true };
+  }
+
+  unequip() {
+    if (!this.state.equipped) return false;
+    this.state.equipped = false;
+    this.spectralActive = false;
+    this.bioDomeActive = false;
+    this.jetBoostTimer = 0;
+    if (this.bioDomeMesh) this.bioDomeMesh.visible = false;
+    this.syncVisualVisibility();
+    this.save();
+    this.emit('equip', { equipped: false, firstTime: false });
+    return true;
+  }
+
+  syncVisualVisibility() {
+    const showSuit = !!this.state.equipped;
+    for (const part of this.visualParts) {
+      if (part) part.visible = showSuit;
+    }
+    if (this.shrine && this.shrine.suit) {
+      // Mientras lo traes puesto, el pedestal muestra solo el holograma del haz
+      this.shrine.suit.group.visible = !showSuit;
+      if (this.shrine.beam) this.shrine.beam.material.opacity = showSuit ? 0.08 : 0.24;
+    }
   }
 
   levelFor(discipline) {
@@ -239,7 +629,6 @@ export class ExoskeletonSystem {
     if (nodeId) {
       const key = discipline + ':' + nodeId;
       if (this.state.studiedNodes[key]) {
-        // Already studied: tiny practice gain
         amount = Math.max(2, Math.round(amount * 0.25));
       } else {
         this.state.studiedNodes[key] = Date.now();
@@ -333,7 +722,6 @@ export class ExoskeletonSystem {
     return !!this.state.synergies[id];
   }
 
-  // Reprogramacion desde el Bucle de Resiliencia
   applyResilienceUpgrade({ obstacleId, fieldData = 18, patch = {}, note = '' } = {}) {
     this.state.firmwareMinor += 1;
     if (this.state.firmwareMinor >= 4) {
@@ -349,11 +737,10 @@ export class ExoskeletonSystem {
       this.state.resistances[obstacleId] = 0.65;
     }
 
-    // Apply code patch parameters safely
     if (patch && typeof patch === 'object') {
       this.applyCodePatchObject(patch);
     }
-    this.state.maxEnergy = Math.min(180, (this.state.maxEnergy || 100) + 10);
+    this.state.maxEnergy = Math.min(200, (this.state.maxEnergy || 100) + 12);
     this.state.energy = this.state.maxEnergy;
 
     this.state.history.push({
@@ -373,7 +760,7 @@ export class ExoskeletonSystem {
     const c = this.state.codeConfig;
     const r = this.state.resistances;
     return [
-      `// HIKLAND EXO-KERNEL ${this.firmwareLabel}`,
+      `// HIKLAND EXO-KERNEL ${this.firmwareLabel} · Estado: ${this.state.equipped ? 'ACOPLADO' : 'EN G. DE LA UNIÓN'}`,
       `// Modifica parámetros y pulsa COMPILAR para reprogramar el exoesqueleto`,
       `acousticFreqHz = ${Math.round(c.acousticFreqHz)}; // 110..880 Hz (Lutería)`,
       `acousticMode = "${c.acousticMode}"; // "ruptura" | "impulso" | "equilibrado"`,
@@ -442,76 +829,188 @@ export class ExoskeletonSystem {
     return { ok: true, patch, firmware: this.firmwareLabel };
   }
 
-  // ---------- 3D VISUAL EXOSKELETON ----------
-  attachVisual(characterApi, scene) {
+  // ---------- SANTUARIO 3D DEL EXOESQUELETO EN G. DE LA UNION ----------
+  // Centro exacto de los edificios Azul, Amarillo, Verde y Rojo (Torres de la Union: -600, 800)
+  buildShrine(scene, terrain) {
+    this.disposeShrine();
     this.scene = scene || this.scene;
-    if (this.visualGroup && this.visualGroup.parent) {
-      this.visualGroup.parent.remove(this.visualGroup);
-    }
-    this.visualGroup = null;
-    this.visualRings = [];
-    if (!characterApi || !characterApi.group) return null;
+    if (!scene || !terrain) return null;
 
-    const exo = new THREE.Group();
-    exo.name = 'hikland_exoskeleton';
-
-    const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x202b3c,
-      roughness: 0.38,
-      metalness: 0.72
-    });
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.12), frameMat);
-    spine.position.set(0, 0.05, -0.22);
-    exo.add(spine);
-
-    const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.14), frameMat);
-    shoulderL.position.set(-0.22, 0.25, -0.18);
-    shoulderL.rotation.z = 0.22;
-    exo.add(shoulderL);
-
-    const shoulderR = shoulderL.clone();
-    shoulderR.position.x = 0.22;
-    shoulderR.rotation.z = -0.22;
-    exo.add(shoulderR);
-
-    // 3 Discipline resonance rings on dorsal pack
-    const ringSpecs = [
-      { id: 'acustica', color: 0xffb45e, r: 0.17, y: 0.18 },
-      { id: 'optica', color: 0xc58bff, r: 0.13, y: 0.05 },
-      { id: 'botanica', color: 0x7ddc8a, r: 0.11, y: -0.08 }
-    ];
-    for (const spec of ringSpecs) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: spec.color,
-        emissive: spec.color,
-        emissiveIntensity: 0.9,
-        roughness: 0.25,
-        metalness: 0.4
-      });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(spec.r, 0.018, 8, 20), mat);
-      ring.position.set(0, spec.y, -0.29);
-      exo.add(ring);
-      this.visualRings.push({ id: spec.id, mesh: ring, mat });
+    let sx = -600;
+    let sz = 800;
+    let placeName = 'G. De la Unión · Torres de la Unión';
+    if (!terrain.isRegionWorld) {
+      sx = 18;
+      sz = -14;
+      placeName = 'Plaza Central · Pedestal del Exoesqueleto';
+    } else if (Array.isArray(terrain.landmarks)) {
+      const ct = terrain.landmarks.find((l) => l && l.id === 'crystal_towers');
+      if (ct) { sx = ct.x; sz = ct.z; }
     }
 
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0x5ee7ff });
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.065), coreMat);
-    core.position.set(0, 0.05, -0.31);
-    exo.add(core);
-    this.visualCore = core;
+    const groundY = Number.isFinite(terrain.heightAt(sx, sz)) ? terrain.heightAt(sx, sz) : 2;
+    const baseY = terrain.isRegionWorld ? groundY + 0.84 : groundY + 0.05;
+    this.shrinePos = { x: sx, y: baseY, z: sz, name: placeName };
 
-    const body = characterApi.parts && characterApi.parts.body;
-    if (body) {
-      body.add(exo);
-    } else {
-      exo.position.set(0, 1.05, 0);
-      characterApi.group.add(exo);
+    const group = new THREE.Group();
+    group.name = 'exoskeleton_shrine';
+    group.position.set(sx, baseY, sz);
+
+    // Base tecnologica octogonal
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x162234, roughness: 0.4, metalness: 0.75 });
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 0.34, 16), baseMat);
+    baseRing.position.y = 0.17;
+    group.add(baseRing);
+
+    const glowDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.75, 1.75, 0.08, 24),
+      new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.72 })
+    );
+    glowDisc.position.y = 0.36;
+    group.add(glowDisc);
+
+    // 4 pilones con los colores exactos de las torres (Azul, Amarillo, Verde, Rojo)
+    const pylonColors = [0x3a8aff, 0xe8c83a, 0x3ad86a, 0xe84a4a];
+    const pylons = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const px = Math.cos(a) * 2.25;
+      const pz = Math.sin(a) * 2.25;
+      const col = pylonColors[i];
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.22), baseMat);
+      post.position.set(px, 0.9, pz);
+      post.rotation.y = -a;
+      group.add(post);
+
+      const crystal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.24),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.35, roughness: 0.2 })
+      );
+      crystal.position.set(px, 1.9, pz);
+      group.add(crystal);
+      pylons.push(crystal);
     }
-    this.visualGroup = exo;
-    return exo;
+
+    // Haz vertical de contencion visible a distancia entre las 4 torres
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.25, 1.45, 22, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x5ee7ff, transparent: true, opacity: 0.24,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      })
+    );
+    beam.position.y = 11.2;
+    group.add(beam);
+
+    // Anillos orbitales del pedestal
+    const orbitRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.85, 0.045, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.78 })
+    );
+    orbitRing.rotation.x = Math.PI / 2;
+    orbitRing.position.y = 1.6;
+    group.add(orbitRing);
+
+    // El modelo 3D completo del Exoesqueleto flotando en el centro
+    const suit = createStandaloneExoskeletonModel();
+    suit.group.position.y = 0.65;
+    suit.group.scale.setScalar(1.22);
+    group.add(suit.group);
+
+    const light = new THREE.PointLight(0x5ee7ff, 3.2, 26, 1.5);
+    light.position.set(0, 2.4, 0);
+    group.add(light);
+
+    scene.add(group);
+    this.shrine = { group, suit, beam, orbitRing, pylons, glowDisc };
+    this.syncVisualVisibility();
+    return this.shrinePos;
   }
 
-  // ---------- SPECTRAL NODES IN THE 3D WORLD (revealed by Optics/Illusionism) ----------
+  disposeShrine() {
+    if (this.shrine && this.shrine.group && this.shrine.group.parent) {
+      this.shrine.group.parent.remove(this.shrine.group);
+    }
+    this.shrine = null;
+  }
+
+  isNearShrine(player, radius = 5.8) {
+    if (!this.shrinePos || !player) return false;
+    return Math.hypot(player.x - this.shrinePos.x, player.z - this.shrinePos.z) < radius;
+  }
+
+  // ---------- 3D FULL-BODY ARTICULATED EXOSKELETON ON PLAYER ----------
+  attachVisual(characterApi, scene) {
+    this.scene = scene || this.scene;
+    for (const part of this.visualParts) {
+      if (part && part.parent) part.parent.remove(part);
+    }
+    this.visualParts = [];
+    this.visualRings = [];
+    this.visualCores = [];
+    this.visualFlames = [];
+    this.visualWings = [];
+    this.visualVisor = null;
+    this.characterApi = characterApi || null;
+    if (!characterApi || !characterApi.group) return null;
+
+    const mats = makeExoMaterials();
+    const parts = characterApi.parts || null;
+
+    if (parts && parts.body && parts.head && parts.armL && parts.armR && parts.legL && parts.legR) {
+      const torso = buildTorsoArmor(mats);
+      parts.body.add(torso.group);
+      this.visualParts.push(torso.group);
+      this.visualRings.push(...torso.rings);
+      this.visualCores.push(...torso.cores);
+      this.visualFlames.push(...torso.flames);
+      this.visualWings.push(...torso.wings);
+
+      const head = buildHeadArmor(mats);
+      parts.head.add(head.group);
+      this.visualParts.push(head.group);
+      this.visualVisor = head.visor;
+
+      const armL = buildArmArmor(mats, -1);
+      parts.armL.add(armL);
+      this.visualParts.push(armL);
+
+      const armR = buildArmArmor(mats, 1);
+      parts.armR.add(armR);
+      this.visualParts.push(armR);
+
+      const legL = buildLegArmor(mats, -1);
+      parts.legL.add(legL.group);
+      this.visualParts.push(legL.group);
+      this.visualFlames.push(legL.flame);
+
+      const legR = buildLegArmor(mats, 1);
+      parts.legR.add(legR.group);
+      this.visualParts.push(legR.group);
+      this.visualFlames.push(legR.flame);
+    } else {
+      // Fallback para modelos GLB sin despiece manual
+      const torso = buildTorsoArmor(mats);
+      torso.group.position.set(0, 1.05, 0);
+      characterApi.group.add(torso.group);
+      this.visualParts.push(torso.group);
+      this.visualRings.push(...torso.rings);
+      this.visualCores.push(...torso.cores);
+      this.visualFlames.push(...torso.flames);
+      this.visualWings.push(...torso.wings);
+
+      const head = buildHeadArmor(mats);
+      head.group.position.set(0, 1.62, 0);
+      characterApi.group.add(head.group);
+      this.visualParts.push(head.group);
+      this.visualVisor = head.visor;
+    }
+
+    this.syncVisualVisibility();
+    return this.visualParts;
+  }
+
+  // ---------- SPECTRAL NODES IN THE 3D WORLD ----------
   buildSpectralNodes(scene, terrain, anchors = []) {
     this.disposeSpectralNodes();
     this.scene = scene || this.scene;
@@ -519,10 +1018,10 @@ export class ExoskeletonSystem {
 
     const specs = anchors.length ? anchors : [
       { id: 'spec_plaza', name: 'Prisma de la Plaza', x: 18, z: -18, discipline: 'optica', note: 'Patrón de interferencia luminosa dejado por los primeros ópticos.' },
-      { id: 'spec_tower_n', name: 'Nodo Resonante Norte', x: 156, z: 12, discipline: 'acustica', note: 'Frecuencia armónica de la Torre de San Uriel: 432 Hz.' },
+      { id: 'spec_tower_n', name: 'Nodo Resonante Norte', x: 156, z: 12, discipline: 'acustica', note: 'Frecuencia armónica de la Torre de San Uriel: 528 Hz.' },
       { id: 'spec_obs_lens', name: 'Espectro de Cima', x: 66, z: -52, discipline: 'astronomia', note: 'Refracción atmosférica medida sobre la cúpula del Observatorio.' },
       { id: 'spec_garden', name: 'Aura Fotosintética', x: 8, z: -76, discipline: 'botanica', note: 'Flujo bioluminiscente de clorofila y nutrientes nocturnos.' },
-      { id: 'spec_radio', name: 'Onda Portadora', x: 58, z: 48, discipline: 'acustica', note: 'Modulación electromagnética en la base de la antena.' }
+      { id: 'spec_union', name: 'Prisma de las Cuatro Torres', x: -586, z: 800, discipline: 'optica', note: 'Refracción cromática entre las torres Azul, Amarilla, Verde y Roja.' }
     ];
 
     for (const def of specs) {
@@ -558,8 +1057,8 @@ export class ExoskeletonSystem {
     this.spectralNodes = [];
   }
 
-  getNearSpectralNode(player, radius = 4.2) {
-    if (!this.spectralActive) return null;
+  getNearSpectralNode(player, radius = 4.4) {
+    if (!this.isEquipped || !this.spectralActive) return null;
     let best = null;
     let bestD = radius;
     for (const n of this.spectralNodes) {
@@ -585,50 +1084,59 @@ export class ExoskeletonSystem {
     return { def: node.def, ...res };
   }
 
-  // ---------- ACTIVE MODULES ----------
+  // ---------- SUPERPODERES Y MODULOS ACTIVOS ----------
+  requireEquipped() {
+    if (this.state.equipped) return { ok: true };
+    return {
+      ok: false,
+      reason: 'Encuentra y colócate el Exoesqueleto en G. De la Unión (centro de los edificios Azul, Amarillo, Verde y Rojo).'
+    };
+  }
+
   triggerSonicPulse(ctx = {}) {
+    const req = this.requireEquipped();
+    if (!req.ok) return req;
     if (this.cooldowns.pulso_sonico > 0) {
       return { ok: false, reason: `Pulso Sónico recargando (${Math.ceil(this.cooldowns.pulso_sonico)}s)` };
     }
-    const cost = 18;
+    const cost = 16;
     if (this.state.energy < cost) {
       return { ok: false, reason: 'Energía de exoesqueleto baja. Activa Bio-Purificación (3) o espera recarga.' };
     }
     const lvl = this.levelFor('acustica');
     const cfg = this.state.codeConfig;
-    const radius = 8.5 + lvl * 3.5 + (cfg.acousticMode === 'ruptura' ? 4 : 0);
-    const impulseUp = cfg.acousticMode === 'impulso' ? (10.5 + lvl * 1.4) : (cfg.acousticMode === 'equilibrado' ? 7.8 + lvl * 0.8 : 4.2);
+    const radius = 10 + lvl * 3.8 + (cfg.acousticMode === 'ruptura' ? 4.5 : 0);
+    const impulseUp = cfg.acousticMode === 'impulso' ? (13.5 + lvl * 1.6) : (cfg.acousticMode === 'equilibrado' ? 10.5 + lvl * 1.0 : 5.5);
     const freqHz = clamp(Number(cfg.acousticFreqHz) || 432, 110, 880);
 
     this.state.energy = Math.max(0, this.state.energy - cost);
-    this.cooldowns.pulso_sonico = Math.max(1.4, 3.2 - lvl * 0.5);
+    this.cooldowns.pulso_sonico = Math.max(1.2, 2.8 - lvl * 0.45);
 
     const { scene, player, destructibles, audio, onBarrierPulse } = ctx;
     if (scene && player) {
-      this.spawnSonicWaveMesh(scene, player.x, player.y + 1.0, player.z, radius);
+      this.spawnSonicWaveMesh(scene, player.x, player.y + 1.0, player.z, radius, 0xffb45e);
     }
     if (audio && audio.ctx) {
       this.playAcousticSynth(audio, freqHz, cfg.acousticMode);
     }
 
-    // Break nearby destructibles via resonance
     let broken = 0;
     if (destructibles && Array.isArray(destructibles.props) && player) {
       for (const prop of [...destructibles.props]) {
         if (!prop || !prop.active || prop.destroyed) continue;
         const d = Math.hypot(prop.x - player.x, prop.z - player.z);
         if (d <= radius) {
-          destructibles.damage(prop, 90 + lvl * 45, 'sonic_pulse');
+          destructibles.damage(prop, 110 + lvl * 50, 'sonic_pulse');
           broken++;
         }
       }
     }
 
-    // Wave propulsion
     let propelled = false;
     if (player && (cfg.acousticMode === 'impulso' || cfg.acousticMode === 'equilibrado')) {
       player.velY = Math.max(player.velY || 0, impulseUp);
       player.onGround = false;
+      this.jetBoostTimer = Math.max(this.jetBoostTimer, 0.55);
       propelled = true;
     }
 
@@ -643,6 +1151,8 @@ export class ExoskeletonSystem {
   }
 
   toggleSpectralReading(ctx = {}) {
+    const req = this.requireEquipped();
+    if (!req.ok) return req;
     if (this.spectralActive) {
       this.spectralActive = false;
       this.spectralTimer = 0;
@@ -653,10 +1163,10 @@ export class ExoskeletonSystem {
       return { ok: false, reason: `Lectura Espectral recargando (${Math.ceil(this.cooldowns.lectura_espectral)}s)` };
     }
     const lvl = this.levelFor('optica');
-    const duration = 14 + lvl * 6;
+    const duration = 16 + lvl * 6;
     this.spectralActive = true;
     this.spectralTimer = duration;
-    this.cooldowns.lectura_espectral = 3.0;
+    this.cooldowns.lectura_espectral = 2.5;
     if (ctx.audio && ctx.audio.ctx) this.playOpticalChime(ctx.audio);
     this.addKnowledge('optica', 3, `Lectura Espectral (${this.state.codeConfig.spectralBand}, n=${this.state.codeConfig.opticRefractionN})`);
     this.emit('spectral_toggle', { active: true, duration, band: this.state.codeConfig.spectralBand });
@@ -664,23 +1174,25 @@ export class ExoskeletonSystem {
   }
 
   triggerBioPurification(ctx = {}) {
+    const req = this.requireEquipped();
+    if (!req.ok) return req;
     if (this.cooldowns.bio_energia > 0) {
       return { ok: false, reason: `Bio-Purificación recargando (${Math.ceil(this.cooldowns.bio_energia)}s)` };
     }
     const lvl = this.levelFor('botanica');
     const cfg = this.state.codeConfig;
-    const duration = 10 + lvl * 4;
+    const duration = 12 + lvl * 4;
     const radius = clamp(Number(cfg.bioPurifyRadius) || 12, 6, 24);
     const rate = clamp(Number(cfg.bioConversionRate) || 1.2, 0.8, 2.2);
 
     this.bioDomeActive = true;
     this.bioDomeTimer = duration;
-    this.cooldowns.bio_energia = 8;
-    this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + 35 * rate);
+    this.cooldowns.bio_energia = 7;
+    this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + 42 * rate);
 
     const { scene, player, state, audio } = ctx;
     if (player) {
-      player.hp = Math.min(player.maxHp || 100, (player.hp || 100) + Math.round(22 * rate));
+      player.hp = Math.min(player.maxHp || 100, (player.hp || 100) + Math.round(28 * rate));
     }
     if (state) {
       state.stamina = 1;
@@ -695,6 +1207,56 @@ export class ExoskeletonSystem {
     this.addKnowledge('botanica', 4, `Cúpula de Bio-Purificación (${radius} m · x${rate.toFixed(1)})`);
     this.emit('module_used', { module: 'bio_energia', duration, radius });
     return { ok: true, duration, radius };
+  }
+
+  // Superpoder [4]: Propulsores Exo-Dash / Super Impulso Aereo
+  triggerJetBoost(ctx = {}) {
+    const req = this.requireEquipped();
+    if (!req.ok) return req;
+    if (this.cooldowns.jet_boost > 0) {
+      return { ok: false, reason: `Propulsores enfriando (${Math.ceil(this.cooldowns.jet_boost)}s)` };
+    }
+    const cost = 20;
+    if (this.state.energy < cost) {
+      return { ok: false, reason: 'Energía insuficiente para los propulsores.' };
+    }
+    this.state.energy = Math.max(0, this.state.energy - cost);
+    this.cooldowns.jet_boost = 2.4;
+    this.jetBoostTimer = 1.15;
+
+    const { scene, player, cam, audio } = ctx;
+    if (player) {
+      const yaw = cam ? cam.yaw : (player.yaw || 0);
+      player.velY = Math.max(player.velY || 0, 12.8);
+      player.onGround = false;
+      player.exoDashVx = Math.sin(yaw) * 19;
+      player.exoDashVz = Math.cos(yaw) * 19;
+      player.exoDashUntil = performance.now() + 580;
+    }
+    if (scene && player) {
+      this.spawnSonicWaveMesh(scene, player.x, player.y + 0.4, player.z, 6.5, 0x5ee7ff);
+    }
+    if (audio && audio.ctx) this.playJetSynth(audio);
+    this.emit('module_used', { module: 'jet_boost' });
+    return { ok: true };
+  }
+
+  triggerDoubleJump(ctx = {}) {
+    if (!this.state.equipped || this.doubleJumpUsed) return false;
+    if (this.state.energy < 8) return false;
+    this.doubleJumpUsed = true;
+    this.state.energy = Math.max(0, this.state.energy - 8);
+    this.jetBoostTimer = Math.max(this.jetBoostTimer, 0.55);
+    const { scene, player, audio } = ctx;
+    if (player) {
+      player.velY = 11.4;
+      player.onGround = false;
+    }
+    if (scene && player) {
+      this.spawnSonicWaveMesh(scene, player.x, player.y + 0.15, player.z, 4.2, 0x5ee7ff);
+    }
+    if (audio && audio.ctx) this.playJetSynth(audio);
+    return true;
   }
 
   spawnScanBeam(scene, fromPos, toPos, color = 0x7ddc8a) {
@@ -716,12 +1278,12 @@ export class ExoskeletonSystem {
     this.scanBeams.push({ line, ring, life: 0.95, maxLife: 0.95 });
   }
 
-  spawnSonicWaveMesh(scene, x, y, z, maxRadius) {
-    const geo = new THREE.TorusGeometry(1, 0.08, 10, 36);
+  spawnSonicWaveMesh(scene, x, y, z, maxRadius, color = 0xffb45e) {
+    const geo = new THREE.TorusGeometry(1, 0.085, 10, 36);
     const mat = new THREE.MeshBasicMaterial({
-      color: 0xffb45e,
+      color,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -741,7 +1303,6 @@ export class ExoskeletonSystem {
       color: 0x58ff9a,
       transparent: true,
       opacity: 0.14,
-      wireframe: false,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending
@@ -758,6 +1319,50 @@ export class ExoskeletonSystem {
   }
 
   // ---------- SYNTH AUDIO ----------
+  playPowerUpChord(audio) {
+    try {
+      const ctx = audio.ctx;
+      const dest = audio.sfxGain || audio.master || ctx.destination;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const now = ctx.currentTime + 0.01;
+      [220, 330, 440, 554.37, 659.25, 880].forEach((hz, i) => {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.type = i % 2 ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(hz * 0.85, now + i * 0.06);
+        osc.frequency.exponentialRampToValueAtTime(hz, now + i * 0.06 + 0.14);
+        env.gain.setValueAtTime(0.0001, now + i * 0.06);
+        env.gain.linearRampToValueAtTime(0.085, now + i * 0.06 + 0.04);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.06 + 0.72);
+        osc.connect(env);
+        env.connect(dest);
+        osc.start(now + i * 0.06);
+        osc.stop(now + i * 0.06 + 0.76);
+      });
+    } catch (e) { /* noop */ }
+  }
+
+  playJetSynth(audio) {
+    try {
+      const ctx = audio.ctx;
+      const dest = audio.sfxGain || audio.master || ctx.destination;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      const now = ctx.currentTime + 0.01;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.28);
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.11, now + 0.03);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+      osc.connect(env);
+      env.connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.4);
+    } catch (e) { /* noop */ }
+  }
+
   playAcousticSynth(audio, freqHz = 432, mode = 'equilibrado') {
     try {
       const ctx = audio.ctx;
@@ -833,11 +1438,41 @@ export class ExoskeletonSystem {
     this.time += dt;
     const { player, state } = ctx;
 
-    // Cooldowns & passive bio-energy recharge
+    // Reset double jump when grounded
+    if (player && player.onGround) this.doubleJumpUsed = false;
+
+    // Animate G. De la Union Shrine
+    if (this.shrine) {
+      if (this.shrine.suit && this.shrine.suit.group.visible) {
+        this.shrine.suit.group.rotation.y += dt * 0.7;
+        this.shrine.suit.group.position.y = 0.68 + Math.sin(this.time * 2.1) * 0.16;
+        for (let i = 0; i < this.shrine.suit.rings.length; i++) {
+          this.shrine.suit.rings[i].mesh.rotation.z = this.time * (1.1 + i * 0.4);
+        }
+        for (const c of this.shrine.suit.cores) {
+          c.rotation.y += dt * 2.1;
+          c.rotation.x += dt * 1.4;
+        }
+      }
+      if (this.shrine.orbitRing) {
+        this.shrine.orbitRing.rotation.z += dt * 0.85;
+        this.shrine.orbitRing.position.y = 1.55 + Math.sin(this.time * 1.8) * 0.22;
+      }
+      if (this.shrine.pylons) {
+        this.shrine.pylons.forEach((c, idx) => {
+          c.rotation.y += dt * 1.6;
+          c.position.y = 1.9 + Math.sin(this.time * 2.6 + idx * 1.5) * 0.1;
+        });
+      }
+    }
+
+    // Cooldowns & recharge
     for (const k of Object.keys(this.cooldowns)) {
       if (this.cooldowns[k] > 0) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     }
-    const regenRate = 4.5 * (Number(this.state.codeConfig.bioConversionRate) || 1.2) * (this.bioDomeActive ? 2.2 : 1);
+    if (this.jetBoostTimer > 0) this.jetBoostTimer = Math.max(0, this.jetBoostTimer - dt);
+
+    const regenRate = 5.5 * (Number(this.state.codeConfig.bioConversionRate) || 1.2) * (this.bioDomeActive ? 2.2 : 1);
     this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + regenRate * dt);
 
     // Spectral timer
@@ -868,26 +1503,43 @@ export class ExoskeletonSystem {
       }
     }
 
-    // Visual rings on dorsal exoskeleton
-    if (this.visualRings.length) {
+    // Animate equipped player armor rings, cores, visor, wings and thruster flames
+    if (this.state.equipped) {
       for (let i = 0; i < this.visualRings.length; i++) {
         const entry = this.visualRings[i];
         const lvl = this.levelFor(entry.id);
-        entry.mesh.rotation.z = this.time * (0.9 + i * 0.35);
-        entry.mat.emissiveIntensity = 0.55 + lvl * 0.35 + Math.sin(this.time * 3 + i) * 0.15;
+        entry.mesh.rotation.z = this.time * (1.1 + i * 0.4);
+        entry.mat.emissiveIntensity = 0.75 + lvl * 0.38 + Math.sin(this.time * 3.2 + i) * 0.2;
+      }
+      for (const c of this.visualCores) {
+        c.rotation.y += dt * 2.2;
+        c.rotation.x += dt * 1.4;
+      }
+      const boosting = this.jetBoostTimer > 0 || (player && !player.onGround) || (state && state.sprinting);
+      const flameScaleY = this.jetBoostTimer > 0 ? (1.45 + Math.sin(this.time * 38) * 0.28)
+        : (player && !player.onGround ? (0.95 + Math.sin(this.time * 30) * 0.2)
+          : (state && state.sprinting ? 0.65 : 0.01));
+      for (const f of this.visualFlames) {
+        f.visible = boosting;
+        f.scale.set(this.jetBoostTimer > 0 ? 1.2 : 0.85, Math.max(0.01, flameScaleY), this.jetBoostTimer > 0 ? 1.2 : 0.85);
+      }
+      for (const w of this.visualWings) {
+        const wingAlpha = (this.jetBoostTimer > 0 || (player && !player.onGround)) ? 0.55 : 0.22;
+        w.material.opacity = wingAlpha + Math.sin(this.time * 4) * 0.06;
+      }
+      if (this.visualVisor) {
+        const targetColor = this.spectralActive ? 0xc58bff : (this.bioDomeActive ? 0x7ddc8a : 0x5ee7ff);
+        this.visualVisor.material.color.setHex(targetColor);
+        this.visualVisor.material.emissive.setHex(targetColor);
       }
     }
-    if (this.visualCore) {
-      this.visualCore.rotation.y += dt * 1.8;
-      this.visualCore.rotation.x += dt * 1.1;
-    }
 
-    // Spectral nodes visibility & spin
-    const spectralRange = 48 + this.levelFor('optica') * 28;
+    // Spectral nodes visibility
+    const spectralRange = 54 + this.levelFor('optica') * 28;
     for (const n of this.spectralNodes) {
       if (n.discovered) { n.group.visible = false; continue; }
       const d = player ? Math.hypot(n.x - player.x, n.z - player.z) : 999;
-      n.group.visible = this.spectralActive && d <= spectralRange;
+      n.group.visible = this.state.equipped && this.spectralActive && d <= spectralRange;
       if (n.group.visible) {
         n.group.position.y = n.y + Math.sin(this.time * 2.2 + n.x) * 0.2;
         n.oct.rotation.y += dt * 1.5;
@@ -930,7 +1582,7 @@ export class ExoskeletonSystem {
   }
 
   getSpectralCssFilter() {
-    if (!this.spectralActive) return '';
+    if (!this.state.equipped || !this.spectralActive) return '';
     const band = this.state.codeConfig.spectralBand;
     if (band === 'infrarrojo') return 'contrast(1.22) saturate(1.45) hue-rotate(-32deg)';
     if (band === 'sigilo') return 'contrast(1.12) brightness(1.06) saturate(0.85) hue-rotate(190deg)';
@@ -938,6 +1590,7 @@ export class ExoskeletonSystem {
   }
 
   dispose() {
+    this.disposeShrine();
     this.disposeSpectralNodes();
     if (this.bioDomeMesh && this.bioDomeMesh.parent) this.bioDomeMesh.parent.remove(this.bioDomeMesh);
     this.bioDomeMesh = null;

@@ -5,7 +5,7 @@ import {
   getInstrument,
   createInstrumentModel
 } from './instruments.js?v=20261216music';
-import { ACOUSTIC_PHYSICS_BY_FAMILY } from './exoskeleton.js?v=20261222curiosidad';
+import { ACOUSTIC_PHYSICS_BY_FAMILY } from './exoskeleton.js?v=20261223exo3d';
 
 const FAMILY_COLORS = {
   'Cuerda': '#ffb45e',

@@ -132,12 +132,21 @@
     .exo-hud-fw { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(125,255,174,.45); background: rgba(125,255,174,.1); color: #7dffae; font: 800 .56rem monospace; white-space: nowrap; }
     .exo-energy-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
     .exo-energy-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #5ee7ff, #7dffae); transition: width .15s linear; }
-    .exo-mods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .exo-mods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .exo-mod-btn {
-      padding: 5px 4px; border-radius: 9px; border: 1px solid rgba(142,172,220,.24);
-      background: rgba(255,255,255,.04); color: #cfe0fb; font: 800 .54rem/1.15 monospace;
-      text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+      padding: 5px 3px; border-radius: 9px; border: 1px solid rgba(142,172,220,.24);
+      background: rgba(255,255,255,.04); color: #cfe0fb; font: 800 .5rem/1.15 monospace;
+      text-align: center; cursor: pointer; transition: border-color .15s, background .15s, opacity .15s;
     }
+    .exo-mod-btn.locked { opacity: .38; }
+    .exo-locate-btn {
+      width: 100%; padding: 7px 10px; border-radius: 10px;
+      border: 1px solid rgba(94, 231, 255, .58);
+      background: linear-gradient(135deg, rgba(94, 231, 255, .2), rgba(197, 139, 255, .16));
+      color: #e9f9ff; font: 800 .58rem monospace; letter-spacing: .05em; cursor: pointer;
+    }
+    .exo-locate-btn:hover { filter: brightness(1.12); }
+    .exo-locate-btn.hidden, .exo-mods.hidden { display: none; }
     .exo-mod-btn:hover { border-color: var(--mc, #5ee7ff); color: #fff; }
     .exo-mod-btn.active { border-color: var(--mc, #5ee7ff); background: color-mix(in srgb, var(--mc, #5ee7ff) 22%, transparent); color: #fff; box-shadow: 0 0 12px color-mix(in srgb, var(--mc, #5ee7ff) 32%, transparent); }
     .exo-mod-btn span { display: block; color: var(--mc, #5ee7ff); font-size: .5rem; margin-bottom: 1px; }
@@ -1407,7 +1416,7 @@
       <button class="btn ghost" id="menu-multiplayer">Multijugador local · 2 mandos</button>
       <button class="btn ghost" id="menu-taller">Taller de Vehículos</button>
       <button class="btn ghost" id="back-btn">Volver al launcher</button>
-      <p class="sub" style="font-size:.74rem; color:#7c8fb0;">Click para capturar el raton. Esc libera el cursor. WASD mover, Espacio saltar, E interactuar/escanear, 1 Pulso Sónico, 2 Lectura Espectral, 3 Bio-Purificación, F Escáner Eco, J Bitácora de Planes y Código Exo, M mapa, P foto, B galería, I inventario.</p>
+      <p class="sub" style="font-size:.74rem; color:#7c8fb0;">Encuentra el Exoesqueleto en G. De la Unión (centro de las torres Azul, Amarilla, Verde y Roja) y colócatelo con E. Con el traje: Super Velocidad, Super Salto + Doble Salto, 1 Pulso Sónico, 2 Lectura Espectral, 3 Bio-Purificación, 4 Propulsores Jet, F Escáner Eco, J Bitácora.</p>
     </div>
   </div>
 
@@ -1500,11 +1509,13 @@
         <span class="exo-hud-fw" id="exo-fw-badge">EXO v1.0</span>
       </div>
       <div class="exo-energy-track" title="Energía del Exoesqueleto"><i class="exo-energy-bar" id="exo-energy-bar"></i></div>
-      <div class="exo-mods">
+      <button type="button" class="exo-locate-btn" id="exo-btn-locate">MARCAR EXOESQUELETO · G. DE LA UNIÓN</button>
+      <div class="exo-mods hidden" id="exo-mods-bar">
         <button type="button" class="exo-mod-btn" id="exo-btn-sonic" style="--mc:#ffb45e"><span>[1]</span>Sónico</button>
-        <button type="button" class="exo-mod-btn" id="exo-btn-spectral" style="--mc:#c58bff"><span>[2]</span>Espectral</button>
-        <button type="button" class="exo-mod-btn" id="exo-btn-bio" style="--mc:#7ddc8a"><span>[3]</span>Bio-Purif</button>
-        <button type="button" class="exo-mod-btn" id="exo-btn-scan" style="--mc:#5ee7ff"><span>[F]</span>Escáner</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-spectral" style="--mc:#c58bff"><span>[2]</span>Espec.</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-bio" style="--mc:#7ddc8a"><span>[3]</span>Bio</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-jet" style="--mc:#5ee7ff"><span>[4]</span>Jet</button>
+        <button type="button" class="exo-mod-btn" id="exo-btn-scan" style="--mc:#ffd166"><span>[F]</span>Scan</button>
       </div>
     </div>
     <div id="equipped-widget" class="equipped-widget" aria-live="polite">
@@ -1773,7 +1784,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261222curiosidad"></script>
+  <script type="module" src="./sandbox.js?v=20261223exo3d"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createShopItemModel, disposeModel } from './shopModels.js?v=20261217models';
-import { SHOP_KNOWLEDGE_PRINCIPLES } from './exoskeleton.js?v=20261222curiosidad';
+import { SHOP_KNOWLEDGE_PRINCIPLES } from './exoskeleton.js?v=20261223exo3d';
 
 let stylesInjected = false;
 

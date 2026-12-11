@@ -17,7 +17,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261222curiosidad';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261223exo3d';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -129,10 +129,10 @@ import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HT
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
-import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261222curiosidad';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261223exo3d';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
-import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261222curiosidad';
+import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261223exo3d';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -589,7 +589,7 @@ function initCore() {
   shopUI = new ShopUI();
   itemEffects = new ItemEffects({ onChange: renderBuffBar });
   exoskeleton = new ExoskeletonSystem({
-    storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_exo_aventura_v1' : 'hikland_exoskeleton_v1',
+    storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_exo_aventura_v2' : 'hikland_exoskeleton_v2',
     onToast: (title, text) => showClueToast(title, text),
     onChange: () => {
       if (parallelLog) parallelLog.syncWithExoskeleton();
@@ -638,6 +638,8 @@ function initCore() {
     parallelLog,
     getClues: () => (dialogue ? dialogue.getClueList() : []),
     onNavigate: (plan, toast) => navigateToParallelPlan(plan, toast),
+    onLocateExo: () => locateExoskeletonShrine(),
+    onToggleExo: () => toggleEquippedExoskeleton(),
     onSimulateIncident: () => {
       const active = parallelLog ? parallelLog.activePlan() : null;
       const kind = active && active.id === 'plan_c' ? 'tormenta_ionosferica' : (active && active.id === 'plan_a' ? 'barrera_armonica' : 'sobrecarga_termica');
@@ -1184,12 +1186,29 @@ async function buildWorld(opts = {}) {
     });
   }
   if (exoskeleton) {
+    const shrinePos = exoskeleton.buildShrine(scene, terrain);
+    if (shrinePos) {
+      const lm = {
+        id: 'exo_shrine',
+        name: 'Exoesqueleto · G. De la Unión',
+        x: shrinePos.x,
+        z: shrinePos.z,
+        color: '#5ee7ff',
+        main: true,
+        wonder: true,
+        type: 'exo'
+      };
+      state.mapLandmarks.push(lm);
+      if (terrain && Array.isArray(terrain.landmarks) && !terrain.landmarks.some((l) => l && l.id === 'exo_shrine')) {
+        terrain.landmarks.push({ ...lm, r: 16 });
+      }
+    }
     exoskeleton.buildSpectralNodes(scene, terrain, [
       { id: 'spec_plaza', name: 'Prisma de la Plaza', x: 18, z: -18, discipline: 'optica', note: 'Patrón de interferencia luminosa de los primeros ópticos.' },
       { id: 'spec_tower_n', name: 'Nodo Resonante de la Torre', x: 152, z: 12, discipline: 'acustica', note: 'Armónico estructural de la Torre de San Uriel (528 Hz).' },
       { id: 'spec_obs_lens', name: 'Espectro de la Cima', x: (observatoryPos ? observatoryPos.x + 8 : 74), z: (observatoryPos ? observatoryPos.z + 8 : -62), discipline: 'astronomia', note: 'Refracción atmosférica medida sobre la cúpula del Observatorio.' },
       { id: 'spec_garden', name: 'Aura Fotosintética', x: 8, z: -76, discipline: 'botanica', note: 'Flujo bioluminiscente de clorofila y nutrientes del jardín.' },
-      { id: 'spec_ilusion', name: 'Espejo de Snell', x: 56, z: 8, discipline: 'optica', note: 'Microprisma de refracción oculto junto a la Casa de Ilusionismo.' }
+      { id: 'spec_union', name: 'Prisma de las Cuatro Torres', x: (shrinePos ? shrinePos.x + 12 : -588), z: (shrinePos ? shrinePos.z : 800), discipline: 'optica', note: 'Refracción cromática entre las torres Azul, Amarilla, Verde y Roja.' }
     ]);
   }
   if (resilienceLoop) {
@@ -4050,8 +4069,12 @@ function bindEvents() {
   if (exoBtnSpectral) exoBtnSpectral.addEventListener('click', (e) => { e.stopPropagation(); toggleExoSpectral(); });
   const exoBtnBio = $('exo-btn-bio');
   if (exoBtnBio) exoBtnBio.addEventListener('click', (e) => { e.stopPropagation(); useExoBioPurify(); });
+  const exoBtnJet = $('exo-btn-jet');
+  if (exoBtnJet) exoBtnJet.addEventListener('click', (e) => { e.stopPropagation(); useExoJetBoost(); });
   const exoBtnScan = $('exo-btn-scan');
   if (exoBtnScan) exoBtnScan.addEventListener('click', (e) => { e.stopPropagation(); scanNearbyFlora(); });
+  const exoBtnLocate = $('exo-btn-locate');
+  if (exoBtnLocate) exoBtnLocate.addEventListener('click', (e) => { e.stopPropagation(); locateExoskeletonShrine(); });
   const codexClose = $('codex-close');
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
@@ -4441,6 +4464,12 @@ function bindEvents() {
       player.velY = 0;
       return;
     }
+    if (e.code === 'Space' && !e.repeat && state.mode === 'foot' && !player.onGround && !player.parachuteActive && !state.flyMode && !state.swimming && exoskeleton && exoskeleton.isEquipped) {
+      if (exoskeleton.triggerDoubleJump({ scene, player, audio })) {
+        e.preventDefault();
+        return;
+      }
+    }
     if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); toggleInventory(); return; }
     if (e.code === 'KeyM') { e.preventDefault(); toggleMap(true); return; }
     if (e.code === 'KeyT') { e.preventDefault(); openChat(); return; }
@@ -4482,6 +4511,10 @@ function bindEvents() {
     if (e.code === 'Digit3') {
       if (state.mode === 'foot') useExoBioPurify();
       else switchPlayerWeapon(2);
+      return;
+    }
+    if (e.code === 'Digit4' && state.mode === 'foot' && !state.buildMode) {
+      useExoJetBoost();
       return;
     }
     if (e.code === 'KeyF' && !e.repeat && state.mode === 'foot') {
@@ -4680,6 +4713,36 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/exo') {
+    if (arg === 'equip') {
+      if (exoskeleton) {
+        exoskeleton.equip({ scene, player, audio });
+        showOnomatopoeia('¡EXO ACTIVO!', { color: '#5ee7ff', cue: 'discover' });
+        showClueToast('Exoesqueleto acoplado', 'Super Velocidad · Super Salto + Doble Salto · [1] Sónico · [2] Espectral · [3] Bio · [4] Jet.');
+        updateExoHud();
+      }
+      appendChat('Exoesqueleto acoplado.');
+      return;
+    }
+    if (exoskeleton && exoskeleton.shrinePos) {
+      const sp = exoskeleton.shrinePos;
+      if (state.mode === 'drive') exitVehicle();
+      player.x = sp.x;
+      player.z = sp.z + 5.2;
+      player.y = world.getGround(player.x, player.z, sp.y) + 0.35;
+      player.velY = 0;
+      player.onGround = true;
+      player.yaw = Math.PI;
+      cam.yaw = Math.PI;
+      state.snapCamera = true;
+      if (player.group) player.group.position.set(player.x, player.y, player.z);
+      world.update({ x: player.x, z: player.z });
+      appendChat('Teletransportado al pedestal del Exoesqueleto en ' + sp.name + '.');
+      showClueToast('G. De la Unión', 'Estás frente al Exoesqueleto, en el centro de las torres Azul, Amarilla, Verde y Roja. Pulsa E para colocártelo.');
+    }
+    return;
+  }
+
   if (cmd === '/imprevisto') {
     const map = { tormenta: 'tormenta_ionosferica', barrera: 'barrera_armonica', sistema: 'sobrecarga_termica' };
     const id = map[arg] || 'tormenta_ionosferica';
@@ -4689,6 +4752,7 @@ function runChatCommand(text) {
   }
 
   if (cmd === '/help') {
+    appendChat('/exo  viaja al pedestal del Exoesqueleto en G. De la Unión');
     appendChat('/imprevisto [tormenta|barrera|sistema]  prueba el Bucle de Resiliencia');
     appendChat('/flywme 1  activa el modo vuelo');
     appendChat('/flywme 0  desactiva el modo vuelo');
@@ -5436,6 +5500,9 @@ function updatePlayerOnFoot(dt) {
     ? (shopSystem && shopSystem.isOwned('planeador') ? 11 : 4.6)
     : (sprint ? 9.2 : 5.4) * (state.aiming ? 0.55 : 1) * (player.crouch ? 0.55 : 1)) * nahualSpeed;
   if (itemEffects) speed *= itemEffects.speedMult();
+  if (exoskeleton && exoskeleton.isEquipped) {
+    speed *= sprint ? 1.48 : 1.24;
+  }
   if (state.skateActive) {
     if (state.mode !== 'foot' || state.swimming) {
       state.skateActive = false;
@@ -5459,8 +5526,12 @@ function updatePlayerOnFoot(dt) {
     speed *= 0.55;
     if (moving && !state.runaway) state.stamina = Math.max(0, state.stamina - 0.1 * dt);
   }
-  const nx0 = player.x + move.x * speed * dt;
-  const nz0 = player.z + move.z * speed * dt;
+  let nx0 = player.x + move.x * speed * dt;
+  let nz0 = player.z + move.z * speed * dt;
+  if (exoskeleton && exoskeleton.isEquipped && player.exoDashUntil && performance.now() < player.exoDashUntil) {
+    nx0 += (player.exoDashVx || 0) * dt;
+    nz0 += (player.exoDashVz || 0) * dt;
+  }
 
   let nx = nx0, nz = nz0;
   if (moving) {
@@ -5524,7 +5595,8 @@ function updatePlayerOnFoot(dt) {
     state.swimming = false;
     const newGround = world.getGround(player.x, player.z, player.y);
     if (!player.parachuteActive && jumpHeld && player.onGround) {
-      player.velY = 6.4 * (nahualInfo && nahualInfo.jump ? nahualInfo.jump : 1);
+      const baseJump = (exoskeleton && exoskeleton.isEquipped) ? 10.8 : 6.4;
+      player.velY = baseJump * (nahualInfo && nahualInfo.jump ? nahualInfo.jump : 1);
       if (nahualInfo && nahualInfo.jumpForward) {
         player.jumpBoostUntil = performance.now() + 520;
       }
@@ -6217,6 +6289,11 @@ function interact() {
 
   if (state.mode === 'foot' && nearRallyPortal()) {
     enterRallyPortal();
+    return;
+  }
+
+  if (state.mode === 'foot' && exoskeleton && exoskeleton.isNearShrine(player, 6.2)) {
+    interactExoskeletonShrine();
     return;
   }
 
@@ -8396,6 +8473,7 @@ function updatePrompt() {
         ? findNearestHouseForDelivery(12)
         : null;
       const obsNear = !!observatoryPos && Math.hypot(player.x - observatoryPos.x, player.z - observatoryPos.z) < 7.5;
+      const nearExoShrine = !!(exoskeleton && exoskeleton.isNearShrine(player, 6.2));
       const specNode = exoskeleton ? exoskeleton.getNearSpectralNode(player, 4.4) : null;
       const petOwner = (!isDeathValley() && petQuests && state.mode === 'foot')
         ? petQuests.nearestOwnerHouse(player.x, player.z, 9)
@@ -8411,8 +8489,15 @@ function updatePrompt() {
         text = grapple.retracting ? 'Gancho: te lleva al punto · Espacio/E suelta' : 'Gancho enganchado · Espacio: soltar';
         ctx = { label: 'Soltar', icon: 'grapple', ready: true };
       } else if (!player.onGround && !player.parachuteActive) {
-        text = 'E / Salto: abrir paracaídas';
+        text = (exoskeleton && exoskeleton.isEquipped && !exoskeleton.doubleJumpUsed)
+          ? 'Espacio: Doble Salto Propulsor · E: paracaídas'
+          : 'E / Salto: abrir paracaídas';
         ctx = { label: 'Paracaídas', icon: 'jump', ready: true };
+      } else if (nearExoShrine) {
+        text = exoskeleton.isEquipped
+          ? 'E: quitarse el Exoesqueleto (dejar en pedestal de G. De la Unión)'
+          : 'E: colocarse el Exoesqueleto · activar superpoderes';
+        ctx = { label: 'Exoesqueleto', icon: 'interact', ready: true };
       } else if (specNode) {
         text = 'E: analizar nodo espectral · ' + specNode.def.name;
         ctx = { label: 'Espectral', icon: 'map', ready: true };
@@ -11664,8 +11749,65 @@ function useExoBioPurify() {
   updateHUD();
 }
 
+function interactExoskeletonShrine() {
+  if (!exoskeleton) return;
+  if (!exoskeleton.isEquipped) {
+    const res = exoskeleton.equip({ scene, player, audio });
+    showOnomatopoeia('¡EXO ACTIVO!', { color: '#5ee7ff', cue: 'discover' });
+    showClueToast(
+      res.firstTime ? '¡Exoesqueleto encontrado en G. De la Unión!' : 'Exoesqueleto acoplado',
+      'Superpoderes activos: Super Velocidad, Super Salto + Doble Salto (Espacio en aire), [1] Pulso Sónico, [2] Lectura Espectral, [3] Bio-Purificación, [4] Propulsores Jet, [F] Escáner.'
+    );
+  } else {
+    exoskeleton.unequip();
+    showClueToast('Exoesqueleto guardado', 'Dejaste el traje en el pedestal de G. De la Unión. Pulsa E para volver a ponértelo.');
+  }
+  applyPlayerVisibility();
+  updateExoHud();
+}
+
+function toggleEquippedExoskeleton() {
+  if (!exoskeleton) return;
+  if (!exoskeleton.isDiscovered) {
+    locateExoskeletonShrine();
+    return;
+  }
+  if (exoskeleton.isEquipped) {
+    exoskeleton.unequip();
+    showClueToast('Exoesqueleto desacoplado', 'Puedes volver a colocártelo desde la Bitácora (J) o el pedestal.');
+  } else {
+    exoskeleton.equip({ scene, player, audio });
+    showOnomatopoeia('¡EXO ACTIVO!', { color: '#5ee7ff', cue: 'discover' });
+    showClueToast('Exoesqueleto acoplado', 'Todos los superpoderes del traje están en línea.');
+  }
+  applyPlayerVisibility();
+  updateExoHud();
+}
+
+function locateExoskeletonShrine() {
+  if (!exoskeleton || !exoskeleton.shrinePos) return;
+  const sp = exoskeleton.shrinePos;
+  setWaypoint(sp.x, sp.z, 'Exoesqueleto · G. De la Unión', false);
+  showClueToast('Ruta marcada · G. De la Unión', 'El Exoesqueleto te espera en el centro de los edificios Azul, Amarillo, Verde y Rojo. Abre el mapa (M) para Auto o usa /exo en el chat (T).');
+}
+
+function useExoJetBoost() {
+  if (!exoskeleton || !state.started || state.mode !== 'foot') return;
+  const res = exoskeleton.triggerJetBoost({ scene, player, cam, audio });
+  if (!res.ok) {
+    showClueToast('Propulsores Jet', res.reason);
+    return;
+  }
+  showClueToast('Propulsores Jet [4]', '¡Impulso aéreo activado!');
+  updateExoHud();
+}
+
 function scanNearbyFlora() {
   if (!exoskeleton || !floraSystem || !state.started || state.mode !== 'foot') return;
+  if (!exoskeleton.isEquipped) {
+    showClueToast('Escáner del Exoesqueleto', 'Encuentra y colócate el Exoesqueleto en G. De la Unión (centro de las torres Azul, Amarilla, Verde y Roja).');
+    return;
+  }
   const hit = floraSystem.scanNear(9.5, currentEcologyEnv());
   if (!hit) {
     showClueToast('Escáner Ecológico', 'Acércate a una planta o hongo (< 9 m) para escanear fotosíntesis y adaptación.');
@@ -11712,14 +11854,33 @@ function navigateToParallelPlan(plan, showToast = true) {
 function updateExoHud() {
   if (!exoskeleton || !parallelLog) return;
   const plan = parallelLog.activePlan();
+  const equipped = exoskeleton.isEquipped;
   const energyPct = Math.round((exoskeleton.state.energy / Math.max(1, exoskeleton.state.maxEnergy)) * 100);
-  const sig = `${plan ? plan.id + ':' + plan.status + ':' + plan.progress : ''}|${exoskeleton.firmwareLabel}|${energyPct}|${exoskeleton.spectralActive ? 1 : 0}|${exoskeleton.bioDomeActive ? 1 : 0}|${Math.ceil(exoskeleton.cooldowns.pulso_sonico)}`;
+  const sig = `${equipped ? 1 : 0}|${plan ? plan.id + ':' + plan.status + ':' + plan.progress : ''}|${exoskeleton.firmwareLabel}|${energyPct}|${exoskeleton.spectralActive ? 1 : 0}|${exoskeleton.bioDomeActive ? 1 : 0}|${Math.ceil(exoskeleton.cooldowns.pulso_sonico)}|${Math.ceil(exoskeleton.cooldowns.jet_boost)}`;
   if (exoHudSig === sig) return;
   exoHudSig = sig;
   const slotEl = $('exo-plan-slot');
   const titleEl = $('exo-plan-title');
   const fwEl = $('exo-fw-badge');
   const barEl = $('exo-energy-bar');
+  const locateBtn = $('exo-btn-locate');
+  const modsBar = $('exo-mods-bar');
+
+  if (!equipped) {
+    if (slotEl) {
+      slotEl.textContent = 'EXOESQUELETO SIN EQUIPAR · G. DE LA UNIÓN';
+      slotEl.style.color = '#5ee7ff';
+    }
+    if (titleEl) titleEl.textContent = 'Centro de torres Azul, Amarilla, Verde y Roja';
+    if (fwEl) fwEl.textContent = 'PEDESTAL';
+    if (barEl) barEl.style.width = '100%';
+    if (locateBtn) locateBtn.classList.remove('hidden');
+    if (modsBar) modsBar.classList.add('hidden');
+    return;
+  }
+
+  if (locateBtn) locateBtn.classList.add('hidden');
+  if (modsBar) modsBar.classList.remove('hidden');
   if (slotEl && plan) {
     const st = plan.status === 'blocked' ? ' · BLOQUEADO (J: DESVIAR)' : (plan.status === 'completed' ? ' · COMPLETADO' : ` · ${plan.progress}% (J: BITÁCORA)`);
     slotEl.textContent = `${plan.slot}${st}`;
@@ -11734,6 +11895,8 @@ function updateExoHud() {
   if (bBio) bBio.classList.toggle('active', !!exoskeleton.bioDomeActive);
   const bSonic = $('exo-btn-sonic');
   if (bSonic) bSonic.classList.toggle('active', exoskeleton.cooldowns.pulso_sonico > 0);
+  const bJet = $('exo-btn-jet');
+  if (bJet) bJet.classList.toggle('active', exoskeleton.jetBoostTimer > 0);
 }
 
 // ---------- DEBUG LOCAL ----------
@@ -11743,9 +11906,23 @@ window.__hiklandSandbox = {
   get parallelLog() { return parallelLog; },
   get resilienceLoop() { return resilienceLoop; },
   get parallelLogUI() { return parallelLogUI; },
+  teleportToExoShrine() {
+    if (!exoskeleton || !exoskeleton.shrinePos) return false;
+    const sp = exoskeleton.shrinePos;
+    player.x = sp.x;
+    player.z = sp.z + 5.2;
+    player.y = world.getGround(player.x, player.z, sp.y) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  equipExoDebug: () => interactExoskeletonShrine(),
   triggerExoSonic: () => useExoSonicPulse(),
   toggleExoSpectral: () => toggleExoSpectral(),
   triggerExoBio: () => useExoBioPurify(),
+  triggerExoJet: () => useExoJetBoost(),
   scanFlora: () => scanNearbyFlora(),
   triggerResilience: (id = 'tormenta_ionosferica') => resilienceLoop ? resilienceLoop.triggerIncident(id, { player }) : false,
   startDialogue: (npc) => startDialogue(npc),
