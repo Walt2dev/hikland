@@ -56,6 +56,7 @@ export function buildSavePayload(input = {}) {
     exoskeleton: input.exoskeleton && typeof input.exoskeleton === 'object' ? input.exoskeleton : null,
     parallelLog: input.parallelLog && typeof input.parallelLog === 'object' ? input.parallelLog : null,
     citizenMarket: input.citizenMarket && typeof input.citizenMarket === 'object' ? input.citizenMarket : null,
+    minerals: input.minerals && typeof input.minerals === 'object' ? input.minerals : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }

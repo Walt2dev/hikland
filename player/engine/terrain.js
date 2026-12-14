@@ -16,7 +16,7 @@ import {
   distanceToPolygonEdge,
   isBridgePath,
   isDarkBand
-} from './regions.js?v=20261224ensenada';
+} from './regions.js?v=20261224mountains';
 import { ensenaruaCoastHeightOverride, ensenaruaCoastColorOverride } from './ensenaruaCoast.js?v=20261224ensenada';
 
 export const CITY_RADIUS = 220;

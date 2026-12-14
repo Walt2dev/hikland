@@ -112,7 +112,8 @@
     #season-info .hud-ic svg { width: 17px; height: 17px; }
     body.photo-mode #hud-left-stack, body.photo-mode #hud, body.photo-mode #prompt, body.photo-mode #top-right-stack,
     body.photo-mode #zone-info, body.photo-mode #waypoint-chip, body.photo-mode #equipped-widget, body.photo-mode #mission-arrow,
-    body.photo-mode #lore-tracker, body.photo-mode #weapon-slots, body.photo-mode #exo-hud { display: none !important; }
+    body.photo-mode #lore-tracker, body.photo-mode #weapon-slots, body.photo-mode #exo-hud,
+    body.photo-mode #waypoint-peek-tab, body.photo-mode #exo-hud-peek { display: none !important; }
 
     /* Exoesqueleto & Bitácora de Planes Paralelos HUD */
     #exo-hud {
@@ -124,6 +125,41 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
       backdrop-filter: blur(6px);
       pointer-events: auto;
+      touch-action: pan-y;
+      transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+    }
+    #exo-hud.is-swiping { transition: none !important; user-select: none; }
+    #exo-hud.swiped-hidden { transform: translateX(calc(-100% - 36px)) !important; opacity: 0 !important; pointer-events: none !important; }
+    .hud-swipe-hint {
+      display: block; text-align: center; font: 700 .48rem monospace;
+      letter-spacing: .08em; color: rgba(159, 176, 208, .72); margin-top: 1px;
+      pointer-events: none;
+    }
+    .hud-peek-tab {
+      position: fixed; z-index: 126; display: flex; align-items: center; justify-content: center; gap: 4px;
+      min-height: 34px; padding: 6px 9px;
+      border: 1px solid rgba(125,255,174,.5); background: rgba(6,14,24,.88);
+      color: #b8ffd6; font: 800 .58rem monospace; letter-spacing: .06em;
+      cursor: pointer; pointer-events: auto; backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0,0,0,.45);
+      transition: transform .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .hud-peek-tab.hidden { display: none !important; }
+    .hud-peek-tab:hover { background: rgba(12,26,42,.95); border-color: #7dffae; }
+    #waypoint-peek-tab {
+      top: 72px; right: 0; border-right: none; border-radius: 11px 0 0 11px;
+    }
+    #exo-hud-peek {
+      left: 0; bottom: 22px; border-left: none; border-radius: 0 11px 11px 0;
+      border-color: rgba(94,231,255,.5); color: #8df4ff;
+    }
+    #map-focus-peek {
+      position: absolute; right: 0; bottom: 14px; z-index: 5;
+      border-right: none; border-radius: 11px 0 0 11px;
+    }
+    @media (max-width: 760px) {
+      #waypoint-peek-tab { top: 244px; }
+      #exo-hud-peek { bottom: 158px; }
     }
     .exo-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
     .exo-hud-plan { display: flex; flex-direction: column; min-width: 0; }
@@ -277,8 +313,12 @@
       display: flex; flex-direction: column; align-items: center; gap: 1px;
       padding: 5px 9px; border-radius: 11px; border: 1px solid rgba(125,255,174,.45);
       background: rgba(4,12,18,.84); color: #d9ffe9; font: 700 .62rem monospace;
-      cursor: pointer; pointer-events: auto; text-align: center;
+      cursor: grab; pointer-events: auto; text-align: center; touch-action: pan-y;
+      transition: transform .24s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
     }
+    .waypoint-chip:active { cursor: grabbing; }
+    .waypoint-chip.is-swiping { transition: none !important; user-select: none; }
+    .waypoint-chip.swiped-hidden { transform: translateX(260px) !important; opacity: 0 !important; pointer-events: none !important; }
     .waypoint-chip.hidden { display: none; }
     .waypoint-chip b { color: #7dffae; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .waypoint-chip span { color: #8fa2c4; font-size: .56rem; }
@@ -857,8 +897,19 @@
       display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px;
       border: 1px solid rgba(125,255,174,.4); background: rgba(6,14,24,.94);
       box-shadow: 0 10px 26px rgba(0,0,0,.5); backdrop-filter: blur(8px);
+      cursor: grab; touch-action: pan-y;
+      transition: transform .25s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
     }
+    .map-focus-bar:active { cursor: grabbing; }
+    .map-focus-bar.is-swiping { transition: none !important; user-select: none; }
+    .map-focus-bar.swiped-hidden { transform: translateX(calc(100% + 40px)) !important; opacity: 0 !important; pointer-events: none !important; }
+    .map-focus-bar.swiped-hidden-left { transform: translateX(calc(-100% - 40px)) !important; opacity: 0 !important; pointer-events: none !important; }
     .map-focus-bar.hidden { display: none; }
+    .mfb-grip {
+      flex: 0 0 6px; align-self: stretch; border-radius: 99px;
+      background: repeating-linear-gradient(180deg, rgba(125,255,174,.5) 0 3px, transparent 3px 6px);
+      opacity: .75; pointer-events: none;
+    }
     .map-focus-bar .mfb-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
     .mfb-info b { color: #b8ffd6; font: 800 .76rem monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mfb-info span { color: #9fb0d0; font: 700 .66rem monospace; }
@@ -1473,10 +1524,12 @@
       <canvas id="minimap" width="176" height="176"></canvas>
       <div id="minimap-n">N</div>
     </div>
-    <div id="waypoint-chip" class="waypoint-chip hidden" title="Clic para detener el piloto automático">
+    <div id="waypoint-chip" class="waypoint-chip hidden" title="Clic para piloto automático · desliza a un lado para ocultar">
       <b id="waypoint-name">—</b>
       <span id="waypoint-dist">—</span>
+      <span class="hud-swipe-hint">⇄ desliza para ocultar</span>
     </div>
+    <button type="button" id="waypoint-peek-tab" class="hud-peek-tab hidden" title="Mostrar destino marcado">◀ 📍</button>
     <div id="build-hud" class="build-hud hidden">
       <div class="bh-head"><b>MODO CARRETERA</b><span id="build-class">TIERRA</span></div>
       <div class="bh-line"><span id="build-cost">2 D/m</span><span id="build-counts">Casas 0/0</span></div>
@@ -1517,7 +1570,9 @@
         <button type="button" class="exo-mod-btn" id="exo-btn-jet" style="--mc:#5ee7ff"><span>[4]</span>Jet</button>
         <button type="button" class="exo-mod-btn" id="exo-btn-scan" style="--mc:#ffd166"><span>[F]</span>Scan</button>
       </div>
+      <span class="hud-swipe-hint">← desliza a la izquierda para ocultar</span>
     </div>
+    <button type="button" id="exo-hud-peek" class="hud-peek-tab hidden" title="Mostrar panel de Exoesqueleto y Planes">EXO ▶</button>
     <div id="equipped-widget" class="equipped-widget" aria-live="polite">
       <div class="equip-icon" id="equip-icon"></div>
       <div class="equip-text">
@@ -1649,7 +1704,8 @@
       <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
       <button class="btn ghost" id="pause-parallel-log">Bitácora de Planes y Código Exo (J)</button>
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
-      <button class="btn ghost" id="pause-collections">Colecciones · Casas y Mascotas</button>
+      <button class="btn ghost" id="pause-collections">Colecciones · Casas, Mascotas y Minerales</button>
+      <button class="btn ghost" id="pause-minerals">Registro de Minerales y Geología</button>
       <button class="btn ghost" id="pause-discoveries">Descubrimientos astronómicos</button>
       <button class="btn ghost" id="pause-tutorial">Guía / Tutorial</button>
       <button class="btn ghost" id="pause-arrow">Flecha de misión: ON</button>
@@ -1707,10 +1763,12 @@
           <span><i class="map-dot" style="background:#8a8f96"></i> Edificios</span>
           <span><i class="map-dot" style="background:#7dffae"></i> Destino / Auto</span>
         </div>
-        <div id="map-focus-bar" class="map-focus-bar hidden">
+        <div id="map-focus-bar" class="map-focus-bar hidden" title="Desliza hacia un lado para ocultar">
+          <span class="mfb-grip" aria-hidden="true"></span>
           <div class="mfb-info">
             <b id="map-focus-name">Destino</b>
             <span id="map-focus-dist">—</span>
+            <span class="hud-swipe-hint" style="text-align:left;">⇄ desliza a un lado para ocultar</span>
           </div>
           <div class="mfb-actions">
             <button class="btn small" id="map-auto-btn" type="button">Auto</button>
@@ -1718,6 +1776,7 @@
             <button class="btn small ghost" id="map-clear-btn" type="button">Limpiar</button>
           </div>
         </div>
+        <button type="button" id="map-focus-peek" class="hud-peek-tab hidden" title="Mostrar aviso de destino marcado">◀ Destino</button>
       </div>
       <div class="map-dock">
         <div class="map-dock-tabs">
@@ -1755,6 +1814,7 @@
       <div class="col-tabs">
         <button type="button" class="col-tab active" data-col-tab="houses">Casas</button>
         <button type="button" class="col-tab" data-col-tab="ghosts">Mascotas</button>
+        <button type="button" class="col-tab" data-col-tab="minerals">Minerales</button>
       </div>
       <div id="col-body"></div>
     </div>
@@ -1784,7 +1844,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261224ensenada"></script>
+  <script type="module" src="./sandbox.js?v=20261224mountains"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

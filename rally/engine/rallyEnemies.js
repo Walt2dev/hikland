@@ -35,7 +35,7 @@ function part(parent, geo, material, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy
   return mesh;
 }
 
-function buildSnake({ hooded = false, scale = 1, body = 0xb21d1d, hood = 0x7c0d0d, eye = 0xffe14d } = {}) {
+export function buildSnake({ hooded = false, scale = 1, body = 0xb21d1d, hood = 0x7c0d0d, eye = 0xffe14d } = {}) {
   const group = new THREE.Group();
   const bodyMat = stdMat(body, { roughness: 0.55 });
   const hoodMat = stdMat(hood, { roughness: 0.5, emissive: 0x330000, emissiveIntensity: 0.35 });
@@ -78,7 +78,7 @@ function buildSnake({ hooded = false, scale = 1, body = 0xb21d1d, hood = 0x7c0d0
   };
 }
 
-function buildSeal() {
+export function buildSeal() {
   const group = new THREE.Group();
   const fur = stdMat(0x8f9aa6, { roughness: 0.75 });
   const light = stdMat(0xd8e2e8, { roughness: 0.7 });

@@ -172,7 +172,11 @@ export const REGION_LANDMARKS = [
   { id: 'malecon_union', name: 'Malecón de la Unión', x: -760, z: 890, color: '#5ee7ff', region: 'union', r: 110, wonder: true },
   { id: 'dunas_sol', name: 'Dunas del Sol', x: -330, z: 225, color: '#f0b060', region: 'valle_sol', r: 135, wonder: true },
   { id: 'muelle_ensenarua', name: 'Muelle de Ensenarua · Barcos', x: 795, z: 96, color: '#4cc9f0', region: 'ensenarua', r: 42, wonder: true },
-  { id: 'playa_hermosa', name: 'Playa Hermosa · Palapas y Olas', x: 965, z: 112, color: '#ffd166', region: 'ensenarua', r: 48, wonder: true }
+  { id: 'playa_hermosa', name: 'Playa Hermosa · Palapas y Olas', x: 965, z: 112, color: '#ffd166', region: 'ensenarua', r: 48, wonder: true },
+  { id: 'sierra_rocio', name: 'Sierra del Rocío · Gruta y Mirador', x: 585, z: -265, color: '#768f5c', region: 'country', r: 84, wonder: true },
+  { id: 'cerros_roca_roja', name: 'Cerros de Roca Roja · Cráter Oculto', x: 755, z: 640, color: '#c67d4b', region: 'ensenarua', r: 86, wonder: true },
+  { id: 'cumbres_escarcha', name: 'Cumbres de Escarcha · Gruta Glacial', x: -985, z: -185, color: '#d2e2ee', region: 'arua', r: 86, wonder: true },
+  { id: 'cerro_pirita', name: 'Cerro de Pirita · Grieta del Ámbar', x: 205, z: 580, color: '#b48a58', region: 'muerte', r: 68, wonder: true }
 ];
 
 // Plan maestro procedural de ciudades (G. De la Unión, V. de la Vida, Ensenarua) y pequeñas villas

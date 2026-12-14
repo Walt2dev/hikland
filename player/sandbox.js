@@ -1,9 +1,12 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224ensenada';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224ensenada';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224mountains';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224mountains';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
+import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
+import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
+import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224mountains';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js';
@@ -117,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224cities';
+} from './engine/saveGame.js?v=20261224mountains';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -427,6 +430,12 @@ let resilienceLoop = null;
 let parallelLogUI = null;
 let citizenMarket = null;
 let ensenaruaCoast = null;
+let mountainRanges = null;
+let mineralSystem = null;
+let rallyFauna = null;
+let waypointSwipeCtrl = null;
+let mapFocusSwipeCtrl = null;
+let exoHudSwipeCtrl = null;
 let lastWeatherState = { rain: 0, snow: 0, leaves: 0, overcast: 0 };
 let exoHudSig = '';
 let specialtyShops = [];
@@ -997,6 +1006,8 @@ async function startGame() {
     water.visible = true;
     state.started = true;
     state.starting = false;
+    if (exoHudSwipeCtrl) exoHudSwipeCtrl.sync();
+    if (waypointSwipeCtrl) waypointSwipeCtrl.sync();
     startAutoSave();
     if (audio) audio.ensureStarted();
     state.snapCamera = true;
@@ -1073,6 +1084,9 @@ async function buildWorld(opts = {}) {
   resetMobs();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
+  if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
+  if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
@@ -1099,6 +1113,30 @@ async function buildWorld(opts = {}) {
     }
   }
   if (terrain.isRegionWorld) {
+    try {
+      mountainRanges = createMountainRanges({ scene, terrain, world });
+    } catch (e) {
+      console.warn('Mountain ranges:', e);
+      mountainRanges = null;
+    }
+    try {
+      mineralSystem = new MineralSystem({
+        scene,
+        terrain,
+        mountainRanges,
+        terracedRidge,
+        onCollect: onMineralCollected
+      });
+    } catch (e) {
+      console.warn('Mineral system:', e);
+      mineralSystem = null;
+    }
+    try {
+      rallyFauna = new RallyFaunaWorldSystem({ scene, terrain });
+    } catch (e) {
+      console.warn('Rally fauna world:', e);
+      rallyFauna = null;
+    }
     try {
       ensenaruaCoast = createEnsenaruaCoast({ scene, terrain, world });
     } catch (e) {
@@ -1789,6 +1827,8 @@ async function startQuest() {
 
     state.started = true;
     state.starting = false;
+    if (exoHudSwipeCtrl) exoHudSwipeCtrl.sync();
+    if (waypointSwipeCtrl) waypointSwipeCtrl.sync();
     if (audio) audio.ensureStarted();
     state.snapCamera = true;
     state.mode = 'foot';
@@ -1867,6 +1907,9 @@ async function buildSectorWorld(slide) {
   const sector = await res.json();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
+  if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
+  if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
@@ -4149,7 +4192,9 @@ function bindEvents() {
   const codexClose = $('codex-close');
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
-  if (collectionsBtn) collectionsBtn.addEventListener('click', openCollections);
+  if (collectionsBtn) collectionsBtn.addEventListener('click', () => openCollections('houses'));
+  const mineralsBtn = $('pause-minerals');
+  if (mineralsBtn) mineralsBtn.addEventListener('click', () => openCollections('minerals'));
   const discoveriesBtn = $('pause-discoveries');
   if (discoveriesBtn) discoveriesBtn.addEventListener('click', () => { hidePause(); openDiscoveries(); });
   const reCloseBtn = $('re-close-btn');
@@ -4357,9 +4402,12 @@ function bindEvents() {
     drawFullMap();
   });
   $('waypoint-chip').addEventListener('click', () => {
+    const chip = $('waypoint-chip');
+    if (chip && chip._justSwiped) return;
     if (state.autopilotActive) stopAutopilot('manual');
     else if (state.waypoint) startAutopilot();
   });
+  initSwipeableHudPanels();
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
@@ -4404,7 +4452,7 @@ function bindEvents() {
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
     if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#exo-hud,#parallel-log-modal,#resilience-modal')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -4601,6 +4649,11 @@ function bindEvents() {
       return;
     }
     if (e.code === 'KeyF' && !e.repeat && state.mode === 'foot') {
+      const nearMin = mineralSystem ? mineralSystem.getNear(player, 3.8) : null;
+      if (nearMin) {
+        mineralSystem.collect(nearMin);
+        return;
+      }
       scanNearbyFlora();
       return;
     }
@@ -4899,7 +4952,70 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/montanas' || cmd === '/montañas') {
+    const targetKey = (parts[1] || 'rocio').toLowerCase();
+    const spots = {
+      rocio: { x: 530, z: -206, name: 'Sierra del Rocío (inicio del sendero)' },
+      roja: { x: 706, z: 580, name: 'Cerros de Roca Roja (inicio del sendero)' },
+      escarcha: { x: -926, z: -135, name: 'Cumbres de Escarcha (inicio del sendero)' },
+      pirita: { x: 176, z: 525, name: 'Cerro de Pirita (inicio del sendero)' }
+    };
+    const sp = spots[targetKey] || spots.rocio;
+    if (state.mode === 'drive') exitVehicle();
+    player.x = sp.x;
+    player.z = sp.z;
+    player.y = world.getGround(player.x, player.z, 10) + 0.4;
+    player.velY = 0;
+    player.onGround = true;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado a ' + sp.name + '. Opciones: /montanas rocio | roja | escarcha | pirita');
+    showClueToast('Cordillera', sp.name);
+    return;
+  }
+
+  if (cmd === '/minerales') {
+    openCollections('minerals');
+    appendChat('Abriendo registro de minerales descubiertos por zona.');
+    return;
+  }
+
+  if (cmd === '/serpientes') {
+    if (state.mode === 'drive') exitVehicle();
+    player.x = -334;
+    player.z = 212;
+    player.y = world.getGround(player.x, player.z, 8) + 0.4;
+    player.velY = 0;
+    player.onGround = true;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado a las Dunas del Sol (hábitat de serpientes del Rally).');
+    showClueToast('Valle del Sol', 'Observa las serpientes del Rally recorriendo las dunas.');
+    return;
+  }
+
+  if (cmd === '/focas') {
+    if (state.mode === 'drive') exitVehicle();
+    player.x = -1068;
+    player.z = -124;
+    player.y = world.getGround(player.x, player.z, 14) + 0.4;
+    player.velY = 0;
+    player.onGround = true;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado a la costa nevada de Arua (hábitat de focas del Rally).');
+    showClueToast('Arua Nevada', 'Observa las focas del Rally deslizándose sobre la nieve.');
+    return;
+  }
+
   if (cmd === '/help') {
+    appendChat('/montanas [rocio|roja|escarcha|pirita]  viaja a las nuevas montañas');
+    appendChat('/minerales  abre el registro de minerales descubiertos');
+    appendChat('/serpientes  viaja al desierto con serpientes del Rally');
+    appendChat('/focas  viaja a la zona nevada con focas del Rally');
     appendChat('/muelle  viaja al Muelle de Ensenarua con barcos');
     appendChat('/playa  viaja a Playa Hermosa con palapas y olas de mar');
     appendChat('/ciudad  viaja al centro de la Ciudad de G. De la Unión');
@@ -5281,6 +5397,9 @@ function loop(external = false) {
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
+  if (mountainRanges) mountainRanges.update(dt, { x: focusX, z: focusZ });
+  if (mineralSystem) mineralSystem.update(dt, { x: focusX, z: focusZ });
+  if (rallyFauna && !paused) rallyFauna.update(dt, { x: focusX, z: focusZ });
   if (ensenaruaCoast) ensenaruaCoast.update(dt, { x: focusX, z: focusZ });
   if (wildlife && !paused) {
     const wildlifeNight = state.dayTime < 0.22 || state.dayTime >= 0.78;
@@ -6507,6 +6626,14 @@ function interact() {
     const loot = roofLoot.pickup();
     if (loot) grantRoofLoot(loot);
     return;
+  }
+
+  if (mineralSystem) {
+    const nearMineral = mineralSystem.getNear(player, 3.8);
+    if (nearMineral) {
+      mineralSystem.collect(nearMineral);
+      return;
+    }
   }
 
   if (terracedRidge && terracedRidge.getNearFood) {
@@ -8642,6 +8769,7 @@ function updatePrompt() {
       const cafeNearby = nearestCafeteria(7.2);
       const specialtyNearby = nearestSpecialtyShop(7.2);
       const floraNear = floraSystem ? floraSystem.getNear(shopSystem && shopSystem.isOwned('hilo_invisible') ? 12 : 3.2) : null;
+      const mineralNear = mineralSystem ? mineralSystem.getNear(player, 3.8) : null;
       const mesaFood = terracedRidge && terracedRidge.getNearFood ? terracedRidge.getNearFood(player, 3.2) : null;
       const deliverHouse = realEstate && realEstate.getCapturedCount() > 0
         ? findNearestHouseForDelivery(12)
@@ -8730,6 +8858,9 @@ function updatePrompt() {
       } else if (car) {
         text = 'E: subir al auto';
         ctx = { label: 'Subir', icon: 'car', ready: true };
+      } else if (mineralNear) {
+        text = `[E] / [F] Recolectar mineral · ${mineralNear.def.name} (${mineralNear.def.rarity})`;
+        ctx = { label: 'Mineral', icon: 'flora', ready: true };
       } else if (mesaFood) {
         text = 'E: cosechar ' + mesaFood.name;
         ctx = { label: 'Cosechar', icon: 'flora', ready: true };
@@ -9080,11 +9211,127 @@ function waypointDistance() {
   const f = focusPosition();
   return Math.hypot(state.waypoint.x - f.x, state.waypoint.z - f.z);
 }
+function attachLateralSwipeHide({ element, peekButton, storageKey, direction = 'both', threshold = 48, isEligible = () => true }) {
+  if (!element) return null;
+  let dismissed = false;
+  try { dismissed = localStorage.getItem(storageKey) === '1'; } catch (e) { dismissed = false; }
+  let drag = null;
+  let hiddenDir = direction === 'left' ? -1 : 1;
+
+  function sync() {
+    const eligible = !!isEligible();
+    const shouldHide = eligible && dismissed;
+    element.classList.toggle('swiped-hidden', shouldHide && hiddenDir >= 0);
+    element.classList.toggle('swiped-hidden-left', shouldHide && hiddenDir < 0);
+    if (peekButton) {
+      peekButton.classList.toggle('hidden', !shouldHide);
+    }
+  }
+
+  function setDismissed(next, dir = hiddenDir) {
+    dismissed = !!next;
+    hiddenDir = dir < 0 ? -1 : 1;
+    try { localStorage.setItem(storageKey, dismissed ? '1' : '0'); } catch (e) { /* noop */ }
+    element.style.transform = '';
+    element.style.opacity = '';
+    sync();
+  }
+
+  element.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (!isEligible()) return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, active: false, t0: performance.now() };
+    element._justSwiped = false;
+  });
+
+  const onMove = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0;
+    const dy = e.clientY - drag.y0;
+    if (!drag.active) {
+      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) { drag = null; return; }
+      if (direction === 'left' && dx > 0) return;
+      if (direction === 'right' && dx < 0) return;
+      drag.active = true;
+      element.classList.add('is-swiping');
+      try { element.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    }
+    const clampedDx = direction === 'left' ? Math.min(0, dx) : (direction === 'right' ? Math.max(0, dx) : dx);
+    drag.dx = clampedDx;
+    const ratio = Math.min(1, Math.abs(clampedDx) / 140);
+    element.style.transform = `translateX(${Math.round(clampedDx)}px)`;
+    element.style.opacity = String(Math.max(0.18, 1 - ratio * 0.82));
+  };
+
+  const onEnd = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const wasActive = drag.active;
+    const dx = drag.dx;
+    const dt = Math.max(1, performance.now() - drag.t0);
+    const velocity = Math.abs(dx) / dt;
+    drag = null;
+    element.classList.remove('is-swiping');
+    try { element.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
+    if (!wasActive) return;
+    element._justSwiped = true;
+    setTimeout(() => { element._justSwiped = false; }, 160);
+    if (Math.abs(dx) >= threshold || (Math.abs(dx) >= 24 && velocity > 0.45)) {
+      setDismissed(true, dx < 0 ? -1 : 1);
+    } else {
+      element.style.transform = '';
+      element.style.opacity = '';
+    }
+  };
+
+  element.addEventListener('pointermove', onMove);
+  element.addEventListener('pointerup', onEnd);
+  element.addEventListener('pointercancel', onEnd);
+
+  if (peekButton) {
+    peekButton.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setDismissed(false);
+    });
+  }
+
+  sync();
+  return { sync, setDismissed, isDismissed: () => dismissed };
+}
+
+function initSwipeableHudPanels() {
+  waypointSwipeCtrl = attachLateralSwipeHide({
+    element: $('waypoint-chip'),
+    peekButton: $('waypoint-peek-tab'),
+    storageKey: 'hikland_hud_waypoint_swiped',
+    direction: 'both',
+    threshold: 46,
+    isEligible: () => !!state.waypoint
+  });
+  mapFocusSwipeCtrl = attachLateralSwipeHide({
+    element: $('map-focus-bar'),
+    peekButton: $('map-focus-peek'),
+    storageKey: 'hikland_hud_mapbar_swiped',
+    direction: 'both',
+    threshold: 56,
+    isEligible: () => !!state.waypoint && !!state.mapOpen
+  });
+  exoHudSwipeCtrl = attachLateralSwipeHide({
+    element: $('exo-hud'),
+    peekButton: $('exo-hud-peek'),
+    storageKey: 'hikland_hud_exo_swiped',
+    direction: 'left',
+    threshold: 56,
+    isEligible: () => !!state.started
+  });
+}
+
 function updateWaypointChip() {
   const chip = $('waypoint-chip');
   if (!chip) return;
   if (!state.waypoint) {
     chip.classList.add('hidden');
+    if (waypointSwipeCtrl) waypointSwipeCtrl.sync();
     updateMapFocusBar();
     return;
   }
@@ -9094,6 +9341,7 @@ function updateWaypointChip() {
   const distEl = $('waypoint-dist');
   if (nameEl) nameEl.textContent = state.waypoint.name || 'Destino';
   if (distEl) distEl.textContent = Math.round(waypointDistance()) + ' m · ' + (state.autopilotActive ? 'AUTO (clic para parar)' : 'marcado');
+  if (waypointSwipeCtrl) waypointSwipeCtrl.sync();
   updateMapFocusBar();
 }
 function autoProbeBlocked(x, z, y, pad = 0.45) {
@@ -9237,6 +9485,7 @@ function currentSavePayload() {
     exoskeleton: exoskeleton ? exoskeleton.serialize() : null,
     parallelLog: parallelLog ? parallelLog.serialize() : null,
     citizenMarket: citizenMarket ? citizenMarket.serialize() : null,
+    minerals: mineralSystem ? mineralSystem.exportSave() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -9325,6 +9574,7 @@ function applySaveData(save) {
   if (exoskeleton && save.exoskeleton) exoskeleton.restore(save.exoskeleton);
   if (parallelLog && save.parallelLog) parallelLog.restore(save.parallelLog);
   if (citizenMarket && save.citizenMarket) citizenMarket.restore(save.citizenMarket);
+  if (mineralSystem && save.minerals) mineralSystem.applySave(save.minerals);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -9705,6 +9955,7 @@ function updateMapFocusBar() {
   if (!bar) return;
   const hasWaypoint = !!state.waypoint;
   bar.classList.toggle('hidden', !hasWaypoint);
+  if (mapFocusSwipeCtrl) mapFocusSwipeCtrl.sync();
   if (!hasWaypoint) return;
   const nameEl = $('map-focus-name');
   const distEl = $('map-focus-dist');
@@ -10154,6 +10405,7 @@ function toggleMap(force) {
     if (uiNav) uiNav.open($('map-overlay'), { onBack: () => toggleMap(false), hint: '<b>B</b> CERRAR MAPA' });
   } else if (state.started && !state.dialogueState && !state.journalOpen && !state.chatOpen) {
     cancelMapFocus();
+    if (mapFocusSwipeCtrl) mapFocusSwipeCtrl.sync();
     if (uiNav) uiNav.close($('map-overlay'));
     requestLock();
   }
@@ -11527,14 +11779,24 @@ function openDiscoveries() {
   document.exitPointerLock();
 }
 
-function openCollections() {
-  if (!realEstate) return;
+function onMineralCollected(res) {
+  if (!res) return;
+  const tag = res.isNew ? 'NUEVO MINERAL DESCUBIERTO' : 'MINERAL RECOLECTADO';
+  showClueToast(
+    `${tag} · ${res.name} (${res.rarity})`,
+    `${res.placeName} · Registro: ${res.totalFound}/${res.totalCatalog}. ${res.desc}`
+  );
+  if (state.collectionsOpen) renderCollections('minerals');
+}
+
+function openCollections(initialTab = 'houses') {
+  if (!realEstate && initialTab !== 'minerals') return;
   if ($('pause').classList.contains('show')) hidePause();
   state.collectionsOpen = true;
   const modal = $('collections-modal');
   if (modal) modal.classList.remove('hidden');
   document.exitPointerLock();
-  renderCollections('houses');
+  renderCollections(typeof initialTab === 'string' ? initialTab : 'houses');
   if (uiNav) uiNav.open(modal, { onBack: closeCollections, hint: '<b>Esc</b> CERRAR' });
 }
 
@@ -11620,15 +11882,51 @@ function hydrateCollectionPhotos(body) {
 
 async function renderCollections(tab = 'houses') {
   const body = $('col-body');
-  if (!body || !realEstate) return;
-  const summary = realEstate.getSummary();
-  const collections = realEstate.getCollections();
+  if (!body) return;
   const modal = $('collections-modal');
   if (modal) {
     modal.querySelectorAll('[data-col-tab]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.colTab === tab);
     });
   }
+  if (tab === 'minerals') {
+    const list = mineralSystem ? mineralSystem.getRegistry() : [];
+    const foundCount = list.filter((m) => m.found).length;
+    const totalSamples = list.reduce((acc, m) => acc + (m.count || 0), 0);
+    const groups = [
+      { key: 'cascada', title: 'Zona Alta · Riscos de la Cascada y Cumbres' },
+      { key: 'arido', title: 'Cerros Áridos · Laderas de Roca Roja' },
+      { key: 'gruta', title: 'Grutas Profundas y Cámaras Ocultas' }
+    ];
+    let html = `<div class="col-counts">
+      <span><b>${foundCount}</b> / ${list.length} minerales descubiertos</span>
+      <span><b>${totalSamples}</b> muestras recolectadas</span>
+      <span>Usa <b>[E]</b> o <b>[F]</b> cerca de un cristal en montañas y grutas</span>
+    </div>`;
+    for (const g of groups) {
+      const items = list.filter((m) => m.zoneKey === g.key);
+      html += `<h3 style="color:#ffd966;font-size:.76rem;margin:12px 0 8px;letter-spacing:.06em;text-transform:uppercase;">${escapeHtml(g.title)}</h3>`;
+      html += '<div class="col-grid">';
+      for (const m of items) {
+        const badgeStyle = `display:inline-block;padding:2px 7px;border-radius:999px;font-size:.54rem;font-weight:800;border:1px solid ${m.rarityColor};color:${m.rarityColor};margin-bottom:6px;`;
+        html += `<article class="col-card ${m.found ? 'sold' : ''}" style="${m.found ? '' : 'opacity:.62;'}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="${badgeStyle}">${escapeHtml(m.rarity)}</span>
+            <small style="margin:0;color:${m.found ? '#7dffae' : '#8fa2c4'};">${m.found ? '×' + m.count : 'Sin hallar'}</small>
+          </div>
+          <h4>${m.found ? escapeHtml(m.name) : '??? · Mineral de ' + escapeHtml(g.key === 'gruta' ? 'gruta oculta' : g.key === 'arido' ? 'roca roja' : 'altura')}</h4>
+          <span>${m.found ? escapeHtml(m.desc) : 'Explora ' + escapeHtml(m.zone) + ' para descubrirlo.'}</span>
+          <small>${m.found && m.firstPlace ? 'Hallado en: ' + escapeHtml(m.firstPlace) : escapeHtml(m.zone)}</small>
+        </article>`;
+      }
+      html += '</div>';
+    }
+    body.innerHTML = html;
+    return;
+  }
+  if (!realEstate) return;
+  const summary = realEstate.getSummary();
+  const collections = realEstate.getCollections();
   const counts = `<div class="col-counts">
     <span><b>${summary.sold}</b> / ${summary.totalHouses} agradecidas</span>
     <span><b>${summary.available}</b> con criatura rescatada</span>
@@ -12152,6 +12450,9 @@ window.__hiklandSandbox = {
   get parallelLogUI() { return parallelLogUI; },
   get citizenMarket() { return citizenMarket; },
   get ensenaruaCoast() { return ensenaruaCoast; },
+  get mountainRanges() { return mountainRanges; },
+  get mineralSystem() { return mineralSystem; },
+  get rallyFauna() { return rallyFauna; },
   teleportToEnsenaruaPier() {
     player.x = 795; player.z = 102;
     player.y = world.getGround(player.x, player.z, 4) + 0.35;
