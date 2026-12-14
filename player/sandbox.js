@@ -135,7 +135,7 @@ import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
-import { LivingCommerceSystem, BUSINESS_TYPES } from './engine/livingCommerce.js?v=20261224commerce';
+import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224canon12';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224golden';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -1482,6 +1482,8 @@ async function buildWorld(opts = {}) {
     getDraccoins: () => player.draccoins || 0,
     spendDraccoins: (amt) => spendDraccoins(player, amt),
     awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    getRescuedPetsCount: () => getTotalRescuedPetsCount(),
+    onProfessionService: (sv, biz) => handleProfessionService(sv, biz),
     onApplyBuff: (item) => {
       if (item.hp) player.hp = Math.min(100, (player.hp || 100) + item.hp);
       if (item.stamina) state.stamina = Math.min(1, (state.stamina || 0) + item.stamina);
@@ -1610,6 +1612,7 @@ async function buildWorld(opts = {}) {
       showClueToast('Mascota identificada', pet.breed + ' (' + pet.species + '). ' + (pet.fact || ''));
     },
     onCapture: (pet) => {
+      const prevRescues = getTotalRescuedPetsCount();
       if (petQuests) petQuests.noteCapture(pet);
       if (realEstate) realEstate.addPet(pet);
       const key = 'hikland_pets_v1';
@@ -1625,6 +1628,7 @@ async function buildWorld(opts = {}) {
       completeTutorialStep('pet');
       adventureFlag('av3_pet_capture', 'Miztli: La has encontrado. Ahora devuélvela a un hogar.');
       showClueToast('Mascota rescatada', pet.breed + ' (' + pet.species + ') · ' + (pet.fact || ''));
+      notifyProfessionUnlockMilestone(prevRescues, getTotalRescuedPetsCount());
       updateHUD();
     },
     onState: (captureState) => {
@@ -1652,9 +1656,11 @@ async function buildWorld(opts = {}) {
     captureToastTitle: 'Nahual capturado',
     captureToastText: (ghost) => (ghost.breed || ghost.latinName) + ' · llévalo a una casa del valle y habla con un vecino (K).',
     onCapture: (ghost) => {
+      const prevRescues = getTotalRescuedPetsCount();
       if (realEstate) realEstate.addGhost(ghost);
       completeTutorialStep('pet');
       adventureFlag('av4_ghost_capture', 'Miztli: El espíritu te sigue. Llévalo a una casa del valle.');
+      notifyProfessionUnlockMilestone(prevRescues, getTotalRescuedPetsCount());
       updateHUD();
     },
     onState: (captureState) => {
@@ -5238,15 +5244,25 @@ function runChatCommand(text) {
   if (cmd === '/negocios' || cmd === '/comercio') {
     if (livingCommerce) {
       document.exitPointerLock();
-      livingCommerce.openCityCommerceModal();
+      livingCommerce.openCityCommerceModal('cities');
       appendChat('Abriendo panel de Negocios y Comercio de tus ciudades.');
     }
     return;
   }
 
+  if (cmd === '/profesiones' || cmd === '/eras' || cmd === '/atlas') {
+    if (livingCommerce) {
+      document.exitPointerLock();
+      livingCommerce.openCityCommerceModal('professions');
+      appendChat('Abriendo Atlas de las 12 Profesiones y su evolución en 4 Eras.');
+    }
+    return;
+  }
+
   if (cmd === '/help') {
-    appendChat('/cine [on|off|guias]  abre o controla el Director Estético Áureo (φ) y fractales');
+    appendChat('/profesiones  abre el Atlas de las 12 Profesiones y su evolución en 4 Eras');
     appendChat('/negocios  abre el panel de negocios personalizados por ciudad');
+    appendChat('/cine [on|off|guias]  abre o controla el Director Estético Áureo (φ) y fractales');
     appendChat('/minerales  abre el registro de minerales descubiertos');
     appendChat('/serpientes  viaja al desierto con serpientes del Rally');
     appendChat('/focas  viaja a la zona nevada con focas del Rally');
@@ -11927,6 +11943,7 @@ function photographAimedWildAnimal(photoId) {
 
 function captureWildAnimal(hit) {
   if (!hit || !hit.entity) return;
+  const prevRescues = getTotalRescuedPetsCount();
   const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland', fact: 'Fauna viva de Hikland.' };
   const album = loadWildAnimalAlbum();
   const prev = album[hit.kind] || { kind: hit.kind, name: meta.name, habitat: meta.habitat, fact: meta.fact, photographed: true, capturedCount: 0 };
@@ -11956,8 +11973,141 @@ function captureWildAnimal(hit) {
     'Animal almacenado · ' + meta.name,
     `Guardado en Colecciones › Mascotas y Fauna (×${nextCount}) · +20 D.`
   );
+  notifyProfessionUnlockMilestone(prevRescues, getTotalRescuedPetsCount());
   updateHUD();
   if (state.collectionsOpen) renderCollections('ghosts');
+}
+
+function getTotalRescuedPetsCount() {
+  const rePets = realEstate && realEstate.progress ? Math.max(
+    (realEstate.progress.ghostOrder || []).length,
+    (realEstate.progress.houseOrder || []).length
+  ) : 0;
+  let savedPets = 0;
+  try {
+    const list = JSON.parse(localStorage.getItem('hikland_pets_v1') || '[]');
+    if (Array.isArray(list)) savedPets = list.length;
+  } catch (e) { /* noop */ }
+  const delivered = petQuests && petQuests.summary ? (petQuests.summary().delivered || 0) : 0;
+  let wildCaptured = 0;
+  try {
+    const album = loadWildAnimalAlbum();
+    for (const entry of Object.values(album)) {
+      if (entry && Number(entry.capturedCount) > 0) wildCaptured += Number(entry.capturedCount);
+    }
+  } catch (e) { /* noop */ }
+  return Math.max(rePets, savedPets, delivered) + wildCaptured;
+}
+
+function notifyProfessionUnlockMilestone(prevCount, nextCount) {
+  if (nextCount <= prevCount) return;
+  const newlyUnlockedProfs = PROFESSIONS_12.filter(
+    (p) => p.unlockRescues > prevCount && p.unlockRescues <= nextCount
+  );
+  const newlyUnlockedEras = ERAS.filter(
+    (e) => e.unlockRescues > prevCount && e.unlockRescues <= nextCount
+  );
+  if (newlyUnlockedProfs.length) {
+    const names = newlyUnlockedProfs.map((p) => `${p.icon} ${p.name}`).join(' y ');
+    setTimeout(() => {
+      showClueToast(
+        '¡Nuevas profesiones desbloqueadas!',
+        `${names} ya están disponibles para ofrecer a los NPCs (${nextCount} rescates). Escribe /profesiones.`
+      );
+    }, 950);
+  }
+  if (newlyUnlockedEras.length) {
+    const era = newlyUnlockedEras[newlyUnlockedEras.length - 1];
+    setTimeout(() => {
+      showClueToast(
+        `¡Nueva Era alcanzada: Era ${era.roman}!`,
+        `Ahora puedes evolucionar tus negocios a ${era.name} (dividendos ×${era.dividendMult}).`
+      );
+    }, newlyUnlockedProfs.length ? 2200 : 950);
+  }
+}
+
+function handleProfessionService(sv, biz) {
+  if (!sv) return { message: 'Servicio completado.' };
+  const action = sv.action;
+  if (action === 'heal_stamina') {
+    if (sv.hp) player.hp = Math.min(100, (player.hp || 100) + sv.hp);
+    if (sv.stamina) state.stamina = Math.min(1, (state.stamina || 0) + sv.stamina);
+    updateHUD();
+    return { message: `${sv.name}: salud y energía restauradas.` };
+  }
+  if (action === 'buff') {
+    if (sv.buff && itemEffects) itemEffects.apply(sv.buff);
+    updateHUD();
+    return { message: `${sv.name} activo (${sv.buff ? sv.buff.seconds : 60} s).` };
+  }
+  if (action === 'exo_knowledge') {
+    if (exoskeleton) {
+      exoskeleton.addKnowledge(sv.discipline || 'botanica', sv.amount || 18, `Práctica en ${biz ? biz.customName : 'Taller'}: ${sv.name}`);
+      updateExoHud();
+      return { message: `+${sv.amount || 18} conocimiento en ${sv.discipline} para tu Exoesqueleto.` };
+    }
+    return { message: `${sv.name} registrado en tus notas de campo.` };
+  }
+  if (action === 'exo_energy') {
+    if (exoskeleton && exoskeleton.state) {
+      exoskeleton.state.energy = exoskeleton.state.maxEnergy || 100;
+      exoskeleton.save();
+      updateExoHud();
+    }
+    player.hp = 100;
+    updateHUD();
+    return { message: `${sv.name}: energía del Exoesqueleto y salud al 100%.` };
+  }
+  if (action === 'exo_jet_fuel') {
+    if (exoskeleton && exoskeleton.refuelJet) {
+      const res = exoskeleton.refuelJet(sv.amount || 30);
+      updateExoHud();
+      syncFlyIndicator();
+      const pct = res && res.capacity ? Math.round((res.fuel / res.capacity) * 100) : 100;
+      return { message: `Gasolina del Jet del Exoesqueleto al ${pct}%.` };
+    }
+    return { message: `${sv.name} completado.` };
+  }
+  if (action === 'flashlight_batteries') {
+    const count = sv.amount || 2;
+    const total = flashlight ? flashlight.addBattery(count) : count;
+    updateHUD();
+    return { message: `+${count} pilas de linterna añadidas (reserva total: ${total}).` };
+  }
+  if (action === 'set_time') {
+    if (Number.isFinite(Number(sv.dayTime))) {
+      state.dayTime = Math.max(0, Math.min(0.999, Number(sv.dayTime)));
+      updateHUD();
+    }
+    return { message: `${sv.name}: reloj celeste sincronizado.` };
+  }
+  if (action === 'city_dividend_boost') {
+    const gain = sv.amount || 45;
+    if (livingCommerce && livingCommerce.state) {
+      livingCommerce.state.pendingDividend = Math.min(4000, (livingCommerce.state.pendingDividend || 0) + gain);
+      livingCommerce.save();
+    }
+    return { message: `Exposición exitosa: +${gain} D sumados a tus dividendos comunitarios.` };
+  }
+  if (action === 'golden_pulse') {
+    if (goldenDirector) {
+      if (!goldenDirector.config.enabled) goldenDirector.setEnabled(true);
+      goldenDirector.triggerArrivalPulse(1.35);
+    }
+    return { message: 'Pulso Estético Áureo (φ) irradiado en la galería.' };
+  }
+  if (action === 'exo_perspective') {
+    const pts = sv.amount || 2;
+    if (exoskeleton && exoskeleton.state) {
+      exoskeleton.state.perspectivePoints = (exoskeleton.state.perspectivePoints || 0) + pts;
+      if (pts >= 5) exoskeleton.state.energy = exoskeleton.state.maxEnergy || 100;
+      exoskeleton.save();
+      updateExoHud();
+    }
+    return { message: `+${pts} Puntos de Perspectiva añadidos al Exoesqueleto.` };
+  }
+  return { message: `${sv.name} completado.` };
 }
 
 function updateWildAnimalCapture(dt) {
