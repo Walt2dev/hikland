@@ -58,6 +58,7 @@ export function buildSavePayload(input = {}) {
     citizenMarket: input.citizenMarket && typeof input.citizenMarket === 'object' ? input.citizenMarket : null,
     minerals: input.minerals && typeof input.minerals === 'object' ? input.minerals : null,
     wildAnimals: input.wildAnimals && typeof input.wildAnimals === 'object' ? input.wildAnimals : null,
+    livingCommerce: input.livingCommerce && typeof input.livingCommerce === 'object' ? input.livingCommerce : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }

@@ -120,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224photofix';
+} from './engine/saveGame.js?v=20261224commerce';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -135,6 +135,7 @@ import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
+import { LivingCommerceSystem, BUSINESS_TYPES } from './engine/livingCommerce.js?v=20261224commerce';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
 import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261224cities';
@@ -429,6 +430,7 @@ let parallelLog = null;
 let resilienceLoop = null;
 let parallelLogUI = null;
 let citizenMarket = null;
+let livingCommerce = null;
 let ensenaruaCoast = null;
 let mountainRanges = null;
 let mineralSystem = null;
@@ -1088,6 +1090,7 @@ async function buildWorld(opts = {}) {
   resetMobs();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
@@ -1384,6 +1387,21 @@ async function buildWorld(opts = {}) {
       updateHUD();
       if (houseAuras) houseAuras.refresh();
       refreshRallyPortal();
+      if (livingCommerce && sale.house) {
+        setTimeout(() => {
+          document.exitPointerLock();
+          livingCommerce.openBusinessChoiceModal({
+            id: sale.house.id,
+            name: sale.house.name,
+            ownerName: sale.npc ? sale.npc.name : 'Vecino comprador',
+            petBreed: sale.house.petBreed || '',
+            x: sale.house.x,
+            z: sale.house.z,
+            w: sale.house.w,
+            d: sale.house.d
+          });
+        }, 350);
+      }
     },
     onUnlock: () => {
       refreshRallyPortal();
@@ -1410,6 +1428,20 @@ async function buildWorld(opts = {}) {
           `${record.citizenName} (${record.profession}) compró ${lot.name}. Comisión: +${commission} Draccoins.`
         );
         updateHUD();
+        if (livingCommerce && lot) {
+          if (citizenMarket && citizenMarket.opened) citizenMarket.closeModal();
+          document.exitPointerLock();
+          livingCommerce.openBusinessChoiceModal({
+            id: lot.id,
+            name: lot.name,
+            ownerName: record.citizenName,
+            cityName: lot.settlementName || lot.settlementShort,
+            x: lot.x,
+            z: lot.z,
+            w: lot.w,
+            d: lot.d
+          });
+        }
       },
       onAutonomousSale: ({ lot, record }) => {
         state.mapStaticCanvas = null;
@@ -1428,6 +1460,104 @@ async function buildWorld(opts = {}) {
       }
     });
   }
+  if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  livingCommerce = new LivingCommerceSystem({
+    scene,
+    terrain,
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getPlayer: () => player,
+    getDraccoins: () => player.draccoins || 0,
+    spendDraccoins: (amt) => spendDraccoins(player, amt),
+    awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    onApplyBuff: (item) => {
+      if (item.hp) player.hp = Math.min(100, (player.hp || 100) + item.hp);
+      if (item.stamina) state.stamina = Math.min(1, (state.stamina || 0) + item.stamina);
+      if (item.buff && itemEffects) itemEffects.apply(item.buff);
+      updateHUD();
+    },
+    onSpawnVehicle: (item, biz) => {
+      if (!vehicles || !biz) return null;
+      const sx = biz.x + 1.5;
+      const sz = biz.z + (biz.d || 8) * 0.5 + 6.8;
+      const sy = world && world.getGround ? world.getGround(sx, sz, player.y + 2) : (terrain.heightAt(sx, sz) || 0);
+      const car = vehicles.spawnParked({ x: sx, z: sz, angle: 0, preset: item.preset || 'sedan' }, 'dealership_' + biz.houseId);
+      if (car) {
+        car.fuel = car.capacity;
+        car.y = car.water ? SEA_LEVEL : sy + 0.05;
+        car.group.position.y = car.y;
+        placeParkedCarSafely(car);
+      }
+      return car;
+    },
+    onStyleChanged: () => {
+      if (player.characterApi && livingCommerce) {
+        livingCommerce.applyStyleToCharacter(player.characterApi);
+      }
+    },
+    onNavigate: (x, z, name) => {
+      setWaypoint(x, z, name || 'Negocio', false);
+      showClueToast('Ruta comercial', `${name || 'Negocio'} marcado en el mapa.`);
+    },
+    onToast: (title, text) => showClueToast(title, text),
+    onClose: () => {
+      state.mapStaticCanvas = null;
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    },
+    getCityNameAt: (x, z) => {
+      if (terrain && terrain.settlementAt) {
+        const s = terrain.settlementAt(x, z, 120);
+        if (s && s.name) return s.name;
+      }
+      if (terrain && terrain.regionAt) {
+        const r = terrain.regionAt(x, z);
+        if (r && r.name) return r.name;
+      }
+      return 'Hikland';
+    },
+    getBoughtHouses: () => {
+      const out = [];
+      const seen = new Set();
+      if (realEstate && realEstate.progress && realEstate.progress.houses) {
+        for (const id of realEstate.progress.houseOrder || []) {
+          const h = realEstate.progress.houses[id];
+          if (!h || (h.status !== 'sold' && h.status !== 'paid')) continue;
+          seen.add(h.id);
+          const npc = h.buyerNpcId ? realEstate.getNpcRecord(h.buyerNpcId) : null;
+          out.push({
+            id: h.id, name: h.name, ownerName: npc ? npc.name : 'Vecino agradecido',
+            petBreed: h.petBreed || '', x: h.x, z: h.z, w: h.w, d: h.d
+          });
+        }
+      }
+      if (petQuests && petQuests.state && petQuests.state.owners) {
+        for (const id of petQuests.state.order || []) {
+          const o = petQuests.state.owners[id];
+          if (!o || (o.status !== 'delivered' && !o.paid) || seen.has(o.id)) continue;
+          seen.add(o.id);
+          out.push({
+            id: o.id, name: 'Casa de ' + (o.breed || 'Mascota'), ownerName: 'Dueño agradecido',
+            petBreed: o.breed || '', x: o.x, z: o.z, w: o.w, d: o.d
+          });
+        }
+      }
+      if (citizenMarket && citizenMarket.ownership) {
+        for (const [lotId, rec] of Object.entries(citizenMarket.ownership)) {
+          if (!rec || rec.mode !== 'brokered' || seen.has(lotId)) continue;
+          const lot = (citizenMarket.lots || []).find((l) => l.id === lotId);
+          if (!lot) continue;
+          seen.add(lotId);
+          out.push({
+            id: lot.id, name: lot.name, ownerName: rec.citizenName,
+            cityName: lot.settlementName || lot.settlementShort,
+            x: lot.x, z: lot.z, w: lot.w, d: lot.d
+          });
+        }
+      }
+      return out;
+    }
+  });
   if (petQuests) petQuests.dispose();
   petQuests = new PetQuestSystem({
     scene,
@@ -1929,6 +2059,7 @@ async function buildSectorWorld(slide) {
   const sector = await res.json();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
@@ -2582,6 +2713,7 @@ async function createPlayerCharacter(entry, texture) {
   flattenMaterials(player.group);
   attachPlayerWeapon();
   if (exoskeleton) exoskeleton.attachVisual(player.characterApi, scene);
+  if (livingCommerce) livingCommerce.applyStyleToCharacter(player.characterApi);
   if (params.get('facedebug') === '1' && typeof window !== 'undefined') {
     window.hiklandFace = {
       set: (name, weight = 1, options) => player.characterApi?.setExpression?.(name, weight, options),
@@ -4163,7 +4295,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4215,6 +4347,14 @@ function bindEvents() {
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
   if (collectionsBtn) collectionsBtn.addEventListener('click', () => openCollections('houses'));
+  const commerceBtn = $('pause-commerce');
+  if (commerceBtn) commerceBtn.addEventListener('click', () => {
+    hidePause();
+    if (livingCommerce) {
+      document.exitPointerLock();
+      livingCommerce.openCityCommerceModal();
+    }
+  });
   const mineralsBtn = $('pause-minerals');
   if (mineralsBtn) mineralsBtn.addEventListener('click', () => openCollections('minerals'));
   const discoveriesBtn = $('pause-discoveries');
@@ -4434,7 +4574,8 @@ function bindEvents() {
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
     const resOpen = !!(resilienceLoop && resilienceLoop.opened);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    const bizOpen = !!(livingCommerce && livingCommerce.opened);
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4475,7 +4616,7 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
@@ -4524,6 +4665,10 @@ function bindEvents() {
         e.preventDefault();
         toggleJournal(false);
       }
+      return;
+    }
+    if (livingCommerce && livingCommerce.opened) {
+      if (e.code === 'Escape') { e.preventDefault(); livingCommerce.closeModal(); }
       return;
     }
     if (state.shopOpen) {
@@ -5036,8 +5181,17 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/negocios' || cmd === '/comercio') {
+    if (livingCommerce) {
+      document.exitPointerLock();
+      livingCommerce.openCityCommerceModal();
+      appendChat('Abriendo panel de Negocios y Comercio de tus ciudades.');
+    }
+    return;
+  }
+
   if (cmd === '/help') {
-    appendChat('/montanas [rocio|roja|escarcha|pirita]  viaja a las nuevas montañas');
+    appendChat('/negocios  abre el panel de negocios personalizados por ciudad');
     appendChat('/minerales  abre el registro de minerales descubiertos');
     appendChat('/serpientes  viaja al desierto con serpientes del Rally');
     appendChat('/focas  viaja a la zona nevada con focas del Rally');
@@ -5443,6 +5597,7 @@ function loop(external = false) {
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
+  if (livingCommerce && !paused) livingCommerce.update(dt, { x: focusX, z: focusZ });
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (!paused) updateWildAnimalCapture(dt);
@@ -6736,6 +6891,13 @@ function interact() {
       deliverPetToHouse(house);
       return;
     }
+  }
+
+  const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
+  if (nearPlayerBiz) {
+    document.exitPointerLock();
+    livingCommerce.openBusinessModal(nearPlayerBiz);
+    return;
   }
 
   const nearMusicShop = nearestMusicShop(7.2);
@@ -8854,6 +9016,7 @@ function updatePrompt() {
       const npc = findNearestNpc(3.4);
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
+      const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
       const musicShop = nearestMusicShop(7.2);
       const cafeNearby = nearestCafeteria(7.2);
       const specialtyNearby = nearestSpecialtyShop(7.2);
@@ -8908,6 +9071,10 @@ function updatePrompt() {
       } else if (petOwner) {
         text = 'E: hablar con el dueño de la mascota';
         ctx = { label: 'Mascota', icon: 'paw', ready: true };
+      } else if (nearPlayerBiz) {
+        const bDef = BUSINESS_TYPES[nearPlayerBiz.type] || BUSINESS_TYPES.cafeteria;
+        text = `E: entrar a ${nearPlayerBiz.customName} (${bDef.name})`;
+        ctx = { label: bDef.shortLabel, icon: 'shop', ready: true };
       } else if (musicShop) {
         text = 'E: entrar a la lutería · investiga y compra instrumentos';
         ctx = { label: 'Lutería', icon: 'audio', ready: true };
@@ -9273,9 +9440,11 @@ function drawPlayerArrow(ctx, cx, cy, yaw, scale = 1) {
 }
 
 function currentMapMarks() {
-  return (terrain && terrain.landmarks && terrain.landmarks.length)
+  const base = (terrain && terrain.landmarks && terrain.landmarks.length)
     ? terrain.landmarks
     : (state.mapLandmarks || []);
+  const bizMarks = livingCommerce ? livingCommerce.getMapLandmarks() : [];
+  return bizMarks.length ? [...base, ...bizMarks] : base;
 }
 
 function saveWaypoint() {
@@ -9592,6 +9761,7 @@ function currentSavePayload() {
     citizenMarket: citizenMarket ? citizenMarket.serialize() : null,
     minerals: mineralSystem ? mineralSystem.exportSave() : null,
     wildAnimals: loadWildAnimalAlbum(),
+    livingCommerce: livingCommerce ? livingCommerce.serialize() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -9682,6 +9852,7 @@ function applySaveData(save) {
   if (citizenMarket && save.citizenMarket) citizenMarket.restore(save.citizenMarket);
   if (mineralSystem && save.minerals) mineralSystem.applySave(save.minerals);
   if (save.wildAnimals && typeof save.wildAnimals === 'object') saveWildAnimalAlbum(save.wildAnimals);
+  if (livingCommerce && save.livingCommerce) livingCommerce.restore(save.livingCommerce);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -11833,10 +12004,31 @@ function interactPetOwner(owner) {
   } else if (res.type === 'searching') {
     showClueToast('Dueño', 'Aún no encuentro a mi ' + res.breed + ' (' + res.species + ').' + fact + ' Búscala de noche y atrápala con la linterna (L).');
   } else if (res.type === 'delivered') {
-    showClueToast('¡Gracias!', 'Recuperaste a ' + res.breed + ' (' + res.species + '). +' + res.reward + ' Draccoins. ' + (res.fact || ''));
+    showClueToast('¡Gracias!', 'Recuperaste a ' + res.breed + ' (' + res.species + '). +' + res.reward + ' Draccoins. ¡El dueño quiere abrir un negocio contigo!');
     updateHUD();
+    if (livingCommerce && res.owner) {
+      setTimeout(() => {
+        document.exitPointerLock();
+        livingCommerce.openBusinessChoiceModal({
+          id: res.owner.id,
+          name: 'Casa de ' + (res.breed || 'Mascota'),
+          ownerName: 'Dueño de ' + (res.breed || 'la mascota'),
+          petBreed: res.breed || '',
+          x: res.owner.x,
+          z: res.owner.z,
+          w: res.owner.w,
+          d: res.owner.d
+        });
+      }, 350);
+    }
   } else if (res.type === 'enter') {
-    showPetInterior(res);
+    const existingBiz = livingCommerce && res.owner ? livingCommerce.getBusinessByHouse(res.owner.id) : null;
+    if (existingBiz) {
+      document.exitPointerLock();
+      livingCommerce.openBusinessModal(existingBiz);
+    } else {
+      showPetInterior(res);
+    }
   }
 }
 
@@ -11895,7 +12087,10 @@ function showPetInterior(res) {
       '<h2>' + escapeHtml(res.species || 'Mascota') + ' en casa</h2>' +
       '<p><b>' + escapeHtml(res.breed || '') + '</b> volvió con su dueño' +
         (owner.name ? ' (' + escapeHtml(owner.name) + ')' : '') + '. ' + escapeHtml(res.fact || '') + '</p>' +
-      '<button type="button" class="btn small ghost" data-pi-close>Cerrar</button>' +
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+        '<button type="button" class="btn small" data-pi-biz>Convertir en negocio</button>' +
+        '<button type="button" class="btn small ghost" data-pi-close>Cerrar</button>' +
+      '</div>' +
     '</div>';
   overlay.classList.add('show');
   const close = () => {
@@ -11904,6 +12099,23 @@ function showPetInterior(res) {
   };
   const onKey = (e) => {
     if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  const bizBtn = overlay.querySelector('[data-pi-biz]');
+  if (bizBtn) bizBtn.onclick = () => {
+    close();
+    if (livingCommerce && owner && owner.id) {
+      document.exitPointerLock();
+      livingCommerce.openBusinessChoiceModal({
+        id: owner.id,
+        name: 'Casa de ' + (res.breed || 'Mascota'),
+        ownerName: owner.name || ('Dueño de ' + (res.breed || 'la mascota')),
+        petBreed: res.breed || '',
+        x: owner.x,
+        z: owner.z,
+        w: owner.w,
+        d: owner.d
+      });
+    }
   };
   overlay.querySelector('[data-pi-close]').onclick = close;
   overlay.onclick = (e) => { if (e.target === overlay) close(); };
@@ -11990,8 +12202,23 @@ function tryNegotiateHouse(npcOverride) {
   const spirit = paid.petSpecies === 'Espíritu';
   awardDraccoins(player, 100);
   if (spirit) adventureFlag('av4_house_sold', 'Miztli: El trato está hecho. El valle respira un poco mejor.');
-  showClueToast(spirit ? 'Espíritu en paz' : '¡Gracias!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 Draccoins.');
+  showClueToast(spirit ? 'Espíritu en paz' : '¡Casa comprada!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 D. ¡Elige qué negocio abrirá el vecino!');
   updateHUD();
+  if (livingCommerce && paid) {
+    setTimeout(() => {
+      document.exitPointerLock();
+      livingCommerce.openBusinessChoiceModal({
+        id: paid.id,
+        name: paid.name,
+        ownerName: npc ? npc.name : 'Vecino comprador',
+        petBreed: paid.petBreed || '',
+        x: paid.x,
+        z: paid.z,
+        w: paid.w,
+        d: paid.d
+      });
+    }, 300);
+  }
 }
 
 function openRealEstateModal(npc) {
@@ -12871,6 +13098,7 @@ window.__hiklandSandbox = {
   get resilienceLoop() { return resilienceLoop; },
   get parallelLogUI() { return parallelLogUI; },
   get citizenMarket() { return citizenMarket; },
+  get livingCommerce() { return livingCommerce; },
   get ensenaruaCoast() { return ensenaruaCoast; },
   get mountainRanges() { return mountainRanges; },
   get mineralSystem() { return mineralSystem; },
