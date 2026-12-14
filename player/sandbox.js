@@ -95,7 +95,7 @@ import {
   persistPlayer,
   mpStartingDraccoins
 } from './engine/economy.js';
-import { createSky } from './engine/sky.js?v=20261216lowgfx';
+import { createSky, SUNSET_PALETTES } from './engine/sky.js?v=20261224irid';
 import { dampAngle } from './engine/cameraFollow.js';
 import { AudioManager } from './engine/audio.js?v=20261221anillo';
 import { openAudioPanel } from './engine/audioMenu.js?v=20261216lowgfx';
@@ -136,7 +136,7 @@ import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224canon12';
-import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224golden';
+import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
 import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261224cities';
@@ -1050,6 +1050,7 @@ function ensureSky() {
     sky = createSky(scene, {
       far,
       quality: state.quality,
+      season: state.season || 'spring',
       startDate: new Date()
     });
     if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
@@ -5259,7 +5260,85 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/nubes') {
+    const st = sky && sky.getCloudStatus ? sky.getCloudStatus() : null;
+    if (!st) {
+      appendChat('Sistema de nubes procedurales aún inicializándose.');
+      return;
+    }
+    const lt = st.lunarTide;
+    const sunName = st.sunset ? st.sunset.name : 'Dorado';
+    appendChat(
+      `Nubes: ${st.cloudType} · Estación: ${st.seasonName} · Luna: Día ${lt.lunarDayDisplay}/28 (${lt.lunarPhaseName}) · ${lt.tideLabel} · Paleta: ${sunName} (cobertura ${Math.round(st.coverage * 100)}%).`
+    );
+    return;
+  }
+
+  if (cmd === '/atardecer' || cmd === '/iridiscente') {
+    const rawArg = (parts[1] || '').toLowerCase();
+    if (!rawArg) {
+      const names = SUNSET_PALETTES.map((p, i) => `${i}:${p.id}`).join(', ');
+      appendChat(`Paletas de atardecer/iridiscencia: ${names}. Usa /atardecer <nombre|0-5|auto> (salta directo a la hora dorada).`);
+      return;
+    }
+    if (rawArg === 'auto') {
+      state.sunsetOverride = null;
+      if (sky && sky.setSunsetOverride) sky.setSunsetOverride(null);
+      appendChat('Paletas de atardecer devueltas a rotación automática por día, estación y ciclo lunar.');
+      return;
+    }
+    const match = /^\d+$/.test(rawArg)
+      ? SUNSET_PALETTES[((Number(rawArg) % SUNSET_PALETTES.length) + SUNSET_PALETTES.length) % SUNSET_PALETTES.length]
+      : SUNSET_PALETTES.find((p) => p.id === rawArg);
+    if (!match) {
+      appendChat('Paleta no reconocida. Opciones: dorado, flamingo, amatista, volcanico, opalo, aurora o auto.');
+      return;
+    }
+    state.sunsetOverride = match.id;
+    if (sky && sky.setSunsetOverride) sky.setSunsetOverride(match.id);
+    if (state.dayTime < 0.64 || state.dayTime > 0.78) {
+      state.dayTime = 0.725;
+    }
+    appendChat(`Atardecer activo: ${match.name} · mira hacia el Sol para ver la iridiscencia y los rayos atravesando las nubes.`);
+    return;
+  }
+
+  if (cmd === '/marea') {
+    const mode = (parts[1] || '').toLowerCase();
+    if (mode === 'alta' || mode === 'baja') {
+      state.tideOverride = mode;
+      if (sky && sky.setTideOverride) sky.setTideOverride(mode);
+      appendChat(`Marea fijada en MAREA ${mode.toUpperCase()}. Las nubes procedurales se adaptarán ahora.`);
+    } else {
+      state.tideOverride = null;
+      if (sky && sky.setTideOverride) sky.setTideOverride(null);
+      appendChat('Marea devuelta al ciclo lunar automático de 28 días.');
+    }
+    return;
+  }
+
+  if (cmd === '/luna') {
+    const d = Number(parts[1]);
+    if (!Number.isFinite(d)) {
+      const lt = state.lunarTide;
+      appendChat(lt
+        ? `Ciclo lunar: Día ${lt.lunarDayDisplay}/28 · ${lt.lunarPhaseName} · ${lt.tideLabel}. Usa /luna <0-28> para cambiar de día.`
+        : 'Usa /luna <0-28> (ej. /luna 0 Luna Nueva, /luna 7 Cuarto Creciente, /luna 14 Luna Llena).');
+      return;
+    }
+    const targetDay = ((d % 28) + 28) % 28;
+    const baseDay = ((state.dayIndex + state.dayTime) % 28 + 28) % 28;
+    state.lunarDayOffset = targetDay - baseDay;
+    if (sky && sky.setLunarDayOffset) sky.setLunarDayOffset(state.lunarDayOffset);
+    appendChat(`Ciclo lunar ajustado al día ${Math.floor(targetDay) + 1}/28. Usa /nubes para ver el clima y marea actual.`);
+    return;
+  }
+
   if (cmd === '/help') {
+    appendChat('/atardecer [dorado|flamingo|amatista|volcanico|opalo|aurora|auto]  cambia paleta de atardecer iridiscente y rayos');
+    appendChat('/nubes  muestra tipo de nubes procedurales, estación, luna (28 días) y marea');
+    appendChat('/luna <0-28>  salta a un día del ciclo lunar de 28 días (0 Nueva, 14 Llena)');
+    appendChat('/marea alta|baja|auto  prueba marea alta, marea baja o ciclo lunar automático');
     appendChat('/profesiones  abre el Atlas de las 12 Profesiones y su evolución en 4 Eras');
     appendChat('/negocios  abre el panel de negocios personalizados por ciudad');
     appendChat('/cine [on|off|guias]  abre o controla el Director Estético Áureo (φ) y fractales');
@@ -11459,8 +11538,15 @@ function updateDayNight(dt) {
   }
 
   if (sky) {
-    const skyState = sky.update(dt, focus, state.dayTime, state.dayIndex);
+    const skyState = sky.update(dt, focus, state.dayTime, state.dayIndex, {
+      season: state.season || 'spring',
+      tideOverride: state.tideOverride || null,
+      lunarDayOffset: state.lunarDayOffset || 0,
+      sunsetOverride: state.sunsetOverride || null
+    });
     state.skyEclipse = skyState.eclipse;
+    state.lunarTide = skyState.lunarTide || null;
+    state.cloudProfile = skyState.clouds || null;
     const pal = skyState.palette;
     state.dayFactor = pal.day;
     scene.fog.color.setRGB(pal.fog[0], pal.fog[1], pal.fog[2]);
@@ -11493,7 +11579,12 @@ function updateDayNight(dt) {
       const lunar = skyState.eclipse && skyState.eclipse.type === 'lunar' ? 1 + skyState.eclipse.magnitude * 0.5 : 1;
       moon.intensity = (pal.moonIntensity || 0) * 1.0 * lunar;
     }
-    if (water) water.material.color.setRGB(pal.water[0], pal.water[1], pal.water[2]);
+    if (water) {
+      water.material.color.setRGB(pal.water[0], pal.water[1], pal.water[2]);
+      if (skyState.lunarTide) {
+        water.position.y = SEA_LEVEL + skyState.lunarTide.tideLevel * 0.36;
+      }
+    }
     updateEclipseBanner(skyState.eclipse);
   }
 

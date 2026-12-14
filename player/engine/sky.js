@@ -2,6 +2,9 @@
 // Estrellas/constelaciones reales (d3-celestial), Via Lactea (ESO),
 // Sol/Luna/planetas por algoritmos de baja precision (Schlyter).
 import * as THREE from 'three';
+import { ProceduralCloudDome, computeLunarTide, pickSunsetPalette, SUNSET_PALETTES, LUNAR_CYCLE_DAYS } from './proceduralClouds.js?v=20261224irid';
+
+export { computeLunarTide, pickSunsetPalette, SUNSET_PALETTES, LUNAR_CYCLE_DAYS };
 
 export const OBSERVER_LA = { lat: 34.0522, lon: -118.2437, tz: -8 };
 export const SKY_DATA_URL = new URL('../content/sky/sky.json', import.meta.url);
@@ -166,21 +169,24 @@ export function solarSystemAt(ms) {
   };
 }
 
-// Paleta del cielo segun altura solar (grados).
-export function skyPalette(sunAltDeg) {
+// Paleta del cielo segun altura solar (grados) + paleta distinta de atardecer/amanecer.
+export function skyPalette(sunAltDeg, sunsetPreset = null) {
   const day = smoothstep(-8, 10, sunAltDeg);
   const night = 1 - smoothstep(-16, -2, sunAltDeg);
   const twilight = 1 - day - night;
-  const warm = smoothstep(-12, 2, sunAltDeg) * (1 - smoothstep(4, 22, sunAltDeg));
+  const warm = smoothstep(-12, 2, sunAltDeg) * (1 - smoothstep(4, 24, sunAltDeg));
   const dayZenith = [0.16, 0.35, 0.62];
   const dayHorizon = [0.66, 0.80, 0.90];
   const nightZenith = [0.008, 0.012, 0.035];
   const nightHorizon = [0.02, 0.035, 0.075];
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const sHor = sunsetPreset && sunsetPreset.horizon ? sunsetPreset.horizon : [0.92, 0.48, 0.24];
+  const sZen = sunsetPreset && sunsetPreset.zenith ? sunsetPreset.zenith : [0.30, 0.20, 0.36];
+  const sLit = sunsetPreset && sunsetPreset.cloudLit ? sunsetPreset.cloudLit : [1.0, 0.68, 0.36];
   let zenith = mix(nightZenith, dayZenith, day);
   let horizon = mix(nightHorizon, dayHorizon, day);
-  horizon = mix(horizon, [0.85, 0.45, 0.22], warm * 0.55);
-  zenith = mix(zenith, [0.32, 0.22, 0.28], twilight * 0.25);
+  horizon = mix(horizon, sHor, warm * 0.72);
+  zenith = mix(zenith, sZen, clamp(twilight * 0.42 + warm * 0.38, 0, 0.72));
   return {
     zenith,
     horizon,
@@ -189,7 +195,7 @@ export function skyPalette(sunAltDeg) {
     night,
     warm,
     starOpacity: clamp(night * 1.05 + twilight * 0.15, 0, 1),
-    sunColor: mix([1.0, 0.62, 0.32], [1.0, 0.95, 0.86], smoothstep(0, 14, sunAltDeg)),
+    sunColor: mix(sLit, [1.0, 0.96, 0.88], smoothstep(2, 18, sunAltDeg)),
     sunIntensity: smoothstep(-8, 12, sunAltDeg),
     hemiIntensity: 0.22 + day * 0.6,
     moonIntensity: night * 0.32,
@@ -307,35 +313,6 @@ function drawMoonPhase(canvas, texture, phase, waxing, base) {
   if (texture) texture.needsUpdate = true;
 }
 
-function makeCloudTexture() {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 160;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.clearRect(0, 0, 256, 160);
-  const puffs = [
-    [82, 96, 60], [126, 78, 76], [176, 98, 58],
-    [104, 116, 52], [156, 118, 54], [128, 114, 42]
-  ];
-  for (const [x, y, r] of puffs) {
-    const g = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.55, 'rgba(244,248,255,0.62)');
-    g.addColorStop(1, 'rgba(230,240,255,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  return texture;
-}
-
 export function createSky(scene, opts = {}) {
   const observer = opts.observer || OBSERVER_LA;
   const far = opts.far || 900;
@@ -359,7 +336,9 @@ export function createSky(scene, opts = {}) {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColor: { value: new THREE.Color(0xffd9a0) },
     uGlow: { value: 0.6 },
-    uDark: { value: 1 }
+    uDark: { value: 1 },
+    uIridescence: { value: 0.75 },
+    uTime: { value: 0 }
   };
   const domeGeo = new THREE.SphereGeometry(R, 40, 24);
   const domeMat = new THREE.ShaderMaterial({
@@ -377,13 +356,32 @@ export function createSky(scene, opts = {}) {
     fragmentShader: [
       'uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunColor;',
       'uniform vec3 uSunDir; uniform float uGlow; uniform float uDark;',
+      'uniform float uIridescence; uniform float uTime;',
       'varying vec3 vDir;',
+      'vec3 iridBand(float p) {',
+      '  return 0.56 + 0.44 * cos(6.28318 * (p + vec3(0.0, 0.33, 0.67)));',
+      '}',
       'void main() {',
       '  vec3 d = normalize(vDir);',
+      '  vec3 sDir = normalize(uSunDir);',
       '  float t = smoothstep(-0.08, 0.45, d.y);',
       '  vec3 col = mix(uHorizon, uZenith, t);',
-      '  float sd = max(dot(d, normalize(uSunDir)), 0.0);',
-      '  col += uSunColor * pow(sd, 5.0) * uGlow * smoothstep(-0.2, 0.08, d.y);',
+      '  float sd = max(dot(d, sDir), 0.0);',
+      '  float visH = smoothstep(-0.2, 0.08, d.y);',
+      '  // Destello solar principal + corona prismática iridiscente alrededor del Sol',
+      '  col += uSunColor * pow(sd, 5.0) * uGlow * visH;',
+      '  float iridRing = smoothstep(0.76, 0.955, sd) * (1.0 - smoothstep(0.975, 0.998, sd));',
+      '  vec3 prisma = iridBand((1.0 - sd) * 14.0 + uTime * 0.05);',
+      '  col += prisma * iridRing * uIridescence * (0.14 + uGlow * 0.24) * visH;',
+      '  // Sutiles rayos solares cruzados en la atmósfera cercana al Sol',
+      '  if (sd > 0.55) {',
+      '    vec3 upR = abs(sDir.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);',
+      '    vec3 tu = normalize(cross(upR, sDir));',
+      '    vec3 tv = cross(sDir, tu);',
+      '    float ang = atan(dot(d, tv), dot(d, tu));',
+      '    float fan = pow(0.5 + 0.5 * sin(ang * 8.0 + uTime * 0.12), 4.0) * 0.6 + pow(0.5 + 0.5 * sin(ang * 14.0 - uTime * 0.09), 5.0) * 0.4;',
+      '    col += mix(uSunColor, prisma, uIridescence * 0.32) * fan * pow(sd, 7.0) * uGlow * 0.42 * visH;',
+      '  }',
       '  col *= uDark;',
       '  gl_FragColor = vec4(col, 1.0);',
       '}'
@@ -415,39 +413,17 @@ export function createSky(scene, opts = {}) {
   let lastMoonPhase = -1;
   let lastWaxing = true;
   let ready = false;
-  const cloudSprites = [];
-  let cloudMaterial = null;
   let cloudsEnabled = true;
 
   const glowTex = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)', 'rgba(255,255,255,0)');
 
-  const cloudTex = makeCloudTexture();
-  if (cloudTex) {
-    cloudMaterial = new THREE.SpriteMaterial({
-      map: cloudTex, color: 0xffffff, transparent: true, opacity: 0,
-      depthWrite: false, fog: false
-    });
-    const cloudCount = quality === 'alta' ? 10 : (quality === 'baja' ? 4 : 7);
-    for (let i = 0; i < cloudCount; i++) {
-      const sprite = new THREE.Sprite(cloudMaterial);
-      const ang = (i / cloudCount) * Math.PI * 2 + Math.random() * 0.6;
-      const rad = R * (0.24 + Math.random() * 0.28);
-      sprite.position.set(
-        Math.cos(ang) * rad,
-        R * (0.14 + Math.random() * 0.16),
-        Math.sin(ang) * rad
-      );
-      const width = R * (0.22 + Math.random() * 0.16);
-      sprite.scale.set(width, width * 0.55, 1);
-      sprite.renderOrder = 0;
-      sprite.frustumCulled = false;
-      sprite.visible = false;
-      sprite.userData.drift = 2 + Math.random() * 4;
-      sprite.userData.bound = R * 0.6;
-      root.add(sprite);
-      cloudSprites.push(sprite);
-    }
-  }
+  // Nuevo sistema de nubes 100% procedurales (1 draw call GPU) guiado por estación y ciclo lunar de 28 días
+  const proceduralClouds = new ProceduralCloudDome(root, {
+    radius: R * 0.88,
+    quality,
+    season: opts.season || 'spring',
+    enabled: cloudsEnabled
+  });
 
   function buildStars() {
     if (!data || !Array.isArray(data.stars)) return;
@@ -598,8 +574,12 @@ export function createSky(scene, opts = {}) {
 
   let current = {
     dayTime: 0.38, dayIndex: 0, ms: baseUTC + 0.38 * DAY_MS, lst: 0,
-    sun: null, moon: null, planets: [], sunAlt: 0, sunDir: new THREE.Vector3(0, 1, 0),
-    palette: skyPalette(60), eclipse: null
+    sun: null, moon: null, planets: [], sunAlt: 0,
+    sunDir: new THREE.Vector3(0, 1, 0),
+    moonDir: new THREE.Vector3(0, 1, 0),
+    palette: skyPalette(60), eclipse: null,
+    lunarTide: computeLunarTide(0, 0.38),
+    clouds: proceduralClouds.getStatus()
   };
   let moonPhaseCache = -1;
 
@@ -614,13 +594,13 @@ export function createSky(scene, opts = {}) {
     celestial.matrixWorldNeedsUpdate = true;
   }
 
-  function updateSprites(sky, lst, focus) {
+  function updateSprites(sky, lst, focus, sunsetPreset) {
     const lat = observer.lat;
     const sunDir = equatorialToWorld(sky.sun.ra, sky.sun.dec, lat, lst);
     const moonDir = equatorialToWorld(sky.moon.ra, sky.moon.dec, lat, lst);
     current.sunDir.copy(sunDir);
     current.sunAlt = Math.asin(clamp(sunDir.y, -1, 1)) * RAD;
-    let palette = skyPalette(current.sunAlt);
+    let palette = skyPalette(current.sunAlt, sunsetPreset);
 
     // Eclipse: real o programado
     const hour = current.dayTime * 24;
@@ -658,7 +638,9 @@ export function createSky(scene, opts = {}) {
     domeUniforms.uHorizon.value.copy(horizon);
     domeUniforms.uSunDir.value.copy(sunDir);
     domeUniforms.uSunColor.value.setRGB(palette.sunColor[0], palette.sunColor[1], palette.sunColor[2]);
-    domeUniforms.uGlow.value = (0.15 + palette.warm * 0.9) * eclipseDim;
+    domeUniforms.uGlow.value = (0.18 + palette.warm * 0.95) * eclipseDim;
+    domeUniforms.uIridescence.value = (sunsetPreset ? sunsetPreset.iridescence : 0.78) * (0.45 + palette.warm * 0.55);
+    domeUniforms.uTime.value = (domeUniforms.uTime.value + 0.016) % 6283;
 
     const starOp = clamp(Math.max(palette.starOpacity, 0.72 * solarMag), 0, 1);
     if (starsFaint) starsFaint.material.opacity = 0.9 * starOp;
@@ -666,9 +648,10 @@ export function createSky(scene, opts = {}) {
     if (constellationLines) constellationLines.material.opacity = 0.5 * starOp;
     if (milkyway) milkyway.material.opacity = 0.7 * starOp * starOp;
 
-    // Sol
+    // Sol (su destello adopta la tonalidad de la paleta del atardecer / iridiscencia)
     if (sunSprite) {
       sunSprite.position.copy(focus).addScaledVector(sunDir, sunR);
+      sunSprite.material.color.setRGB(palette.sunColor[0], palette.sunColor[1], palette.sunColor[2]);
       sunSprite.material.opacity = clamp(smoothstep(-3, 4, current.sunAlt) * 1.0, 0, 1) * (1 - 0.9 * Math.min(1, solarMag));
     }
     if (coronaSprite) {
@@ -677,7 +660,8 @@ export function createSky(scene, opts = {}) {
       coronaSprite.scale.setScalar(R * (0.055 + solarMag * 0.05));
     }
 
-    // Luna
+    // Luna (sincronizada con el ciclo lunar de 28 días y sus mareas)
+    current.moonDir.copy(effMoonDir);
     if (moonSprite) {
       moonSprite.position.copy(focus).addScaledVector(effMoonDir, sunR);
       const moonAlt = Math.asin(clamp(effMoonDir.y, -1, 1)) * RAD;
@@ -686,8 +670,9 @@ export function createSky(scene, opts = {}) {
       if (eclipse && eclipse.type === 'lunar') vis *= 1 - eclipse.magnitude * 0.55;
       moonSprite.material.opacity = vis;
       moonSprite.renderOrder = solarOn ? 10 : 7;
-      const waxing = norm180(sky.moon.ra - sky.sun.ra) > 0;
-      const effPhase = solarOn ? 0.02 : sky.moon.phase;
+      const lt = current.lunarTide;
+      const waxing = lt ? lt.waxing : (norm180(sky.moon.ra - sky.sun.ra) > 0);
+      const effPhase = solarOn ? 0.02 : (lt ? lt.illumination : sky.moon.phase);
       if (Math.abs(effPhase - moonPhaseCache) > 0.015 || waxing !== lastWaxing) {
         moonPhaseCache = effPhase;
         lastWaxing = waxing;
@@ -712,35 +697,7 @@ export function createSky(scene, opts = {}) {
     return palette;
   }
 
-  function updateClouds(dt, palette) {
-    if (!cloudMaterial || !cloudSprites.length) return;
-    if (!cloudsEnabled) {
-      if (cloudMaterial.opacity !== 0) cloudMaterial.opacity = 0;
-      for (const s of cloudSprites) s.visible = false;
-      return;
-    }
-    const day = clamp(palette.day, 0, 1);
-    const target = clamp((day - 0.12) / 0.75, 0, 0.7);
-    cloudMaterial.opacity += (target - cloudMaterial.opacity) * Math.min(1, Math.max(0, dt) * 0.8);
-    if (cloudMaterial.opacity < 0.01) {
-      cloudMaterial.opacity = 0;
-      for (const s of cloudSprites) s.visible = false;
-      return;
-    }
-    const warm = clamp(palette.warm || 0, 0, 1);
-    cloudMaterial.color.setRGB(1 - warm * 0.12, 0.98 - warm * 0.14, 1 - warm * 0.22);
-    for (const s of cloudSprites) {
-      s.visible = true;
-      s.position.x += s.userData.drift * dt;
-      s.position.z += s.userData.drift * 0.35 * dt;
-      if (s.position.x > s.userData.bound) s.position.x = -s.userData.bound;
-      else if (s.position.x < -s.userData.bound) s.position.x = s.userData.bound;
-      if (s.position.z > s.userData.bound) s.position.z = -s.userData.bound;
-      else if (s.position.z < -s.userData.bound) s.position.z = s.userData.bound;
-    }
-  }
-
-  function update(dt, focus, dayTime, dayIndex) {
+  function update(dt, focus, dayTime, dayIndex, env = {}) {
     const fx = focus && Number.isFinite(focus.x) ? focus.x : 0;
     const fy = focus && Number.isFinite(focus.y) ? focus.y : 0;
     const fz = focus && Number.isFinite(focus.z) ? focus.z : 0;
@@ -748,7 +705,18 @@ export function createSky(scene, opts = {}) {
 
     current.dayTime = Number.isFinite(dayTime) ? dayTime : current.dayTime;
     current.dayIndex = Number.isFinite(dayIndex) ? dayIndex : current.dayIndex;
-    const ms = baseUTC + (current.dayIndex + current.dayTime) * DAY_MS;
+
+    // Ciclo lunar de 28 días + marea alta/baja
+    const tideOverride = env && 'tideOverride' in env ? env.tideOverride : proceduralClouds.tideOverride;
+    const lunarDayOffset = env && Number.isFinite(Number(env.lunarDayOffset))
+      ? Number(env.lunarDayOffset)
+      : proceduralClouds.lunarDayOffset;
+    current.lunarTide = computeLunarTide(current.dayIndex, current.dayTime, {
+      tideOverride,
+      lunarDayOffset
+    });
+
+    const ms = baseUTC + (current.dayIndex + current.dayTime + lunarDayOffset) * DAY_MS;
     current.ms = ms;
     const lst = localSiderealDeg(ms, observer.lon);
     current.lst = lst;
@@ -766,20 +734,42 @@ export function createSky(scene, opts = {}) {
       moon: current.moon,
       planets: current.planets
     };
-    const palette = updateSprites(localSky, lst, root.position);
-    updateClouds(dt, palette);
+    const activeSeason = env && env.season ? env.season : proceduralClouds.season;
+    const sunsetOverride = env && 'sunsetOverride' in env ? env.sunsetOverride : proceduralClouds.sunsetOverride;
+    const sunsetPreset = pickSunsetPalette(current.dayIndex, activeSeason, current.lunarTide, sunsetOverride);
+    const palette = updateSprites(localSky, lst, root.position, sunsetPreset);
+    const eclipseDim = current.eclipse && current.eclipse.type === 'solar'
+      ? 1 - 0.86 * current.eclipse.magnitude
+      : 1;
+    current.clouds = proceduralClouds.update(dt, {
+      season: activeSeason,
+      sunsetOverride,
+      dayIndex: current.dayIndex,
+      dayTime: current.dayTime,
+      lunarTide: current.lunarTide,
+      palette,
+      sunDir: current.sunDir,
+      moonDir: current.moonDir,
+      eclipseDim
+    });
+
     return {
       palette,
       sunDirection: current.sunDir,
+      moonDirection: current.moonDir,
       sunAlt: current.sunAlt,
       eclipse: current.eclipse,
-      lst
+      lst,
+      lunarTide: current.lunarTide,
+      clouds: current.clouds,
+      sunset: sunsetPreset
     };
   }
 
   function setCenter() {}
 
   function dispose() {
+    proceduralClouds.dispose();
     scene.remove(root);
     root.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
@@ -793,10 +783,19 @@ export function createSky(scene, opts = {}) {
   return {
     group: root,
     celestial,
+    clouds: proceduralClouds,
     update,
     setCenter,
     dispose,
-    setCloudsEnabled(on) { cloudsEnabled = on !== false; },
+    setCloudsEnabled(on) {
+      cloudsEnabled = on !== false;
+      proceduralClouds.setEnabled(cloudsEnabled);
+    },
+    setSeason(seasonKey) { proceduralClouds.setSeason(seasonKey); },
+    setTideOverride(mode) { proceduralClouds.setTideOverride(mode); },
+    setLunarDayOffset(days) { proceduralClouds.setLunarDayOffset(days); },
+    setSunsetOverride(preset) { proceduralClouds.setSunsetOverride(preset); },
+    getCloudStatus() { return proceduralClouds.getStatus(); },
     get ready() { return ready; },
     get state() { return current; }
   };
