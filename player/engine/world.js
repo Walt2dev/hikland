@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261224mountains';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261224courts';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -23,7 +23,7 @@ import {
   SIDEWALK_W,
   FURNITURE_OFFSET
 } from './urbanLayout.js?v=20261224ensenada';
-import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224mountains';
+import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224courts';
 import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
 import { RoadNetworkBuilder } from './roadNetwork.js?v=20261224perf';
 import { roadClass } from './roadClasses.js';
@@ -398,7 +398,10 @@ export class World {
     this.matCafeRoof = new THREE.MeshLambertMaterial({ color: 0xc9a26b });
     this.matNeon = new THREE.MeshStandardMaterial({ color: 0x7dffae, emissive: 0x1aff9a, emissiveIntensity: 0.4, roughness: 0.45 });
     this.matCourt = new THREE.MeshLambertMaterial({ color: 0x2f6f7a });
+    this.matCourtKey = new THREE.MeshLambertMaterial({ color: 0xc25b38 });
     this.matCourtLine = new THREE.MeshBasicMaterial({ color: 0xeaf2ff });
+    this.matCourtNet = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+    this.matCourtSquare = new THREE.MeshBasicMaterial({ color: 0xe63946 });
     this.matParkGrass = new THREE.MeshLambertMaterial({ color: 0x4f8f45 });
     this.matHoop = new THREE.MeshLambertMaterial({ color: 0xff7028 });
     this.geoBloom = new THREE.ConeGeometry(0.17, 0.24, 6);
@@ -450,7 +453,7 @@ export class World {
     for (const g of [this.geoBox, this.geoTrunk, this.geoLeaf, this.geoRock, this.geoRoof, this.geoLamp, this.geoPole, this.geoSignalBox, this.geoSignal, this.geoBench, this.geoHydrant, this.geoDash, this.geoCross, this.geoCafeTable, this.geoStool, this.geoHoop, this.geoParkGrass, this.geoLadderRung, this.geoBloom, this.geoSnowPatch, this.geoWindowGlow, this.geoStreetBulb, this.geoStreetDisc]) {
       g.userData.shared = true;
     }
-    for (const m of [this.matBuilding, this.matCabin, this.matRoof, this.matTrunk, this.matLeaf, this.matRegionLeaf, this.matRegionTrunk, this.matRock, this.matRoad, this.matLamp, this.matSignalRed, this.matSignalYellow, this.matSignalGreen, this.matBench, this.matHydrant, this.matCafeWall, this.matCafeRoof, this.matNeon, this.matCourt, this.matCourtLine, this.matParkGrass, this.matHoop, this.matLadder, this.matBloom, this.matFlowerStem, this.matSnowPatch, this.matWindowGlow, this.matNeonGlow, this.matStreetBulb, this.matStreetGlow]) {
+    for (const m of [this.matBuilding, this.matCabin, this.matRoof, this.matTrunk, this.matLeaf, this.matRegionLeaf, this.matRegionTrunk, this.matRock, this.matRoad, this.matLamp, this.matSignalRed, this.matSignalYellow, this.matSignalGreen, this.matBench, this.matHydrant, this.matCafeWall, this.matCafeRoof, this.matNeon, this.matCourt, this.matCourtKey, this.matCourtLine, this.matCourtNet, this.matCourtSquare, this.matParkGrass, this.matHoop, this.matLadder, this.matBloom, this.matFlowerStem, this.matSnowPatch, this.matWindowGlow, this.matNeonGlow, this.matStreetBulb, this.matStreetGlow]) {
       m.userData.shared = true;
     }
 
@@ -1586,6 +1589,9 @@ export class World {
     const plazas = getPlazasInBounds(minX, maxX, minZ, maxZ);
     for (const pl of plazas) {
       if (this.terrain.heightAt(pl.x, pl.z) < SEA_LEVEL + 0.5) continue;
+      // Garantiza que ningún parque, plaza ni cancha invada jamás una calle o banqueta
+      const minRoadPad = pl.kind === 'court' ? 11.5 : (pl.kind === 'park' ? 10.5 : 8.5);
+      if (this.terrain.roadDistance && this.terrain.roadDistance(pl.x, pl.z) < minRoadPad) continue;
       if (pl.kind === 'cafe') this.buildCafe(group, colliders, pl.x, pl.z);
       else if (pl.kind === 'court') this.buildCourt(group, colliders, pl.x, pl.z, rng);
       else this.buildPark(group, pl.x, pl.z);
@@ -1848,19 +1854,34 @@ export class World {
     this.placeUrbanFurniture(group, furn);
   }
 
-  // Vida urbana del año 3000: cafeteria, parque y cancha en suelo libre
+  // Vida urbana del año 3000: cafeteria, parque y cancha en suelo libre (nunca sobre calles)
   buildUrbanLife(group, colliders, centerX, centerZ, rng) {
-    const minX = centerX - CHUNK_SIZE / 2 + 8;
-    const maxX = centerX + CHUNK_SIZE / 2 - 8;
-    const minZ = centerZ - CHUNK_SIZE / 2 + 8;
-    const maxZ = centerZ + CHUNK_SIZE / 2 - 8;
-    const minDistRoad = 13;
+    const minX = centerX - CHUNK_SIZE / 2 + 10;
+    const maxX = centerX + CHUNK_SIZE / 2 - 10;
+    const minZ = centerZ - CHUNK_SIZE / 2 + 10;
+    const maxZ = centerZ + CHUNK_SIZE / 2 - 10;
     const placed = [];
+    const roadClear = (x, z, r) => {
+      const need = r + 6.5; // mitad de calle + banqueta + margen de seguridad
+      if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < need) return false;
+      if (this.terrain.roadMask) {
+        if (this.terrain.roadMask(x, z) > 0.02) return false;
+        const probes = [[r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, -r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, r * 0.7]];
+        for (const [ox, oz] of probes) {
+          if (this.terrain.roadMask(x + ox, z + oz) > 0.02) return false;
+        }
+      }
+      return true;
+    };
     const freeAt = (x, z, r) => {
       if (x - r < minX || x + r > maxX || z - r < minZ || z + r > maxZ) return false;
-      if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < minDistRoad) return false;
+      if (!roadClear(x, z, r)) return false;
       for (const lm of this.landmarks || []) {
         if (Math.hypot(x - lm.x, z - lm.z) < (lm.r || 12) + r) return false;
+      }
+      for (const c of colliders || []) {
+        if (!c || !c.min || !c.max) continue;
+        if (x + r > c.min.x - 1.5 && x - r < c.max.x + 1.5 && z + r > c.min.z - 1.5 && z - r < c.max.z + 1.5) return false;
       }
       for (const p of placed) if (Math.hypot(x - p.x, z - p.z) < p.r + r) return false;
       return true;
@@ -1868,17 +1889,18 @@ export class World {
     const kinds = ['cafe', 'park', 'court'];
     const wants = rng() < 0.55 ? 1 : 2;
     for (let n = 0; n < wants; n++) {
+      const kind = kinds[Math.floor(rng() * kinds.length)];
+      const rNeed = kind === 'court' ? 9.5 : (kind === 'park' ? 8.5 : 7.0);
       let spot = null;
-      for (let i = 0; i < 16 && !spot; i++) {
+      for (let i = 0; i < 20 && !spot; i++) {
         const x = minX + rng() * (maxX - minX);
         const z = minZ + rng() * (maxZ - minZ);
-        if (!freeAt(x, z, 10)) continue;
+        if (!freeAt(x, z, rNeed)) continue;
         if (this.terrain.heightAt(x, z) < SEA_LEVEL + 0.6) continue;
         spot = { x, z };
       }
       if (!spot) continue;
-      placed.push({ x: spot.x, z: spot.z, r: 9 });
-      const kind = kinds[Math.floor(rng() * kinds.length)];
+      placed.push({ x: spot.x, z: spot.z, r: rNeed });
       if (kind === 'cafe') this.buildCafe(group, colliders, spot.x, spot.z);
       else if (kind === 'park') this.buildPark(group, spot.x, spot.z);
       else this.buildCourt(group, colliders, spot.x, spot.z, rng);
@@ -1944,37 +1966,87 @@ export class World {
 
   buildCourt(group, colliders, x, z, rng) {
     const y = this.terrain.heightAt(x, z);
+    // Losa principal de la cancha (16m largo en X × 10m ancho en Z)
     const slab = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), this.matCourt);
     slab.rotation.x = -Math.PI / 2;
-    slab.position.set(x, y + 0.05, z);
+    slab.position.set(x, y + 0.04, z);
     slab.receiveShadow = true;
     group.add(slab);
+
+    // Áreas pintadas de tiros libres (llaves en ambos extremos)
+    const keys = [
+      { x: x - 5.75, y: y + 0.055, z, sx: 3.7, sy: 0.015, sz: 3.8 },
+      { x: x + 5.75, y: y + 0.055, z, sx: 3.7, sy: 0.015, sz: 3.8 }
+    ];
+    addInstanced(group, this.geoBox, this.matCourtKey, keys, { cast: false });
+
+    // Líneas reglamentarias de borde, media cancha y llaves
     const lines = [
-      { x, y: y + 0.07, z: z - 4.6, sx: 15.6, sy: 0.02, sz: 0.16 },
-      { x, y: y + 0.07, z: z + 4.6, sx: 15.6, sy: 0.02, sz: 0.16 },
-      { x: x - 7.6, y: y + 0.07, z, sx: 0.16, sy: 0.02, sz: 9.2 },
-      { x: x + 7.6, y: y + 0.07, z, sx: 0.16, sy: 0.02, sz: 9.2 },
-      { x, y: y + 0.07, z, sx: 0.16, sy: 0.02, sz: 9.2 }
+      { x, y: y + 0.072, z: z - 4.6, sx: 15.2, sy: 0.02, sz: 0.14 },
+      { x, y: y + 0.072, z: z + 4.6, sx: 15.2, sy: 0.02, sz: 0.14 },
+      { x: x - 7.55, y: y + 0.072, z, sx: 0.14, sy: 0.02, sz: 9.34 },
+      { x: x + 7.55, y: y + 0.072, z, sx: 0.14, sy: 0.02, sz: 9.34 },
+      { x, y: y + 0.072, z, sx: 0.14, sy: 0.02, sz: 9.2 },
+      // Líneas de tiro libre y costados de llave
+      { x: x - 3.9, y: y + 0.072, z, sx: 0.12, sy: 0.02, sz: 3.85 },
+      { x: x + 3.9, y: y + 0.072, z, sx: 0.12, sy: 0.02, sz: 3.85 },
+      { x: x - 5.75, y: y + 0.072, z: z - 1.9, sx: 3.7, sy: 0.02, sz: 0.12 },
+      { x: x - 5.75, y: y + 0.072, z: z + 1.9, sx: 3.7, sy: 0.02, sz: 0.12 },
+      { x: x + 5.75, y: y + 0.072, z: z - 1.9, sx: 3.7, sy: 0.02, sz: 0.12 },
+      { x: x + 5.75, y: y + 0.072, z: z + 1.9, sx: 3.7, sy: 0.02, sz: 0.12 }
     ];
     addInstanced(group, this.geoBox, this.matCourtLine, lines, { cast: false });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.8, 0.06, 4, 24), this.matCourtLine);
+
+    // Círculo central
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.055, 4, 24), this.matCourtLine);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, y + 0.07, z);
+    ring.position.set(x, y + 0.072, z);
     group.add(ring);
+
+    // Canastas correctamente orientadas mirando hacia el centro de la cancha (eje X)
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 3.35, 8);
+    const armGeo = new THREE.BoxGeometry(0.72, 0.12, 0.12);
+    const boardGeo = new THREE.BoxGeometry(0.10, 1.05, 1.80);
+    const squareGeo = new THREE.BoxGeometry(0.025, 0.44, 0.62);
+    const netGeo = new THREE.CylinderGeometry(0.26, 0.15, 0.42, 10, 1, true);
     for (const sx of [-1, 1]) {
-      const hx = x + sx * 6.8;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.2, 8), this.matLamp);
-      pole.position.set(hx, y + 1.6, z);
+      const poleX = x + sx * 7.65;
+      const boardX = x + sx * 6.95;
+      const rimX = boardX - sx * 0.34;
+
+      // Poste detrás de la línea de fondo
+      const pole = new THREE.Mesh(poleGeo, this.matLamp);
+      pole.position.set(poleX, y + 1.675, z);
       pole.castShadow = true;
       group.add(pole);
-      const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.1), this.matCourtLine);
-      board.position.set(hx, y + 3.15, z);
+
+      // Brazo de soporte horizontal desde el poste hasta el respaldo del tablero
+      const arm = new THREE.Mesh(armGeo, this.matLamp);
+      arm.position.set((poleX + boardX) * 0.5, y + 3.24, z);
+      group.add(arm);
+
+      // Tablero orientado perpendicular al eje X (1.80m de ancho en Z, mirando a la cancha)
+      const board = new THREE.Mesh(boardGeo, this.matCourtLine);
+      board.position.set(boardX, y + 3.28, z);
       group.add(board);
+
+      // Recuadro rojo de referencia en la cara frontal del tablero
+      const square = new THREE.Mesh(squareGeo, this.matCourtSquare);
+      square.position.set(boardX - sx * 0.06, y + 3.12, z);
+      group.add(square);
+
+      // Aro naranja acoplado al frente del tablero
       const rim = new THREE.Mesh(this.geoHoop, this.matHoop);
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(hx - sx * 0.55, y + 2.9, z);
+      rim.position.set(rimX, y + 2.94, z);
       group.add(rim);
-      colliders.push(boxCollider(hx, y + 1.6, z, 0.4, 1.6, 0.4));
+
+      // Red blanca colgando del aro
+      const net = new THREE.Mesh(netGeo, this.matCourtNet);
+      net.position.set(rimX, y + 2.72, z);
+      group.add(net);
+
+      colliders.push(boxCollider(poleX, y + 1.65, z, 0.35, 1.65, 0.35));
     }
   }
 

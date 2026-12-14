@@ -1,8 +1,8 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224mountains';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224mountains';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224courts';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
@@ -136,6 +136,7 @@ import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
 import { LivingCommerceSystem, BUSINESS_TYPES } from './engine/livingCommerce.js?v=20261224commerce';
+import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224golden';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
 import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261224cities';
@@ -431,6 +432,7 @@ let resilienceLoop = null;
 let parallelLogUI = null;
 let citizenMarket = null;
 let livingCommerce = null;
+let goldenDirector = null;
 let ensenaruaCoast = null;
 let mountainRanges = null;
 let mineralSystem = null;
@@ -1091,6 +1093,7 @@ async function buildWorld(opts = {}) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
@@ -1461,6 +1464,16 @@ async function buildWorld(opts = {}) {
     });
   }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
+  goldenDirector = new GoldenAestheticDirector({
+    scene,
+    onClosePanel: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
+  window.__hiklandDirector = goldenDirector;
   livingCommerce = new LivingCommerceSystem({
     scene,
     terrain,
@@ -2060,6 +2073,7 @@ async function buildSectorWorld(slide) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
@@ -4355,6 +4369,14 @@ function bindEvents() {
       livingCommerce.openCityCommerceModal();
     }
   });
+  const directorBtn = $('pause-director');
+  if (directorBtn) directorBtn.addEventListener('click', () => {
+    hidePause();
+    if (goldenDirector) {
+      document.exitPointerLock();
+      goldenDirector.togglePanel(true);
+    }
+  });
   const mineralsBtn = $('pause-minerals');
   if (mineralsBtn) mineralsBtn.addEventListener('click', () => openCollections('minerals'));
   const discoveriesBtn = $('pause-discoveries');
@@ -4575,7 +4597,8 @@ function bindEvents() {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
     const resOpen = !!(resilienceLoop && resilienceLoop.opened);
     const bizOpen = !!(livingCommerce && livingCommerce.opened);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4616,8 +4639,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -4665,6 +4688,17 @@ function bindEvents() {
         e.preventDefault();
         toggleJournal(false);
       }
+      return;
+    }
+    if (e.code === 'KeyG' && e.altKey && !e.repeat && goldenDirector) {
+      e.preventDefault();
+      const opened = goldenDirector.togglePanel();
+      if (opened) document.exitPointerLock();
+      return;
+    }
+    if (goldenDirector && goldenDirector.panelOpen && e.code === 'Escape') {
+      e.preventDefault();
+      goldenDirector.togglePanel(false);
       return;
     }
     if (livingCommerce && livingCommerce.opened) {
@@ -5181,6 +5215,26 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/cine' || cmd === '/aurea') {
+    if (!goldenDirector) return;
+    const sub = (parts[1] || '').toLowerCase();
+    if (sub === 'on') {
+      goldenDirector.setEnabled(true);
+      appendChat('Director Estético Áureo (φ) activado.');
+    } else if (sub === 'off') {
+      goldenDirector.setEnabled(false);
+      appendChat('Director Estético Áureo desactivado (comportamiento 100% original).');
+    } else if (sub === 'guias' || sub === 'guías') {
+      const cfg = goldenDirector.toggleGuides();
+      appendChat('Guías de proporción áurea (φ): ' + (cfg.showGoldenGuides ? 'ON' : 'OFF'));
+    } else {
+      document.exitPointerLock();
+      goldenDirector.togglePanel(true);
+      appendChat('Panel del Director Estético (φ) abierto. También puedes usar /cine on|off|guias o Alt+G.');
+    }
+    return;
+  }
+
   if (cmd === '/negocios' || cmd === '/comercio') {
     if (livingCommerce) {
       document.exitPointerLock();
@@ -5191,6 +5245,7 @@ function runChatCommand(text) {
   }
 
   if (cmd === '/help') {
+    appendChat('/cine [on|off|guias]  abre o controla el Director Estético Áureo (φ) y fractales');
     appendChat('/negocios  abre el panel de negocios personalizados por ciudad');
     appendChat('/minerales  abre el registro de minerales descubiertos');
     appendChat('/serpientes  viaja al desierto con serpientes del Rally');
@@ -5754,12 +5809,18 @@ function loop(external = false) {
     const renderStart = performance.now();
     if (!state.renderContextLost) {
       try {
+        if (goldenDirector) {
+          goldenDirector.update(dt, { state, player, cam, vehicles, exoskeleton, terrain, focusX, focusY, focusZ, paused });
+          goldenDirector.applyCameraFraming(camera);
+        }
         if (graphics) graphics.render(scene, camera);
         else renderer.render(scene, camera);
+        if (goldenDirector) goldenDirector.restoreCamera(camera);
         if (!state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
         renderViewmodel(dt, now);
         state.renderErrorShown = false;
       } catch (err) {
+        if (goldenDirector) goldenDirector.restoreCamera(camera);
         console.error('[Hikland] Error de render:', err);
         if (!state.renderErrorShown) {
           state.renderErrorShown = true;
@@ -13099,6 +13160,7 @@ window.__hiklandSandbox = {
   get parallelLogUI() { return parallelLogUI; },
   get citizenMarket() { return citizenMarket; },
   get livingCommerce() { return livingCommerce; },
+  get goldenDirector() { return goldenDirector; },
   get ensenaruaCoast() { return ensenaruaCoast; },
   get mountainRanges() { return mountainRanges; },
   get mineralSystem() { return mineralSystem; },

@@ -3,7 +3,7 @@
 // (makeMeshHeightSampler + terrain.heightAt + terrain.regionColorAt + staticColliders/staticPlatforms).
 
 import * as THREE from 'three';
-import { makeMeshHeightSampler, mulberry32 } from './terrain.js?v=20261224mountains';
+import { makeMeshHeightSampler, mulberry32 } from './terrain.js?v=20261224courts';
 
 const TAU = Math.PI * 2;
 

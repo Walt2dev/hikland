@@ -16,7 +16,7 @@ import {
   distanceToPolygonEdge,
   isBridgePath,
   isDarkBand
-} from './regions.js?v=20261224mountains';
+} from './regions.js?v=20261224courts';
 import { ensenaruaCoastHeightOverride, ensenaruaCoastColorOverride } from './ensenaruaCoast.js?v=20261224ensenada';
 
 export const CITY_RADIUS = 220;
@@ -401,6 +401,13 @@ export function createTerrain(seedText) {
   function villageByIndex(i) { return villages[clamp(i | 0, 0, villages.length - 1)]; }
   function caveByIndex(i) { return caves[clamp(i | 0, 0, caves.length - 1)]; }
 
+  function classicRoadDistance(x, z) {
+    if (Math.hypot(x, z) > CITY_RADIUS * 1.1) return 999;
+    const dx = Math.abs(x - Math.round(x / ROAD_SPACING) * ROAD_SPACING);
+    const dz = Math.abs(z - Math.round(z / ROAD_SPACING) * ROAD_SPACING);
+    return Math.min(dx, dz);
+  }
+
   return {
     seedText: String(seedText == null ? '' : seedText).trim() || 'hikland',
     seedHash,
@@ -409,6 +416,8 @@ export function createTerrain(seedText) {
     caves,
     heightAt,
     zoneAt,
+    roadMask,
+    roadDistance: classicRoadDistance,
     nearestVillage,
     villageByIndex,
     caveByIndex,

@@ -634,12 +634,13 @@ export function buildSettlementPlan({ regions = [], landmarks = [], baseRoads = 
         blockCounter++;
         const district = pickDistrict(def, cx, cz);
 
-        // Bloques de parque / plaza / cafetería urbana / cancha planificados (sin chocar con edificios)
+        // Bloques de parque / plaza / cafetería urbana / cancha planificados (sin chocar con edificios ni calles)
         if (def.plazaEvery && blockCounter % def.plazaEvery === 0) {
-          const plazaClear = minClearanceToRoads(cx, cz, 8.5, allRoadSegs);
-          if (plazaClear >= 1.2 && !hitsExclusion(cx, cz, 11, exclusions) && !overlapsPlaced(cx, cz, 16, 16, 1.5)) {
-            const plazaKinds = isCity ? ['park', 'cafe', 'court'] : ['park', 'cafe'];
-            const kind = plazaKinds[blockCounter % plazaKinds.length];
+          const plazaKinds = isCity ? ['park', 'cafe', 'court'] : ['park', 'cafe'];
+          const kind = plazaKinds[blockCounter % plazaKinds.length];
+          const neededRad = kind === 'court' ? 10.5 : (kind === 'park' ? 9.5 : 7.5);
+          const plazaClear = minClearanceToRoads(cx, cz, neededRad, allRoadSegs);
+          if (plazaClear >= 2.2 && !hitsExclusion(cx, cz, 12, exclusions) && !overlapsPlaced(cx, cz, 18, 16, 1.5)) {
             allPlazas.push({
               id: `${def.id}_plaza_${blockCounter}`,
               settlementId: def.id,
@@ -649,9 +650,9 @@ export function buildSettlementPlan({ regions = [], landmarks = [], baseRoads = 
               kind,
               x: Math.round(cx * 10) / 10,
               z: Math.round(cz * 10) / 10,
-              radius: 9
+              radius: neededRad
             });
-            placedBoxes.push({ x: cx, z: cz, hx: 9, hz: 9 });
+            placedBoxes.push({ x: cx, z: cz, hx: neededRad, hz: neededRad });
             meta.plazaCount += 1;
             continue;
           }
