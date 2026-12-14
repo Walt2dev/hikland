@@ -171,6 +171,12 @@
     .exo-hud-fw { padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(125,255,174,.45); background: rgba(125,255,174,.1); color: #7dffae; font: 800 .56rem monospace; white-space: nowrap; }
     .exo-energy-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
     .exo-energy-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #5ee7ff, #7dffae); transition: width .15s linear; }
+    .exo-fuel-row { display: flex; align-items: center; gap: 7px; font: 800 .52rem monospace; letter-spacing: .08em; color: #ffd966; }
+    .exo-fuel-row.hidden { display: none; }
+    .exo-fuel-row.low { color: #ff7b6b; }
+    .exo-fuel-track { flex: 1; height: 5px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .exo-fuel-bar { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff9a3c, #ffd966); transition: width .15s linear; }
+    .exo-fuel-row.low .exo-fuel-bar { background: linear-gradient(90deg, #ff3b3b, #ff8b5a); }
     .exo-mods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .exo-mod-btn {
       padding: 5px 3px; border-radius: 9px; border: 1px solid rgba(142,172,220,.24);
@@ -1613,6 +1619,11 @@
         <span class="exo-hud-fw" id="exo-fw-badge">EXO v1.0</span>
       </div>
       <div class="exo-energy-track" title="Energía del Exoesqueleto"><i class="exo-energy-bar" id="exo-energy-bar"></i></div>
+      <div class="exo-fuel-row hidden" id="exo-fuel-row" title="Gasolina para vuelo Jet (recarga con galones de gasolina o en la gasolinera con G)">
+        <span>GAS JET</span>
+        <span class="exo-fuel-track"><i class="exo-fuel-bar" id="exo-fuel-bar"></i></span>
+        <b id="exo-fuel-pct">100%</b>
+      </div>
       <button type="button" class="exo-locate-btn" id="exo-btn-locate">MARCAR EXOESQUELETO · G. DE LA UNIÓN</button>
       <div class="exo-mods hidden" id="exo-mods-bar">
         <button type="button" class="exo-mod-btn" id="exo-btn-sonic" style="--mc:#ffb45e"><span>[1]</span>Sónico</button>
@@ -1895,7 +1906,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261224photofix"></script>
+  <script type="module" src="./sandbox.js?v=20261224exojet"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

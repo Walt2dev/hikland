@@ -104,6 +104,8 @@ function defaultState() {
     fieldDataCollected: 0,
     energy: 100,
     maxEnergy: 100,
+    jetFuel: 60,
+    jetFuelCapacity: 60,
     knowledge: {
       acustica: 15,
       optica: 15,
@@ -465,6 +467,8 @@ export class ExoskeletonSystem {
     this.bioDomeActive = false;
     this.bioDomeTimer = 0;
     this.jetBoostTimer = 0;
+    this.jetFlightActive = false;
+    this._jetFuelSaveTick = 0;
     this.doubleJumpUsed = false;
     this.cooldowns = { pulso_sonico: 0, lectura_espectral: 0, bio_energia: 0, jet_boost: 0 };
     this.activePulseWaves = [];
@@ -499,6 +503,8 @@ export class ExoskeletonSystem {
         ...raw,
         discovered: !!raw.discovered,
         equipped: !!raw.equipped,
+        jetFuel: Number.isFinite(raw.jetFuel) ? clamp(raw.jetFuel, 0, Number(raw.jetFuelCapacity) || base.jetFuelCapacity) : base.jetFuel,
+        jetFuelCapacity: Number(raw.jetFuelCapacity) > 0 ? Number(raw.jetFuelCapacity) : base.jetFuelCapacity,
         knowledge: { ...base.knowledge, ...(raw.knowledge || {}) },
         studiedNodes: { ...(raw.studiedNodes || {}) },
         scannedSpecies: { ...(raw.scannedSpecies || {}) },
@@ -531,6 +537,8 @@ export class ExoskeletonSystem {
       ...snapshot,
       discovered: !!snapshot.discovered,
       equipped: !!snapshot.equipped,
+      jetFuel: Number.isFinite(snapshot.jetFuel) ? clamp(snapshot.jetFuel, 0, Number(snapshot.jetFuelCapacity) || base.jetFuelCapacity) : base.jetFuel,
+      jetFuelCapacity: Number(snapshot.jetFuelCapacity) > 0 ? Number(snapshot.jetFuelCapacity) : base.jetFuelCapacity,
       knowledge: { ...base.knowledge, ...(snapshot.knowledge || {}) },
       studiedNodes: { ...(snapshot.studiedNodes || {}) },
       scannedSpecies: { ...(snapshot.scannedSpecies || {}) },
@@ -554,6 +562,18 @@ export class ExoskeletonSystem {
 
   get isEquipped() {
     return !!this.state.equipped;
+  }
+
+  get jetFuel() {
+    return clamp(Number.isFinite(this.state.jetFuel) ? this.state.jetFuel : 60, 0, this.jetFuelCapacity);
+  }
+
+  get jetFuelCapacity() {
+    return Number(this.state.jetFuelCapacity) > 0 ? Number(this.state.jetFuelCapacity) : 60;
+  }
+
+  get jetFuelRatio() {
+    return clamp(this.jetFuel / Math.max(1, this.jetFuelCapacity), 0, 1);
   }
 
   get isDiscovered() {
@@ -594,6 +614,7 @@ export class ExoskeletonSystem {
     this.spectralActive = false;
     this.bioDomeActive = false;
     this.jetBoostTimer = 0;
+    this.jetFlightActive = false;
     if (this.bioDomeMesh) this.bioDomeMesh.visible = false;
     this.syncVisualVisibility();
     this.save();
@@ -1209,36 +1230,76 @@ export class ExoskeletonSystem {
     return { ok: true, duration, radius };
   }
 
-  // Superpoder [4]: Propulsores Exo-Dash / Super Impulso Aereo
+  // Superpoder [4]: Modo Vuelo Jet alimentado por gasolina (misma duración y tanque que un vehículo: 60 uds)
+  setJetFlight(active) {
+    const next = !!active;
+    if (next === this.jetFlightActive) return this.jetFlightActive;
+    this.jetFlightActive = next;
+    if (!next) this.save();
+    return this.jetFlightActive;
+  }
+
+  refuelJet(amount) {
+    const cap = this.jetFuelCapacity;
+    const cur = this.jetFuel;
+    const gained = Math.min(Math.max(0, Number(amount) || 0), Math.max(0, cap - cur));
+    this.state.jetFuel = clamp(cur + gained, 0, cap);
+    this.save();
+    this.emit('jet_refuel', { gained, fuel: this.state.jetFuel, capacity: cap });
+    return { gained, fuel: this.state.jetFuel, capacity: cap, ratio: this.jetFuelRatio };
+  }
+
+  // Consumo idéntico al de un vehículo estándar (capacity=60):
+  // ~0.30/s en vuelo crucero (~200s = 3.3 min), ~0.54/s en turbo (~111s), ~0.045/s flotando.
+  consumeJetFuel(dt, { moving = false, vertical = false, turbo = false, speed = 18 } = {}) {
+    if (!this.jetFlightActive) return { empty: false, fuel: this.jetFuel };
+    const throttle = (moving || vertical) ? 1 : 0;
+    const effSpeed = moving || vertical ? Math.abs(speed || 18) : 0;
+    const baseRate = throttle > 0
+      ? (0.035 + throttle * 0.22 + effSpeed * 0.0018)
+      : 0.045;
+    const consumption = baseRate * (turbo ? 1.8 : 1);
+    this.state.jetFuel = Math.max(0, this.jetFuel - consumption * dt);
+    this._jetFuelSaveTick += dt;
+    if (this._jetFuelSaveTick >= 2.5) {
+      this._jetFuelSaveTick = 0;
+      this.save();
+    }
+    if (this.state.jetFuel <= 0.01) {
+      this.state.jetFuel = 0;
+      this.jetFlightActive = false;
+      this.save();
+      this.emit('jet_empty');
+      return { empty: true, fuel: 0 };
+    }
+    return { empty: false, fuel: this.state.jetFuel };
+  }
+
   triggerJetBoost(ctx = {}) {
     const req = this.requireEquipped();
     if (!req.ok) return req;
-    if (this.cooldowns.jet_boost > 0) {
-      return { ok: false, reason: `Propulsores enfriando (${Math.ceil(this.cooldowns.jet_boost)}s)` };
+    const { scene, player, audio } = ctx;
+    if (this.jetFlightActive) {
+      this.setJetFlight(false);
+      this.emit('module_used', { module: 'jet_boost', active: false });
+      return { ok: true, active: false, fuelPct: Math.round(this.jetFuelRatio * 100) };
     }
-    const cost = 20;
-    if (this.state.energy < cost) {
-      return { ok: false, reason: 'Energía insuficiente para los propulsores.' };
+    if (this.jetFuel <= 0.15) {
+      return { ok: false, reason: 'Sin gasolina en el Jet. Recoge un galón de gasolina o recarga en la gasolinera (G).' };
     }
-    this.state.energy = Math.max(0, this.state.energy - cost);
-    this.cooldowns.jet_boost = 2.4;
-    this.jetBoostTimer = 1.15;
-
-    const { scene, player, cam, audio } = ctx;
+    this.setJetFlight(true);
+    this.jetBoostTimer = 0.9;
     if (player) {
-      const yaw = cam ? cam.yaw : (player.yaw || 0);
-      player.velY = Math.max(player.velY || 0, 12.8);
       player.onGround = false;
-      player.exoDashVx = Math.sin(yaw) * 19;
-      player.exoDashVz = Math.cos(yaw) * 19;
-      player.exoDashUntil = performance.now() + 580;
+      player.velY = 0;
+      player.y += 0.65;
     }
     if (scene && player) {
-      this.spawnSonicWaveMesh(scene, player.x, player.y + 0.4, player.z, 6.5, 0x5ee7ff);
+      this.spawnSonicWaveMesh(scene, player.x, player.y + 0.3, player.z, 6.5, 0x5ee7ff);
     }
     if (audio && audio.ctx) this.playJetSynth(audio);
-    this.emit('module_used', { module: 'jet_boost' });
-    return { ok: true };
+    this.emit('module_used', { module: 'jet_boost', active: true });
+    return { ok: true, active: true, fuelPct: Math.round(this.jetFuelRatio * 100) };
   }
 
   triggerDoubleJump(ctx = {}) {
@@ -1515,16 +1576,17 @@ export class ExoskeletonSystem {
         c.rotation.y += dt * 2.2;
         c.rotation.x += dt * 1.4;
       }
-      const boosting = this.jetBoostTimer > 0 || (player && !player.onGround) || (state && state.sprinting);
-      const flameScaleY = this.jetBoostTimer > 0 ? (1.45 + Math.sin(this.time * 38) * 0.28)
+      const jetOn = !!this.jetFlightActive;
+      const boosting = jetOn || this.jetBoostTimer > 0 || (player && !player.onGround) || (state && state.sprinting);
+      const flameScaleY = (jetOn || this.jetBoostTimer > 0) ? (1.45 + Math.sin(this.time * 38) * 0.28)
         : (player && !player.onGround ? (0.95 + Math.sin(this.time * 30) * 0.2)
           : (state && state.sprinting ? 0.65 : 0.01));
       for (const f of this.visualFlames) {
         f.visible = boosting;
-        f.scale.set(this.jetBoostTimer > 0 ? 1.2 : 0.85, Math.max(0.01, flameScaleY), this.jetBoostTimer > 0 ? 1.2 : 0.85);
+        f.scale.set((jetOn || this.jetBoostTimer > 0) ? 1.2 : 0.85, Math.max(0.01, flameScaleY), (jetOn || this.jetBoostTimer > 0) ? 1.2 : 0.85);
       }
       for (const w of this.visualWings) {
-        const wingAlpha = (this.jetBoostTimer > 0 || (player && !player.onGround)) ? 0.55 : 0.22;
+        const wingAlpha = (jetOn || this.jetBoostTimer > 0 || (player && !player.onGround)) ? 0.58 : 0.22;
         w.material.opacity = wingAlpha + Math.sin(this.time * 4) * 0.06;
       }
       if (this.visualVisor) {

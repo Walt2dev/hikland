@@ -134,7 +134,7 @@ import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HT
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
-import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261223exo3d';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
 import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261224cities';
@@ -1335,14 +1335,25 @@ async function buildWorld(opts = {}) {
     seed: terrain.seedHash,
     maxItems: 32,
     respawnTime: 120,
-    onPickup: (item, car) => {
-      if (!car || !car.capacity || !Number.isFinite(car.fuel)) return;
-      const amount = Math.max(8, Math.round(car.capacity * 0.3));
-      const gained = Math.min(amount, Math.max(0, car.capacity - car.fuel));
+    onPickup: (item, target) => {
+      if (!target) return;
+      if (target.isExoJet && exoskeleton && exoskeleton.isEquipped) {
+        const amount = Math.max(8, Math.round(exoskeleton.jetFuelCapacity * 0.3));
+        const res = exoskeleton.refuelJet(amount);
+        if (!res || res.gained <= 0.5) return;
+        showFloatingText('+' + Math.round(res.gained) + ' gas Jet', item.group.position, '#ffd166');
+        showClueToast('Galón de gasolina · Jet', '+' + Math.round(res.gained) + ' de combustible para el Exoesqueleto. Tanque Jet al ' + Math.round(res.ratio * 100) + '%.');
+        updateExoHud();
+        updateHUD();
+        return;
+      }
+      if (!target.capacity || !Number.isFinite(target.fuel)) return;
+      const amount = Math.max(8, Math.round(target.capacity * 0.3));
+      const gained = Math.min(amount, Math.max(0, target.capacity - target.fuel));
       if (gained <= 0.5) return;
-      car.fuel = Math.min(car.capacity, car.fuel + gained);
+      target.fuel = Math.min(target.capacity, target.fuel + gained);
       showFloatingText('+' + Math.round(gained) + ' gasolina', item.group.position, '#ffd166');
-      showClueToast('Galón de gasolina', '+' + Math.round(gained) + ' de combustible. Tanque al ' + Math.round((car.fuel / car.capacity) * 100) + '%.');
+      showClueToast('Galón de gasolina', '+' + Math.round(gained) + ' de combustible. Tanque al ' + Math.round((target.fuel / target.capacity) * 100) + '%.');
       updateHUD();
     }
   });
@@ -4675,6 +4686,7 @@ function bindEvents() {
     else if (e.code === 'KeyJ') toggleJournal();
     else if (e.code === 'KeyG') {
       if (state.mode === 'drive') tryRefuel();
+      else if (exoskeleton && exoskeleton.isEquipped && Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z) <= state.gasRadius) tryRefuel();
       else inspectNearestBuilding();
     }
     else if (e.code === 'Escape') {
@@ -5064,7 +5076,7 @@ function setFlyMode(enabled) {
     return;
   }
   state.flyMode = !!enabled;
-  $('fly-indicator').classList.toggle('show', state.flyMode);
+  syncFlyIndicator();
   if (graphics) graphics.setPressure(state.flyMode);
   if (state.flyMode) {
     if (world) world.viewRadius = Math.max(2, Math.min(world.viewRadius, 3));
@@ -5455,6 +5467,13 @@ function loop(external = false) {
     if (!paused && state.mode === 'drive' && vehicles.active) {
       const car = vehicles.active;
       if (car.fuel < car.capacity - 0.5) gasCanSystem.collectNear(car.x, car.z, car, 3.6);
+    } else if (!paused && state.mode === 'foot' && exoskeleton && exoskeleton.isEquipped) {
+      if (exoskeleton.jetFuel < exoskeleton.jetFuelCapacity - 0.5) {
+        const ground = world.getGround ? world.getGround(player.x, player.z, player.y) : player.y;
+        if (Math.abs(player.y - ground) < 4.5) {
+          gasCanSystem.collectNear(player.x, player.z, { isExoJet: true }, 3.4);
+        }
+      }
     }
   }
   if (hiddenGrapple) {
@@ -5628,7 +5647,11 @@ function updatePlayerOnFoot(dt) {
   if (state.galleryOpen) return;
   if (state.mode === 'talk') return;
   if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen) return;
-  if (state.flyMode) { updateFlight(dt); return; }
+  if (state.flyMode) { updateFlight(dt, { isExoJet: false }); return; }
+  if (exoskeleton && exoskeleton.isEquipped && exoskeleton.jetFlightActive) {
+    updateFlight(dt, { isExoJet: true });
+    return;
+  }
 
   if (hasGrapple() && grapple && grapple.attached) {
     const result = grapple.update(dt, { x: player.x, y: player.y, z: player.z });
@@ -5975,10 +5998,11 @@ function updatePlayerOnFoot(dt) {
   }
 }
 
-function updateFlight(dt) {
+function updateFlight(dt, opts = {}) {
+  const isExoJet = !!opts.isExoJet;
   if (world && world.viewRadius > 3) world.viewRadius = 3;
   const gp = state.gp && state.gp.connected ? state.gp : null;
-  const boost = keys.ShiftLeft || keys.ShiftRight || (gp && gp.buttons.sprint);
+  const boost = keys.ShiftLeft || keys.ShiftRight || state.touchSprint || (gp && gp.buttons.sprint);
   const speed = boost ? 34 : 18;
   const cosP = Math.cos(cam.pitch);
   const forward = new THREE.Vector3(Math.sin(cam.yaw) * cosP, -Math.sin(cam.pitch), Math.cos(cam.yaw) * cosP);
@@ -5998,11 +6022,13 @@ function updateFlight(dt) {
     r += state.touchMoveX;
   }
   if (keys.Space || state.touchJump || (gp && gp.buttons.jump)) v += 1;
-  if (keys.ControlLeft || keys.ControlRight || (gp && gp.buttons.handbrake)) v -= 1;
+  if (keys.ControlLeft || keys.ControlRight || state.touchCrouch || (gp && gp.buttons.handbrake)) v -= 1;
 
   const move = new THREE.Vector3();
   move.addScaledVector(forward, f).addScaledVector(right, r);
-  if (move.lengthSq() > 0) move.normalize();
+  const moving = move.lengthSq() > 0.001;
+  const vertical = Math.abs(v) > 0.01;
+  if (moving) move.normalize();
 
   player.x += move.x * speed * dt;
   player.z += move.z * speed * dt;
@@ -6030,7 +6056,7 @@ function updateFlight(dt) {
     player.z = clamp(player.z, -hd, hd);
   }
 
-  if (move.lengthSq() > 0) player.yaw = Math.atan2(move.x, move.z);
+  if (moving) player.yaw = Math.atan2(move.x, move.z);
   if (state.aiming) player.yaw = cam.yaw;
   player.velY = 0;
   player.onGround = false;
@@ -6044,6 +6070,31 @@ function updateFlight(dt) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     player.group.rotation.y += diff * Math.min(1, dt * 10);
+  }
+
+  if (isExoJet && exoskeleton) {
+    const fuelRes = exoskeleton.consumeJetFuel(dt, { moving, vertical, turbo: !!boost, speed });
+    syncFlyIndicator();
+    if (fuelRes && fuelRes.empty) {
+      showClueToast('Sin gasolina · Jet del Exoesqueleto', 'Descendiendo. Recoge galones de gasolina o recarga en la gasolinera (G).');
+      updateExoHud();
+    }
+  }
+}
+
+function syncFlyIndicator() {
+  const el = $('fly-indicator');
+  if (!el) return;
+  const exoJetOn = !!(exoskeleton && exoskeleton.isEquipped && exoskeleton.jetFlightActive && state.mode === 'foot');
+  if (state.flyMode) {
+    el.textContent = 'VUELO ACTIVO · Espacio/Ctrl/Shift';
+    el.classList.add('show');
+  } else if (exoJetOn) {
+    const pct = Math.round(exoskeleton.jetFuelRatio * 100);
+    el.textContent = `JET EXOESQUELETO · GAS ${pct}% · Espacio sube / Ctrl baja / 4 salir`;
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
   }
 }
 
@@ -6845,6 +6896,10 @@ function enterVehicle(car) {
   if (state.buildMode) toggleBuildMode(false);
   if (parachute) parachute.stow();
   if (grapple) grapple.release();
+  if (exoskeleton && exoskeleton.jetFlightActive) {
+    exoskeleton.setJetFlight(false);
+    syncFlyIndicator();
+  }
   state.mode = 'drive';
   state.driving = true;
   completeTutorialStep('car');
@@ -6943,6 +6998,26 @@ function exitVehicle() {
 }
 
 function tryRefuel() {
+  if (state.mode === 'foot' && exoskeleton && exoskeleton.isEquipped) {
+    const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
+    if (d > state.gasRadius) {
+      showClueToast('Gasolinera', 'Acércate a la gasolinera marcada en la ciudad o recoge un galón de gasolina.');
+      return;
+    }
+    if (exoskeleton.jetFuel >= exoskeleton.jetFuelCapacity - 0.5) {
+      showClueToast('Tanque Jet lleno', 'El Jet del Exoesqueleto ya tiene gasolina al 100%.');
+      return;
+    }
+    if (!spendDraccoins(player, 15)) {
+      showClueToast('Sin Draccoins', 'Necesitas 15 Draccoins para llenar el tanque del Jet.');
+      return;
+    }
+    exoskeleton.refuelJet(exoskeleton.jetFuelCapacity);
+    updateExoHud();
+    updateHUD();
+    showClueToast('Tanque Jet lleno', 'Gasolina del Exoesqueleto al 100% (misma duración que un vehículo).');
+    return;
+  }
   if (state.mode !== 'drive' || !vehicles.active) return;
   const car = vehicles.active;
   const d = Math.hypot(car.x - state.gasPos.x, car.z - state.gasPos.z);
@@ -8894,7 +8969,9 @@ function updatePrompt() {
             : `G: vender a ciudadano · ${nearLot.lot.name} (${nearLot.lot.price} D)`;
           ctx = { label: owner ? 'Escritura' : 'Vender', icon: 'shop', ready: true };
         } else if (d < state.gasRadius) {
-          text = 'Gasolinera: sube a un auto para recargar';
+          text = (exoskeleton && exoskeleton.isEquipped)
+            ? 'G: recargar gasolina del Jet del Exoesqueleto (15 D) · o sube a un auto'
+            : 'Gasolinera: sube a un auto para recargar';
           ctx = { label: 'Gasolinera', icon: 'shop', ready: true };
         }
       }
@@ -12650,10 +12727,17 @@ function useExoJetBoost() {
   if (!exoskeleton || !state.started || state.mode !== 'foot') return;
   const res = exoskeleton.triggerJetBoost({ scene, player, cam, audio });
   if (!res.ok) {
-    showClueToast('Propulsores Jet', res.reason);
+    showClueToast('Modo Jet del Exoesqueleto', res.reason);
+    syncFlyIndicator();
+    updateExoHud();
     return;
   }
-  showClueToast('Propulsores Jet [4]', '¡Impulso aéreo activado!');
+  syncFlyIndicator();
+  if (res.active) {
+    showClueToast('Modo Jet activado [4]', `Vuelo libre activo (Gasolina ${res.fuelPct}%). Espacio sube · Ctrl baja · Shift turbo · 4 desactiva.`);
+  } else {
+    showClueToast('Modo Jet desactivado', `Aterrizando (Gasolina restante: ${res.fuelPct}%).`);
+  }
   updateExoHud();
 }
 
@@ -12711,13 +12795,17 @@ function updateExoHud() {
   const plan = parallelLog.activePlan();
   const equipped = exoskeleton.isEquipped;
   const energyPct = Math.round((exoskeleton.state.energy / Math.max(1, exoskeleton.state.maxEnergy)) * 100);
-  const sig = `${equipped ? 1 : 0}|${plan ? plan.id + ':' + plan.status + ':' + plan.progress : ''}|${exoskeleton.firmwareLabel}|${energyPct}|${exoskeleton.spectralActive ? 1 : 0}|${exoskeleton.bioDomeActive ? 1 : 0}|${Math.ceil(exoskeleton.cooldowns.pulso_sonico)}|${Math.ceil(exoskeleton.cooldowns.jet_boost)}`;
+  const fuelPct = Math.round(exoskeleton.jetFuelRatio * 100);
+  const sig = `${equipped ? 1 : 0}|${plan ? plan.id + ':' + plan.status + ':' + plan.progress : ''}|${exoskeleton.firmwareLabel}|${energyPct}|${fuelPct}|${exoskeleton.jetFlightActive ? 1 : 0}|${exoskeleton.spectralActive ? 1 : 0}|${exoskeleton.bioDomeActive ? 1 : 0}|${Math.ceil(exoskeleton.cooldowns.pulso_sonico)}|${Math.ceil(exoskeleton.cooldowns.jet_boost)}`;
   if (exoHudSig === sig) return;
   exoHudSig = sig;
   const slotEl = $('exo-plan-slot');
   const titleEl = $('exo-plan-title');
   const fwEl = $('exo-fw-badge');
   const barEl = $('exo-energy-bar');
+  const fuelRow = $('exo-fuel-row');
+  const fuelBar = $('exo-fuel-bar');
+  const fuelPctEl = $('exo-fuel-pct');
   const locateBtn = $('exo-btn-locate');
   const modsBar = $('exo-mods-bar');
 
@@ -12729,6 +12817,7 @@ function updateExoHud() {
     if (titleEl) titleEl.textContent = 'Centro de torres Azul, Amarilla, Verde y Roja';
     if (fwEl) fwEl.textContent = 'PEDESTAL';
     if (barEl) barEl.style.width = '100%';
+    if (fuelRow) fuelRow.classList.add('hidden');
     if (locateBtn) locateBtn.classList.remove('hidden');
     if (modsBar) modsBar.classList.add('hidden');
     return;
@@ -12736,6 +12825,12 @@ function updateExoHud() {
 
   if (locateBtn) locateBtn.classList.add('hidden');
   if (modsBar) modsBar.classList.remove('hidden');
+  if (fuelRow) {
+    fuelRow.classList.remove('hidden');
+    fuelRow.classList.toggle('low', fuelPct <= 20);
+  }
+  if (fuelBar) fuelBar.style.width = fuelPct + '%';
+  if (fuelPctEl) fuelPctEl.textContent = fuelPct + '%';
   if (slotEl && plan) {
     const st = plan.status === 'blocked' ? ' · BLOQUEADO (J: DESVIAR)' : (plan.status === 'completed' ? ' · COMPLETADO' : ` · ${plan.progress}% (J: BITÁCORA)`);
     slotEl.textContent = `${plan.slot}${st}`;
@@ -12751,7 +12846,7 @@ function updateExoHud() {
   const bSonic = $('exo-btn-sonic');
   if (bSonic) bSonic.classList.toggle('active', exoskeleton.cooldowns.pulso_sonico > 0);
   const bJet = $('exo-btn-jet');
-  if (bJet) bJet.classList.toggle('active', exoskeleton.jetBoostTimer > 0);
+  if (bJet) bJet.classList.toggle('active', !!exoskeleton.jetFlightActive || exoskeleton.jetBoostTimer > 0);
 }
 
 function inspectNearestBuilding() {
