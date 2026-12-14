@@ -135,6 +135,7 @@ export class ParallelLogUI {
   constructor(options = {}) {
     this.exo = options.exoskeleton || null;
     this.log = options.parallelLog || null;
+    this.getCitizenMarket = options.getCitizenMarket || (() => null);
     this.getClues = options.getClues || (() => []);
     this.onNavigate = options.onNavigate || (() => {});
     this.onLocateExo = options.onLocateExo || (() => {});
@@ -167,6 +168,7 @@ export class ParallelLogUI {
           <button type="button" class="hk-plog-tab active" data-plog-tab="plans">PLANES PARALELOS</button>
           <button type="button" class="hk-plog-tab" data-plog-tab="synergy">NEXO Y SINERGIA DE DATOS</button>
           <button type="button" class="hk-plog-tab" data-plog-tab="code">CÓDIGO DEL EXOESQUELETO</button>
+          <button type="button" class="hk-plog-tab" data-plog-tab="cities">CIUDADES Y PROPIEDADES</button>
           <button type="button" class="hk-plog-tab" data-plog-tab="clues">PISTAS Y BIODATOS</button>
         </nav>
         <div class="hk-plog-body" data-plog-body></div>
@@ -214,7 +216,18 @@ export class ParallelLogUI {
     if (this.tab === 'plans') this.renderPlans();
     else if (this.tab === 'synergy') this.renderSynergy();
     else if (this.tab === 'code') this.renderCode();
+    else if (this.tab === 'cities') this.renderCities();
     else this.renderClues();
+  }
+
+  renderCities() {
+    const market = this.getCitizenMarket ? this.getCitizenMarket() : null;
+    if (!market) {
+      this.bodyEl.innerHTML = '<p style="color:#8fa2c4;font-size:.8rem;">El Catastro Ciudadano se activa al entrar al mundo de Hikland.</p>';
+      return;
+    }
+    this.bodyEl.innerHTML = market.renderEmbeddedHtml(market._filterSettlement || 'all', market._filterStatus || 'all');
+    market.bindDirectoryEvents(this.bodyEl, false, () => this.renderCities());
   }
 
   renderPlans() {

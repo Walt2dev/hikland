@@ -1,8 +1,8 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261219attractions';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261219wildlife';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224cities';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224cities';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { getTowerMaterial } from './engine/buildingTextures.js';
@@ -17,7 +17,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261223exo3d';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224cities';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -115,7 +115,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js';
+} from './engine/saveGame.js?v=20261224cities';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -132,7 +132,8 @@ import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureP
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261223exo3d';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
-import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261223exo3d';
+import { ParallelLogUI } from './engine/parallelLogUI.js?v=20261224cities';
+import { CitizenMarketSystem } from './engine/citizenMarket.js?v=20261224cities';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -422,6 +423,7 @@ let exoskeleton = null;
 let parallelLog = null;
 let resilienceLoop = null;
 let parallelLogUI = null;
+let citizenMarket = null;
 let lastWeatherState = { rain: 0, snow: 0, leaves: 0, overcast: 0 };
 let exoHudSig = '';
 let specialtyShops = [];
@@ -636,6 +638,7 @@ function initCore() {
   parallelLogUI = new ParallelLogUI({
     exoskeleton,
     parallelLog,
+    getCitizenMarket: () => citizenMarket,
     getClues: () => (dialogue ? dialogue.getClueList() : []),
     onNavigate: (plan, toast) => navigateToParallelPlan(plan, toast),
     onLocateExo: () => locateExoskeletonShrine(),
@@ -1315,6 +1318,39 @@ async function buildWorld(opts = {}) {
   houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate });
   if (world && world.getLoadedChunks) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
+  }
+  if (citizenMarket) { citizenMarket.dispose(); citizenMarket = null; }
+  if (terrain && terrain.settlementPlan) {
+    citizenMarket = new CitizenMarketSystem({
+      plan: terrain.settlementPlan,
+      scene,
+      terrain,
+      seed: state.seedText || terrain.seedText || 'marcopolo',
+      onSale: ({ lot, record, commission }) => {
+        if (commission > 0) awardDraccoins(player, commission);
+        state.mapStaticCanvas = null;
+        showClueToast(
+          '¡Edificio vendido a ciudadano!',
+          `${record.citizenName} (${record.profession}) compró ${lot.name}. Comisión: +${commission} Draccoins.`
+        );
+        updateHUD();
+      },
+      onAutonomousSale: ({ lot, record }) => {
+        state.mapStaticCanvas = null;
+        if (Math.hypot(player.x - lot.x, player.z - lot.z) < 260) {
+          showClueToast('Mercado Ciudadano', `${record.citizenName} acaba de comprar ${lot.name} en ${lot.settlementShort}.`);
+        }
+      },
+      onNavigate: ({ x, z, name }) => {
+        setWaypoint(x, z, name || 'Edificio', false);
+        showClueToast('Destino marcado', `${name || 'Edificio'} marcado en el mapa.`);
+      },
+      onClose: () => {
+        if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+          requestLock();
+        }
+      }
+    });
   }
   if (petQuests) petQuests.dispose();
   petQuests = new PetQuestSystem({
@@ -4430,6 +4466,10 @@ function bindEvents() {
       if (e.code === 'Escape' || e.code === 'KeyQ') { e.preventDefault(); closeTutorial(); return; }
       if (e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); tutorialNext(); return; }
     }
+    if (citizenMarket && citizenMarket.opened) {
+      if (e.code === 'Escape' || e.code === 'KeyU') { e.preventDefault(); citizenMarket.close(); }
+      return;
+    }
     if (state.dialogueState) {
       if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advanceDialogue(); }
       else if (e.code === 'Escape') closeDialogue(false);
@@ -4481,11 +4521,19 @@ function bindEvents() {
     if (e.code === 'KeyX') { e.preventDefault(); cycleNahual(); return; }
     if (e.code === 'KeyZ') { e.preventDefault(); toggleSkate(); return; }
     if (e.code === 'KeyO') { e.preventDefault(); toggleCape(); return; }
-    if (e.code === 'KeyU' && isAdventureMode() && nahualGuide) {
-      if (!state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
+    if (e.code === 'KeyU') {
+      if (isAdventureMode() && nahualGuide) {
+        if (!state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
+          && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+          e.preventDefault();
+          nahualGuide.toggleHelp();
+          return;
+        }
+      } else if (citizenMarket && !state.dialogueState && !state.journalOpen && !state.chatOpen && !state.mapOpen
         && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
         e.preventDefault();
-        nahualGuide.toggleHelp();
+        const cur = terrain && terrain.settlementAt ? terrain.settlementAt(player.x, player.z, 60) : null;
+        citizenMarket.openDirectory(cur ? cur.id : 'all');
         return;
       }
     }
@@ -4524,7 +4572,10 @@ function bindEvents() {
     if (e.code === 'KeyE' && !e.repeat) interact();
     else if (e.code === 'KeyR') reloadWeapon();
     else if (e.code === 'KeyJ') toggleJournal();
-    else if (e.code === 'KeyG') tryRefuel();
+    else if (e.code === 'KeyG') {
+      if (state.mode === 'drive') tryRefuel();
+      else inspectNearestBuilding();
+    }
     else if (e.code === 'Escape') {
       if (state.buildMode) {
         if (state.buildStart) cancelBuildStart();
@@ -4751,7 +4802,37 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/ciudad' || cmd === '/union') {
+    if (state.mode === 'drive') exitVehicle();
+    player.x = -492;
+    player.z = 650;
+    player.y = world.getGround(player.x, player.z, 5) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    player.yaw = Math.PI;
+    cam.yaw = Math.PI;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado al centro de la Ciudad de G. De la Unión (Av. de la Unión y Blvd. Central).');
+    showClueToast('Ciudad de G. De la Unión', 'Bienvenido a la metrópoli costera. Acércate a cualquier edificio y pulsa G para venderlo a un ciudadano o pulsa U para abrir el Catastro.');
+    return;
+  }
+
+  if (cmd === '/catastro') {
+    if (citizenMarket) {
+      const cur = terrain && terrain.settlementAt ? terrain.settlementAt(player.x, player.z, 60) : null;
+      citizenMarket.openDirectory(cur ? cur.id : 'all');
+      appendChat('Catastro Ciudadano abierto.');
+    } else {
+      appendChat('El Catastro Ciudadano solo está disponible en el continente regional.');
+    }
+    return;
+  }
+
   if (cmd === '/help') {
+    appendChat('/ciudad  viaja al centro de la Ciudad de G. De la Unión');
+    appendChat('/catastro  abre el Catastro Ciudadano de edificios y villas');
     appendChat('/exo  viaja al pedestal del Exoesqueleto en G. De la Unión');
     appendChat('/imprevisto [tormenta|barrera|sistema]  prueba el Bucle de Resiliencia');
     appendChat('/flywme 1  activa el modo vuelo');
@@ -4876,7 +4957,7 @@ function loop(external = false) {
   }
 
   const mapAuto = state.mapOpen && state.autopilotActive;
-  const paused = $('pause').classList.contains('show') || state.journalOpen || !!(resilienceLoop && resilienceLoop.opened) || state.chatOpen || (state.mapOpen && !mapAuto) || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
+  const paused = $('pause').classList.contains('show') || state.journalOpen || !!(resilienceLoop && resilienceLoop.opened) || !!(citizenMarket && citizenMarket.opened) || state.chatOpen || (state.mapOpen && !mapAuto) || state.controlsOpen || state.inventoryOpen || state.codexOpen || state.galleryOpen || state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen;
   maybeAutoOpenTutorial();
   updateTutorialVisibility();
   updateTouchControls();
@@ -5142,6 +5223,7 @@ function loop(external = false) {
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
+  if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (petQuests) petQuests.update(dt);
@@ -7950,6 +8032,17 @@ function startDialogue(npc) {
       });
     }
   }
+  if (citizenMarket && terrain && terrain.settlementAt) {
+    const curSet = terrain.settlementAt(player.x, player.z, 90);
+    conv.choices = conv.choices || [];
+    conv.choices.push({
+      text: curSet
+        ? `Catastro ciudadano · edificios en ${curSet.shortName}`
+        : 'Catastro ciudadano · ciudades y villas de Hikland',
+      action: 'openCitizenMarket',
+      settlementId: curSet ? curSet.id : 'all'
+    });
+  }
 
   const firstLine = String((conv.turns && conv.turns[0]) || '...').split(/[.!?]/)[0].slice(0, 96);
   const anchor = npc && npc.group && npc.group.position
@@ -8004,6 +8097,12 @@ function renderDialogueTurn() {
 
 function applyChoices(choice) {
   if (choice.action === 'sellDev') sellRealEstate();
+  if (choice.action === 'openCitizenMarket' && citizenMarket) {
+    const sid = choice.settlementId || 'all';
+    closeDialogue(true);
+    citizenMarket.openDirectory(sid);
+    return;
+  }
   if (choice.effects) {
     (choice.effects.setFlags || []).forEach(f => dialogue.setFlag(f));
     (choice.effects.addClues || []).forEach(c => { if (dialogue.addClue(c)) showClueToast('Nueva pista', c); });
@@ -8567,7 +8666,14 @@ function updatePrompt() {
         ctx = { label: 'Hablar', icon: 'talk', ready: true };
       } else {
         const d = Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z);
-        if (d < state.gasRadius) {
+        const nearLot = citizenMarket ? citizenMarket.getNearestLot(player.x, player.z, 8.5) : null;
+        if (nearLot && nearLot.lot) {
+          const owner = citizenMarket.getOwner(nearLot.lot.id);
+          text = owner
+            ? `G: escritura · ${nearLot.lot.name} (Dueño: ${owner.citizenName})`
+            : `G: vender a ciudadano · ${nearLot.lot.name} (${nearLot.lot.price} D)`;
+          ctx = { label: owner ? 'Escritura' : 'Vender', icon: 'shop', ready: true };
+        } else if (d < state.gasRadius) {
           text = 'Gasolinera: sube a un auto para recargar';
           ctx = { label: 'Gasolinera', icon: 'shop', ready: true };
         }
@@ -8602,6 +8708,8 @@ function computeZoneLabel() {
   if (terrain && terrain.isRegionWorld) {
     if (terrain.isBridge && terrain.isBridge(px, pz)) return 'Puente del Principado';
     const reg = terrain.regionAt(px, pz);
+    const settle = terrain.settlementAt ? terrain.settlementAt(px, pz, 8) : null;
+    if (settle) return settle.name;
     if (reg) return reg.name;
     const zone = terrain.zoneAt(px, pz);
     if (zone === 'dark_band') return 'Franja Oscura';
@@ -8767,13 +8875,49 @@ function buildMapStatic() {
     ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * size
   ];
 
-  const features = world && world.getMapFeatures ? world.getMapFeatures() : [];
-  for (const f of features) {
-    const [cx, cy] = toCanvas(f.x, f.z);
-    const w = Math.max(2, (f.w / (bounds.maxX - bounds.minX)) * size);
-    const d = Math.max(2, (f.d / (bounds.maxZ - bounds.minZ)) * size);
-    ctx.fillStyle = f.kind === 'cabin' ? 'rgba(160,106,58,0.9)' : 'rgba(170,179,189,0.9)';
-    ctx.fillRect(cx - w / 2, cy - d / 2, w, d);
+  // Trazado nítido de calles de ciudades y villas en el mapa
+  if (!bounds.sector && terrain && Array.isArray(terrain.roads)) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const road of terrain.roads) {
+      const pts = road.points;
+      if (!pts || pts.length < 2) continue;
+      const cls = road.class || 'local';
+      ctx.strokeStyle = cls === 'highway' ? '#2c3138' : (cls === 'arterial' ? '#363c44' : '#4a5159');
+      ctx.lineWidth = cls === 'highway' ? 4.2 : (cls === 'arterial' ? 3.2 : (cls === 'collector' ? 2.4 : 1.7));
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) {
+        const [rx, ry] = toCanvas(pts[i][0], pts[i][1]);
+        if (i === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Edificios planificados de todas las ciudades y villas (dorado = comprado por ciudadano)
+  if (!bounds.sector && terrain && terrain.settlementPlan && Array.isArray(terrain.settlementPlan.lots)) {
+    for (const lot of terrain.settlementPlan.lots) {
+      const [cx, cy] = toCanvas(lot.x, lot.z);
+      const w = Math.max(2.2, (lot.w / (bounds.maxX - bounds.minX)) * size);
+      const d = Math.max(2.2, (lot.d / (bounds.maxZ - bounds.minZ)) * size);
+      const owned = !!(citizenMarket && citizenMarket.isOwned(lot.id));
+      ctx.fillStyle = owned
+        ? 'rgba(255, 209, 102, 0.96)'
+        : (lot.settlementScale === 'city' ? 'rgba(176, 198, 224, 0.9)' : 'rgba(182, 146, 104, 0.88)');
+      ctx.fillRect(cx - w / 2, cy - d / 2, w, d);
+    }
+  } else {
+    const features = world && world.getMapFeatures ? world.getMapFeatures() : [];
+    for (const f of features) {
+      const [cx, cy] = toCanvas(f.x, f.z);
+      const w = Math.max(2, (f.w / (bounds.maxX - bounds.minX)) * size);
+      const d = Math.max(2, (f.d / (bounds.maxZ - bounds.minZ)) * size);
+      ctx.fillStyle = f.kind === 'cabin' ? 'rgba(160,106,58,0.9)' : 'rgba(170,179,189,0.9)';
+      ctx.fillRect(cx - w / 2, cy - d / 2, w, d);
+    }
   }
 
   if (!bounds.sector && terrain) {
@@ -9015,6 +9159,7 @@ function currentSavePayload() {
     clues: dialogue ? dialogue.getClueList() : [],
     exoskeleton: exoskeleton ? exoskeleton.serialize() : null,
     parallelLog: parallelLog ? parallelLog.serialize() : null,
+    citizenMarket: citizenMarket ? citizenMarket.serialize() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -9102,6 +9247,7 @@ function applySaveData(save) {
   }
   if (exoskeleton && save.exoskeleton) exoskeleton.restore(save.exoskeleton);
   if (parallelLog && save.parallelLog) parallelLog.restore(save.parallelLog);
+  if (citizenMarket && save.citizenMarket) citizenMarket.restore(save.citizenMarket);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -11899,6 +12045,20 @@ function updateExoHud() {
   if (bJet) bJet.classList.toggle('active', exoskeleton.jetBoostTimer > 0);
 }
 
+function inspectNearestBuilding() {
+  if (!citizenMarket) {
+    showClueToast('Catastro', 'Acércate a una ciudad o villa para inspeccionar edificios.');
+    return;
+  }
+  const near = citizenMarket.getNearestLot(player.x, player.z, 12);
+  if (near && near.lot) {
+    citizenMarket.openLotInspector(near.lot.id);
+    return;
+  }
+  const cur = terrain && terrain.settlementAt ? terrain.settlementAt(player.x, player.z, 80) : null;
+  citizenMarket.openDirectory(cur ? cur.id : 'all');
+}
+
 // ---------- DEBUG LOCAL ----------
 window.__hiklandSandbox = {
   state, player, cam, keys, THREE,
@@ -11906,6 +12066,17 @@ window.__hiklandSandbox = {
   get parallelLog() { return parallelLog; },
   get resilienceLoop() { return resilienceLoop; },
   get parallelLogUI() { return parallelLogUI; },
+  get citizenMarket() { return citizenMarket; },
+  teleportToUnionCity() {
+    player.x = -492;
+    player.z = 650;
+    player.y = world.getGround(player.x, player.z, 5) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
   teleportToExoShrine() {
     if (!exoskeleton || !exoskeleton.shrinePos) return false;
     const sp = exoskeleton.shrinePos;

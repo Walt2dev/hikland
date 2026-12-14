@@ -1,6 +1,7 @@
 // regions.js - Mapa continental de 9 regiones para la semilla torre-roja.
 
 import { ROAD_CLASSES } from './roadClasses.js';
+import { buildSettlementPlan } from './settlements.js?v=20261224cities';
 
 export const REGION_MAP_BOUNDS = { minX: -1200, maxX: 1200, minZ: -1200, maxZ: 1200 };
 
@@ -126,7 +127,7 @@ export const REGIONS = [
   }
 ];
 
-export const REGION_ROADS = [
+export const BASE_REGION_ROADS = [
   { id: 'vida_abundancia', class: 'arterial', width: ROAD_CLASSES.arterial.width, points: [[0, 0], [0, -230], [0, -430], [0, -650], [0, -820], [0, -960]] },
   { id: 'vida_valle_arua', class: 'highway', width: ROAD_CLASSES.highway.width, points: [[0, 0], [-300, 0], [-470, 0], [-700, 0], [-1000, 0]] },
   { id: 'vida_country_ensenarua', class: 'arterial', width: ROAD_CLASSES.arterial.width, points: [[0, 0], [220, 0], [450, 0], [700, 150], [850, 350], [1050, 500]] },
@@ -170,6 +171,56 @@ export const REGION_LANDMARKS = [
   { id: 'dunas_sol', name: 'Dunas del Sol', x: -330, z: 225, color: '#f0b060', region: 'valle_sol', r: 135, wonder: true }
 ];
 
+// Plan maestro procedural de ciudades (G. De la Unión, V. de la Vida, Ensenarua) y pequeñas villas
+export const SETTLEMENT_PLAN = buildSettlementPlan({
+  regions: REGIONS,
+  landmarks: REGION_LANDMARKS,
+  baseRoads: BASE_REGION_ROADS
+});
+
+export const SETTLEMENTS = SETTLEMENT_PLAN.settlements;
+export const SETTLEMENT_LOTS = SETTLEMENT_PLAN.lots;
+export const SETTLEMENT_PLAZAS = SETTLEMENT_PLAN.plazas;
+export const REGION_ROADS = [...BASE_REGION_ROADS, ...SETTLEMENT_PLAN.roads];
+
+const ROAD_SEGMENTS_INDEX = (() => {
+  const out = [];
+  for (const road of REGION_ROADS) {
+    const pts = road.points || [];
+    const halfW = (road.width || 7) * 0.5;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i][0];
+      const az = pts[i][1];
+      const bx = pts[i + 1][0];
+      const bz = pts[i + 1][1];
+      out.push({
+        ax, az, bx, bz, halfW,
+        minX: Math.min(ax, bx),
+        maxX: Math.max(ax, bx),
+        minZ: Math.min(az, bz),
+        maxZ: Math.max(az, bz)
+      });
+    }
+  }
+  return out;
+})();
+
+export function getSettlementAt(x, z, pad = 0) {
+  return SETTLEMENT_PLAN.getSettlementAt(x, z, pad);
+}
+
+export function getLotsInBounds(minX, maxX, minZ, maxZ) {
+  return SETTLEMENT_PLAN.getLotsInBounds(minX, maxX, minZ, maxZ);
+}
+
+export function getPlazasInBounds(minX, maxX, minZ, maxZ) {
+  return SETTLEMENT_PLAN.getPlazasInBounds(minX, maxX, minZ, maxZ);
+}
+
+export function getNearestLot(x, z, maxDist = 20) {
+  return SETTLEMENT_PLAN.getNearestLot(x, z, maxDist);
+}
+
 export function pointInPolygon(x, z, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -212,12 +263,13 @@ export function distanceToPolygonEdge(x, z, poly) {
 
 export function roadMaskAt(x, z) {
   let best = 0;
-  for (const road of REGION_ROADS) {
-    const pts = road.points;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const d = distanceToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
-      const m = 1 - Math.min(1, d / (road.width * 0.5));
-      if (m > best) best = m;
+  for (const s of ROAD_SEGMENTS_INDEX) {
+    if (x < s.minX - s.halfW || x > s.maxX + s.halfW || z < s.minZ - s.halfW || z > s.maxZ + s.halfW) continue;
+    const d = distanceToSegment(x, z, s.ax, s.az, s.bx, s.bz);
+    const m = 1 - Math.min(1, d / s.halfW);
+    if (m > best) {
+      best = m;
+      if (best >= 0.999) return 1;
     }
   }
   return Math.max(best, 0);
@@ -226,12 +278,12 @@ export function roadMaskAt(x, z) {
 // Distancia real al eje de la via mas cercana (para banquetas y mobiliario).
 export function roadDistanceAt(x, z) {
   let best = Infinity;
-  for (const road of REGION_ROADS) {
-    const pts = road.points;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const d = distanceToSegment(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
-      if (d < best) best = d;
+  for (const s of ROAD_SEGMENTS_INDEX) {
+    if (best < Infinity) {
+      if (x < s.minX - best || x > s.maxX + best || z < s.minZ - best || z > s.maxZ + best) continue;
     }
+    const d = distanceToSegment(x, z, s.ax, s.az, s.bx, s.bz);
+    if (d < best) best = d;
   }
   return best;
 }

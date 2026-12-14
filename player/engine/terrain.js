@@ -6,6 +6,9 @@ import {
   REGION_CAVES,
   REGION_LANDMARKS,
   REGION_ROADS,
+  SETTLEMENTS,
+  SETTLEMENT_PLAN,
+  getSettlementAt,
   DUNE_FIELD,
   regionAt as regionDefAt,
   roadMaskAt,
@@ -13,7 +16,7 @@ import {
   distanceToPolygonEdge,
   isBridgePath,
   isDarkBand
-} from './regions.js?v=20261219attractions';
+} from './regions.js?v=20261224cities';
 
 export const CITY_RADIUS = 220;
 export const WORLD_RADIUS = 760;
@@ -231,20 +234,24 @@ function createRegionTerrain(seedText) {
     const region = regionDefAt(x, z);
     if (!region) return '#244a63';
     if (roadMaskAt(x, z) > 0.45) return '#33383e';
-    if (region.biome === 'sacred' || region.biome === 'urban_coast') {
-      // Suelo urbano: asfalto desgastado cerca de vias, terraceria periferica
-      // compactada con relieve sutil, sin color plano.
+    const settle = getSettlementAt(x, z, 6);
+    if (region.biome === 'sacred' || region.biome === 'urban_coast' || settle) {
+      // Suelo urbano / plaza de villa: asfalto y concreto alrededor de cuadras planificadas
       const dRoad = roadDistanceAt(x, z);
-      const edge = distanceToPolygonEdge(x, z, region.polygon);
-      if (dRoad < 15) return '#3c4140';
-      if (edge < 26) {
-        const n = noise.noise3D(x * 0.07, z * 0.07, 21);
-        return n > 0 ? '#6d5c46' : '#64543f';
+      if (dRoad < 12) return (region.biome === 'urban_coast' || region.biome === 'sacred') ? '#3c4140' : '#585a56';
+      if (region.biome === 'sacred' || region.biome === 'urban_coast') {
+        const edge = distanceToPolygonEdge(x, z, region.polygon);
+        if (edge < 26) {
+          const n = noise.noise3D(x * 0.07, z * 0.07, 21);
+          return n > 0 ? '#6d5c46' : '#64543f';
+        }
+        const n = noise.noise3D(x * 0.05, z * 0.05, 22);
+        if (n > 0.25) return '#454a44';
+        if (n < -0.25) return '#3a3f3b';
+        return '#40453f';
       }
-      const n = noise.noise3D(x * 0.05, z * 0.05, 22);
-      if (n > 0.25) return '#454a44';
-      if (n < -0.25) return '#3a3f3b';
-      return '#40453f';
+      // En villas: suelo ligeramente pavimentado/compactado dentro de las cuadras
+      return region.ground;
     }
     return region.ground;
   }
@@ -261,6 +268,9 @@ function createRegionTerrain(seedText) {
     landmarks,
     regions: REGIONS,
     roads: REGION_ROADS,
+    settlements: SETTLEMENTS,
+    settlementPlan: SETTLEMENT_PLAN,
+    settlementAt: getSettlementAt,
     mapBounds: REGION_MAP_BOUNDS,
     isRegionWorld: true,
     heightAt,

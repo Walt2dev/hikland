@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261219attractions';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261224cities';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -21,8 +21,8 @@ import {
   sanitizeUrbanPlacement,
   SIDEWALK_W,
   FURNITURE_OFFSET
-} from './urbanLayout.js';
-import { URBAN_BIOMES, JETSKI_SPOTS } from './regions.js?v=20261219attractions';
+} from './urbanLayout.js?v=20261224cities';
+import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224cities';
 import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
 import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216lowgfx';
 import { roadClass } from './roadClasses.js';
@@ -1072,12 +1072,8 @@ export class World {
     if (this.terrain.isRegionWorld) {
       if (region) {
         this.buildUrbanLayer(group, colliders, centerX, centerZ, region);
-        if (URBAN_BIOMES.includes(region.biome)) {
-          this.buildUrbanLife(group, colliders, centerX, centerZ, rng);
-        }
+        this.buildPlannedPlazas(group, colliders, centerX, centerZ, rng);
       }
-      // Muros perimetrales: se construyen en cualquier chunk que intersecte la ciudad
-      this.buildRegionWalls(group, colliders, centerX, centerZ);
     } else if (zone === 'city') {
       this.buildCityUrbanLayer(group, colliders, centerX, centerZ);
     }
@@ -1118,14 +1114,32 @@ export class World {
 
   buildRegion(group, colliders, spawns, features, region, centerX, centerZ, rng) {
     const pal = REGION_PALETTES[region.biome] || REGION_PALETTES.countryside;
+    const minX = centerX - CHUNK_SIZE / 2;
+    const maxX = centerX + CHUNK_SIZE / 2;
+    const minZ = centerZ - CHUNK_SIZE / 2;
+    const maxZ = centerZ + CHUNK_SIZE / 2;
     const urban = URBAN_BIOMES.includes(region.biome);
-    const settlement = ['sacred', 'urban_coast', 'cold_plateau', 'highland'].includes(region.biome);
+    const localSettlement = getSettlementAt(centerX, centerZ, 28);
+    const settlement = !!localSettlement || ['sacred', 'urban_coast', 'cold_plateau', 'highland'].includes(region.biome);
     const rural = ['countryside', 'river_valley'].includes(region.biome);
     const desert = region.biome === 'desert';
     const wasteland = region.biome === 'wasteland';
     const tropical = region.biome === 'tropical_coast';
     const nearRoad = (x, z, extra = 0.08) => this.terrain.roadMask && this.terrain.roadMask(x, z) > extra;
     const nearLandmark = (x, z) => this.landmarks.some(l => Math.hypot(x - l.x, z - l.z) < l.r);
+
+    const plannedLots = getLotsInBounds(minX, maxX, minZ, maxZ);
+    const plannedPlazas = getPlazasInBounds(minX, maxX, minZ, maxZ);
+    const nearPlanned = (x, z, pad = 2.2) => {
+      for (const lot of plannedLots) {
+        const hw = Math.max(lot.w, lot.d) * 0.5 + pad;
+        if (Math.abs(x - lot.x) < hw && Math.abs(z - lot.z) < hw) return true;
+      }
+      for (const pl of plannedPlazas) {
+        if (Math.hypot(x - pl.x, z - pl.z) < (pl.radius || 9) + pad) return true;
+      }
+      return false;
+    };
 
     const buildings = [];
     const packBuildings = [];
@@ -1136,111 +1150,129 @@ export class World {
     const rocks = [];
     const crops = [];
     const lamps = [];
-    const addBuilding = (x, z, w, d, h, color, roof) => {
-      if (region.id === 'vida' && Math.hypot(x, z) < 30) return;
-      const baseY = this.terrain.heightAt(x, z);
+
+    const addPlannedLot = (lot) => {
+      const lotRng = mulberry32(lot.seed || 1);
+      const baseY = this.terrain.heightAt(lot.x, lot.z);
+      const ry = lot.ry || 0;
+      const cR = Math.abs(Math.cos(ry));
+      const sR = Math.abs(Math.sin(ry));
+      const metaFields = {
+        lotId: lot.id,
+        name: lot.name,
+        address: lot.address,
+        settlementId: lot.settlementId,
+        settlementName: lot.settlementName,
+        district: lot.district,
+        category: lot.category,
+        price: lot.price,
+        ry
+      };
+
+      if (this.useBuildingPack && lot.usePack) {
+        const template = pickBuildingTemplate(lot.biome || region.biome, lotRng, { category: lot.category });
+        if (template) {
+          const baseFp = getTemplateFootprint(template, 1, ry);
+          const fitScale = Math.min(
+            lot.w / Math.max(1, baseFp.w),
+            lot.d / Math.max(1, baseFp.d),
+            lot.settlementScale === 'city' ? 1.35 : 1.12
+          );
+          const scale = Math.max(0.72, fitScale * (0.9 + lotRng() * 0.1));
+          const fp = getTemplateFootprint(template, scale, ry);
+          const h = template.height * scale;
+          packBuildings.push({ x: lot.x, y: baseY, z: lot.z, ry, scale, template });
+          if (this._lightingBuildings) {
+            this._lightingBuildings.push({ x: lot.x, z: lot.z, w: fp.w, d: fp.d, h, baseY, ry, metro: lot.metro });
+          }
+          plinths.push({ x: lot.x, y: baseY + 0.2, z: lot.z, ry, sx: fp.w * 1.06, sy: 0.4, sz: fp.d * 1.06 });
+          const col = boxCollider(lot.x, baseY + h / 2, lot.z, fp.w / 2, h / 2, fp.d / 2);
+          colliders.push(col);
+          this.addBuildingLadder(col, lot.x, baseY, lot.z, fp.w, fp.d, h);
+          if (features) {
+            features.push({
+              kind: lot.category === 'house' && lot.settlementScale === 'villa' ? 'cabin' : 'building',
+              x: lot.x, z: lot.z, w: fp.w, d: fp.d, h, color: lot.color || '#8a8f96', templateId: template.id,
+              ...metaFields
+            });
+          }
+          return;
+        }
+      }
+
+      const w = lot.w;
+      const d = lot.d;
+      const h = lot.h;
       const y = baseY + h / 2;
-      const materialKey = pickBuildingVariant(region.biome, rng, h >= 10);
-      buildings.push({ x, y, z, sx: w, sy: h, sz: d, color, materialKey });
-      if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w, d, h, baseY, ry: 0, metro: region.biome === 'urban_coast' });
-      plinths.push({ x, y: baseY + 0.2, z, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
-      const col = boxCollider(x, y, z, w / 2, h / 2, d / 2);
+      const materialKey = pickBuildingVariant(lot.biome || region.biome, lotRng, h >= 10);
+      buildings.push({ x: lot.x, y, z: lot.z, ry, sx: w, sy: h, sz: d, color: lot.color, materialKey });
+      if (this._lightingBuildings) {
+        this._lightingBuildings.push({ x: lot.x, z: lot.z, w, d, h, baseY, ry, metro: lot.metro });
+      }
+      plinths.push({ x: lot.x, y: baseY + 0.2, z: lot.z, ry, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
+      const colW = w * cR + d * sR;
+      const colD = w * sR + d * cR;
+      const col = boxCollider(lot.x, y, lot.z, colW / 2, h / 2, colD / 2);
       colliders.push(col);
-      this.addBuildingLadder(col, x, baseY, z, w, d, h);
-      if (features) features.push({ kind: 'building', x, z, w, d, h, color });
-      if (roof) {
-        roofs.push({ x, y: y + h / 2 + 0.8, z, sx: w * 0.9, sy: 2, sz: d * 0.9, ry: Math.PI / 4, color: pal.roof });
+      this.addBuildingLadder(col, lot.x, baseY, lot.z, colW, colD, h);
+      if (features) {
+        features.push({
+          kind: lot.category === 'house' && lot.settlementScale === 'villa' ? 'cabin' : 'building',
+          x: lot.x, z: lot.z, w: colW, d: colD, h, color: lot.color,
+          ...metaFields
+        });
+      }
+      if (lot.roof) {
+        roofs.push({ x: lot.x, y: y + h / 2 + 0.85, z: lot.z, sx: w * 0.92, sy: 2.1, sz: d * 0.92, ry: ry + Math.PI / 4, color: pal.roof });
       }
     };
-    const addPackBuilding = (x, z, template, scale, ry) => {
-      if (region.id === 'vida' && Math.hypot(x, z) < 30) return false;
-      const baseY = this.terrain.heightAt(x, z);
-      const fp = getTemplateFootprint(template, scale, ry);
-      const h = template.height * scale;
-      packBuildings.push({ x, y: baseY, z, ry, scale, template });
-      if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w: fp.w, d: fp.d, h, baseY, ry, metro: region.biome === 'urban_coast' });
-      plinths.push({ x, y: baseY + 0.2, z, sx: fp.w * 1.06, sy: 0.4, sz: fp.d * 1.06 });
-      const col = boxCollider(x, baseY + h / 2, z, fp.w / 2, h / 2, fp.d / 2);
-      colliders.push(col);
-      this.addBuildingLadder(col, x, baseY, z, fp.w, fp.d, h);
-      if (features) features.push({ kind: 'building', x, z, w: fp.w, d: fp.d, h, color: '#8a8f96', templateId: template.id });
-      return true;
-    };
+
     const addTree = (x, z, kind) => {
       this.addTreeItem(x, z, kind, 0.9 + rng() * 0.35);
     };
 
-    let buildingCount = 0;
-    if (region.biome === 'urban_coast') buildingCount = 7 + Math.floor(rng() * 5);
-    else if (region.biome === 'sacred') buildingCount = 3 + Math.floor(rng() * 4);
-    else if (settlement) buildingCount = 3 + Math.floor(rng() * 4);
-    else if (rural) buildingCount = 1 + Math.floor(rng() * 3);
-    else if (desert || wasteland) buildingCount = rng() < 0.3 ? 1 : 0;
-    else if (tropical) buildingCount = rng() < 0.35 ? 1 : 0;
-
-    for (let i = 0; i < buildingCount; i++) {
-      const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 8);
-      const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 8);
-      if (nearRoad(x, z) || nearLandmark(x, z)) continue;
-      if (urban && this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 12) continue;
-
-      if (this.useBuildingPack) {
-        const template = pickBuildingTemplate(region.biome, rng);
-        if (template) {
-          const scale = 0.92 + rng() * 0.2;
-          const ry = rng() < 0.5 ? 0 : Math.PI / 2;
-          addPackBuilding(x, z, template, scale, ry);
-          continue;
-        }
-      }
-
-      const w = 5 + rng() * (region.biome === 'urban_coast' ? 8 : 4);
-      const d = 5 + rng() * (region.biome === 'urban_coast' ? 8 : 4);
-      const h = region.biome === 'urban_coast' ? 8 + rng() * 24
-        : region.biome === 'sacred' ? 4 + rng() * 10
-        : rural ? 2.6 + rng() * 2.2
-        : 2.5 + rng() * 3.5;
-      const color = pal.build[Math.floor(rng() * pal.build.length)];
-      addBuilding(x, z, w, d, h, color, rural || region.biome === 'sacred' || tropical);
+    // Edificios estructurados por manzanas/villas/ciudad (cero dispersión aleatoria en campo abierto)
+    for (const lot of plannedLots) {
+      addPlannedLot(lot);
     }
 
     let treeCount = 0;
     if (region.biome === 'wasteland') treeCount = 2 + Math.floor(rng() * 5);
     else if (region.biome === 'desert') treeCount = 2 + Math.floor(rng() * 5);
     else if (tropical) treeCount = 5 + Math.floor(rng() * 7);
-    else if (region.biome === 'urban_coast') treeCount = 2 + Math.floor(rng() * 5);
-    else treeCount = 7 + Math.floor(rng() * 10);
+    else if (region.biome === 'urban_coast') treeCount = 2 + Math.floor(rng() * 4);
+    else treeCount = localSettlement ? (3 + Math.floor(rng() * 4)) : (7 + Math.floor(rng() * 10));
     for (let i = 0; i < treeCount; i++) {
       const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 3);
       const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 3);
-      if (nearLandmark(x, z)) continue;
+      if (nearLandmark(x, z) || nearPlanned(x, z, 3.0)) continue;
       if (urban) continue; // los arboles urbanos van en banquetas (capa urbana)
       const kind = wasteland ? 'dead' : desert ? 'cactus' : tropical ? 'palm' : region.biome === 'cold_plateau' || region.biome === 'highland' ? 'pine' : 'tree';
       if (nearRoad(x, z, 0.05) && this.urbanNet) {
         // Objeto huerfano cerca del asfalto: reubicar a la banqueta mas cercana
         const fixed = sanitizeUrbanPlacement(this.urbanNet, x, z);
-        if (fixed) addTree(fixed.x, fixed.z, kind);
+        if (fixed && !nearPlanned(fixed.x, fixed.z, 2.2)) addTree(fixed.x, fixed.z, kind);
         continue;
       }
       if (nearRoad(x, z, 0.05)) continue;
       addTree(x, z, kind);
     }
 
-    const rockCount = desert ? 10 : wasteland ? 7 : (region.biome === 'highland' || region.biome === 'cold_plateau') ? 9 : 3;
+    const rockCount = localSettlement ? 1 : (desert ? 10 : wasteland ? 7 : (region.biome === 'highland' || region.biome === 'cold_plateau') ? 9 : 3);
     for (let i = 0; i < rockCount; i++) {
       const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 2);
       const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 2);
-      if (nearRoad(x, z, 0.03)) continue;
-      if (urban && this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 9) continue;
+      if (nearRoad(x, z, 0.03) || nearPlanned(x, z, 2.6)) continue;
+      if ((urban || localSettlement) && this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 9) continue;
       const s = 0.5 + rng() * (desert ? 1.5 : 2.2);
       rocks.push({ x, y: this.terrain.heightAt(x, z) + s * 0.35, z, sx: s, sy: s * 0.7, sz: s, ry: rng() * Math.PI, color: pal.rock });
     }
 
-    if (region.biome === 'river_valley') {
+    if (region.biome === 'river_valley' && !localSettlement) {
       for (let i = 0; i < 8; i++) {
         const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 6);
         const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 6);
-        if (nearRoad(x, z, 0.05)) continue;
+        if (nearRoad(x, z, 0.05) || nearPlanned(x, z, 2.0)) continue;
         crops.push({ x, y: this.terrain.heightAt(x, z) + 0.25, z, sx: 1.4, sy: 0.5, sz: 1.4, color: '#8ac060' });
       }
     }
@@ -1260,15 +1292,27 @@ export class World {
     this.buildRegionLandmark(group, colliders, region, centerX, centerZ, pal, spawns, rng);
 
     const urbanCoast = region.biome === 'urban_coast';
-    if (urbanCoast && rng() < 0.65) {
-      spawns.push({ type: 'car', x: centerX + (rng() * 2 - 1) * 20, z: centerZ + (rng() * 2 - 1) * 20, angle: rng() * Math.PI * 2, preset: ['sedan', 'pickup', 'sports', 'moto', 'sedan', 'pickup'][Math.floor(rng() * 6)] });
-    } else if ((rural || region.biome === 'sacred') && rng() < 0.3) {
+    if (plannedLots.length > 0 && rng() < (urbanCoast ? 0.72 : 0.45)) {
+      const lot = plannedLots[Math.floor(rng() * plannedLots.length)];
+      spawns.push({
+        type: 'car',
+        x: lot.frontX || lot.x,
+        z: lot.frontZ || lot.z,
+        angle: lot.ry || 0,
+        preset: urbanCoast
+          ? ['sedan', 'pickup', 'sports', 'moto', 'sedan', 'pickup'][Math.floor(rng() * 6)]
+          : ['pickup', 'sedan', 'moto'][Math.floor(rng() * 3)]
+      });
+    } else if ((rural || region.biome === 'sacred') && rng() < 0.2) {
       spawns.push({ type: 'car', x: centerX + (rng() * 2 - 1) * 20, z: centerZ + (rng() * 2 - 1) * 20, angle: rng() * Math.PI * 2, preset: 'pickup' });
     }
-    if ((settlement || rural) && rng() < 0.5) {
+    if (plannedLots.length > 0 && rng() < (urbanCoast ? 0.8 : 0.65)) {
+      const lot = plannedLots[Math.floor(rng() * plannedLots.length)];
+      spawns.push({ type: 'npc', x: lot.frontX || lot.x, z: lot.frontZ || lot.z, role: urbanCoast ? 'ambient_city' : 'ambient_village' });
+    } else if ((settlement || rural) && rng() < 0.25) {
       spawns.push({ type: 'npc', x: centerX + (rng() * 2 - 1) * 18, z: centerZ + (rng() * 2 - 1) * 18, role: urbanCoast ? 'ambient_city' : 'ambient_village' });
     }
-    if (rng() < (wasteland || desert ? 0.25 : 0.12)) {
+    if (!localSettlement && rng() < (wasteland || desert ? 0.22 : 0.08)) {
       spawns.push({ type: 'enemy', x: centerX + (rng() * 2 - 1) * 18, z: centerZ + (rng() * 2 - 1) * 18 });
     }
 
@@ -1376,51 +1420,62 @@ export class World {
 
     const buildings = [];
     const plinths = [];
-    const lamps = [];
-    const count = 6 + Math.floor(rng() * 5);
     const gridClass = (index) => (index === 0 ? 'arterial' : (Math.abs(index) % 3 === 0 ? 'collector' : 'local'));
-    for (let i = 0; i < count; i++) {
-      const lx = (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 9);
-      const lz = (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 9);
-      const x = centerX + lx;
-      const z = centerZ + lz;
-      const kx = Math.round(x / ROAD_SPACING);
-      const kz = Math.round(z / ROAD_SPACING);
-      const dx = Math.abs(x - kx * ROAD_SPACING);
-      const dz = Math.abs(z - kz * ROAD_SPACING);
-      const roadWX = roadClass(gridClass(kx)).width;
-      const roadWZ = roadClass(gridClass(kz)).width;
-      if (dx < roadWX / 2 + 2.4 || dz < roadWZ / 2 + 2.4) continue;
-      let nearLandmark = false;
-      for (const lm of this.landmarks) {
-        if (Math.hypot(x - lm.x, z - lm.z) < lm.r) { nearLandmark = true; break; }
+    const bx0 = Math.floor(minX / ROAD_SPACING) - 1;
+    const bx1 = Math.floor(maxX / ROAD_SPACING);
+    const bz0 = Math.floor(minZ / ROAD_SPACING) - 1;
+    const bz1 = Math.floor(maxZ / ROAD_SPACING);
+    for (let gx = bx0; gx <= bx1; gx++) {
+      for (let gz = bz0; gz <= bz1; gz++) {
+        const xA = gx * ROAD_SPACING;
+        const xB = (gx + 1) * ROAD_SPACING;
+        const zA = gz * ROAD_SPACING;
+        const zB = (gz + 1) * ROAD_SPACING;
+        const cXA = roadClass(gridClass(gx)).width / 2 + roadClass(gridClass(gx)).sidewalk + 2.2;
+        const cXB = roadClass(gridClass(gx + 1)).width / 2 + roadClass(gridClass(gx + 1)).sidewalk + 2.2;
+        const cZA = roadClass(gridClass(gz)).width / 2 + roadClass(gridClass(gz)).sidewalk + 2.2;
+        const cZB = roadClass(gridClass(gz + 1)).width / 2 + roadClass(gridClass(gz + 1)).sidewalk + 2.2;
+        const ix0 = xA + cXA, ix1 = xB - cXB;
+        const iz0 = zA + cZA, iz1 = zB - cZB;
+        if (ix1 - ix0 < 10 || iz1 - iz0 < 10) continue;
+        const mx = (ix0 + ix1) * 0.5;
+        const mz = (iz0 + iz1) * 0.5;
+        const slots = [
+          { x: (ix0 + mx - 1.5) * 0.5, z: (iz0 + mz - 1.5) * 0.5, sw: mx - ix0 - 2, sd: mz - iz0 - 2, ry: Math.PI },
+          { x: (mx + 1.5 + ix1) * 0.5, z: (iz0 + mz - 1.5) * 0.5, sw: ix1 - mx - 2, sd: mz - iz0 - 2, ry: Math.PI / 2 },
+          { x: (ix0 + mx - 1.5) * 0.5, z: (mz + 1.5 + iz1) * 0.5, sw: mx - ix0 - 2, sd: iz1 - mz - 2, ry: -Math.PI / 2 },
+          { x: (mx + 1.5 + ix1) * 0.5, z: (mz + 1.5 + iz1) * 0.5, sw: ix1 - mx - 2, sd: iz1 - mz - 2, ry: 0 }
+        ];
+        for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+          const sl = slots[sIdx];
+          if (sl.x < minX || sl.x >= maxX || sl.z < minZ || sl.z >= maxZ) continue;
+          const lotRng = mulberry32(hash2i(gx * 13 + sIdx, gz * 17 + sIdx, 99));
+          if (lotRng() < 0.14) continue;
+          let nearLandmark = false;
+          for (const lm of this.landmarks) {
+            if (Math.hypot(sl.x - lm.x, sl.z - lm.z) < lm.r + 6) { nearLandmark = true; break; }
+          }
+          if (nearLandmark) continue;
+          const w = Math.max(5.5, Math.min(11, sl.sw - 1.2) * (0.78 + lotRng() * 0.2));
+          const d = Math.max(5.5, Math.min(11, sl.sd - 1.2) * (0.78 + lotRng() * 0.2));
+          const distCenter = Math.hypot(sl.x, sl.z);
+          const h = distCenter < 95 ? (14 + lotRng() * 20) : (7 + lotRng() * 16);
+          const baseY = this.terrain.heightAt(sl.x, sl.z);
+          const y = baseY + h / 2;
+          const palette = [0x8a8f96, 0x9a8a7a, 0x6f7d8c, 0xa08f80, 0x7f8f7a];
+          const materialKey = pickUrbanVariant(lotRng, true);
+          buildings.push({ x: sl.x, y, z: sl.z, sx: w, sy: h, sz: d, ry: sl.ry, color: palette[Math.floor(lotRng() * palette.length)], materialKey });
+          if (this._lightingBuildings) this._lightingBuildings.push({ x: sl.x, z: sl.z, w, d, h, baseY, ry: sl.ry, metro: true });
+          plinths.push({ x: sl.x, y: baseY + 0.2, z: sl.z, ry: sl.ry, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
+          const col = boxCollider(sl.x, y, sl.z, w / 2, h / 2, d / 2);
+          colliders.push(col);
+          this.addBuildingLadder(col, sl.x, baseY, sl.z, w, d, h);
+          if (features) features.push({ kind: 'building', x: sl.x, z: sl.z, w, d, h, color: '#8a8f96' });
+        }
       }
-      if (nearLandmark) continue;
-      const w = 6 + rng() * 7;
-      const d = 6 + rng() * 7;
-      const h = 7 + rng() * 26;
-      const baseY = this.terrain.heightAt(x, z);
-      const y = baseY + h / 2;
-      const palette = [0x8a8f96, 0x9a8a7a, 0x6f7d8c, 0xa08f80, 0x7f8f7a];
-      const materialKey = pickUrbanVariant(rng, true);
-      buildings.push({ x, y, z, sx: w, sy: h, sz: d, ry: 0, color: palette[Math.floor(rng() * palette.length)], materialKey });
-      if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w, d, h, baseY, ry: 0, metro: true });
-      plinths.push({ x, y: baseY + 0.2, z, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
-      const col = boxCollider(x, y, z, w / 2, h / 2, d / 2);
-      colliders.push(col);
-      this.addBuildingLadder(col, x, baseY, z, w, d, h);
-      if (features) features.push({ kind: 'building', x, z, w, d, h, color: '#8a8f96' });
     }
     this.addBuildingBatches(group, buildings, { cast: true });
     addInstanced(group, this.geoBox, getConcreteMaterial(), plinths, { cast: false });
-
-    for (let i = 0; i < 6; i++) {
-      const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 4);
-      const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 4);
-      const y = this.terrain.heightAt(x, z) + 2.4;
-      lamps.push({ x, y, z, sx: 1, sy: 4.8, sz: 1 });
-    }
-    addInstanced(group, this.geoLamp, this.matLamp, lamps, { cast: false });
 
     if (rng() < 0.65) {
       const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 10);
@@ -1465,6 +1520,7 @@ export class World {
     const maxZ = centerZ + CHUNK_SIZE / 2;
     const urban = URBAN_BIOMES.includes(region.biome);
     const nearVillage = !!this.terrain.villageNear(centerX, centerZ);
+    const nearSettlement = !!getSettlementAt(centerX, centerZ, 36);
 
     // Red vial regional drapeada: arteriales, colectoras, locales y autopista.
     if (this.roadBuilder && this.urbanNet) {
@@ -1472,15 +1528,29 @@ export class World {
         group,
         bounds: { minX, maxX, minZ, maxZ },
         network: this.urbanNet,
-        crosswalks: urban || nearVillage
+        crosswalks: urban || nearVillage || nearSettlement
       });
     }
 
     const furn = furnitureForBounds(this.urbanNet, minX, maxX, minZ, maxZ, {
-      benches: urban || nearVillage,
-      trees: urban || nearVillage
+      benches: urban || nearVillage || nearSettlement,
+      trees: urban || nearVillage || nearSettlement
     });
     this.placeUrbanFurniture(group, furn);
+  }
+
+  buildPlannedPlazas(group, colliders, centerX, centerZ, rng) {
+    const minX = centerX - CHUNK_SIZE / 2;
+    const maxX = centerX + CHUNK_SIZE / 2;
+    const minZ = centerZ - CHUNK_SIZE / 2;
+    const maxZ = centerZ + CHUNK_SIZE / 2;
+    const plazas = getPlazasInBounds(minX, maxX, minZ, maxZ);
+    for (const pl of plazas) {
+      if (this.terrain.heightAt(pl.x, pl.z) < SEA_LEVEL + 0.5) continue;
+      if (pl.kind === 'cafe') this.buildCafe(group, colliders, pl.x, pl.z);
+      else if (pl.kind === 'court') this.buildCourt(group, colliders, pl.x, pl.z, rng);
+      else this.buildPark(group, pl.x, pl.z);
+    }
   }
 
   buildRegionWalls(group, colliders, centerX, centerZ) {
@@ -1870,47 +1940,59 @@ export class World {
   }
 
   buildVillage(group, colliders, spawns, centerX, centerZ, rng, features) {
+    const minX = centerX - CHUNK_SIZE / 2;
+    const maxX = centerX + CHUNK_SIZE / 2;
+    const minZ = centerZ - CHUNK_SIZE / 2;
+    const maxZ = centerZ + CHUNK_SIZE / 2;
     const cabins = [];
     const plinths = [];
     const roofs = [];
     const trunks = [];
     const leaves = [];
-    const cabinCount = 1 + Math.floor(rng() * 3);
-    for (let i = 0; i < cabinCount; i++) {
-      const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 12);
-      const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 12);
-      if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 10) continue;
-      let nearLandmark = false;
-      for (const lm of this.landmarks) {
-        if (Math.hypot(x - lm.x, z - lm.z) < lm.r) { nearLandmark = true; break; }
+    const village = this.terrain.villageNear ? this.terrain.villageNear(centerX, centerZ) : null;
+    if (village) {
+      // Pequeña villa organizada en anillo alrededor de su plaza central
+      const rings = [
+        { r: 19, count: 6 },
+        { r: 34, count: 10 }
+      ];
+      for (let ri = 0; ri < rings.length; ri++) {
+        const ring = rings[ri];
+        for (let k = 0; k < ring.count; k++) {
+          const a = (k / ring.count) * Math.PI * 2 + ri * 0.3;
+          const x = village.x + Math.cos(a) * ring.r;
+          const z = village.z + Math.sin(a) * ring.r;
+          if (x < minX || x >= maxX || z < minZ || z >= maxZ) continue;
+          if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 10) continue;
+          const lotRng = mulberry32(hash2i(Math.round(x * 10), Math.round(z * 10), 47));
+          if (lotRng() < 0.15) continue;
+          const w = 5.4 + lotRng() * 2.4;
+          const d = 5.4 + lotRng() * 2.4;
+          const h = 3.2 + lotRng() * 1.6;
+          const ry = Math.atan2(village.x - x, village.z - z);
+          const baseY = this.terrain.heightAt(x, z);
+          const y = baseY + h / 2;
+          const materialKey = pickHouseVariant('countryside', lotRng);
+          cabins.push({ x, y, z, sx: w, sy: h, sz: d, ry, color: [0x7a5230, 0x8a6a4a, 0x6a4a30][Math.floor(lotRng() * 3)], materialKey });
+          if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w, d, h, baseY, ry, metro: false });
+          plinths.push({ x, y: baseY + 0.2, z, ry, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
+          roofs.push({ x, y: y + h / 2 + 1.1, z, sx: w * 0.85, sy: 2.2, sz: d * 0.85, ry: ry + Math.PI / 4 });
+          const col = boxCollider(x, y, z, w / 2, h / 2, d / 2);
+          colliders.push(col);
+          this.addBuildingLadder(col, x, baseY, z, w, d, h);
+          if (features) features.push({ kind: 'cabin', x, z, w, d, h, color: '#7a5230' });
+        }
       }
-      if (nearLandmark) continue;
-      const w = 5 + rng() * 3;
-      const d = 5 + rng() * 3;
-      const h = 3 + rng() * 1.4;
-      const baseY = this.terrain.heightAt(x, z);
-      const y = baseY + h / 2;
-      const materialKey = pickHouseVariant('countryside', rng);
-      cabins.push({ x, y, z, sx: w, sy: h, sz: d, color: [0x7a5230, 0x8a6a4a, 0x6a4a30][Math.floor(rng() * 3)], materialKey });
-      if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w, d, h, baseY, ry: 0, metro: false });
-      plinths.push({ x, y: baseY + 0.2, z, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
-      roofs.push({ x, y: y + h / 2 + 1.1, z, sx: w * 0.85, sy: 2.2, sz: d * 0.85, ry: Math.PI / 4 });
-      const col = boxCollider(x, y, z, w / 2, h / 2, d / 2);
-      colliders.push(col);
-      this.addBuildingLadder(col, x, baseY, z, w, d, h);
-      if (features) features.push({ kind: 'cabin', x, z, w, d, h, color: '#7a5230' });
     }
     this.addBuildingBatches(group, cabins);
     addInstanced(group, this.geoBox, getConcreteMaterial(), plinths, { cast: false });
     addInstanced(group, this.geoRoof, this.matRoof, roofs, { cast: true });
 
-    const treeCount = 10 + Math.floor(rng() * 10);
+    const treeCount = 8 + Math.floor(rng() * 8);
     for (let i = 0; i < treeCount; i++) {
       const x = centerX + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 4);
       const z = centerZ + (rng() * 2 - 1) * (CHUNK_SIZE / 2 - 4);
-      const y = this.terrain.heightAt(x, z);
-      const th = 2.2 + rng() * 2.4;
-      const fh = 2.6 + rng() * 2.2;
+      if (cabins.some(c => Math.hypot(x - c.x, z - c.z) < 7.5)) continue;
       this.addTreeItem(x, z, 'tree', 0.9 + rng() * 0.5);
     }
     addInstanced(group, this.geoTrunk, this.matTrunk, trunks, { cast: false });
@@ -2026,6 +2108,10 @@ export class World {
     let bestD = Infinity;
     let bestSeg = null;
     for (const s of net.segs) {
+      if (s.minX != null) {
+        const reach = (s.halfW || 6) + (s.sidewalk || 3) + 1;
+        if (x < s.minX - reach || x > s.maxX + reach || z < s.minZ - reach || z > s.maxZ + reach) continue;
+      }
       const vx = s.x2 - s.x1;
       const vz = s.z2 - s.z1;
       const len2 = vx * vx + vz * vz;

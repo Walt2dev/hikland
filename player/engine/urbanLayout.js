@@ -3,7 +3,7 @@
 // Reglas: mobiliario SOLO en esquinas/banquetas, nunca sobre el asfalto;
 // semaforos mirando al flujo vehicular; validacion de objetos huerfanos.
 
-import { REGION_ROADS, distanceToSegment } from './regions.js';
+import { REGION_ROADS, distanceToSegment } from './regions.js?v=20261224cities';
 import { roadClass } from './roadClasses.js';
 
 export const SIDEWALK_W = 3;
@@ -59,6 +59,10 @@ export function buildUrbanNetwork(roads = REGION_ROADS) {
         z1,
         x2,
         z2,
+        minX: Math.min(x1, x2),
+        maxX: Math.max(x1, x2),
+        minZ: Math.min(z1, z2),
+        maxZ: Math.max(z1, z2),
         len,
         dirX: (x2 - x1) / len,
         dirZ: (z2 - z1) / len,
@@ -69,14 +73,17 @@ export function buildUrbanNetwork(roads = REGION_ROADS) {
   }
   const intersections = [];
   for (let i = 0; i < segs.length; i++) {
+    const a = segs[i];
     for (let j = i + 1; j < segs.length; j++) {
-      if (segs[i].id === segs[j].id) continue;
+      const b = segs[j];
+      if (a.id === b.id) continue;
+      if (a.maxX + 2 < b.minX || b.maxX + 2 < a.minX || a.maxZ + 2 < b.minZ || b.maxZ + 2 < a.minZ) continue;
       const hit = segIntersect(
-        segs[i].x1, segs[i].z1, segs[i].x2, segs[i].z2,
-        segs[j].x1, segs[j].z1, segs[j].x2, segs[j].z2
+        a.x1, a.z1, a.x2, a.z2,
+        b.x1, b.z1, b.x2, b.z2
       );
       if (!hit) continue;
-      intersections.push({ x: hit.x, z: hit.z, a: segs[i], b: segs[j] });
+      intersections.push({ x: hit.x, z: hit.z, a, b });
     }
   }
   return { segs, intersections };
@@ -127,7 +134,7 @@ export function furnitureForBounds(net, minX, maxX, minZ, maxZ, opts = {}) {
     return true;
   };
 
-  // Pasada 1: semaforos (prioridad sobre las esquinas compartidas)
+  // Pasada 1: semaforos (solo en cruces arteriales/colectoras; las villas mantienen esquinas tranquilas)
   const cornerPlans = [];
   for (const it of net.intersections) {
     if (!inBounds(it.x, it.z)) continue;
@@ -136,6 +143,9 @@ export function furnitureForBounds(net, minX, maxX, minZ, maxZ, opts = {}) {
     const valid = corners.map(c => validSpot(c.x, c.z));
     const plan = { it, corners, valid, h };
     cornerPlans.push(plan);
+    const major = (it.a.cls === 'arterial' || it.a.cls === 'collector' || it.a.cls === 'highway')
+      && (it.b.cls === 'arterial' || it.b.cls === 'collector' || it.b.cls === 'highway');
+    if (!major) continue;
     const pickA = (h & 1) ? 0 : 1;
     const sigA = valid[pickA] ? pickA : (valid[1 - pickA] ? 1 - pickA : -1);
     if (sigA >= 0 && claim(corners[sigA].x, corners[sigA].z)) {
@@ -192,7 +202,9 @@ export function furnitureForBounds(net, minX, maxX, minZ, maxZ, opts = {}) {
     }
   }
 
+  const segPad = 24;
   for (const s of net.segs) {
+    if (s.maxX != null && (s.maxX + segPad < minX || s.minX - segPad > maxX || s.maxZ + segPad < minZ || s.minZ - segPad > maxZ)) continue;
     for (let d = 14; d < s.len - 8; d += 36) {
       const x = s.x1 + s.dirX * d;
       const z = s.z1 + s.dirZ * d;
@@ -245,6 +257,9 @@ export function nearestRoadInfo(net, x, z) {
   let best = null;
   let bestD = Infinity;
   for (const s of net.segs) {
+    if (bestD < Infinity && s.minX != null) {
+      if (x < s.minX - bestD || x > s.maxX + bestD || z < s.minZ - bestD || z > s.maxZ + bestD) continue;
+    }
     const d = distanceToSegment(x, z, s.x1, s.z1, s.x2, s.z2);
     if (d < bestD) {
       bestD = d;

@@ -55,6 +55,7 @@ export function buildSavePayload(input = {}) {
     clues: Array.isArray(input.clues) ? input.clues : [],
     exoskeleton: input.exoskeleton && typeof input.exoskeleton === 'object' ? input.exoskeleton : null,
     parallelLog: input.parallelLog && typeof input.parallelLog === 'object' ? input.parallelLog : null,
+    citizenMarket: input.citizenMarket && typeof input.citizenMarket === 'object' ? input.citizenMarket : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }

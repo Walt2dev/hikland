@@ -56,6 +56,15 @@
       "z": 0,
       "type": "landmark",
       "description": "Una vista abierta sobre las dunas."
+    },
+    {
+      "id": "ciudad_union",
+      "name": "Ciudad de G. De la Unión",
+      "zone": "union",
+      "x": -492,
+      "z": 650,
+      "type": "city",
+      "description": "Metrópoli costera de avenidas, cuadras y torres donde los ciudadanos pueden comprar edificios bajo la Carta de Propiedad de Hikland."
     }
   ],
   "npcs": [
