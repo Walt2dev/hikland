@@ -125,11 +125,14 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
       backdrop-filter: blur(6px);
       pointer-events: auto;
-      touch-action: pan-y;
+      cursor: grab;
+      touch-action: none;
       transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
     }
+    #exo-hud:active { cursor: grabbing; }
     #exo-hud.is-swiping { transition: none !important; user-select: none; }
-    #exo-hud.swiped-hidden { transform: translateX(calc(-100% - 36px)) !important; opacity: 0 !important; pointer-events: none !important; }
+    #exo-hud.swiped-hidden,
+    #exo-hud.swiped-hidden-left { transform: translateX(calc(-100% - 48px)) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
     .hud-swipe-hint {
       display: block; text-align: center; font: 700 .48rem monospace;
       letter-spacing: .08em; color: rgba(159, 176, 208, .72); margin-top: 1px;
@@ -205,15 +208,59 @@
     }
     #photo-overlay { position: fixed; inset: 0; z-index: 1800; display: none; pointer-events: none; }
     #photo-overlay.show { display: block; }
-    #photo-overlay .ph-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; }
+    #photo-overlay .ph-cross { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.65); border-radius: 50%; pointer-events: none; }
     #photo-overlay .ph-cross::before, #photo-overlay .ph-cross::after { content: ''; position: absolute; background: rgba(255,255,255,.65); }
     #photo-overlay .ph-cross::before { left: 50%; top: -8px; width: 1px; height: 50px; }
     #photo-overlay .ph-cross::after { top: 50%; left: -8px; height: 1px; width: 50px; }
-    #photo-overlay .ph-bar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; padding: 8px 16px; border-radius: 20px; border: 1px solid rgba(255,255,255,.25); background: rgba(3,8,14,.7); color: #eaf2ff; font: 700 .68rem monospace; letter-spacing: .06em; }
+    #photo-overlay .ph-top-left {
+      position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: calc(env(safe-area-inset-left) + 14px);
+      display: flex; align-items: center; gap: 6px; pointer-events: auto;
+    }
+    #photo-overlay .ph-exit-btn {
+      position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: calc(env(safe-area-inset-right) + 14px);
+      min-height: 44px; padding: 0 16px; border-radius: 999px;
+      border: 1px solid rgba(255, 118, 118, .65); background: rgba(26, 8, 12, .82);
+      color: #ffd6d6; font: 800 .72rem monospace; letter-spacing: .06em;
+      cursor: pointer; pointer-events: auto; backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .45);
+    }
+    #photo-overlay .ph-exit-btn:active { transform: scale(.95); }
+    #photo-overlay .ph-ctrl-btn {
+      min-width: 38px; min-height: 38px; padding: 0 10px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.28); background: rgba(5,12,22,.78);
+      color: #eaf2ff; font: 800 .72rem monospace; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    #photo-overlay .ph-ctrl-btn:active { transform: scale(.94); }
+    #photo-overlay .ph-fov-pill {
+      padding: 6px 10px; border-radius: 12px; border: 1px solid rgba(125,255,174,.38);
+      background: rgba(5,12,22,.78); color: #7dffae; font: 800 .72rem monospace;
+    }
+    #photo-overlay .ph-shutter-wrap {
+      position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px);
+      transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+    #photo-overlay .ph-shutter-btn {
+      width: 66px; height: 66px; border-radius: 50%; padding: 0; display: grid; place-items: center;
+      border: 3px solid #ffffff; background: radial-gradient(circle at 35% 30%, rgba(125,255,174,.38), rgba(8,18,30,.82));
+      color: #ffffff; cursor: pointer; pointer-events: auto;
+      box-shadow: 0 0 0 4px rgba(0,0,0,.35), 0 10px 26px rgba(0,0,0,.5);
+      transition: transform .1s ease;
+    }
+    #photo-overlay .ph-shutter-btn:active { transform: scale(.92); }
+    #photo-overlay .ph-shutter-btn svg { width: 28px; height: 28px; }
+    #photo-overlay .ph-bar {
+      display: flex; gap: 10px; align-items: center; padding: 6px 14px;
+      border-radius: 20px; border: 1px solid rgba(255,255,255,.22); background: rgba(3,8,14,.72);
+      color: #eaf2ff; font: 700 .64rem monospace; letter-spacing: .05em; pointer-events: none;
+    }
     #photo-overlay .ph-bar em { color: #9fb4cf; font-style: normal; font-weight: 400; }
-    #photo-overlay .ph-bar b { color: #7dffae; }
-    #photo-overlay .ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s ease; }
+    #photo-overlay .ph-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .35s ease; pointer-events: none; }
     #photo-overlay .ph-flash.on { opacity: .85; transition: none; }
+    @media (max-width: 760px), (pointer: coarse) {
+      #photo-overlay .ph-bar em { display: none; }
+      #photo-overlay .ph-shutter-wrap { bottom: calc(env(safe-area-inset-bottom) + 32px); }
+    }
     #rec-indicator { position: fixed; left: 18px; bottom: 72px; z-index: 1500; display: none; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 18px; border: 1px solid rgba(255,90,90,.6); background: rgba(20,4,6,.8); color: #ffd7d7; font: 700 .68rem monospace; letter-spacing: .08em; }
     #rec-indicator.show { display: flex; }
     #rec-indicator i { width: 9px; height: 9px; border-radius: 50%; background: #ff4d4d; animation: recPulse 1s infinite; }
@@ -313,12 +360,13 @@
       display: flex; flex-direction: column; align-items: center; gap: 1px;
       padding: 5px 9px; border-radius: 11px; border: 1px solid rgba(125,255,174,.45);
       background: rgba(4,12,18,.84); color: #d9ffe9; font: 700 .62rem monospace;
-      cursor: grab; pointer-events: auto; text-align: center; touch-action: pan-y;
+      cursor: grab; pointer-events: auto; text-align: center; touch-action: none;
       transition: transform .24s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
     }
     .waypoint-chip:active { cursor: grabbing; }
     .waypoint-chip.is-swiping { transition: none !important; user-select: none; }
-    .waypoint-chip.swiped-hidden { transform: translateX(260px) !important; opacity: 0 !important; pointer-events: none !important; }
+    .waypoint-chip.swiped-hidden { transform: translateX(280px) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
+    .waypoint-chip.swiped-hidden-left { transform: translateX(-280px) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
     .waypoint-chip.hidden { display: none; }
     .waypoint-chip b { color: #7dffae; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .waypoint-chip span { color: #8fa2c4; font-size: .56rem; }
@@ -423,7 +471,10 @@
       background: rgba(10,20,35,.94); border-left: 3px solid #66d9ff; border-radius: 10px;
       padding: 9px 12px; font-size: .78rem; color: #cfe8ff; box-shadow: 0 6px 18px rgba(0,0,0,.4);
       animation: clueIn .25s ease-out;
+      pointer-events: auto; cursor: grab; touch-action: none;
+      transition: transform .2s ease, opacity .2s ease;
     }
+    .clue-item.is-swiping { transition: none !important; user-select: none; }
     .clue-item b { color: #ffd966; display: block; margin-bottom: 2px; }
     @keyframes clueIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
 
@@ -897,13 +948,13 @@
       display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px;
       border: 1px solid rgba(125,255,174,.4); background: rgba(6,14,24,.94);
       box-shadow: 0 10px 26px rgba(0,0,0,.5); backdrop-filter: blur(8px);
-      cursor: grab; touch-action: pan-y;
+      cursor: grab; touch-action: none;
       transition: transform .25s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
     }
     .map-focus-bar:active { cursor: grabbing; }
     .map-focus-bar.is-swiping { transition: none !important; user-select: none; }
-    .map-focus-bar.swiped-hidden { transform: translateX(calc(100% + 40px)) !important; opacity: 0 !important; pointer-events: none !important; }
-    .map-focus-bar.swiped-hidden-left { transform: translateX(calc(-100% - 40px)) !important; opacity: 0 !important; pointer-events: none !important; }
+    .map-focus-bar.swiped-hidden { transform: translateX(calc(100% + 48px)) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
+    .map-focus-bar.swiped-hidden-left { transform: translateX(calc(-100% - 48px)) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
     .map-focus-bar.hidden { display: none; }
     .mfb-grip {
       flex: 0 0 6px; align-self: stretch; border-radius: 99px;
@@ -1570,7 +1621,7 @@
         <button type="button" class="exo-mod-btn" id="exo-btn-jet" style="--mc:#5ee7ff"><span>[4]</span>Jet</button>
         <button type="button" class="exo-mod-btn" id="exo-btn-scan" style="--mc:#ffd166"><span>[F]</span>Scan</button>
       </div>
-      <span class="hud-swipe-hint">← desliza a la izquierda para ocultar</span>
+      <span class="hud-swipe-hint">⇄ desliza a un lado para ocultar</span>
     </div>
     <button type="button" id="exo-hud-peek" class="hud-peek-tab hidden" title="Mostrar panel de Exoesqueleto y Planes">EXO ▶</button>
     <div id="equipped-widget" class="equipped-widget" aria-live="polite">
@@ -1813,7 +1864,7 @@
       </div>
       <div class="col-tabs">
         <button type="button" class="col-tab active" data-col-tab="houses">Casas</button>
-        <button type="button" class="col-tab" data-col-tab="ghosts">Mascotas</button>
+        <button type="button" class="col-tab" data-col-tab="ghosts">Mascotas y Fauna</button>
         <button type="button" class="col-tab" data-col-tab="minerals">Minerales</button>
       </div>
       <div id="col-body"></div>
@@ -1844,7 +1895,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261224mountains"></script>
+  <script type="module" src="./sandbox.js?v=20261224photofix"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

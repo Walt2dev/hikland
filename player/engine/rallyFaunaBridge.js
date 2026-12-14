@@ -165,6 +165,14 @@ export class RallyFaunaWorldSystem {
     const visibleSq = 225 * 225;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
+      if (e.capturedUntil && this.time < e.capturedUntil) {
+        if (e.built.group.visible) e.built.group.visible = false;
+        continue;
+      }
+      if (e.capturedUntil && this.time >= e.capturedUntil) {
+        e.capturedUntil = 0;
+        e.photographed = false;
+      }
       const dxF = e.x - focusX;
       const dzF = e.z - focusZ;
       const dSq = dxF * dxF + dzF * dzF;
@@ -210,6 +218,13 @@ export class RallyFaunaWorldSystem {
       e.built.group.position.set(e.x, e.y + yLift, e.z);
       e.built.animate(e, dt, this.time);
     }
+  }
+
+  captureEntity(entity) {
+    if (!entity || !entity.built) return false;
+    entity.capturedUntil = this.time + 45;
+    entity.built.group.visible = false;
+    return true;
   }
 
   update(dt, focus) {

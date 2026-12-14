@@ -735,6 +735,7 @@ export class PetSystem {
     this.onPhoto = options.onPhoto || null;
     this.getWantedBreed = options.getWantedBreed || null;
     this.hasCatMask = options.hasCatMask || (() => false);
+    this.isBreedPhotographed = options.isBreedPhotographed || (() => false);
     this.maxPets = options.maxPets || 5;
     this.pets = [];
     this.spawnCount = 0;
@@ -851,7 +852,7 @@ export class PetSystem {
 
   // Llamado al tomar una foto: identifica la mascota apuntada.
   photograph(photoId) {
-    const pet = this.bestAimedPet(26, 0.94);
+    const pet = this.bestAimedPet(28, 0.91);
     if (!pet) return null;
     pet.photographed = true;
     pet.photoId = photoId || pet.photoId || null;
@@ -862,7 +863,7 @@ export class PetSystem {
   }
 
   updateCapture(dt, now) {
-    const best = this.bestAimedPet(19, 0.965);
+    const best = this.bestAimedPet(22, 0.93);
     if (!best) {
       this.captureTarget = null;
       this.captureProgress = Math.max(0, this.captureProgress - dt * 1.8);
@@ -874,7 +875,9 @@ export class PetSystem {
       this.captureTarget = best;
       this.captureProgress = 0;
     }
-    if (!best.photographed) {
+    const alreadyPhoto = !!(best.photographed || (this.isBreedPhotographed && this.isBreedPhotographed(def.breed)));
+    if (alreadyPhoto && !best.photographed) best.photographed = true;
+    if (!alreadyPhoto) {
       this.pushState({ visible: true, name: def.breed, progress: 0, message: 'Tómale una foto (P) para identificarla' });
       return;
     }

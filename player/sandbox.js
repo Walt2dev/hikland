@@ -6,7 +6,7 @@ import { World, CHUNK_SIZE } from './engine/world.js?v=20261224mountains';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
-import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224mountains';
+import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js';
@@ -65,7 +65,7 @@ import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=202
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
 import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261217breeds';
-import { PetSystem } from './engine/pets.js?v=20261218katti';
+import { PetSystem } from './engine/pets.js?v=20261224photofix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
@@ -120,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224mountains';
+} from './engine/saveGame.js?v=20261224photofix';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -436,6 +436,10 @@ let rallyFauna = null;
 let waypointSwipeCtrl = null;
 let mapFocusSwipeCtrl = null;
 let exoHudSwipeCtrl = null;
+let petHudState = null;
+let ghostHudState = null;
+let wildHudState = null;
+const wildCapture = { target: null, progress: 0, lastKey: '' };
 let lastWeatherState = { rain: 0, snow: 0, leaves: 0, overcast: 0 };
 let exoHudSig = '';
 let specialtyShops = [];
@@ -1445,6 +1449,7 @@ async function buildWorld(opts = {}) {
     }),
     isFlashlightOn: () => !!(flashlight && flashlight.isOn),
     hasCatMask: () => hasCatMask(),
+    isBreedPhotographed: (breed) => isPetBreedPhotographed(breed),
     getWantedBreed: () => (petQuests ? petQuests.wantedBreed() : null),
     onPhoto: (pet) => {
       if (petQuests) petQuests.notePhoto(pet.breed);
@@ -1468,7 +1473,10 @@ async function buildWorld(opts = {}) {
       showClueToast('Mascota rescatada', pet.breed + ' (' + pet.species + ') · ' + (pet.fact || ''));
       updateHUD();
     },
-    onState: (captureState) => { if (!isDeathValley()) updateGhostCaptureUI(captureState); },
+    onState: (captureState) => {
+      petHudState = (!isDeathValley() && captureState && captureState.visible) ? captureState : null;
+      syncCaptureHud();
+    },
     onToast: (title, text) => showClueToast(title, text)
   });
   if (nahualGhosts) nahualGhosts.dispose();
@@ -1495,7 +1503,10 @@ async function buildWorld(opts = {}) {
       adventureFlag('av4_ghost_capture', 'Miztli: El espíritu te sigue. Llévalo a una casa del valle.');
       updateHUD();
     },
-    onState: (captureState) => { if (isDeathValley()) updateGhostCaptureUI(captureState); },
+    onState: (captureState) => {
+      ghostHudState = (isDeathValley() && captureState && captureState.visible) ? captureState : null;
+      syncCaptureHud();
+    },
     onToast: (title, text) => showClueToast(title, text)
   });
   buildRallyPortal();
@@ -4447,6 +4458,8 @@ function bindEvents() {
   document.addEventListener('mousedown', e => {
     if (!state.started || state.mode === 'menu') return;
     if (state.photoMode) {
+      if (state.touchControlsActive) return;
+      if (e.target && e.target.closest && e.target.closest('#photo-overlay button, #touch-controls, #clue-toast')) return;
       if (e.button === 0) { e.preventDefault(); capturePhoto(); }
       return;
     }
@@ -4514,7 +4527,7 @@ function bindEvents() {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (state.photoMode) {
       if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); togglePhotoMode(false); }
-      else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); capturePhoto(); }
+      else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); keys.Space = false; capturePhoto(); }
       else if (e.code === 'KeyB') { e.preventDefault(); toggleGallery(); }
       else if (e.code === 'KeyF') { e.preventDefault(); cyclePhotoFilter(); }
       return;
@@ -5420,6 +5433,7 @@ function loop(external = false) {
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
+  if (!paused) updateWildAnimalCapture(dt);
   if (petQuests) petQuests.update(dt);
   if (draccoinSystem) {
     draccoinSystem.update(dt);
@@ -5611,7 +5625,7 @@ function maybeAutoQuality() {
 function updatePlayerOnFoot(dt) {
   state.playerInputF = 0;
   state.playerInputR = 0;
-  if (state.photoMode || state.galleryOpen) return;
+  if (state.galleryOpen) return;
   if (state.mode === 'talk') return;
   if ($('pause').classList.contains('show') || state.journalOpen || state.chatOpen) return;
   if (state.flyMode) { updateFlight(dt); return; }
@@ -9211,7 +9225,7 @@ function waypointDistance() {
   const f = focusPosition();
   return Math.hypot(state.waypoint.x - f.x, state.waypoint.z - f.z);
 }
-function attachLateralSwipeHide({ element, peekButton, storageKey, direction = 'both', threshold = 48, isEligible = () => true }) {
+function attachLateralSwipeHide({ element, peekButton, storageKey, direction = 'both', threshold = 36, isEligible = () => true }) {
   if (!element) return null;
   let dismissed = false;
   try { dismissed = localStorage.getItem(storageKey) === '1'; } catch (e) { dismissed = false; }
@@ -9237,20 +9251,21 @@ function attachLateralSwipeHide({ element, peekButton, storageKey, direction = '
     sync();
   }
 
-  element.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (!isEligible()) return;
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, active: false, t0: performance.now() };
-    element._justSwiped = false;
-  });
+  // Evita que un gesto de arrastre dispare clics en botones internos al soltar
+  element.addEventListener('click', (e) => {
+    if (element._justSwiped) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
 
   const onMove = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x0;
     const dy = e.clientY - drag.y0;
     if (!drag.active) {
-      if (Math.abs(dx) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.15) { drag = null; return; }
+      if (Math.abs(dx) < 7) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.4) { finishDrag(false); return; }
       if (direction === 'left' && dx > 0) return;
       if (direction === 'right' && dx < 0) return;
       drag.active = true;
@@ -9259,34 +9274,47 @@ function attachLateralSwipeHide({ element, peekButton, storageKey, direction = '
     }
     const clampedDx = direction === 'left' ? Math.min(0, dx) : (direction === 'right' ? Math.max(0, dx) : dx);
     drag.dx = clampedDx;
-    const ratio = Math.min(1, Math.abs(clampedDx) / 140);
+    const ratio = Math.min(1, Math.abs(clampedDx) / 110);
     element.style.transform = `translateX(${Math.round(clampedDx)}px)`;
-    element.style.opacity = String(Math.max(0.18, 1 - ratio * 0.82));
+    element.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
   };
 
-  const onEnd = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const wasActive = drag.active;
-    const dx = drag.dx;
-    const dt = Math.max(1, performance.now() - drag.t0);
-    const velocity = Math.abs(dx) / dt;
+  function finishDrag(evaluate) {
+    if (!drag) return;
+    const cur = drag;
     drag = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
     element.classList.remove('is-swiping');
-    try { element.releasePointerCapture(e.pointerId); } catch (err) { /* noop */ }
-    if (!wasActive) return;
+    try { element.releasePointerCapture(cur.id); } catch (err) { /* noop */ }
+    if (!cur.active) return;
     element._justSwiped = true;
-    setTimeout(() => { element._justSwiped = false; }, 160);
-    if (Math.abs(dx) >= threshold || (Math.abs(dx) >= 24 && velocity > 0.45)) {
-      setDismissed(true, dx < 0 ? -1 : 1);
+    setTimeout(() => { element._justSwiped = false; }, 200);
+    const dt = Math.max(1, performance.now() - cur.t0);
+    const velocity = Math.abs(cur.dx) / dt;
+    if (evaluate && (Math.abs(cur.dx) >= threshold || (Math.abs(cur.dx) >= 18 && velocity > 0.32))) {
+      setDismissed(true, cur.dx < 0 ? -1 : 1);
     } else {
       element.style.transform = '';
       element.style.opacity = '';
     }
+  }
+
+  const onEnd = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    finishDrag(true);
   };
 
-  element.addEventListener('pointermove', onMove);
-  element.addEventListener('pointerup', onEnd);
-  element.addEventListener('pointercancel', onEnd);
+  element.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (!isEligible()) return;
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, active: false, t0: performance.now() };
+    element._justSwiped = false;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  });
 
   if (peekButton) {
     peekButton.addEventListener('click', (e) => {
@@ -9305,7 +9333,7 @@ function initSwipeableHudPanels() {
     peekButton: $('waypoint-peek-tab'),
     storageKey: 'hikland_hud_waypoint_swiped',
     direction: 'both',
-    threshold: 46,
+    threshold: 34,
     isEligible: () => !!state.waypoint
   });
   mapFocusSwipeCtrl = attachLateralSwipeHide({
@@ -9313,15 +9341,15 @@ function initSwipeableHudPanels() {
     peekButton: $('map-focus-peek'),
     storageKey: 'hikland_hud_mapbar_swiped',
     direction: 'both',
-    threshold: 56,
+    threshold: 40,
     isEligible: () => !!state.waypoint && !!state.mapOpen
   });
   exoHudSwipeCtrl = attachLateralSwipeHide({
     element: $('exo-hud'),
     peekButton: $('exo-hud-peek'),
     storageKey: 'hikland_hud_exo_swiped',
-    direction: 'left',
-    threshold: 56,
+    direction: 'both',
+    threshold: 40,
     isEligible: () => !!state.started
   });
 }
@@ -9486,6 +9514,7 @@ function currentSavePayload() {
     parallelLog: parallelLog ? parallelLog.serialize() : null,
     citizenMarket: citizenMarket ? citizenMarket.serialize() : null,
     minerals: mineralSystem ? mineralSystem.exportSave() : null,
+    wildAnimals: loadWildAnimalAlbum(),
     questMode: state.questMode,
     questId: state.questId
   });
@@ -9575,6 +9604,7 @@ function applySaveData(save) {
   if (parallelLog && save.parallelLog) parallelLog.restore(save.parallelLog);
   if (citizenMarket && save.citizenMarket) citizenMarket.restore(save.citizenMarket);
   if (mineralSystem && save.minerals) mineralSystem.applySave(save.minerals);
+  if (save.wildAnimals && typeof save.wildAnimals === 'object') saveWildAnimalAlbum(save.wildAnimals);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -10764,7 +10794,37 @@ function ensurePhotoOverlay() {
   if (photoOverlay) return photoOverlay;
   photoOverlay = document.createElement('div');
   photoOverlay.id = 'photo-overlay';
-  photoOverlay.innerHTML = '<div class="ph-cross"></div><div class="ph-bar"><span>MODO FOTO</span><em>P salir · clic/RT capturar · rueda o LB/RB zoom</em><b id="ph-fov">62°</b></div><div class="ph-flash"></div>';
+  photoOverlay.innerHTML = `
+    <div class="ph-cross"></div>
+    <div class="ph-top-left">
+      <button type="button" class="ph-ctrl-btn" id="ph-zoom-out" aria-label="Alejar zoom">−</button>
+      <span class="ph-fov-pill" id="ph-fov">62°</span>
+      <button type="button" class="ph-ctrl-btn" id="ph-zoom-in" aria-label="Acercar zoom">+</button>
+      <button type="button" class="ph-ctrl-btn" id="ph-filter-btn" aria-label="Cambiar filtro">Filtro</button>
+    </div>
+    <button type="button" class="ph-exit-btn" id="ph-exit-btn" aria-label="Salir del modo fotografía">✕ Salir</button>
+    <div class="ph-shutter-wrap">
+      <button type="button" class="ph-shutter-btn" id="ph-shutter-btn" aria-label="Tomar foto" title="Tomar foto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <div class="ph-bar"><span>MODO FOTO</span><em>WASD/Joystick mover · P/Esc salir · clic/Espacio capturar</em></div>
+    </div>
+    <div class="ph-flash"></div>
+  `;
+  const stopTap = (el, fn) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      fn();
+    });
+  };
+  stopTap(photoOverlay.querySelector('#ph-exit-btn'), () => togglePhotoMode(false));
+  stopTap(photoOverlay.querySelector('#ph-shutter-btn'), () => capturePhoto());
+  stopTap(photoOverlay.querySelector('#ph-zoom-in'), () => adjustPhotoFov(-8));
+  stopTap(photoOverlay.querySelector('#ph-zoom-out'), () => adjustPhotoFov(8));
+  stopTap(photoOverlay.querySelector('#ph-filter-btn'), () => cyclePhotoFilter());
   document.body.appendChild(photoOverlay);
   return photoOverlay;
 }
@@ -11008,7 +11068,13 @@ function capturePhoto() {
     if (photographedPet) {
       recordPetPhoto(photographedPet);
       completeTutorialStep('photo');
-      showClueToast('Foto de mascota', photographedPet.breed + ' guardada · Colecciones › Mascotas.');
+      showClueToast('Foto de mascota', photographedPet.breed + ' guardada · Enciende la linterna (L) para almacenarla.');
+      return;
+    }
+    const photographedWild = photographAimedWildAnimal(item.id);
+    if (photographedWild) {
+      completeTutorialStep('photo');
+      showClueToast('Animal fotografiado · ' + photographedWild.name, 'Apúntale ahora con la linterna (L) para cargar su barra y almacenarlo.');
       return;
     }
     if (anomaly) {
@@ -11379,8 +11445,49 @@ function showClueToast(title, text) {
   div.className = 'clue-item comic-item comic-text';
   div.style.setProperty('--comic-tilt', comicTilt());
   div.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(text || '')}`;
+  let removed = false;
+  const removeToast = () => {
+    if (removed) return;
+    removed = true;
+    div.remove();
+  };
+  let drag = null;
+  const onMove = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0;
+    if (!drag.active && Math.abs(dx) < 6) return;
+    drag.active = true;
+    drag.dx = dx;
+    div.classList.add('is-swiping');
+    div.style.transform = `translateX(${Math.round(dx)}px)`;
+    div.style.opacity = String(Math.max(0.15, 1 - Math.abs(dx) / 110));
+  };
+  const onEnd = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const cur = drag;
+    drag = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    div.classList.remove('is-swiping');
+    if (cur.active && Math.abs(cur.dx) >= 34) {
+      div.style.transform = `translateX(${cur.dx < 0 ? -320 : 320}px)`;
+      div.style.opacity = '0';
+      setTimeout(removeToast, 180);
+    } else {
+      div.style.transform = '';
+      div.style.opacity = '';
+    }
+  };
+  div.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    drag = { id: e.pointerId, x0: e.clientX, dx: 0, active: false };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  });
   box.appendChild(div);
-  setTimeout(() => div.remove(), 5200);
+  setTimeout(removeToast, 5200);
 }
 
 function showFloatingText(text, pos, color) {
@@ -11404,7 +11511,216 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>]/g, m => (m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'));
 }
 
-// ---------- INMOBILIARIA / FANTASMAS / COLECCIONES ----------
+// ---------- INMOBILIARIA / FANTASMAS / COLECCIONES / FAUNA FOTOGRAFIADA ----------
+const WILD_ANIMAL_ALBUM_KEY = 'hikland_wild_animals_v1';
+const WILD_ANIMAL_META = {
+  deer: { name: 'Venado', habitat: 'Bosque y Pradera', fact: 'Ágil habitante de los claros y valles verdes de Hikland.' },
+  rabbit: { name: 'Conejo Silvestre', habitat: 'Pradera y Aldeas', fact: 'Salta veloz entre la hierba buscando brotes frescos.' },
+  fox: { name: 'Zorro', habitat: 'Bosques y Montañas', fact: 'Curioso explorador de laderas, cerros y zonas frías.' },
+  duck: { name: 'Pato Costero', habitat: 'Ríos y Costa', fact: 'Habita cerca de humedales, ríos y playas tranquilas.' },
+  lizard: { name: 'Lagartija del Desierto', habitat: 'Zonas Áridas', fact: 'Se desplaza rápido sobre arena cálida y roca roja.' },
+  butterfly: { name: 'Mariposa', habitat: 'Praderas y Jardines', fact: 'Polinizadora de colores vivos activa durante el día.' },
+  firefly: { name: 'Luciérnaga', habitat: 'Bosques Nocturnos', fact: 'Ilumina la noche con destellos bioluminiscentes.' },
+  cobra: { name: 'Cobra del Desierto', habitat: 'Valle del Sol', fact: 'Serpiente encapuchada oriunda de las dunas ardientes.' },
+  viper: { name: 'Víbora de las Dunas', habitat: 'Valle del Sol', fact: 'Serpiente veloz que serpentea entre los médanos.' },
+  seal: { name: 'Foca Polar', habitat: 'Zona Nevada de Arua', fact: 'Se desliza alegremente por la nieve y costas heladas.' },
+  bird: { name: 'Ave de Hikland', habitat: 'Cielos de Hikland', fact: 'Surca en bandada los valles, montañas y costas.' }
+};
+
+function loadWildAnimalAlbum() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WILD_ANIMAL_ALBUM_KEY) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveWildAnimalAlbum(map) {
+  try { localStorage.setItem(WILD_ANIMAL_ALBUM_KEY, JSON.stringify(map || {})); } catch (e) { /* noop */ }
+}
+
+function isWildAnimalPhotographed(kind) {
+  if (!kind) return false;
+  const album = loadWildAnimalAlbum();
+  return !!(album[kind] && album[kind].photographed);
+}
+
+function isPetBreedPhotographed(breed) {
+  if (!breed) return false;
+  const album = loadPetAlbum();
+  return album.some((item) => item && item.breed === breed);
+}
+
+function findAimedWildAnimal(maxDistance = 24, minDot = 0.91) {
+  const origin = new THREE.Vector3(player.x, player.y + 1.5, player.z);
+  const dir = getAimDirection();
+  let best = null;
+  let bestDot = minDot;
+
+  const checkEntity = (source, entity, kind, pos, yOff = 0.4) => {
+    if (!pos) return;
+    const to = new THREE.Vector3(pos.x - origin.x, (pos.y + yOff) - origin.y, pos.z - origin.z);
+    const dist = to.length();
+    if (dist < 0.3 || dist > maxDistance) return;
+    const dot = to.normalize().dot(dir);
+    if (dot > bestDot) {
+      bestDot = dot;
+      best = { source, entity, kind };
+    }
+  };
+
+  if (wildlife && Array.isArray(wildlife.critters)) {
+    for (const c of wildlife.critters) {
+      if (!c || !c.group || !c.group.visible) continue;
+      checkEntity('wildlife', c, c.kind || 'rabbit', c.group.position, c.hover ? 0.15 : 0.42);
+    }
+  }
+  if (rallyFauna) {
+    for (const s of rallyFauna.snakes || []) {
+      if (!s || !s.built || !s.built.group || !s.built.group.visible || (s.capturedUntil && rallyFauna.time < s.capturedUntil)) continue;
+      checkEntity('rally', s, s.kind || 'viper', s.built.group.position, 0.55);
+    }
+    for (const f of rallyFauna.seals || []) {
+      if (!f || !f.built || !f.built.group || !f.built.group.visible || (f.capturedUntil && rallyFauna.time < f.capturedUntil)) continue;
+      checkEntity('rally', f, 'seal', f.built.group.position, 0.45);
+    }
+  }
+  if (wildlife && Array.isArray(wildlife.flocks)) {
+    for (const fl of wildlife.flocks) {
+      if (!fl || !fl.group || !fl.group.visible) continue;
+      checkEntity('flock', fl, 'bird', fl.group.position, 0);
+    }
+  }
+  return best;
+}
+
+function photographAimedWildAnimal(photoId) {
+  const hit = findAimedWildAnimal(30, 0.90);
+  if (!hit) return null;
+  const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland', fact: 'Fauna viva de Hikland.' };
+  hit.entity.photographed = true;
+  hit.entity.photoId = photoId || hit.entity.photoId || null;
+  const album = loadWildAnimalAlbum();
+  const prev = album[hit.kind] || { kind: hit.kind, name: meta.name, habitat: meta.habitat, fact: meta.fact, capturedCount: 0 };
+  album[hit.kind] = {
+    ...prev,
+    name: meta.name,
+    habitat: meta.habitat,
+    fact: meta.fact,
+    photographed: true,
+    photoId: photoId || prev.photoId || null,
+    photographedAt: prev.photographedAt || Date.now()
+  };
+  saveWildAnimalAlbum(album);
+  return album[hit.kind];
+}
+
+function captureWildAnimal(hit) {
+  if (!hit || !hit.entity) return;
+  const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland', fact: 'Fauna viva de Hikland.' };
+  const album = loadWildAnimalAlbum();
+  const prev = album[hit.kind] || { kind: hit.kind, name: meta.name, habitat: meta.habitat, fact: meta.fact, photographed: true, capturedCount: 0 };
+  const nextCount = (Number(prev.capturedCount) || 0) + 1;
+  album[hit.kind] = {
+    ...prev,
+    name: meta.name,
+    habitat: meta.habitat,
+    fact: meta.fact,
+    photographed: true,
+    photoId: hit.entity.photoId || prev.photoId || null,
+    capturedCount: nextCount,
+    capturedAt: Date.now()
+  };
+  saveWildAnimalAlbum(album);
+
+  if (hit.source === 'wildlife' && wildlife && wildlife.removeCritter) {
+    wildlife.removeCritter(hit.entity);
+  } else if (hit.source === 'rally' && rallyFauna && rallyFauna.captureEntity) {
+    rallyFauna.captureEntity(hit.entity);
+  } else if (hit.source === 'flock' && wildlife && wildlife.removeFlock) {
+    wildlife.removeFlock(hit.entity);
+  }
+
+  awardDraccoins(player, 20);
+  showClueToast(
+    'Animal almacenado · ' + meta.name,
+    `Guardado en Colecciones › Mascotas y Fauna (×${nextCount}) · +20 D.`
+  );
+  updateHUD();
+  if (state.collectionsOpen) renderCollections('ghosts');
+}
+
+function updateWildAnimalCapture(dt) {
+  if (state.mode !== 'foot' || state.photoMode || (petHudState && petHudState.visible) || (ghostHudState && ghostHudState.visible)) {
+    wildCapture.target = null;
+    wildCapture.progress = 0;
+    if (wildHudState) {
+      wildHudState = null;
+      syncCaptureHud();
+    }
+    return;
+  }
+  const lightOn = !!(flashlight && flashlight.isOn);
+  const hit = lightOn ? findAimedWildAnimal(22, 0.915) : null;
+  if (!hit) {
+    wildCapture.target = null;
+    wildCapture.progress = Math.max(0, wildCapture.progress - dt * 2.0);
+    if (wildHudState) {
+      wildHudState = null;
+      syncCaptureHud();
+    }
+    return;
+  }
+  const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland' };
+  const isPhotographed = !!(hit.entity.photographed || isWildAnimalPhotographed(hit.kind));
+  if (!isPhotographed) {
+    wildCapture.target = hit.entity;
+    wildCapture.progress = 0;
+    wildHudState = {
+      visible: true,
+      name: meta.name,
+      progress: 0,
+      message: 'Tómale una foto primero (P) para almacenarlo'
+    };
+    syncCaptureHud();
+    return;
+  }
+  if (hit.entity !== wildCapture.target) {
+    wildCapture.target = hit.entity;
+    wildCapture.progress = 0;
+  }
+  // Calma ligeramente al animal mientras lo ilumina la linterna
+  if (hit.source === 'wildlife' && hit.entity) {
+    hit.entity.fleeTimer = 0;
+    hit.entity.wait = Math.max(hit.entity.wait || 0, 0.4);
+  }
+  wildCapture.progress = Math.min(1, wildCapture.progress + dt / 1.4);
+  wildHudState = {
+    visible: true,
+    name: meta.name,
+    progress: wildCapture.progress,
+    message: wildCapture.progress >= 1 ? '¡Almacenado!' : 'Mantén la linterna apuntando para almacenarlo'
+  };
+  syncCaptureHud();
+  if (wildCapture.progress >= 1) {
+    captureWildAnimal(hit);
+    wildCapture.target = null;
+    wildCapture.progress = 0;
+    wildHudState = null;
+    syncCaptureHud();
+  }
+}
+
+function syncCaptureHud() {
+  const active = (petHudState && petHudState.visible)
+    ? petHudState
+    : ((ghostHudState && ghostHudState.visible)
+      ? ghostHudState
+      : ((wildHudState && wildHudState.visible) ? wildHudState : null));
+  updateGhostCaptureUI(active);
+}
+
 function updateGhostCaptureUI(captureState) {
   const box = $('ghost-capture');
   if (!box) return;
@@ -11970,9 +12286,20 @@ async function renderCollections(tab = 'houses') {
         <small>${entry.fact ? escapeHtml(entry.fact) + ' · ' : ''}${new Date(entry.photographedAt || Date.now()).toLocaleDateString()}</small>
       </article>`);
     }
+    const wildAlbum = loadWildAnimalAlbum();
+    const wildList = Object.values(wildAlbum).filter((w) => w && (w.photographed || w.capturedCount > 0));
+    for (const w of wildList) {
+      const stored = (Number(w.capturedCount) || 0) > 0;
+      cards.push(`<article class="col-card ${stored ? 'sold' : 'ghost'}">
+        ${w.photoId ? `<div class="col-photo" data-photo="${escapeHtml(w.photoId)}"></div>` : `<div class="col-ghost-icon">${ghostIconSvg()}</div>`}
+        <h4>${escapeHtml(w.name || w.kind)} ${stored ? '· ×' + w.capturedCount : ''}</h4>
+        <span>${stored ? 'Almacenado con linterna' : 'Fotografiado · apunta con linterna (L)'}</span>
+        <small>${escapeHtml(w.habitat || 'Hikland')}${w.fact ? ' · ' + escapeHtml(w.fact) : ''}</small>
+      </article>`);
+    }
     body.innerHTML = counts + (cards.length
       ? `<div class="col-grid">${cards.join('')}</div>`
-      : '<p class="re-empty">Aún no has rescatado criaturas. De noche captura nahuales con la linterna (L) en el Valle de la Muerte, o fotografía mascotas (P) en el resto del mapa.</p>');
+      : '<p class="re-empty">Aún no has almacenado mascotas ni animales. Fotografía cualquier animal o mascota (P) y apúntale con la linterna (L) para cargar su barra y almacenarlo.</p>');
     hydrateCollectionPhotos(body);
     return;
   }
