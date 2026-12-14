@@ -960,7 +960,7 @@ export class PetSystem {
     group.position.set(x, baseY, z);
     this.scene.add(group);
     const pet = {
-      id: 'pet_' + this.spawnCount + '_' + Math.floor(hashString(def.breed + this.spawnCount) * 1e6).toString(36),
+      id: 'pet_' + Date.now().toString(36) + '_' + this.spawnCount + '_' + Math.floor(hashString(def.breed + this.spawnCount + ':' + Math.round(x) + ':' + Math.round(z)) * 1e6).toString(36),
       def,
       x,
       z,

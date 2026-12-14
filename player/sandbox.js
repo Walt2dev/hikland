@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224courts';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224trees';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
@@ -64,8 +64,8 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261218katti';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261217breeds';
-import { PetSystem } from './engine/pets.js?v=20261224photofix';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261224petfix';
+import { PetSystem } from './engine/pets.js?v=20261224petfix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
@@ -12060,9 +12060,19 @@ function captureWildAnimal(hit) {
   }
 
   awardDraccoins(player, 20);
+  if (realEstate) {
+    realEstate.addPet({
+      id: 'wild_' + hit.kind + '_' + Date.now().toString(36) + '_' + nextCount,
+      breed: meta.name,
+      species: 'Fauna rescatada',
+      fact: meta.fact,
+      photoId: hit.entity.photoId || prev.photoId || null,
+      capturedAt: Date.now()
+    });
+  }
   showClueToast(
-    'Animal almacenado · ' + meta.name,
-    `Guardado en Colecciones › Mascotas y Fauna (×${nextCount}) · +20 D.`
+    'Animal rescatado · ' + meta.name,
+    `Guardado en Colecciones (×${nextCount}) y listo para llevar a una casa · +20 D.`
   );
   notifyProfessionUnlockMilestone(prevRescues, getTotalRescuedPetsCount());
   updateHUD();
@@ -12344,7 +12354,7 @@ function tryAskPetClue() {
     showClueToast('Vecinos', 'Acércate a un vecino y pulsa K para preguntar por su mascota.');
     return;
   }
-  if (realEstate && realEstate.nearestHouse(player.x, player.z, 45, ['available'])) {
+  if (realEstate && (realEstate.nearestHouse(player.x, player.z, 65, ['available']) || realEstate.getCapturedCount() > 0)) {
     tryNegotiateHouse(npc);
     return;
   }
@@ -12424,17 +12434,51 @@ function showPetInterior(res) {
   window.addEventListener('keydown', onKey, true);
 }
 
-function findNearestHouseForDelivery(radius = 12) {
-  if (!realEstate || !playerRoads || !playerRoads.houseList) return null;
-  const houses = playerRoads.houseList();
+function collectCandidateHousesForDelivery() {
+  const out = [];
+  const seen = new Set();
+  const pushHouse = (key, x, z, w = 8, d = 8, h = 4, kind = 'building') => {
+    if (!key || seen.has(key) || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    seen.add(key);
+    out.push({ key, x, z, w, d, h, kind });
+  };
+  if (playerRoads && playerRoads.houseList) {
+    for (const h of playerRoads.houseList()) {
+      if (h) pushHouse(h.key, h.x, h.z, h.w || 6, h.d || 6, h.h || 4, h.kind || 'building');
+    }
+  }
+  if (terrain && terrain.settlementPlan && Array.isArray(terrain.settlementPlan.lots)) {
+    for (const lot of terrain.settlementPlan.lots) {
+      if (!lot || !lot.id) continue;
+      if (lot.category === 'park' || lot.category === 'plaza' || lot.category === 'court') continue;
+      pushHouse(lot.id, lot.x, lot.z, lot.w || 10, lot.d || 10, lot.h || 6, lot.category || 'building');
+    }
+  }
+  if (world && world.getLoadedChunks) {
+    for (const chunk of world.getLoadedChunks().values()) {
+      for (const f of chunk.features || []) {
+        if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.z)) continue;
+        if (f.kind !== 'building' && f.kind !== 'house' && f.kind !== 'cabin') continue;
+        const key = f.key || ('bld_' + Math.round(f.x) + '_' + Math.round(f.z));
+        pushHouse(key, f.x, f.z, f.w || 8, f.d || 8, f.h || 5, f.kind);
+      }
+    }
+  }
+  return out;
+}
+
+function findNearestHouseForDelivery(radius = 20) {
+  if (!realEstate) return null;
+  const houses = collectCandidateHousesForDelivery();
   let best = null;
   let bestDistance = radius;
   for (const house of houses) {
     if (!realEstate.canClearHouse(house.key)) continue;
-    const distance = Math.hypot(player.x - house.x, player.z - house.z);
-    if (distance < bestDistance) {
+    const centerDist = Math.hypot(player.x - house.x, player.z - house.z);
+    const edgeDist = Math.max(0, centerDist - Math.max(house.w || 6, house.d || 6) * 0.5);
+    if (edgeDist < bestDistance) {
       best = house;
-      bestDistance = distance;
+      bestDistance = edgeDist;
     }
   }
   return best;
@@ -12451,29 +12495,33 @@ function carriedCreatureLabel(record) {
   return { spirit, name: name || (spirit ? 'El espíritu' : 'La mascota') };
 }
 
-function deliverPetToHouse(house) {
-  if (!realEstate || !house || !realEstate.canClearHouse(house.key)) return false;
+function deliverPetToHouse(house, opts = {}) {
+  if (!realEstate || !house || !realEstate.canClearHouse(house.key)) return null;
   const pet = realEstate.consumePet();
   if (!pet) {
-    showClueToast('Criaturas', 'No llevas criaturas rescatadas.');
-    return false;
+    if (!opts.silent) showClueToast('Criaturas', 'No llevas criaturas rescatadas.');
+    return null;
   }
   const record = realEstate.registerHouse(house, pet);
   if (!record) {
-    showClueToast('Casa', 'No se pudo registrar la casa.');
-    return false;
+    if (!opts.silent) showClueToast('Casa', 'No se pudo registrar la casa.');
+    return null;
   }
-  const creature = carriedCreatureLabel(pet);
-  if (creature.spirit) {
-    showClueToast('Espíritu en paz', creature.name + ' descansa en ' + record.name + '. La casa quedó despejada; habla con un vecino (K).');
-    adventureFlag('av4_ghost_deliver', 'Miztli: La casa está en paz. Habla con un vecino para cerrar el trato.');
-  } else {
-    showClueToast('Mascota a salvo', creature.name + ' está a salvo en ' + record.name + '. Habla con un vecino (K).');
-    adventureFlag('av3_pet_deliver', 'Miztli: La mascota está a salvo. Una vida ha vuelto a casa.');
+  if (!opts.silent) {
+    const creature = carriedCreatureLabel(pet);
+    const left = realEstate.getCapturedCount();
+    const leftTxt = left > 0 ? ` (Te quedan ${left} rescatadas).` : '';
+    if (creature.spirit) {
+      showClueToast('Espíritu en paz', creature.name + ' descansa en ' + record.name + '. Habla con un vecino (K).' + leftTxt);
+      adventureFlag('av4_ghost_deliver', 'Miztli: La casa está en paz. Habla con un vecino para cerrar el trato.');
+    } else {
+      showClueToast('Mascota a salvo', creature.name + ' está a salvo en ' + record.name + '. Habla con un vecino (K).' + leftTxt);
+      adventureFlag('av3_pet_deliver', 'Miztli: La mascota está a salvo. Una vida ha vuelto a casa.');
+    }
   }
   if (houseAuras) houseAuras.refresh();
   updateGhostCaptureUI(null);
-  return true;
+  return record;
 }
 
 function tryNegotiateHouse(npcOverride) {
@@ -12482,12 +12530,24 @@ function tryNegotiateHouse(npcOverride) {
     return;
   }
   if (state.realEstateOpen || state.collectionsOpen || state.musicShopOpen || state.shopOpen) return;
-  const npc = npcOverride || findNearestNpc(3.6);
+  const npc = npcOverride || findNearestNpc(4.2);
   if (!npc) {
     showClueToast('Vecino', 'Acercate a un vecino para que te agradezca.');
     return;
   }
-  const house = realEstate.nearestHouse(player.x, player.z, 45, ['available']);
+  let house = realEstate.nearestHouse(player.x, player.z, 75, ['available']);
+  // Si ya vendiste la casa cercana pero llevas más mascotas rescatadas, vincula automáticamente
+  // una mascota rescatada a la siguiente casa/edificio disponible más cercano.
+  if (!house && realEstate.getCapturedCount() > 0) {
+    const candidate = findNearestHouseForDelivery(75);
+    if (candidate) {
+      house = deliverPetToHouse(candidate, { silent: true });
+    } else {
+      const carried = realEstate.getCapturedCount();
+      showClueToast('Mascotas rescatadas', `Llevas ${carried} ${carried === 1 ? 'mascota rescatada' : 'mascotas rescatadas'}. Acércate a otra casa o ciudad para venderla a un vecino.`);
+      return;
+    }
+  }
   if (!house) {
     if (isDeathValley()) {
       showClueToast('Vecino', 'Aún no hay casas despejadas en el valle. Captura un nahual de noche con la linterna y llévalo a una casa.');
@@ -12502,9 +12562,11 @@ function tryNegotiateHouse(npcOverride) {
     return;
   }
   const spirit = paid.petSpecies === 'Espíritu';
+  const remaining = realEstate.getCapturedCount();
+  const remText = remaining > 0 ? ` · Aún llevas ${remaining} rescatadas para más casas.` : '';
   awardDraccoins(player, 100);
   if (spirit) adventureFlag('av4_house_sold', 'Miztli: El trato está hecho. El valle respira un poco mejor.');
-  showClueToast(spirit ? 'Espíritu en paz' : '¡Casa comprada!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 D. ¡Elige qué negocio abrirá el vecino!');
+  showClueToast(spirit ? 'Espíritu en paz' : '¡Casa comprada!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 D. ¡Elige qué profesión abrirá el vecino!' + remText);
   updateHUD();
   if (livingCommerce && paid) {
     setTimeout(() => {

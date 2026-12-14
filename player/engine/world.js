@@ -12,7 +12,8 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224perf';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224trees';
+import { createTerrainMaterial, computeSurfaceWeights, createParkGrassTexture } from './groundMaterials.js?v=20261224ground';
 import { buildChunkVegetation, updateVegetationLOD, setVegetationSeason } from './vegetation.js?v=20261224perf';
 import {
   buildUrbanNetwork,
@@ -334,9 +335,7 @@ export class World {
     this._disposeQueue = [];
     this._lodTick = 0;
     this._lastFocusKey = '';
-    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.matTerrain.userData.shared = true;
-    this.matTerrain.userData.outlineParameters = { alpha: 0 };
+    this.matTerrain = createTerrainMaterial(this.quality);
     this.staticColliders = [];
     this.staticPlatforms = [];
     this.landmarks = terrain.isRegionWorld
@@ -402,7 +401,8 @@ export class World {
     this.matCourtLine = new THREE.MeshBasicMaterial({ color: 0xeaf2ff });
     this.matCourtNet = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
     this.matCourtSquare = new THREE.MeshBasicMaterial({ color: 0xe63946 });
-    this.matParkGrass = new THREE.MeshLambertMaterial({ color: 0x4f8f45 });
+    const parkGrassTex = createParkGrassTexture();
+    this.matParkGrass = new THREE.MeshLambertMaterial({ map: parkGrassTex || null, color: parkGrassTex ? 0xdff5d8 : 0x4f8f45 });
     this.matHoop = new THREE.MeshLambertMaterial({ color: 0xff7028 });
     this.geoBloom = new THREE.ConeGeometry(0.17, 0.24, 6);
     this.geoBloom.translate(0, 0.12, 0);
@@ -661,7 +661,10 @@ export class World {
     if (this.season === seasonKey) return this.season;
     this.season = seasonKey;
     const pal = SEASON_PALETTES[seasonKey];
-    if (this.matParkGrass) this.matParkGrass.color.setHex(pal.grass);
+    if (this.matParkGrass) this.matParkGrass.color.setHex(this.matParkGrass.map ? (seasonKey === 'autumn' ? 0xe5ca82 : (seasonKey === 'winter' ? 0xcfdbe0 : 0xdff5d8)) : pal.grass);
+    if (this.matTerrain && this.matTerrain.userData && this.matTerrain.userData.seasonUniform) {
+      this.matTerrain.userData.seasonUniform.value = seasonKey === 'summer' ? 1 : (seasonKey === 'autumn' ? 2 : (seasonKey === 'winter' ? 3 : 0));
+    }
     setTreeSeason(seasonKey);
     setVegetationSeason(seasonKey);
     for (const chunk of this.chunks.values()) this.applySeasonToChunk(chunk);
@@ -1028,22 +1031,36 @@ export class World {
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
+    const surfaces = new Float32Array(pos.count * 4);
     const c = new THREE.Color();
+    const inSettlementChunk = !!(this.terrain.isRegionWorld && getSettlementAt(centerX, centerZ, 38));
     for (let i = 0; i < pos.count; i++) {
       const wx = centerX + pos.getX(i);
       const wz = centerZ + pos.getZ(i);
       const y = this.terrain.heightAt(wx, wz);
       pos.setY(i, y);
+      const vZone = this.terrain.isRegionWorld ? zone : this.terrain.zoneAt(wx, wz);
+      const vRegion = this.terrain.isRegionWorld ? (this.terrain.regionAt(wx, wz) || region) : null;
       if (this.terrain.isRegionWorld) {
         c.set(this.terrain.regionColorAt(wx, wz));
         const shade = 0.72 + Math.min(0.35, Math.max(0, y / 60));
         c.multiplyScalar(shade);
       } else {
-        vertexColor(this.terrain.zoneAt(wx, wz), y, c);
+        vertexColor(vZone, y, c);
       }
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+      const hx = this.terrain.heightAt(wx + 2.5, wz);
+      const hz = this.terrain.heightAt(wx, wz + 2.5);
+      const slope = (Math.abs(hx - y) + Math.abs(hz - y)) / 2.5;
+      const inSett = inSettlementChunk && !!getSettlementAt(wx, wz, 8);
+      const sw = computeSurfaceWeights(this.terrain, wx, wz, y, slope, vZone, vRegion, inSett);
+      surfaces[i * 4] = sw[0];
+      surfaces[i * 4 + 1] = sw[1];
+      surfaces[i * 4 + 2] = sw[2];
+      surfaces[i * 4 + 3] = sw[3];
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aSurface', new THREE.BufferAttribute(surfaces, 4));
     geo.computeVertexNormals();
     const terrainMesh = new THREE.Mesh(geo, this.matTerrain);
     terrainMesh.position.set(centerX, 0, centerZ);

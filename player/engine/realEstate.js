@@ -59,7 +59,13 @@ export class RealEstateSystem {
       progress.houseOrder = Array.isArray(raw.houseOrder) ? raw.houseOrder : [];
       progress.npcOrder = Array.isArray(raw.npcOrder) ? raw.npcOrder : [];
       progress.ghostOrder = Array.isArray(raw.ghostOrder) ? raw.ghostOrder : [];
-      progress.captured = Array.isArray(raw.captured) ? raw.captured : [];
+      progress.captured = Array.isArray(raw.captured) ? raw.captured.filter((id) => progress.ghosts[id] && progress.ghosts[id].status === 'captured') : [];
+      for (const id of progress.ghostOrder) {
+        const g = progress.ghosts[id];
+        if (g && g.status === 'captured' && !progress.captured.includes(id)) {
+          progress.captured.push(id);
+        }
+      }
       progress.sales = Number(progress.sales) || 0;
       progress.rallyUnlocked = !!progress.rallyUnlocked;
       return progress;
@@ -121,9 +127,21 @@ export class RealEstateSystem {
 
   addGhost(ghost) {
     if (!ghost || !ghost.id) return null;
-    if (this.progress.ghosts[ghost.id]) return this.progress.ghosts[ghost.id];
+    let id = String(ghost.id);
+    if (this.progress.ghosts[id]) {
+      const existing = this.progress.ghosts[id];
+      if (existing.status === 'captured') {
+        if (!this.progress.captured.includes(id)) {
+          this.progress.captured.push(id);
+          this.save();
+        }
+        return existing;
+      }
+      // Si el ID coincide con un registro ya entregado de otra sesión, crea un ID único nuevo
+      id = id + '_' + Date.now().toString(36) + '_' + this.progress.ghostOrder.length;
+    }
     const record = {
-      id: ghost.id,
+      id,
       latinName: ghost.latinName || 'Spiritus Anonimus',
       breed: ghost.breed || ghost.latinName || 'Espíritu',
       species: ghost.species || 'Espíritu',
@@ -134,9 +152,9 @@ export class RealEstateSystem {
       status: 'captured',
       deliveredTo: null
     };
-    this.progress.ghosts[ghost.id] = record;
-    this.progress.ghostOrder.push(ghost.id);
-    this.progress.captured.push(ghost.id);
+    this.progress.ghosts[id] = record;
+    this.progress.ghostOrder.push(id);
+    this.progress.captured.push(id);
     this.save();
     return record;
   }
@@ -157,9 +175,21 @@ export class RealEstateSystem {
 
   addPet(pet) {
     if (!pet || !pet.id) return null;
-    if (this.progress.ghosts[pet.id]) return this.progress.ghosts[pet.id];
+    let id = String(pet.id);
+    if (this.progress.ghosts[id]) {
+      const existing = this.progress.ghosts[id];
+      if (existing.status === 'captured') {
+        if (!this.progress.captured.includes(id)) {
+          this.progress.captured.push(id);
+          this.save();
+        }
+        return existing;
+      }
+      // Evita perder mascotas recién rescatadas si el ID coincide con una sesión previa
+      id = id + '_' + Date.now().toString(36) + '_' + this.progress.ghostOrder.length;
+    }
     const record = {
-      id: pet.id,
+      id,
       latinName: pet.breed || 'Mascota',
       breed: pet.breed || 'Mascota',
       species: pet.species || '',
@@ -170,9 +200,9 @@ export class RealEstateSystem {
       status: 'captured',
       deliveredTo: null
     };
-    this.progress.ghosts[pet.id] = record;
-    this.progress.ghostOrder.push(pet.id);
-    this.progress.captured.push(pet.id);
+    this.progress.ghosts[id] = record;
+    this.progress.ghostOrder.push(id);
+    this.progress.captured.push(id);
     this.save();
     return record;
   }
