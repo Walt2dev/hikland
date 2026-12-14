@@ -103,41 +103,30 @@ function makeBarkTexture(type) {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   if (!canvas || typeof canvas.getContext !== 'function') return null;
-  canvas.width = 128;
-  canvas.height = 256;
+  canvas.width = 64;
+  canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const base = BARK_COLORS[type] || 0x6a4a2e;
   const rng = rngFrom(hashSeed(type + ':bark'));
   ctx.fillStyle = '#' + (base >>> 0).toString(16).padStart(6, '0').slice(-6);
-  ctx.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 90; i++) {
-    const shade = 0.55 + rng() * 0.55;
+  ctx.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 48; i++) {
+    const shade = 0.58 + rng() * 0.5;
     const col = new THREE.Color(base).multiplyScalar(shade);
     ctx.strokeStyle = '#' + col.getHexString();
-    ctx.lineWidth = 1 + rng() * 3;
-    const x = rng() * 128;
-    const y = rng() * 256;
+    ctx.lineWidth = 1 + rng() * 2;
+    const x = rng() * 64;
+    const y = rng() * 128;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.bezierCurveTo(x + (rng() - 0.5) * 8, y + 30, x + (rng() - 0.5) * 10, y + 60, x + (rng() - 0.5) * 6, y + 100);
+    ctx.bezierCurveTo(x + (rng() - 0.5) * 5, y + 16, x + (rng() - 0.5) * 6, y + 32, x + (rng() - 0.5) * 4, y + 54);
     ctx.stroke();
   }
-  if (type === 'roble' || type === 'olmo' || type === 'arce' || type === 'sauce') {
-    for (let i = 0; i < 6; i++) {
-      const x = 20 + rng() * 88;
-      const y = 40 + rng() * 180;
-      ctx.strokeStyle = 'rgba(30,18,10,0.55)';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(x, y, 3 + rng() * 4, 6 + rng() * 5, 0, 0, Math.PI * 2); ctx.stroke();
-    }
-  }
   if (type === 'abedul') {
-    for (let i = 0; i < 22; i++) {
+    for (let i = 0; i < 16; i++) {
       ctx.fillStyle = 'rgba(40,35,30,0.7)';
-      const x = rng() * 120;
-      const y = rng() * 246;
-      ctx.fillRect(x, y, 6 + rng() * 14, 2 + rng() * 3);
+      ctx.fillRect(rng() * 58, rng() * 122, 4 + rng() * 9, 1.5 + rng() * 2);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -145,7 +134,7 @@ function makeBarkTexture(type) {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 2);
-  tex.anisotropy = 4;
+  tex.anisotropy = 2;
   tex.userData.shared = true;
   return tex;
 }
@@ -189,29 +178,20 @@ function materialFor(type) {
   if (materials.has(type)) return materials.get(type);
   const barkTex = makeBarkTexture(type);
   const leafTex = makeLeafTexture(type);
-  const barkMat = new THREE.MeshStandardMaterial({
+  // MeshLambertMaterial + opaco por defecto: ~2x más rápido en GPU y restaura early-Z culling
+  const barkMat = new THREE.MeshLambertMaterial({
     map: barkTex || null,
-    color: barkTex ? 0xffffff : (BARK_COLORS[type] || 0x6b4a2f),
-    roughness: 0.92,
-    metalness: 0
+    color: barkTex ? 0xffffff : (BARK_COLORS[type] || 0x6b4a2f)
   });
-  const leafMat = new THREE.MeshStandardMaterial({
+  const leafMat = new THREE.MeshLambertMaterial({
     map: leafTex || null,
     color: leafColor(type, currentSeason),
-    roughness: 0.86,
-    metalness: 0,
-    transparent: true,
-    opacity: 1,
-    flatShading: !leafTex
+    transparent: false,
+    opacity: 1
   });
-  const cardMat = new THREE.MeshStandardMaterial({
+  const cardMat = new THREE.MeshLambertMaterial({
     color: cardColor(type, currentSeason),
-    roughness: 0.9,
-    transparent: true,
-    opacity: 0,
-    visible: false,
-    alphaTest: 0.35,
-    side: THREE.DoubleSide
+    visible: false
   });
   for (const m of [barkMat, leafMat, cardMat]) m.userData.shared = true;
   const set = { bark: barkMat, leaf: leafMat, card: cardMat };
@@ -488,6 +468,8 @@ function addInstancedShared(group, geometry, material, items, cast, jitter = fal
   mesh.castShadow = !!cast;
   mesh.receiveShadow = true;
   mesh.frustumCulled = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
   group.add(mesh);
   return mesh;
 }
@@ -498,9 +480,9 @@ export function addTreesToChunk(world, group, items, season = 'spring') {
   const buckets = new Map();
   for (const item of items) {
     if (!TYPES.includes(item.type) && item.type !== 'cactus' && item.type !== 'dead') continue;
-    const variant = item.variant != null ? item.variant : (hashSeed(item.x + ':' + item.z) % 2);
-    const key = item.type + ':' + variant;
-    if (!buckets.has(key)) buckets.set(key, { type: item.type, variant, items: [] });
+    // 1 variante rica por especie reduce a la mitad los draw calls de árboles por chunk
+    const key = item.type;
+    if (!buckets.has(key)) buckets.set(key, { type: item.type, variant: 0, items: [] });
     buckets.get(key).items.push(item);
   }
   let count = 0;
@@ -510,7 +492,6 @@ export function addTreesToChunk(world, group, items, season = 'spring') {
     count += bucket.items.length;
     const barkMesh = addInstancedShared(group, tpl.bark, tpl.materials.bark, bucket.items, true);
     const leafMesh = addInstancedShared(group, tpl.leaf, tpl.materials.leaf, bucket.items, false, true);
-    const cardMesh = addInstancedShared(group, tpl.card, tpl.materials.card, bucket.items, false);
     const lodList = group.userData.treeLOD || (group.userData.treeLOD = []);
     const registerLod = (mesh, high, low, isBark) => {
       if (!mesh) return;
@@ -521,7 +502,7 @@ export function addTreesToChunk(world, group, items, season = 'spring') {
     };
     registerLod(barkMesh, tpl.bark, lowTpl.bark, true);
     registerLod(leafMesh, tpl.leaf, lowTpl.leaf, false);
-    for (const mesh of [barkMesh, leafMesh, cardMesh]) {
+    for (const mesh of [barkMesh, leafMesh]) {
       if (mesh) mesh.userData.treeType = bucket.type;
     }
   }
@@ -584,5 +565,10 @@ export function updateTreeSeason(dt) {
     set.leaf.visible = set.leaf.opacity > 0.02;
     if (set.leaf.opacity < 0.02 && targetOpacity === 0) set.leaf.opacity = 0;
     if (set.leaf.opacity > 0.98 && targetOpacity === 1) set.leaf.opacity = 1;
+    const needAlpha = set.leaf.opacity < 0.99;
+    if (set.leaf.transparent !== needAlpha) {
+      set.leaf.transparent = needAlpha;
+      set.leaf.needsUpdate = true;
+    }
   }
 }

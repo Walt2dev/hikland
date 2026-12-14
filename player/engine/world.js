@@ -12,7 +12,8 @@ import {
 } from './buildingTextures.js';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
-import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261216lowgfx';
+import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224perf';
+import { buildChunkVegetation, updateVegetationLOD, setVegetationSeason } from './vegetation.js?v=20261224perf';
 import {
   buildUrbanNetwork,
   buildGridNetwork,
@@ -24,9 +25,9 @@ import {
 } from './urbanLayout.js?v=20261224cities';
 import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224cities';
 import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
-import { RoadNetworkBuilder } from './roadNetwork.js?v=20261216lowgfx';
+import { RoadNetworkBuilder } from './roadNetwork.js?v=20261224perf';
 import { roadClass } from './roadClasses.js';
-import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js';
+import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js?v=20261224perf';
 
 export const CHUNK_SIZE = 64;
 const TERRAIN_SEG = Math.round(CHUNK_SIZE / HEIGHT_GRID_STEP);
@@ -67,6 +68,9 @@ function addInstanced(group, geometry, material, items, opts = {}) {
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   mesh.castShadow = opts.cast !== false;
   mesh.receiveShadow = true;
+  mesh.frustumCulled = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
   group.add(mesh);
   return mesh;
 }
@@ -318,12 +322,21 @@ export class World {
     this.terrain = terrain;
     this.chunks = new Map();
     this.viewRadius = 3;
-    this.treeLodDistance = Math.max(40, Number(opts.treeLodDistance) || 150);
+    this.treeLodDistance = Math.max(40, Number(opts.treeLodDistance) || 132);
+    this.vegetationDensity = 0.78;
+    this.vegetationCullDist = 112;
+    this.maxWindowsPerChunk = 260;
     this.onLoad = opts.onLoad || (() => {});
     this.onUnload = opts.onUnload || (() => {});
     this.quality = opts.quality || 'media';
-    this.buildBudgetMs = Number(opts.buildBudgetMs) || 6;
-    this.buildMaxChunks = Number(opts.buildMaxChunks) || 3;
+    this.buildBudgetMs = Number(opts.buildBudgetMs) || 3.4;
+    this.buildMaxChunks = Number(opts.buildMaxChunks) || 1;
+    this._disposeQueue = [];
+    this._lodTick = 0;
+    this._lastFocusKey = '';
+    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.matTerrain.userData.shared = true;
+    this.matTerrain.userData.outlineParameters = { alpha: 0 };
     this.staticColliders = [];
     this.staticPlatforms = [];
     this.landmarks = terrain.isRegionWorld
@@ -631,6 +644,15 @@ export class World {
     });
   }
 
+  setPerformanceConfig(cfg = {}) {
+    if (Number.isFinite(cfg.vegetationDensity)) this.vegetationDensity = cfg.vegetationDensity;
+    if (Number.isFinite(cfg.vegetationCullDist)) this.vegetationCullDist = cfg.vegetationCullDist;
+    if (Number.isFinite(cfg.treeLodDistance)) this.treeLodDistance = cfg.treeLodDistance;
+    if (Number.isFinite(cfg.maxWindowsPerChunk)) this.maxWindowsPerChunk = cfg.maxWindowsPerChunk;
+    if (Number.isFinite(cfg.buildBudgetMs)) this.buildBudgetMs = cfg.buildBudgetMs;
+    this._lodTick = 0;
+  }
+
   setSeason(seasonKey) {
     if (!SEASON_PALETTES[seasonKey]) return this.season;
     if (this.season === seasonKey) return this.season;
@@ -638,59 +660,43 @@ export class World {
     const pal = SEASON_PALETTES[seasonKey];
     if (this.matParkGrass) this.matParkGrass.color.setHex(pal.grass);
     setTreeSeason(seasonKey);
+    setVegetationSeason(seasonKey);
     for (const chunk of this.chunks.values()) this.applySeasonToChunk(chunk);
     return this.season;
   }
 
   buildSeasonalLayer(group, colliders, centerX, centerZ, region, zone, rng) {
     const biome = region ? region.biome : zone;
-    if (biome === 'desert' || biome === 'wasteland') return;
+    const isSettlement = !!(this.terrain.isRegionWorld && getSettlementAt(centerX, centerZ, 20));
+    // Vegetación viva instanciada por bioma (hierbas, helechos, arbustos, flores reales, agaves)
+    buildChunkVegetation({
+      group,
+      terrain: this.terrain,
+      colliders,
+      centerX,
+      centerZ,
+      chunkSize: CHUNK_SIZE,
+      biome,
+      isSettlement,
+      density: this.vegetationDensity,
+      rng
+    });
+
     const half = CHUNK_SIZE * 0.46;
-    const flowerColors = [0xff7aa8, 0xffd166, 0xffffff, 0xb07aff, 0xff8a5c, 0x7ad1ff];
-    let flowerCount = 0;
-    if (zone === 'village') flowerCount = 45;
-    else if (zone === 'city') flowerCount = 30;
-    else if (zone === 'mountain') flowerCount = 16;
-    else if (zone === 'coast') flowerCount = 30;
-    else if (zone === 'rural') flowerCount = 60;
-    else flowerCount = 55 + Math.floor(rng() * 35);
-    const stems = [];
-    const blooms = [];
     const roadCheck = (x, z) => {
       if (this.terrain.roadMask && this.terrain.roadMask(x, z) > 0.05) return true;
       if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 3) return true;
       return false;
     };
-    for (let i = 0; i < flowerCount; i++) {
-      const x = centerX + (rng() - 0.5) * half * 2;
-      const z = centerZ + (rng() - 0.5) * half * 2;
-      const y = this.terrain.heightAt(x, z);
-      if (y < SEA_LEVEL + 0.5 || roadCheck(x, z)) continue;
-      let blocked = false;
-      for (const col of colliders) {
-        if (x > col.min.x - 0.6 && x < col.max.x + 0.6 && z > col.min.z - 0.6 && z < col.max.z + 0.6) { blocked = true; break; }
-      }
-      if (blocked) continue;
-      const h = 0.35 + rng() * 0.45;
-      stems.push({ x, y: y + h * 0.5, z, sx: 0.05, sy: h, sz: 0.05 });
-      blooms.push({ x, y: y + h, z, sx: 0.7 + rng() * 0.6, sy: 0.7 + rng() * 0.6, sz: 0.7 + rng() * 0.6, color: flowerColors[Math.floor(rng() * flowerColors.length)], ry: rng() * Math.PI });
-    }
-    if (stems.length) {
-      const stemMesh = addInstanced(group, this.geoBox, this.matFlowerStem, stems, { cast: false });
-      const bloomMesh = addInstanced(group, this.geoBloom, this.matBloom, blooms, { cast: false });
-      const meta = { count: stems.length, baseCount: stems.length };
-      if (stemMesh) stemMesh.userData.seasonalFlower = meta;
-      if (bloomMesh) bloomMesh.userData.seasonalFlower = meta;
-    }
     const cold = biome === 'cold_plateau' || biome === 'highland' || zone === 'mountain';
     if (cold) {
       const patches = [];
-      for (let i = 0; i < 28; i++) {
+      for (let i = 0; i < 18; i++) {
         const x = centerX + (rng() - 0.5) * half * 2;
         const z = centerZ + (rng() - 0.5) * half * 2;
         const y = this.terrain.heightAt(x, z);
         if (y < SEA_LEVEL + 0.5 || roadCheck(x, z)) continue;
-        patches.push({ x, y: y + 0.06, z, sx: 1 + rng() * 2.4, sy: 1, sz: 1 + rng() * 2.4, ry: rng() * Math.PI });
+        patches.push({ x, y: y + 0.06, z, sx: 1 + rng() * 2.2, sy: 1, sz: 1 + rng() * 2.2, ry: rng() * Math.PI });
       }
       const snowMesh = addInstanced(group, this.geoSnowPatch, this.matSnowPatch, patches, { cast: false });
       if (snowMesh) snowMesh.userData.seasonalSnow = true;
@@ -763,7 +769,7 @@ export class World {
               sx: 0.95, sy: 1.35, sz: 1,
               color: colorSet[seed % colorSet.length]
             });
-            if (windows.length >= 1500) { capped = true; break; }
+            if (windows.length >= (this.maxWindowsPerChunk || 260)) { capped = true; break; }
           }
           if (capped) break;
         }
@@ -930,17 +936,29 @@ export class World {
   updateFoci(points) {
     const foci = Array.isArray(points) && points.length ? points : [{ x: 0, z: 0 }];
     const R = this.viewRadius;
-    const keep = new Set();
+    const unloadR = R + 1; // histéresis de 1 chunk para evitar carga/descarga repetitiva en bordes
+    const timeNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const now = timeNow();
+
+    // Descargar como máximo 1 chunk diferido por frame para evitar tirones de GC
+    if (this._disposeQueue.length) {
+      const oldChunk = this._disposeQueue.shift();
+      if (oldChunk) this.disposeChunk(oldChunk);
+    }
+
+    const focusCells = foci.map((p) => ({
+      cx: Math.floor(p.x / CHUNK_SIZE),
+      cz: Math.floor(p.z / CHUNK_SIZE)
+    }));
+    const focusKey = focusCells.map((c) => c.cx + ',' + c.cz).join('|') + ':' + R;
     const missing = [];
 
-    for (const p of foci) {
-      const cx0 = Math.floor(p.x / CHUNK_SIZE);
-      const cz0 = Math.floor(p.z / CHUNK_SIZE);
+    for (const cell of focusCells) {
       for (let dz = -R; dz <= R; dz++) {
         for (let dx = -R; dx <= R; dx++) {
-          const cx = cx0 + dx, cz = cz0 + dz;
+          const cx = cell.cx + dx;
+          const cz = cell.cz + dz;
           const key = cx + ',' + cz;
-          keep.add(key);
           if (!this.chunks.has(key)) {
             missing.push({ cx, cz, key, d: dx * dx + dz * dz });
           }
@@ -948,30 +966,47 @@ export class World {
       }
     }
 
-    missing.sort((a, b) => a.d - b.d);
-    const timeNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const start = timeNow();
-    const budgetMs = this.chunks.size === 0 ? 20 : (this.buildBudgetMs || 6);
-    const maxChunks = this.chunks.size === 0 ? 8 : (this.buildMaxChunks || 3);
     let built = 0;
-    for (const item of missing) {
-      if (this.chunks.has(item.key)) continue;
-      if (built > 0 && (built >= maxChunks || timeNow() - start > budgetMs)) break;
-      this.chunks.set(item.key, this.buildChunk(item.cx, item.cz));
-      this.onLoad(this.chunks.get(item.key));
-      built++;
-    }
-
-    for (const [key, chunk] of this.chunks) {
-      if (!keep.has(key)) {
-        this.onUnload(chunk);
-        this.disposeChunk(chunk);
-        this.chunks.delete(key);
+    if (missing.length) {
+      missing.sort((a, b) => a.d - b.d);
+      const isInitial = this.chunks.size === 0;
+      const budgetMs = isInitial ? 18 : (this.buildBudgetMs || 3.4);
+      const maxChunks = isInitial ? 6 : (this.buildMaxChunks || 1);
+      const start = timeNow();
+      for (const item of missing) {
+        if (this.chunks.has(item.key)) continue;
+        if (built > 0 && (built >= maxChunks || timeNow() - start > budgetMs)) break;
+        const builtChunk = this.buildChunk(item.cx, item.cz);
+        this.chunks.set(item.key, builtChunk);
+        this.onLoad(builtChunk);
+        built++;
       }
     }
 
-    updateTreeLOD(this.chunks, foci, this.treeLodDistance, CHUNK_SIZE);
-    this.caveManager.updateFoci(foci);
+    if (focusKey !== this._lastFocusKey) {
+      this._lastFocusKey = focusKey;
+      for (const [key, chunk] of this.chunks) {
+        let keepChunk = false;
+        for (const cell of focusCells) {
+          if (Math.abs(chunk.cx - cell.cx) <= unloadR && Math.abs(chunk.cz - cell.cz) <= unloadR) {
+            keepChunk = true;
+            break;
+          }
+        }
+        if (!keepChunk) {
+          this.onUnload(chunk);
+          this.chunks.delete(key);
+          this._disposeQueue.push(chunk);
+        }
+      }
+    }
+
+    if (built > 0 || now - this._lodTick >= 220) {
+      this._lodTick = now;
+      updateTreeLOD(this.chunks, foci, this.treeLodDistance, CHUNK_SIZE);
+      updateVegetationLOD(this.chunks, foci, this.vegetationCullDist, CHUNK_SIZE);
+      this.caveManager.updateFoci(foci);
+    }
   }
 
   buildChunk(cx, cz) {
@@ -1007,10 +1042,11 @@ export class World {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    const terrainMesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
-    terrainMesh.material.userData.outlineParameters = { alpha: 0 };
+    const terrainMesh = new THREE.Mesh(geo, this.matTerrain);
     terrainMesh.position.set(centerX, 0, centerZ);
     terrainMesh.receiveShadow = true;
+    terrainMesh.matrixAutoUpdate = false;
+    terrainMesh.updateMatrix();
     terrainMesh.userData.ground = true;
     group.add(terrainMesh);
 
@@ -2079,9 +2115,20 @@ export class World {
 
   getCollidersNear(pos, radius) {
     const out = [];
-    for (const chunk of this.chunks.values()) {
-      for (const c of chunk.colliders) {
-        if (Math.abs(c.min.x - pos.x) < radius + 8 && Math.abs(c.min.z - pos.z) < radius + 8) out.push(c);
+    const reach = radius + 10;
+    const cx0 = Math.floor((pos.x - reach) / CHUNK_SIZE);
+    const cx1 = Math.floor((pos.x + reach) / CHUNK_SIZE);
+    const cz0 = Math.floor((pos.z - reach) / CHUNK_SIZE);
+    const cz1 = Math.floor((pos.z + reach) / CHUNK_SIZE);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const chunk = this.chunks.get(cx + ',' + cz);
+        if (!chunk) continue;
+        const cols = chunk.colliders;
+        for (let i = 0; i < cols.length; i++) {
+          const c = cols[i];
+          if (Math.abs(c.min.x - pos.x) < radius + 8 && Math.abs(c.min.z - pos.z) < radius + 8) out.push(c);
+        }
       }
     }
     for (const c of this.caveManager.colliders) {

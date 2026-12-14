@@ -327,6 +327,9 @@ export function addPackBuildingBatches(world, group, instances, opts = {}) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.castShadow = bucket.cast;
     mesh.receiveShadow = true;
+    mesh.frustumCulled = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     mesh.userData.buildingPack = true;
     if (typeof mesh.computeBoundingSphere === 'function') mesh.computeBoundingSphere();
     group.add(mesh);

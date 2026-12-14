@@ -27,13 +27,31 @@ export class FloraSystem {
     this.storageKey = options.storageKey || DEFAULT_KEY;
     this.knownKey = options.knownKey || (this.storageKey + '_known');
     this.onPickup = options.onPickup || null;
-    this.maxNodes = options.maxNodes || 22;
+    this.maxNodes = options.maxNodes || 14;
     this.counts = this.load();
     this.known = this.loadKnown();
     this.nodes = [];
     this.spawnTimer = 0;
     this.time = 0;
     this.initialBurst = 0;
+    this._matCache = new Map();
+    this._geoCache = {};
+  }
+
+  getSharedMat(key, factory) {
+    if (this._matCache.has(key)) return this._matCache.get(key);
+    const mat = factory();
+    mat.userData.shared = true;
+    this._matCache.set(key, mat);
+    return mat;
+  }
+
+  getSharedGeo(key, factory) {
+    if (this._geoCache[key]) return this._geoCache[key];
+    const geo = factory();
+    geo.userData.shared = true;
+    this._geoCache[key] = geo;
+    return geo;
   }
 
   load() {
@@ -100,45 +118,94 @@ export class FloraSystem {
 
   buildMesh(spec) {
     const group = new THREE.Group();
-    const color = new THREE.Color(spec.color || '#9be36a');
+    const colorHex = spec.color || '#9be36a';
     const glow = spec.id === 'hongo_brillante';
-    const capMat = new THREE.MeshStandardMaterial({
-      color,
-      emissive: glow ? color : 0x000000,
-      emissiveIntensity: glow ? 0.85 : 0,
-      roughness: 0.6
-    });
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0xd9e6c2, roughness: 0.8 });
+    const capMat = this.getSharedMat('cap:' + spec.id, () => new THREE.MeshLambertMaterial({
+      color: colorHex,
+      emissive: glow ? colorHex : 0x000000,
+      emissiveIntensity: glow ? 0.7 : 0
+    }));
+    const stemMat = this.getSharedMat('stem', () => new THREE.MeshLambertMaterial({ color: 0xe6e4cf }));
+    const leafMat = this.getSharedMat('leaf', () => new THREE.MeshLambertMaterial({ color: 0x3f8f45, side: THREE.DoubleSide }));
+    const centerMat = this.getSharedMat('center', () => new THREE.MeshLambertMaterial({ color: 0xffd166 }));
 
     if (spec.id.startsWith('hongo')) {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.28, 6), stemMat);
-      stem.position.y = 0.14;
-      group.add(stem);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-      cap.position.y = 0.3;
-      cap.scale.y = 0.72;
-      group.add(cap);
+      const stemGeo = this.getSharedGeo('m_stem', () => new THREE.CylinderGeometry(0.035, 0.06, 0.3, 6));
+      const capGeo = this.getSharedGeo('m_cap', () => new THREE.SphereGeometry(0.18, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.56));
+      const mossGeo = this.getSharedGeo('m_moss', () => new THREE.CylinderGeometry(0.26, 0.3, 0.05, 7));
+      const moss = new THREE.Mesh(mossGeo, leafMat);
+      moss.position.y = 0.025;
+      group.add(moss);
+      const specs = [
+        { x: 0, z: 0, s: 1.05, tilt: 0.05 },
+        { x: 0.16, z: 0.08, s: 0.72, tilt: -0.18 },
+        { x: -0.14, z: 0.1, s: 0.58, tilt: 0.22 }
+      ];
+      for (const m of specs) {
+        const sub = new THREE.Group();
+        sub.position.set(m.x, 0.02, m.z);
+        sub.scale.setScalar(m.s);
+        sub.rotation.z = m.tilt;
+        const st = new THREE.Mesh(stemGeo, stemMat);
+        st.position.y = 0.15;
+        sub.add(st);
+        const cap = new THREE.Mesh(capGeo, capMat);
+        cap.position.y = 0.29;
+        cap.scale.y = 0.72;
+        sub.add(cap);
+        group.add(sub);
+      }
     } else if (spec.id.startsWith('alga')) {
-      for (let i = 0; i < 4; i++) {
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.5 + i * 0.05, 4), capMat);
-        const a = (i / 4) * Math.PI * 2;
-        blade.position.set(Math.cos(a) * 0.08, 0.24, Math.sin(a) * 0.08);
-        blade.rotation.z = Math.cos(a) * 0.28;
-        blade.rotation.x = Math.sin(a) * 0.28;
+      const frondGeo = this.getSharedGeo('alga_frond', () => {
+        const g = new THREE.PlaneGeometry(0.14, 0.62, 1, 3);
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const y = p.getY(i) + 0.31;
+          p.setY(i, y);
+          p.setX(i, p.getX(i) * (1 - y * 0.55));
+          p.setZ(i, Math.sin(y * 7) * 0.08);
+        }
+        g.computeVertexNormals();
+        return g;
+      });
+      for (let i = 0; i < 6; i++) {
+        const blade = new THREE.Mesh(frondGeo, capMat);
+        const a = (i / 6) * Math.PI * 2;
+        blade.position.set(Math.cos(a) * 0.07, 0.01, Math.sin(a) * 0.07);
+        blade.rotation.y = a;
+        blade.rotation.x = 0.26 + (i % 2) * 0.12;
         group.add(blade);
       }
     } else {
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.42, 6), stemMat);
-      stem.position.y = 0.21;
+      const stemGeo = this.getSharedGeo('f_stem', () => new THREE.CylinderGeometry(0.018, 0.026, 0.44, 5));
+      const leafGeo = this.getSharedGeo('f_leaf', () => new THREE.ConeGeometry(0.08, 0.28, 4));
+      const petalGeo = this.getSharedGeo('f_petal', () => {
+        const g = new THREE.SphereGeometry(0.09, 6, 5);
+        g.scale(0.85, 0.35, 1.45);
+        return g;
+      });
+      const coreGeo = this.getSharedGeo('f_core', () => new THREE.SphereGeometry(0.07, 6, 5));
+
+      const stem = new THREE.Mesh(stemGeo, leafMat);
+      stem.position.y = 0.22;
       group.add(stem);
-      for (let i = 0; i < 5; i++) {
-        const petal = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), capMat);
-        const a = (i / 5) * Math.PI * 2;
-        petal.position.set(Math.cos(a) * 0.11, 0.46, Math.sin(a) * 0.11);
-        petal.scale.set(1, 0.6, 1);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.3;
+        const lf = new THREE.Mesh(leafGeo, leafMat);
+        lf.position.set(Math.cos(a) * 0.12, 0.09, Math.sin(a) * 0.12);
+        lf.rotation.y = -a;
+        lf.rotation.z = -0.95;
+        group.add(lf);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const petal = new THREE.Mesh(petalGeo, capMat);
+        petal.position.set(Math.cos(a) * 0.13, 0.45, Math.sin(a) * 0.13);
+        petal.rotation.y = -a + Math.PI / 2;
+        petal.rotation.x = -0.25;
         group.add(petal);
       }
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), capMat);
+      const core = new THREE.Mesh(coreGeo, centerMat);
       core.position.y = 0.47;
       group.add(core);
     }
@@ -322,5 +389,9 @@ export class FloraSystem {
       if (node.group && node.group.parent) this.scene.remove(node.group);
     }
     this.nodes = [];
+    for (const mat of this._matCache.values()) mat.dispose();
+    this._matCache.clear();
+    for (const geo of Object.values(this._geoCache)) geo.dispose();
+    this._geoCache = {};
   }
 }

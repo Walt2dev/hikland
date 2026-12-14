@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261216lowgfx';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261224perf';
 
 let injected = false;
 
@@ -59,10 +59,10 @@ function ensureModal() {
       <div class="graphics-grid">
         <label>Calidad gráfica
           <select data-graphics="profile">
-            <option value="low">Baja</option>
-            <option value="medium">Media</option>
-            <option value="high">Alta</option>
-            <option value="ultra">Estética (máxima)</option>
+            <option value="low">Fluida (Baja)</option>
+            <option value="medium">Equilibrada (Media)</option>
+            <option value="high">Vívida (Alta)</option>
+            <option value="ultra">Estética (Máxima)</option>
             <option value="custom">Personalizada</option>
           </select>
         </label>

@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224cities';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224cities';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224perf';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { getTowerMaterial } from './engine/buildingTextures.js';
@@ -46,11 +46,12 @@ import {
   settingsForProfile,
   profileOf,
   viewConfigFor,
+  densityConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261216lowgfx';
+} from './engine/graphics.js?v=20261224perf';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261217applytop';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261224perf';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { AntSystem } from './engine/ants.js';
@@ -70,7 +71,7 @@ import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
 import { DraccoinSystem } from './engine/draccoinSystem.js';
 import { GasCanSystem } from './engine/gasCans.js?v=20261219fuel';
-import { WildlifeSystem, resetMobs } from './engine/wildlife.js?v=20261219wildlife';
+import { WildlifeSystem, resetMobs } from './engine/wildlife.js?v=20261224perf';
 import { Parachute } from './engine/parachute.js';
 import { GrappleSystem } from './engine/grapple.js';
 import { HiddenGrapple } from './engine/hiddenGrapple.js';
@@ -123,7 +124,7 @@ import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
 import { ShopSystem } from './engine/shopSystem.js?v=20261217shops';
 import { ShopUI } from './engine/shopUI.js?v=20261222curiosidad';
 import { ItemEffects } from './engine/itemEffects.js?v=20261217shops';
-import { FloraSystem } from './engine/flora.js?v=20261222curiosidad';
+import { FloraSystem } from './engine/flora.js?v=20261224perf';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261222curiosidad';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
@@ -182,9 +183,9 @@ const SEASON_ICONS = {
 let lastCoinsShown = null;
 
 const QUALITY_PRESETS = {
-  baja: { viewRadius: 3, fogNear: 80, fogFar: 320, cameraFar: 520 },
-  media: { viewRadius: 4, fogNear: 100, fogFar: 460, cameraFar: 720 },
-  alta: { viewRadius: 5, fogNear: 120, fogFar: 620, cameraFar: 900 }
+  baja: { viewRadius: 2, fogNear: 58, fogFar: 215, cameraFar: 320 },
+  media: { viewRadius: 3, fogNear: 84, fogFar: 310, cameraFar: 460 },
+  alta: { viewRadius: 4, fogNear: 112, fogFar: 440, cameraFar: 660 }
 };
 
 const state = {
@@ -487,8 +488,13 @@ function syncWeaponState() {
 }
 
 function initCore() {
-  renderer = new THREE.WebGLRenderer({ antialias: state.graphics.antialias, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer = new THREE.WebGLRenderer({
+    antialias: state.graphics.antialias,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+    stencil: false
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1092,7 +1098,13 @@ async function buildWorld(opts = {}) {
   if (world.setStreetLightBudget) world.setStreetLightBudget(state.quality === 'alta' ? 4 : (state.quality === 'baja' ? 1 : 2));
   ensureSky();
   await ensureAmbient();
-  wildlife = new WildlifeSystem(scene, terrain, { maxFlocks: 3, maxLone: 2 });
+  const initialDensity = densityConfigFor(state.graphics);
+  if (world && typeof world.setPerformanceConfig === 'function') world.setPerformanceConfig(initialDensity);
+  wildlife = new WildlifeSystem(scene, terrain, {
+    maxFlocks: 2,
+    maxLone: 2,
+    maxCritters: initialDensity.wildlifeCap
+  });
   world.viewRadius = viewConfigFor(state.graphics).viewRadius;
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
@@ -1477,12 +1489,17 @@ function applyGraphicsSettings(settings) {
   state.graphics = normalizeGraphics(settings);
   if (graphics) graphics.apply(state.graphics);
   applyVignette(state.graphics.vignette);
+  const density = densityConfigFor(state.graphics);
   if (world && !world.isSector) {
     world.viewRadius = viewConfigFor(state.graphics).viewRadius;
+    if (typeof world.setPerformanceConfig === 'function') world.setPerformanceConfig(density);
     const focus = state.mode === 'drive' && vehicles && vehicles.active
       ? { x: vehicles.active.x, z: vehicles.active.z }
       : { x: player.x, z: player.z };
     world.update(focus);
+  }
+  if (wildlife && typeof wildlife.setMaxCritters === 'function') {
+    wildlife.setMaxCritters(density.wildlifeCap);
   }
   if (destructibles) {
     const pb = particleBudgetFor(state.graphics, 70);
@@ -1847,7 +1864,13 @@ async function buildSectorWorld(slide) {
   ensureSky();
   await ensureAmbient();
   terrain = world.terrain;
-  wildlife = new WildlifeSystem(scene, terrain, { maxFlocks: 3, maxLone: 2 });
+  const initialDensity = densityConfigFor(state.graphics);
+  if (world && typeof world.setPerformanceConfig === 'function') world.setPerformanceConfig(initialDensity);
+  wildlife = new WildlifeSystem(scene, terrain, {
+    maxFlocks: 2,
+    maxLone: 2,
+    maxCritters: initialDensity.wildlifeCap
+  });
   state.mapLandmarks = [];
   state.radioBeacon = null;
   state.towerBeacon = null;
@@ -5210,7 +5233,10 @@ function loop(external = false) {
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
-  if (wildlife && !paused) wildlife.update(dt, { x: focusX, y: focusY, z: focusZ });
+  if (wildlife && !paused) {
+    const wildlifeNight = state.dayTime < 0.22 || state.dayTime >= 0.78;
+    wildlife.update(dt, { x: focusX, y: focusY, z: focusZ }, wildlifeNight);
+  }
   if (vehicles) {
     const lowPerf = !!(perf && perf.avgFps > 0 && perf.avgFps < 38);
     vehicles.updateLOD({ x: focusX, z: focusZ }, performance.now(),
@@ -9296,12 +9322,19 @@ function saveAutoNow() {
 
 function startAutoSave() {
   if (autoSaveTimer) return;
-  autoSaveTimer = setInterval(saveAutoNow, 5000);
+  const scheduleIdleSave = () => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => saveAutoNow(), { timeout: 2500 });
+    } else {
+      saveAutoNow();
+    }
+  };
+  autoSaveTimer = setInterval(scheduleIdleSave, 30000);
   window.addEventListener('pagehide', saveAutoNow);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') saveAutoNow();
   });
-  saveAutoNow();
+  scheduleIdleSave();
 }
 
 function updateBuildHud() {

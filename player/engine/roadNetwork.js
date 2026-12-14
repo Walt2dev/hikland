@@ -436,6 +436,9 @@ export class RoadNetworkBuilder {
       const mesh = new THREE.Mesh(geo, this.materialFor(key));
       mesh.castShadow = false;
       mesh.receiveShadow = true;
+      mesh.frustumCulled = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
       mesh.name = 'road_' + key;
       group.add(mesh);
       this.stats.meshes += 1;

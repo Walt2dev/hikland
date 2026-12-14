@@ -4,14 +4,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
-export const GRAPHICS_KEY = 'hikland_graphics_v2';
+export const GRAPHICS_KEY = 'hikland_graphics_v3';
+const LEGACY_GRAPHICS_KEY = 'hikland_graphics_v2';
 export const PROFILE_NAMES = ['low', 'medium', 'high', 'ultra'];
 
 export const PROFILE_LABELS = {
-  low: 'Baja',
-  medium: 'Media',
-  high: 'Alta',
-  ultra: 'Estética (máxima)',
+  low: 'Fluida (Baja)',
+  medium: 'Equilibrada (Media)',
+  high: 'Vívida (Alta)',
+  ultra: 'Estética (Máxima)',
   custom: 'Personalizada'
 };
 
@@ -25,15 +26,15 @@ export const DEFAULT_GRAPHICS = {
   effects: 'medium',
   antialias: true,
   postprocess: false,
-  outline: true,
+  outline: false,
   outlineThickness: 0.008,
   outlineColor: '#0f1a29',
   comic: false,
   clouds: true,
-  vignette: 0.45,
+  vignette: 0.35,
   fpsLimit: 0,
   showFps: false,
-  autoQuality: false
+  autoQuality: true
 };
 
 export const PROFILES = {
@@ -51,7 +52,7 @@ export const PROFILES = {
   medium: {
     profile: 'medium',
     resolution: 1,
-    shadows: 'medium',
+    shadows: 'off',
     view: 'medium',
     particles: 'medium',
     effects: 'medium',
@@ -62,12 +63,12 @@ export const PROFILES = {
   high: {
     profile: 'high',
     resolution: 1,
-    shadows: 'high',
+    shadows: 'medium',
     view: 'high',
     particles: 'high',
     effects: 'high',
     antialias: true,
-    postprocess: true,
+    postprocess: false,
     outline: false
   },
   ultra: {
@@ -83,23 +84,54 @@ export const PROFILES = {
   }
 };
 
+// Distancias equilibradas para evitar exceso de elementos en pantalla y picos de carga
 const VIEWS = {
-  low: { viewRadius: 2, fogNear: 65, fogFar: 270, cameraFar: 430 },
-  medium: { viewRadius: 3, fogNear: 90, fogFar: 410, cameraFar: 680 },
-  high: { viewRadius: 4, fogNear: 120, fogFar: 590, cameraFar: 920 }
+  low: { viewRadius: 2, fogNear: 58, fogFar: 215, cameraFar: 320 },
+  medium: { viewRadius: 3, fogNear: 84, fogFar: 310, cameraFar: 460 },
+  high: { viewRadius: 4, fogNear: 112, fogFar: 440, cameraFar: 660 }
+};
+
+const DENSITIES = {
+  low: {
+    vegetationDensity: 0.45,
+    vegetationCullDist: 78,
+    treeLodDistance: 92,
+    wildlifeCap: 5,
+    maxWindowsPerChunk: 140,
+    buildBudgetMs: 2.8,
+    maxPixelRatio: 1.0
+  },
+  medium: {
+    vegetationDensity: 0.78,
+    vegetationCullDist: 112,
+    treeLodDistance: 132,
+    wildlifeCap: 9,
+    maxWindowsPerChunk: 260,
+    buildBudgetMs: 3.4,
+    maxPixelRatio: 1.25
+  },
+  high: {
+    vegetationDensity: 1.0,
+    vegetationCullDist: 148,
+    treeLodDistance: 170,
+    wildlifeCap: 13,
+    maxWindowsPerChunk: 400,
+    buildBudgetMs: 4.2,
+    maxPixelRatio: 1.5
+  }
 };
 
 const RENDER_DISTANCE_MIN = 100;
-const RENDER_DISTANCE_MAX = 1500;
+const RENDER_DISTANCE_MAX = 1200;
 
 const SHADOWS = {
   off: { enabled: false, size: 0, type: THREE.BasicShadowMap },
   low: { enabled: true, size: 512, type: THREE.BasicShadowMap },
   medium: { enabled: true, size: 1024, type: THREE.PCFShadowMap },
-  high: { enabled: true, size: 2048, type: THREE.PCFSoftShadowMap }
+  high: { enabled: true, size: 1536, type: THREE.PCFSoftShadowMap }
 };
 
-const PARTICLES = { off: 0, low: 30, medium: 70, high: 120 };
+const PARTICLES = { off: 0, low: 24, medium: 56, high: 96 };
 
 function clampNumber(value, min, max, fallback) {
   const n = Number(value);
@@ -118,7 +150,7 @@ export function normalizeGraphics(input = {}) {
   const out = { ...base, ...input };
   out.profile = PROFILE_NAMES.includes(out.profile) ? out.profile : 'custom';
   out.resolution = clampNumber(out.resolution, 0.5, 1, 1);
-  out.shadows = ['off', 'low', 'medium', 'high'].includes(out.shadows) ? out.shadows : 'medium';
+  out.shadows = ['off', 'low', 'medium', 'high'].includes(out.shadows) ? out.shadows : 'off';
   out.view = ['low', 'medium', 'high'].includes(out.view) ? out.view : 'medium';
   out.renderDistance = clampNumber(out.renderDistance, 0, RENDER_DISTANCE_MAX, 0);
   out.particles = ['off', 'low', 'medium', 'high'].includes(out.particles) ? out.particles : 'medium';
@@ -130,9 +162,9 @@ export function normalizeGraphics(input = {}) {
   out.outlineColor = (typeof out.outlineColor === 'string' && /^#?[0-9a-f]{6}$/i.test(out.outlineColor)) ? out.outlineColor : '#0f1a29';
   out.comic = !!out.comic;
   out.clouds = out.clouds !== false;
-  out.vignette = clampNumber(out.vignette, 0, 1, 0.45);
+  out.vignette = clampNumber(out.vignette, 0, 1, 0.35);
   out.showFps = !!out.showFps;
-  out.autoQuality = !!out.autoQuality;
+  out.autoQuality = out.autoQuality !== false;
   out.fpsLimit = [0, 30, 60, 90, 120].includes(Number(out.fpsLimit)) ? Number(out.fpsLimit) : 0;
   return out;
 }
@@ -141,16 +173,26 @@ export function loadGraphics() {
   try {
     const raw = localStorage.getItem(GRAPHICS_KEY);
     if (raw) return normalizeGraphics(JSON.parse(raw));
+    const prevRaw = localStorage.getItem(LEGACY_GRAPHICS_KEY);
+    if (prevRaw) {
+      const prev = JSON.parse(prevRaw);
+      // Migrar preferencias del usuario sin arrastrar outline/sombras pesadas por defecto
+      return normalizeGraphics({
+        ...DEFAULT_GRAPHICS,
+        showFps: !!prev.showFps,
+        fpsLimit: Number(prev.fpsLimit) || 0,
+        clouds: prev.clouds !== false
+      });
+    }
     const legacy = localStorage.getItem('hikland_quality');
     if (legacy === 'baja') return normalizeGraphics(PROFILES.low);
     if (legacy === 'alta') return normalizeGraphics(PROFILES.high);
-  } catch (e) {
-  }
+  } catch (e) { /* noop */ }
   return normalizeGraphics(DEFAULT_GRAPHICS);
 }
 
 export function saveGraphics(settings) {
-  try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(normalizeGraphics(settings))); } catch (e) {}
+  try { localStorage.setItem(GRAPHICS_KEY, JSON.stringify(normalizeGraphics(settings))); } catch (e) { /* noop */ }
 }
 
 export function settingsForProfile(name) {
@@ -174,10 +216,15 @@ export function profileOf(settings) {
   return 'custom';
 }
 
-export function particleBudgetFor(settings, fallback = 70) {
+export function particleBudgetFor(settings, fallback = 56) {
   const key = settings && settings.particles;
   if (key && Object.prototype.hasOwnProperty.call(PARTICLES, key)) return PARTICLES[key];
   return fallback;
+}
+
+export function densityConfigFor(settings) {
+  const key = (settings && settings.effects) || (settings && settings.view) || 'medium';
+  return DENSITIES[key] || DENSITIES.medium;
 }
 
 export function viewConfigFor(settings) {
@@ -186,24 +233,24 @@ export function viewConfigFor(settings) {
   if (rd >= RENDER_DISTANCE_MIN) {
     const fogFar = Math.min(RENDER_DISTANCE_MAX, rd);
     return {
-      viewRadius: Math.max(1, Math.min(6, Math.round(fogFar / 140))),
-      fogNear: Math.max(30, fogFar * 0.22),
+      viewRadius: Math.max(1, Math.min(5, Math.round(fogFar / 115))),
+      fogNear: Math.max(30, fogFar * 0.24),
       fogFar,
-      cameraFar: Math.max(fogFar + 120, fogFar * 1.6)
+      cameraFar: Math.max(fogFar + 95, fogFar * 1.45)
     };
   }
   return VIEWS[s.view] || VIEWS.medium;
 }
 
 export function shadowConfigFor(settings) {
-  return SHADOWS[settings && settings.shadows] || SHADOWS.medium;
+  return SHADOWS[settings && settings.shadows] || SHADOWS.off;
 }
 
 const PostShader = {
   uniforms: {
     tDiffuse: { value: null },
-    strength: { value: 0.55 },
-    tint: { value: new THREE.Color(0.96, 0.99, 1.04) }
+    strength: { value: 0.45 },
+    tint: { value: new THREE.Color(0.97, 1.0, 1.03) }
   },
   vertexShader: `
     varying vec2 vUv;
@@ -219,9 +266,9 @@ const PostShader = {
     varying vec2 vUv;
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
-      float edge = smoothstep(0.82, 0.15, distance(vUv, vec2(0.5)));
-      color.rgb *= mix(1.0, 0.82 + edge * 0.22, strength);
-      color.rgb = mix(color.rgb, color.rgb * tint, strength * 0.45);
+      float edge = smoothstep(0.84, 0.16, distance(vUv, vec2(0.5)));
+      color.rgb *= mix(1.0, 0.85 + edge * 0.19, strength);
+      color.rgb = mix(color.rgb, color.rgb * tint, strength * 0.4);
       color.a = 1.0;
       gl_FragColor = color;
     }
@@ -244,8 +291,13 @@ export class GraphicsManager {
     this._outlineSig = '';
     this.requiresReload = false;
     this.pressure = false;
-    this.basePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
     this.renderer.info.autoReset = false;
+  }
+
+  effectivePixelRatio(settings = this.settings) {
+    const d = densityConfigFor(settings);
+    const dpr = Math.min(window.devicePixelRatio || 1, d.maxPixelRatio || 1.25);
+    return Math.max(0.5, dpr * (settings.resolution || 1));
   }
 
   ensureComposer() {
@@ -275,10 +327,12 @@ export class GraphicsManager {
     const s = this.settings;
     const contextAttrs = this.renderer.getContext().getContextAttributes();
     this.requiresReload = !!contextAttrs && contextAttrs.antialias !== s.antialias;
-    this.renderer.setPixelRatio(this.basePixelRatio * s.resolution);
+    this.renderer.setPixelRatio(this.effectivePixelRatio(s));
     this.renderer.setSize(innerWidth, innerHeight);
-    const shadow = s.comic ? SHADOWS.off : (SHADOWS[s.shadows] || SHADOWS.medium);
+
+    const shadow = s.comic ? SHADOWS.off : (SHADOWS[s.shadows] || SHADOWS.off);
     this.renderer.shadowMap.enabled = shadow.enabled;
+    this.renderer.shadowMap.autoUpdate = shadow.enabled;
     this.renderer.shadowMap.type = shadow.type;
     if (this.sun) {
       this.sun.castShadow = shadow.enabled;
@@ -289,9 +343,11 @@ export class GraphicsManager {
           this.sun.shadow.map = null;
         }
       }
-      this.sun.shadow.needsUpdate = true;
+      this.sun.shadow.needsUpdate = shadow.enabled;
     }
+
     const view = viewConfigFor(s);
+    const density = densityConfigFor(s);
     if (this.scene && this.scene.fog) {
       this.scene.fog.near = view.fogNear;
       this.scene.fog.far = view.fogFar;
@@ -303,17 +359,26 @@ export class GraphicsManager {
     const world = this.getWorld();
     if (world && !world.isSector) {
       world.viewRadius = view.viewRadius;
+      if (typeof world.setPerformanceConfig === 'function') {
+        world.setPerformanceConfig(density);
+      }
       if (options.refreshWorld && world.update) world.update({ x: 0, z: 0 });
     }
-    this.renderer.toneMappingExposure = s.effects === 'low' ? 0.9 : s.effects === 'high' ? 1.08 : 1.0;
+    this.renderer.toneMappingExposure = s.effects === 'low' ? 0.96 : s.effects === 'high' ? 1.06 : 1.02;
+
     if (s.outline) this.ensureOutline();
     else this.outline = null;
-    if (s.postprocess) this.ensureComposer();
-    if (this.composer) {
+    if (s.postprocess) {
+      this.ensureComposer();
       this.composer.setSize(innerWidth, innerHeight);
-      if (this.gradePass) this.gradePass.uniforms.strength.value = s.effects === 'low' ? 0.22 : s.effects === 'high' ? 0.6 : 0.45;
+      if (this.gradePass) this.gradePass.uniforms.strength.value = s.effects === 'low' ? 0.22 : s.effects === 'high' ? 0.55 : 0.42;
+    } else if (this.composer) {
+      this.composer.dispose();
+      this.composer = null;
+      this.gradePass = null;
     }
-    this.renderer.shadowMap.needsUpdate = true;
+
+    this.renderer.shadowMap.needsUpdate = shadow.enabled;
     if (options.save !== false) saveGraphics(s);
     return this.settings;
   }
@@ -321,7 +386,11 @@ export class GraphicsManager {
   setWorld(world) {
     this.getWorld = () => world;
     const view = viewConfigFor(this.settings);
-    if (world && !world.isSector) world.viewRadius = view.viewRadius;
+    const density = densityConfigFor(this.settings);
+    if (world && !world.isSector) {
+      world.viewRadius = view.viewRadius;
+      if (typeof world.setPerformanceConfig === 'function') world.setPerformanceConfig(density);
+    }
   }
 
   setPressure(on) {
@@ -342,7 +411,7 @@ export class GraphicsManager {
   }
 
   resize(width = innerWidth, height = innerHeight) {
-    this.renderer.setPixelRatio(this.basePixelRatio * this.settings.resolution);
+    this.renderer.setPixelRatio(this.effectivePixelRatio(this.settings));
     this.renderer.setSize(width, height);
     if (this.composer) this.composer.setSize(width, height);
   }
