@@ -133,7 +133,9 @@ export const BASE_REGION_ROADS = [
   { id: 'vida_country_ensenarua', class: 'arterial', width: ROAD_CLASSES.arterial.width, points: [[0, 0], [220, 0], [450, 0], [700, 150], [850, 350], [1050, 500]] },
   { id: 'vida_muerte_union', class: 'collector', width: ROAD_CLASSES.collector.width, points: [[0, 0], [80, 430], [80, 650], [-300, 700], [-500, 650]] },
   { id: 'arua_union', class: 'collector', width: ROAD_CLASSES.collector.width, points: [[-700, 0], [-750, 300], [-600, 600], [-500, 650]] },
-  { id: 'country_abundancia', class: 'local', width: ROAD_CLASSES.local.width, points: [[450, 0], [420, -300], [240, -430], [0, -430]] }
+  { id: 'country_abundancia', class: 'local', width: ROAD_CLASSES.local.width, points: [[450, 0], [420, -300], [240, -430], [0, -430]] },
+  { id: 'ensenarua_costera', class: 'collector', width: ROAD_CLASSES.collector.width, points: [[840, 216], [840, 144], [795, 144], [795, 126]] },
+  { id: 'ensenarua_playa', class: 'local', width: ROAD_CLASSES.local.width, points: [[840, 144], [958, 144], [958, 136]] }
 ];
 
 export const REGION_VILLAGES = [
@@ -168,7 +170,9 @@ export const REGION_LANDMARKS = [
   { id: 'temple', name: 'Templo de la Vida', x: 0, z: -90, color: '#b08060', region: 'vida', r: 24 },
   { id: 'zoologico', name: 'Zoológico de la Abundancia', x: 145, z: -545, color: '#7dd88a', region: 'abundancia', r: 72, wonder: true },
   { id: 'malecon_union', name: 'Malecón de la Unión', x: -760, z: 890, color: '#5ee7ff', region: 'union', r: 110, wonder: true },
-  { id: 'dunas_sol', name: 'Dunas del Sol', x: -330, z: 225, color: '#f0b060', region: 'valle_sol', r: 135, wonder: true }
+  { id: 'dunas_sol', name: 'Dunas del Sol', x: -330, z: 225, color: '#f0b060', region: 'valle_sol', r: 135, wonder: true },
+  { id: 'muelle_ensenarua', name: 'Muelle de Ensenarua · Barcos', x: 795, z: 96, color: '#4cc9f0', region: 'ensenarua', r: 42, wonder: true },
+  { id: 'playa_hermosa', name: 'Playa Hermosa · Palapas y Olas', x: 965, z: 112, color: '#ffd166', region: 'ensenarua', r: 48, wonder: true }
 ];
 
 // Plan maestro procedural de ciudades (G. De la Unión, V. de la Vida, Ensenarua) y pequeñas villas

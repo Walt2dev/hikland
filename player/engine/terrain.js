@@ -16,7 +16,8 @@ import {
   distanceToPolygonEdge,
   isBridgePath,
   isDarkBand
-} from './regions.js?v=20261224cities';
+} from './regions.js?v=20261224ensenada';
+import { ensenaruaCoastHeightOverride, ensenaruaCoastColorOverride } from './ensenaruaCoast.js?v=20261224ensenada';
 
 export const CITY_RADIUS = 220;
 export const WORLD_RADIUS = 760;
@@ -201,9 +202,11 @@ function createRegionTerrain(seedText) {
     }
 
     const region = regionDefAt(x, z);
-    if (!region) return -3.5;
-    if (region.id === 'valle_sol') return 3.0 + valleyDuneHeight(x, z);
-    return 3.0;
+    let baseH = -3.5;
+    if (region) {
+      baseH = region.id === 'valle_sol' ? (3.0 + valleyDuneHeight(x, z)) : 3.0;
+    }
+    return ensenaruaCoastHeightOverride(x, z, baseH);
   }
 
   const heightAt = makeMeshHeightSampler(rawHeightAt);
@@ -231,6 +234,8 @@ function createRegionTerrain(seedText) {
   function regionColorAt(x, z) {
     if (isBridgePath(x, z)) return '#5a4a3a';
     if (isDarkBand(x, z)) return '#17131b';
+    const coastColor = ensenaruaCoastColorOverride(x, z, heightAt(x, z));
+    if (coastColor) return coastColor;
     const region = regionDefAt(x, z);
     if (!region) return '#244a63';
     if (roadMaskAt(x, z) > 0.45) return '#33383e';

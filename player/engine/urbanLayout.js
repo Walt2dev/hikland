@@ -3,7 +3,7 @@
 // Reglas: mobiliario SOLO en esquinas/banquetas, nunca sobre el asfalto;
 // semaforos mirando al flujo vehicular; validacion de objetos huerfanos.
 
-import { REGION_ROADS, distanceToSegment } from './regions.js?v=20261224cities';
+import { REGION_ROADS, distanceToSegment } from './regions.js?v=20261224ensenada';
 import { roadClass } from './roadClasses.js';
 
 export const SIDEWALK_W = 3;

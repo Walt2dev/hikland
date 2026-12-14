@@ -65,6 +65,24 @@
       "z": 650,
       "type": "city",
       "description": "Metrópoli costera de avenidas, cuadras y torres donde los ciudadanos pueden comprar edificios bajo la Carta de Propiedad de Hikland."
+    },
+    {
+      "id": "muelle_ensenarua",
+      "name": "Muelle de Ensenarua",
+      "zone": "ensenarua",
+      "x": 795,
+      "z": 96,
+      "type": "dock",
+      "description": "Malecón portuario inspirado en Ensenada, Baja California, con muelle de madera, faro, mercado de mariscos y barcos pesqueros, yates y veleros."
+    },
+    {
+      "id": "playa_hermosa",
+      "name": "Playa Hermosa de Ensenarua",
+      "zone": "ensenarua",
+      "x": 965,
+      "z": 112,
+      "type": "beach",
+      "description": "Playa de arena dorada contigua al muelle, con palapas de palma, palmeras y olas de mar rompiendo en la orilla."
     }
   ],
   "npcs": [

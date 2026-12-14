@@ -1,10 +1,11 @@
 // sandbox.js - Runtime 3D en tercera persona: chunks, mira, autos, dialogos, espejos.
 
 import * as THREE from 'three';
-import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224cities';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224perf';
+import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224ensenada';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224ensenada';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
+import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js';
 import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -17,7 +18,7 @@ import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
 import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
-import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224cities';
+import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224ensenada';
 import { MirrorSystem } from './engine/mirrors.js';
 import { AmmoSystem } from './engine/ammoSystem.js';
 import { DestructibleSystem, loadDestructibleConfig } from './engine/destructibles.js';
@@ -425,6 +426,7 @@ let parallelLog = null;
 let resilienceLoop = null;
 let parallelLogUI = null;
 let citizenMarket = null;
+let ensenaruaCoast = null;
 let lastWeatherState = { rain: 0, snow: 0, leaves: 0, overcast: 0 };
 let exoHudSig = '';
 let specialtyShops = [];
@@ -550,7 +552,7 @@ function initCore() {
   scene.add(moon.target);
 
   water = new THREE.Mesh(
-    new THREE.PlaneGeometry(1900, 1900),
+    new THREE.PlaneGeometry(2600, 2600),
     new THREE.MeshStandardMaterial({
       color: 0x1d4f70,
       transparent: true,
@@ -1070,6 +1072,7 @@ async function buildWorld(opts = {}) {
   if (wildlife) { wildlife.dispose(); wildlife = null; }
   resetMobs();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
+  if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
@@ -1093,6 +1096,14 @@ async function buildWorld(opts = {}) {
     } catch (e) {
       console.warn('Principado expansion:', e);
       principadoExpansion = null;
+    }
+  }
+  if (terrain.isRegionWorld) {
+    try {
+      ensenaruaCoast = createEnsenaruaCoast({ scene, terrain, world });
+    } catch (e) {
+      console.warn('Ensenarua coast:', e);
+      ensenaruaCoast = null;
     }
   }
   if (world.setStreetLightBudget) world.setStreetLightBudget(state.quality === 'alta' ? 4 : (state.quality === 'baja' ? 1 : 2));
@@ -1855,6 +1866,7 @@ async function buildSectorWorld(slide) {
   if (!res.ok) throw new Error('No se pudo cargar ' + path);
   const sector = await res.json();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
+  if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
@@ -4853,7 +4865,43 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/muelle') {
+    if (state.mode === 'drive') exitVehicle();
+    player.x = 795;
+    player.z = 102;
+    player.y = world.getGround(player.x, player.z, 4) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    player.yaw = Math.PI;
+    cam.yaw = Math.PI;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado al Muelle de Ensenarua (barcos, marina y mercado de mariscos).');
+    showClueToast('Muelle de Ensenarua', 'Recorre el muelle con barcos pesqueros, yates y veleros. Hacia tu derecha continúa Playa Hermosa con palapas y olas.');
+    return;
+  }
+
+  if (cmd === '/playa') {
+    if (state.mode === 'drive') exitVehicle();
+    player.x = 964;
+    player.z = 114;
+    player.y = world.getGround(player.x, player.z, 4) + 0.35;
+    player.velY = 0;
+    player.onGround = true;
+    player.yaw = Math.PI;
+    cam.yaw = Math.PI;
+    state.snapCamera = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    appendChat('Teletransportado a Playa Hermosa en Ensenarua (palapas y olas de mar).');
+    showClueToast('Playa Hermosa · Ensenarua', 'Disfruta las palapas frente al mar y las olas rompiendo en la arena. A tu izquierda está el Muelle con barcos.');
+    return;
+  }
+
   if (cmd === '/help') {
+    appendChat('/muelle  viaja al Muelle de Ensenarua con barcos');
+    appendChat('/playa  viaja a Playa Hermosa con palapas y olas de mar');
     appendChat('/ciudad  viaja al centro de la Ciudad de G. De la Unión');
     appendChat('/catastro  abre el Catastro Ciudadano de edificios y villas');
     appendChat('/exo  viaja al pedestal del Exoesqueleto en G. De la Unión');
@@ -5233,6 +5281,7 @@ function loop(external = false) {
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
   const focusY = state.mode === 'drive' && vehicles.active ? vehicles.active.group.position.y + 1 : player.y;
   const focusZ = state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z;
+  if (ensenaruaCoast) ensenaruaCoast.update(dt, { x: focusX, z: focusZ });
   if (wildlife && !paused) {
     const wildlifeNight = state.dayTime < 0.22 || state.dayTime >= 0.78;
     wildlife.update(dt, { x: focusX, y: focusY, z: focusZ }, wildlifeNight);
@@ -8733,6 +8782,8 @@ function computeZoneLabel() {
   if (world.caveManager.groundAt(px, pz, py) !== null) return 'Cueva';
   if (terrain && terrain.isRegionWorld) {
     if (terrain.isBridge && terrain.isBridge(px, pz)) return 'Puente del Principado';
+    if (px >= 725 && px <= 872 && pz >= 12 && pz <= 118) return 'Muelle de Ensenarua';
+    if (px >= 872 && px <= 1070 && pz >= 55 && pz <= 136) return 'Playa Hermosa · Ensenarua';
     const reg = terrain.regionAt(px, pz);
     const settle = terrain.settlementAt ? terrain.settlementAt(px, pz, 8) : null;
     if (settle) return settle.name;
@@ -12100,6 +12151,23 @@ window.__hiklandSandbox = {
   get resilienceLoop() { return resilienceLoop; },
   get parallelLogUI() { return parallelLogUI; },
   get citizenMarket() { return citizenMarket; },
+  get ensenaruaCoast() { return ensenaruaCoast; },
+  teleportToEnsenaruaPier() {
+    player.x = 795; player.z = 102;
+    player.y = world.getGround(player.x, player.z, 4) + 0.35;
+    player.velY = 0; player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
+  teleportToPlayaHermosa() {
+    player.x = 964; player.z = 114;
+    player.y = world.getGround(player.x, player.z, 4) + 0.35;
+    player.velY = 0; player.onGround = true;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+    world.update({ x: player.x, z: player.z });
+    return true;
+  },
   teleportToUnionCity() {
     player.x = -492;
     player.z = 650;

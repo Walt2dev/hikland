@@ -1,7 +1,7 @@
 // world.js - Chunks procedurales, ciudad, aldeas, montanas y cuevas.
 
 import * as THREE from 'three';
-import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261224cities';
+import { CITY_RADIUS, ROAD_SPACING, SEA_LEVEL, clamp, lerp, mulberry32, HEIGHT_GRID_STEP } from './terrain.js?v=20261224ensenada';
 import {
   pickBuildingVariant,
   pickHouseVariant,
@@ -22,8 +22,8 @@ import {
   sanitizeUrbanPlacement,
   SIDEWALK_W,
   FURNITURE_OFFSET
-} from './urbanLayout.js?v=20261224cities';
-import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224cities';
+} from './urbanLayout.js?v=20261224ensenada';
+import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224ensenada';
 import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
 import { RoadNetworkBuilder } from './roadNetwork.js?v=20261224perf';
 import { roadClass } from './roadClasses.js';
@@ -1162,7 +1162,10 @@ export class World {
     const wasteland = region.biome === 'wasteland';
     const tropical = region.biome === 'tropical_coast';
     const nearRoad = (x, z, extra = 0.08) => this.terrain.roadMask && this.terrain.roadMask(x, z) > extra;
-    const nearLandmark = (x, z) => this.landmarks.some(l => Math.hypot(x - l.x, z - l.z) < l.r);
+    const nearLandmark = (x, z) => (
+      this.landmarks.some(l => Math.hypot(x - l.x, z - l.z) < l.r)
+      || (x >= 724 && x <= 1068 && z >= 68 && z <= 135)
+    );
 
     const plannedLots = getLotsInBounds(minX, maxX, minZ, maxZ);
     const plannedPlazas = getPlazasInBounds(minX, maxX, minZ, maxZ);
