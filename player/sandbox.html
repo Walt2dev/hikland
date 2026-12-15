@@ -1507,15 +1507,16 @@
         <span id="cyprex-desc">Modo Cyprex: las 4 estaciones en el mismo día + nahuales de noche (X)</span>
       </label>
       <div id="avatar-section">
-        <label for="character">Modelo GLB o avatar base</label>
+        <label for="character">Personaje inicial</label>
         <select id="character"></select>
-        <h3 style="color:#ffd966;font-size:.9rem;margin:10px 0 4px;">Avatares guardados</h3>
-        <div id="avatar-gallery" class="avatar-gallery"><span style="color:#7c8fb0;font-size:.7rem;">Cargando avatares...</span></div>
-        <div class="avatar-actions">
-          <button id="create-avatar" class="btn small ghost" style="flex:1;">Crear avatar</button>
-          <button id="download-skin-template" class="btn small ghost" style="flex:1;">Descargar plantilla</button>
+        <h3 style="color:#ffd966;font-size:.9rem;margin:10px 0 4px;">Personalización 3D (Dixar3D)</h3>
+        <div id="avatar-gallery" class="avatar-gallery" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;">
+          <span id="customizer-summary" style="color:#cfe2ff;font-size:.74rem;">Explorador · Cabello y ropa fluidos 3D</span>
         </div>
-        <small style="color:#7c8fb0;font-size:.68rem;">Elige un avatar PNG o un modelo GLB. El avatar elegido se guarda para la proxima vez.</small>
+        <div class="avatar-actions">
+          <button id="create-avatar" class="btn small primary" style="flex:1;">🎨 Personalizar personaje 3D</button>
+        </div>
+        <small style="color:#7c8fb0;font-size:.68rem;">Personaliza tu rostro, cabello 3D y ropa antes de iniciar. También encontrarás 5 tiendas de ropa dentro del mundo.</small>
       </div>
       <button class="btn" id="start-btn">Entrar al mundo</button>
       <button class="btn ghost" id="menu-load">Cargar partida (.hik)</button>
@@ -1910,7 +1911,7 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261224arch"></script>
+  <script type="module" src="./sandbox.js?v=20261224customizer"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

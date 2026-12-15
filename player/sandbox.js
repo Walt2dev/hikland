@@ -140,6 +140,8 @@ import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224cir
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224arch';
+import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
+import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -353,6 +355,11 @@ const state = {
   gpCameraHoldStart: 0,
   gpCameraHoldFired: false,
   firstPerson: false,
+  cameraMode: 'third', // 'third' | 'first' | 'drone'
+  thirdPersonZoom: 1.0,
+  thirdPersonZoomCur: 1.0,
+  droneZoom: 1.0,
+  droneZoomCur: 1.0,
   safeTimer: 0,
   lastSafeCar: null,
   lastSafeFoot: null,
@@ -440,6 +447,8 @@ let vehicleWorkshop = null;
 let circularEconomy = null;
 let petFollowers = null;
 let houseInterior = null;
+let clothingShops = null;
+let playerCustomizer = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -844,38 +853,16 @@ async function loadAvatarGallery() {
   renderAvatarGallery();
 }
 
+function updateCustomizerSummaryChip() {
+  const sum = $('customizer-summary');
+  if (!sum) return;
+  const p = loadPlayerAppearance();
+  const gLabel = p.gender === 'female' ? 'Femenino' : 'Masculino';
+  sum.innerHTML = `<b>${escapeHtml(p.name || 'Explorador')}</b> · ${gLabel} · Cabello: <b>${escapeHtml(p.hairStyle || 'clasico')}</b> · Ropa: <b>${escapeHtml(p.topStyle || 'chamarra')}</b>`;
+}
+
 function renderAvatarGallery() {
-  const box = $('avatar-gallery');
-  if (!box) return;
-  box.innerHTML = '';
-  if (!state.avatars.length) {
-    box.innerHTML = '<span style="color:#7c8fb0;font-size:.7rem;">Aun no hay avatares. Crea el tuyo con un PNG.</span>';
-    return;
-  }
-  for (const a of state.avatars) {
-    const card = document.createElement('div');
-    card.className = 'avatar-card' + (state.activeAvatar && state.activeAvatar.id === a.id ? ' active' : '');
-    card.innerHTML = `
-      <img src="${a.url}" alt="${escapeHtml(a.name)}">
-      <div class="name">${escapeHtml(a.name)}</div>
-      <div class="mini">
-        <button data-edit="${a.id}" title="Renombrar">e</button>
-        <button data-del="${a.id}" title="Eliminar">x</button>
-      </div>`;
-    card.addEventListener('click', e => {
-      if (e.target.closest('button')) return;
-      selectAvatar(a.id);
-    });
-    card.querySelector('[data-edit]').addEventListener('click', e => {
-      e.stopPropagation();
-      renameAvatarPrompt(a.id);
-    });
-    card.querySelector('[data-del]').addEventListener('click', e => {
-      e.stopPropagation();
-      deleteAvatarPrompt(a.id);
-    });
-    box.appendChild(card);
-  }
+  updateCustomizerSummaryChip();
 }
 
 function selectAvatar(id, silent) {
@@ -891,18 +878,27 @@ function selectAvatar(id, silent) {
 }
 
 function openAvatarModal() {
-  $('avatar-name').value = '';
-  $('avatar-file').value = '';
-  $('avatar-preview').removeAttribute('src');
-  $('avatar-msg').textContent = '';
-  $('avatar-modal').classList.remove('hidden');
-  setTimeout(() => $('avatar-name').focus(), 50);
-  if (uiNav) uiNav.open($('avatar-modal'), { onBack: closeAvatarModal, hint: '<b>A</b> ELEGIR · <b>B</b> CANCELAR' });
+  if (!playerCustomizer) {
+    playerCustomizer = new PlayerCustomizerModal({
+      onSave: (profile) => {
+        const sel = $('character');
+        if (sel) sel.value = 'custom';
+        localStorage.setItem('hikland_sandbox_char', 'custom');
+        updateCustomizerSummaryChip();
+        if (state.started && player.characterApi) {
+          applyPlayerAppearanceLive(profile);
+        }
+      }
+    });
+  }
+  playerCustomizer.open();
 }
 
 function closeAvatarModal() {
-  $('avatar-modal').classList.add('hidden');
-  if (uiNav) uiNav.close($('avatar-modal'));
+  if (playerCustomizer) playerCustomizer.close();
+  const legacy = $('avatar-modal');
+  if (legacy) legacy.classList.add('hidden');
+  if (uiNav && legacy) uiNav.close(legacy);
 }
 
 async function saveAvatarFromModal() {
@@ -1106,6 +1102,7 @@ async function buildWorld(opts = {}) {
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
   if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
+  if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1543,6 +1540,7 @@ async function buildWorld(opts = {}) {
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
   if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
+  if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1587,6 +1585,24 @@ async function buildWorld(opts = {}) {
   });
   if (world && Array.isArray(world.staticColliders) && vehicleWorkshop.colliders) {
     for (const c of vehicleWorkshop.colliders) world.staticColliders.push(c);
+  }
+  clothingShops = new ClothingShopsSystem({
+    scene,
+    terrain,
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    spawn: { x: player.x, z: player.z },
+    getDraccoins: () => player.draccoins || 0,
+    spendDraccoins: (amt) => spendDraccoins(player, amt),
+    onApplyAppearance: (profile) => applyPlayerAppearanceLive(profile),
+    onToast: (title, text) => showClueToast(title, text),
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
+  if (world && Array.isArray(world.staticColliders) && clothingShops.colliders) {
+    for (const c of clothingShops.colliders) world.staticColliders.push(c);
   }
   goldenDirector = new GoldenAestheticDirector({
     scene,
@@ -2302,6 +2318,7 @@ async function buildSectorWorld(slide) {
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
   if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
+  if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -2933,24 +2950,29 @@ function updatePlayerWeaponModel() {
   }
 }
 
-async function createPlayerCharacter(entry, texture) {
+async function applyPlayerAppearanceLive(profile) {
+  const saved = savePlayerAppearance(profile || loadPlayerAppearance());
+  updateCustomizerSummaryChip();
+  if (!state.started) return;
+  await createPlayerCharacter({ id: 'custom', name: saved.name || 'Explorador', file: null }, null, saved);
+}
+
+async function createPlayerCharacter(entry, texture, appearanceOverride = null) {
+  const savedAppearance = appearanceOverride || loadPlayerAppearance();
+  const isCustom = !entry || entry.id === 'custom' || !entry.file;
   const hasUserTexture = !!texture;
-  if (!texture && entry && entry.id === 'custom') {
-    try {
-      texture = await loadPngTextureFromUrl('./content/skins/uv_base_64.png');
-    } catch (e) {
-      texture = null;
-    }
-  }
   if (player.group) {
     scene.remove(player.group);
     if (player.characterApi && player.characterApi.dispose) player.characterApi.dispose();
   }
+  const charOpts = isCustom
+    ? { ...savedAppearance, isPlayer: true, detail: 'player', texture: null, useTexturePalette: false }
+    : { texture, useTexturePalette: hasUserTexture, isPlayer: true };
   try {
-    player.characterApi = await createCharacter(entry, { texture, useTexturePalette: hasUserTexture, isPlayer: true });
+    player.characterApi = await createCharacter(entry, charOpts);
   } catch (e) {
     console.warn('No se pudo cargar el modelo, usando personaje base', e);
-    player.characterApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { texture, useTexturePalette: hasUserTexture, isPlayer: true });
+    player.characterApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { ...savedAppearance, isPlayer: true, detail: 'player' });
   }
   player.group = player.characterApi.group;
   player.group.position.set(player.x, player.y, player.z);
@@ -4541,7 +4563,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4696,11 +4718,16 @@ function bindEvents() {
   $('pause-back').addEventListener('click', () => { location.href = '../launcher.html'; });
   $('close-journal').addEventListener('click', () => toggleJournal(false));
 
-  $('create-avatar').addEventListener('click', openAvatarModal);
-  $('download-skin-template').addEventListener('click', downloadSkinTemplate);
-  $('avatar-template').addEventListener('click', downloadSkinTemplate);
-  $('avatar-cancel').addEventListener('click', closeAvatarModal);
-  $('avatar-save').addEventListener('click', saveAvatarFromModal);
+  const createAvBtn = $('create-avatar');
+  if (createAvBtn) createAvBtn.addEventListener('click', openAvatarModal);
+  const dlTplBtn = $('download-skin-template');
+  if (dlTplBtn) dlTplBtn.addEventListener('click', downloadSkinTemplate);
+  const avTplBtn = $('avatar-template');
+  if (avTplBtn) avTplBtn.addEventListener('click', downloadSkinTemplate);
+  const avCancelBtn = $('avatar-cancel');
+  if (avCancelBtn) avCancelBtn.addEventListener('click', closeAvatarModal);
+  const avSaveBtn = $('avatar-save');
+  if (avSaveBtn) avSaveBtn.addEventListener('click', saveAvatarFromModal);
   $('avatar-file').addEventListener('change', e => {
     const f = e.target.files[0];
     if (!f) return;
@@ -4847,8 +4874,9 @@ function bindEvents() {
     const bizOpen = !!(livingCommerce && livingCommerce.opened);
     const wsOpen = !!(vehicleWorkshop && vehicleWorkshop.opened);
     const ceOpen = !!(circularEconomy && circularEconomy.opened);
+    const csOpen = !!(clothingShops && clothingShops.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4859,6 +4887,7 @@ function bindEvents() {
   document.addEventListener('mousemove', e => {
     if (!state.pointerLocked || !state.started) return;
     if (state.mode === 'talk') return;
+    if (state.cameraMode === 'drone' && !state.photoMode && !state.telescopeMode) return;
     const limits = cameraPitchLimits();
     cam.yaw += e.movementX * SENS * LOOK_X_SIGN;
     cam.pitch = clamp(cam.pitch + e.movementY * SENS * LOOK_Y_SIGN, limits.min, limits.max);
@@ -4871,13 +4900,29 @@ function bindEvents() {
       state.telescopeFov = clamp((state.telescopeFov || 14) + Math.sign(e.deltaY) * 2.5, shopSystem && shopSystem.isOwned('cristal_observatorio') ? 3 : 5, 40);
       return;
     }
-    if (!state.photoMode) return;
-    e.preventDefault();
-    const maxFov = shopSystem && shopSystem.isOwned('lente_gran_angular') ? 118 : 90;
-    const minFov = shopSystem && shopSystem.isOwned('lente_tele') ? 8 : 15;
-    state.photoFov = clamp(state.photoFov + Math.sign(e.deltaY) * 4, minFov, maxFov);
-    const fovEl = document.getElementById('ph-fov');
-    if (fovEl) fovEl.textContent = Math.round(state.photoFov) + '°';
+    if (state.photoMode) {
+      e.preventDefault();
+      const maxFov = shopSystem && shopSystem.isOwned('lente_gran_angular') ? 118 : 90;
+      const minFov = shopSystem && shopSystem.isOwned('lente_tele') ? 8 : 15;
+      state.photoFov = clamp(state.photoFov + Math.sign(e.deltaY) * 4, minFov, maxFov);
+      const fovEl = document.getElementById('ph-fov');
+      if (fovEl) fovEl.textContent = Math.round(state.photoFov) + '°';
+      return;
+    }
+    if (!state.started || state.mode === 'menu' || state.mode === 'talk') return;
+    const anyModal = state.journalOpen || state.mapOpen || state.chatOpen || state.controlsOpen || state.inventoryOpen
+      || state.codexOpen || state.galleryOpen || state.musicShopOpen || state.shopOpen || state.realEstateOpen || state.collectionsOpen
+      || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened)
+      || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened)
+      || (playerCustomizer && playerCustomizer.opened) || $('pause').classList.contains('show');
+    if (anyModal) return;
+    if (state.cameraMode === 'drone') {
+      e.preventDefault();
+      state.droneZoom = clamp((state.droneZoom || 1.0) + Math.sign(e.deltaY) * 0.14, 0.55, 2.25);
+    } else if (state.cameraMode === 'third' && !state.firstPerson) {
+      e.preventDefault();
+      state.thirdPersonZoom = clamp((state.thirdPersonZoom || 1.0) + Math.sign(e.deltaY) * 0.12, 0.45, 2.35);
+    }
   }, { passive: false });
 
   document.addEventListener('mousedown', e => {
@@ -4889,8 +4934,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar,#hikland-clothshop-modal,#hikland-player-customizer')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -4961,6 +5006,14 @@ function bindEvents() {
     }
     if (circularEconomy && circularEconomy.opened) {
       if (e.code === 'Escape' || e.code === 'Digit8') { e.preventDefault(); circularEconomy.closeModal(); }
+      return;
+    }
+    if (clothingShops && clothingShops.opened) {
+      if (e.code === 'Escape') { e.preventDefault(); clothingShops.closeModal(); }
+      return;
+    }
+    if (playerCustomizer && playerCustomizer.opened) {
+      if (e.code === 'Escape') { e.preventDefault(); playerCustomizer.close(); }
       return;
     }
     if (state.shopOpen) {
@@ -5533,6 +5586,26 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/ropa' || cmd === '/boutique') {
+    if (!clothingShops || !clothingShops.shops.length) {
+      appendChat('Las 5 tiendas de ropa aún se están cargando.');
+      return;
+    }
+    const idxArg = parseInt(parts[1], 10);
+    if (Number.isFinite(idxArg) && idxArg >= 1 && idxArg <= clothingShops.shops.length) {
+      const sh = clothingShops.shops[idxArg - 1];
+      player.x = sh.x; player.z = sh.z + 7.5;
+      player.y = (world.getGround ? world.getGround(player.x, player.z, 4) : terrain.heightAt(player.x, player.z)) + 0.35;
+      if (player.group) player.group.position.set(player.x, player.y, player.z);
+      world.update({ x: player.x, z: player.z });
+      appendChat(`Teletransportado a ${sh.name}. Pulsa E para probarte ropa.`);
+    } else {
+      const list = clothingShops.shops.map((s, i) => `${i + 1}) ${s.name}`).join(' | ');
+      appendChat(`5 Tiendas de Ropa en Hikland: ${list}. Usa /ropa 1..5 para ir.`);
+    }
+    return;
+  }
+
   if (cmd === '/economia' || cmd === '/flete' || cmd === '/claudicar') {
     if (!circularEconomy) {
       appendChat('El sistema de Economía Circular aún no está listo.');
@@ -6055,6 +6128,7 @@ function loop(external = false) {
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (livingCommerce && !paused) livingCommerce.update(dt, { x: focusX, z: focusZ });
   if (vehicleWorkshop && !paused) vehicleWorkshop.update(dt);
+  if (clothingShops && !paused) clothingShops.update(dt, { x: focusX, z: focusZ });
   if (circularEconomy) {
     circularEconomy.setHudVisible(state.started && !state.photoMode && state.mode !== 'menu');
     if (!paused) circularEconomy.update(dt);
@@ -7012,12 +7086,29 @@ function applyPlayerVisibility() {
 
 function toggleFirstPerson(force) {
   if (state.photoMode) return;
-  const next = typeof force === 'boolean' ? force : !state.firstPerson;
-  if (next === state.firstPerson) return;
-  state.firstPerson = next;
-  if (next && state.mode === 'drive' && vehicles.active) {
+  let nextMode;
+  if (typeof force === 'boolean') {
+    nextMode = force ? 'first' : 'third';
+  } else if (typeof force === 'string' && (force === 'third' || force === 'first' || force === 'drone')) {
+    nextMode = force;
+  } else {
+    // Ciclo de 3 modos con H:
+    // 1ª vez: Tercera persona -> Primera persona
+    // 2ª vez: Primera persona -> Modo Drone (vista cenital estilo GTA 1)
+    // 3ª vez: Modo Drone -> Tercera persona
+    const cur = state.cameraMode || (state.firstPerson ? 'first' : 'third');
+    nextMode = cur === 'third' ? 'first' : (cur === 'first' ? 'drone' : 'third');
+  }
+  if (nextMode === state.cameraMode && state.firstPerson === (nextMode === 'first')) return;
+  state.cameraMode = nextMode;
+  state.firstPerson = nextMode === 'first';
+  if (nextMode === 'first' && state.mode === 'drive' && vehicles.active) {
     cam.yaw = vehicles.active.angle;
     cam.pitch = 0.05;
+  } else if (nextMode === 'drone') {
+    // Vista cenital fija estilo GTA 1 (W = arriba, S = abajo, A = izq, D = der)
+    cam.yaw = Math.PI;
+    cam.pitch = 1.45;
   }
   const limits = cameraPitchLimits();
   cam.pitch = clamp(cam.pitch, limits.min, limits.max);
@@ -7025,10 +7116,15 @@ function toggleFirstPerson(force) {
   state.camFollowY = null;
   applyPlayerVisibility();
   if (mirrors) {
-    mirrors.setVisible(!state.firstPerson && state.mode === 'drive'
+    mirrors.setVisible(nextMode === 'third' && state.mode === 'drive'
       && !!vehicles.active && !vehicles.active.flight && !state.graphics.comic);
   }
-  showClueToast('Cámara', next ? 'Primera persona' : 'Tercera persona');
+  const msg = nextMode === 'first'
+    ? 'Primera persona (pulsa H para Modo Drone)'
+    : (nextMode === 'drone'
+      ? 'Modo Drone · Vista cenital GTA 1 (Scroll para zoom · H para 3ª persona)'
+      : 'Tercera persona (Scroll para zoom in/out · H para 1ª persona)');
+  showClueToast('Cámara', msg);
 }
 
 function cameraPitchLimits() {
@@ -7094,9 +7190,36 @@ function updateCamera(dt) {
     camera.updateProjectionMatrix();
     return;
   }
+  if (state.cameraMode === 'drone' && state.mode !== 'talk') {
+    const inHouse = !!(houseInterior && houseInterior.active);
+    const isDrive = state.mode === 'drive' && vehicles && vehicles.active;
+    const car = isDrive ? vehicles.active : null;
+    const tx = isDrive ? car.x : player.x;
+    const ty = isDrive ? car.group.position.y + 0.8 : player.y + 0.9;
+    const tz = isDrive ? car.z : player.z;
+    state.droneZoomCur = THREE.MathUtils.damp(state.droneZoomCur || 1.0, state.droneZoom || 1.0, 9, dt);
+    const speedBoost = isDrive ? Math.min(18, Math.abs(car.speed || 0) * 0.65) : 0;
+    const rawAlt = (isDrive ? 28 + speedBoost : 20) * state.droneZoomCur;
+    const alt = inHouse ? 3.35 : clamp(rawAlt, 11, 64);
+    // Pequeño desplazamiento +Z (0.22) evita bloqueo de gimbal y mantiene el Norte arriba (estilo GTA 1)
+    const desired = new THREE.Vector3(tx, ty + alt, tz + 0.22);
+    if (state.snapCamera) {
+      camera.position.copy(desired);
+      state.snapCamera = false;
+    } else {
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, desired.x, 9, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, desired.y, 7, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, desired.z, 9, dt);
+    }
+    camera.lookAt(tx, ty, tz);
+    camera.fov = THREE.MathUtils.damp(camera.fov, 54, 8, dt);
+    camera.updateProjectionMatrix();
+    return;
+  }
   const nahualLow = state.nahual !== 'none' && !state.flyMode;
+  state.thirdPersonZoomCur = THREE.MathUtils.damp(state.thirdPersonZoomCur || 1.0, state.thirdPersonZoom || 1.0, 10, dt);
   let target = new THREE.Vector3(player.x, player.y + (nahualLow ? 0.55 : 1.35), player.z);
-  let dist = nahualLow ? 3.8 : 5.4;
+  let dist = (nahualLow ? 3.8 : 5.4) * state.thirdPersonZoomCur;
   let rightOffset = nahualLow ? 0.25 : 0.35;
   let useAimLook = true;
   let lookTarget = target.clone();
@@ -7106,7 +7229,7 @@ function updateCamera(dt) {
     const car = vehicles.active;
     isDrive = true;
     target.set(car.x, car.group.position.y + 1.1, car.z);
-    dist = 7.6;
+    dist = 7.6 * state.thirdPersonZoomCur;
     rightOffset = 0;
     cam.pitch = clamp(cam.pitch, 0.08, 0.62);
     lookTarget = new THREE.Vector3(car.x, car.group.position.y + 1.0, car.z);
@@ -7409,6 +7532,13 @@ function interact() {
   if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
     document.exitPointerLock();
     vehicleWorkshop.openModal();
+    return;
+  }
+
+  const nearClothingShop = clothingShops ? clothingShops.getNearestShop(player.x, player.z, 9.5) : null;
+  if (nearClothingShop) {
+    document.exitPointerLock();
+    clothingShops.openModal(nearClothingShop, 'collection');
     return;
   }
 
@@ -9542,6 +9672,7 @@ function updatePrompt() {
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
       const nearWorkshop = !!(vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5));
+      const nearClothingShop = clothingShops ? clothingShops.getNearestShop(player.x, player.z, 9.5) : null;
       const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
       const musicShop = nearestMusicShop(7.2);
       const cafeNearby = nearestCafeteria(7.2);
@@ -9605,6 +9736,9 @@ function updatePrompt() {
       } else if (nearWorkshop) {
         text = 'E: entrar al Taller Hikland (elegir vehículo, color, rines y calaveras)';
         ctx = { label: 'Taller', icon: 'car', ready: true };
+      } else if (nearClothingShop) {
+        text = `E: entrar a ${nearClothingShop.name} (cambiar atuendo y probador)`;
+        ctx = { label: 'Ropa', icon: 'shop', ready: true };
       } else if (nearPlayerBiz) {
         const bDef = BUSINESS_TYPES[nearPlayerBiz.type] || BUSINESS_TYPES.cafeteria;
         text = `E: entrar a ${nearPlayerBiz.customName} (${bDef.name})`;
@@ -9990,7 +10124,8 @@ function currentMapMarks() {
     : (state.mapLandmarks || []);
   const bizMarks = livingCommerce ? livingCommerce.getMapLandmarks() : [];
   const wsMark = vehicleWorkshop ? [vehicleWorkshop.getMapLandmark()] : [];
-  return (bizMarks.length || wsMark.length) ? [...base, ...wsMark, ...bizMarks] : base;
+  const clothMarks = clothingShops ? clothingShops.getMapLandmarks() : [];
+  return (bizMarks.length || wsMark.length || clothMarks.length) ? [...base, ...wsMark, ...clothMarks, ...bizMarks] : base;
 }
 
 function saveWaypoint() {
