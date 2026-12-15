@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildSimplePetMesh } from './petFollower.js';
 import { createDixarHumanoid } from './dixarHumanoid.js';
 
-export const INTERIOR_ORIGIN = { x: 0, y: -240, z: 0 };
+export const INTERIOR_ORIGIN = { x: 0, y: 420, z: 0 };
 const ROOM_W = 10.0;
 const ROOM_H = 3.8;
 const ROOM_D = 9.0;
@@ -133,10 +133,10 @@ export class HouseInteriorSystem {
 
   _buildSharedRoom() {
     const floorTex = makeWoodFloorTexture();
-    const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: floorTex ? 0xffffff : 0x9b734e });
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0xf2eadc });
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0x6f4e32 });
-    const ceilMat = new THREE.MeshLambertMaterial({ color: 0xf6f3ec });
+    const floorMat = new THREE.MeshLambertMaterial({ map: floorTex, color: floorTex ? 0xffffff : 0x9b734e, emissive: 0x332418, emissiveIntensity: 0.35 });
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xf2eadc, emissive: 0x453d32, emissiveIntensity: 0.38, side: THREE.DoubleSide });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0x6f4e32, emissive: 0x24180e, emissiveIntensity: 0.25 });
+    const ceilMat = new THREE.MeshLambertMaterial({ color: 0xf6f3ec, emissive: 0x454038, emissiveIntensity: 0.35, side: THREE.DoubleSide });
     const sofaMat = new THREE.MeshLambertMaterial({ color: 0x3f657a });
     const cushionMat = new THREE.MeshLambertMaterial({ color: 0xd99b42 });
     const woodMat = new THREE.MeshLambertMaterial({ color: 0x7c5334 });

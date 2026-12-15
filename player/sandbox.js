@@ -139,7 +139,7 @@ import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './en
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
-import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224enterfix';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224intfix2';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
@@ -6472,6 +6472,22 @@ function updatePlayerOnFoot(dt) {
   const moving = move.lengthSq() > 0;
   if (moving) move.normalize();
 
+  if (houseInterior && houseInterior.active) {
+    const intSpeed = (keys.ShiftLeft || keys.ShiftRight) ? 5.6 : 3.8;
+    player.x += move.x * intSpeed * dt;
+    player.z += move.z * intSpeed * dt;
+    houseInterior.clampPlayerPosition(player);
+    state.swimming = false;
+    state.playerMotion = moving ? 'walk' : 'idle';
+    state.playerMotionSpeed = moving ? intSpeed : 0;
+    if (moving) player.yaw = dampAngle(player.yaw, Math.atan2(move.x, move.z), 12, dt);
+    if (player.group) {
+      player.group.position.set(player.x, player.y, player.z);
+      player.group.rotation.y = player.yaw;
+    }
+    return;
+  }
+
   const crouchHeld = !!(keys.ControlLeft || keys.ControlRight || state.touchCrouch || (gp && gp.buttons.crouch));
   if (moving && !crouchHeld && !player.parachuteActive) {
     state.walkHold = (state.walkHold || 0) + dt;
@@ -6533,20 +6549,6 @@ function updatePlayerOnFoot(dt) {
   }
   let nx0 = player.x + move.x * speed * dt;
   let nz0 = player.z + move.z * speed * dt;
-  if (houseInterior && houseInterior.active) {
-    player.x = nx0;
-    player.z = nz0;
-    houseInterior.clampPlayerPosition(player);
-    state.swimming = false;
-    state.playerMotion = moving ? (sprint ? 'run' : 'walk') : 'idle';
-    state.playerMotionSpeed = moving ? speed : 0;
-    if (moving) player.yaw = dampAngle(player.yaw, Math.atan2(move.x, move.z), 12, dt);
-    if (player.group) {
-      player.group.position.set(player.x, player.y, player.z);
-      player.group.rotation.y = player.yaw;
-    }
-    return;
-  }
   if (exoskeleton && exoskeleton.isEquipped && player.exoDashUntil && performance.now() < player.exoDashUntil) {
     nx0 += (player.exoDashVx || 0) * dt;
     nz0 += (player.exoDashVz || 0) * dt;
@@ -6841,6 +6843,7 @@ function keepCarOutOfSea() {
 
 // ---------- RESCATE (agua / abismo / fuera de limites / atasco) ----------
 function updateSafePoints(dt) {
+  if (houseInterior && houseInterior.active) return;
   state.safeTimer = (state.safeTimer || 0) - dt;
   if (state.safeTimer > 0) return;
   state.safeTimer = 0.4;
@@ -6868,7 +6871,7 @@ function isWaterVehicle(car) {
 }
 
 function updateRescue(dt) {
-  if (state.respawning) return;
+  if (state.respawning || (houseInterior && houseInterior.active)) return;
   if (state.mode === 'drive' && vehicles.active) {
     const car = vehicles.active;
     const waterVehicle = isWaterVehicle(car);
@@ -13033,6 +13036,9 @@ function enterHouse3D(house) {
   }, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
 
   if (spawnIn) {
+    state.respawning = false;
+    state.rescueDanger = 0;
+    state.swimming = false;
     player.x = spawnIn.x;
     player.y = spawnIn.y;
     player.z = spawnIn.z;
