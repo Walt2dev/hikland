@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224trees';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224workshop';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
@@ -10,7 +10,7 @@ import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224ph
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js';
-import { VehicleManager } from './engine/vehicles.js?v=20261217gauges';
+import { VehicleManager } from './engine/vehicles.js?v=20261224workshop';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
@@ -136,6 +136,7 @@ import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224canon12';
+import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224workshop';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -432,6 +433,8 @@ let resilienceLoop = null;
 let parallelLogUI = null;
 let citizenMarket = null;
 let livingCommerce = null;
+let vehicleWorkshop = null;
+let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
 let mountainRanges = null;
@@ -1094,6 +1097,8 @@ async function buildWorld(opts = {}) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
+  workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
@@ -1465,7 +1470,45 @@ async function buildWorld(opts = {}) {
     });
   }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
+  workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
+  vehicleWorkshop = new VehicleWorkshopSystem({
+    scene,
+    terrain,
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    spawn: { x: player.x, z: player.z },
+    getPresets: () => vehiclesManifest || [],
+    getDraccoins: () => player.draccoins || 0,
+    spendDraccoins: (amt) => spendDraccoins(player, amt),
+    onSpawnVehicle: (design, spot) => {
+      if (!vehicles || !design) return null;
+      if (workshopDeliveredCar && workshopDeliveredCar !== vehicles.active) {
+        vehicles.removeCar(workshopDeliveredCar);
+      }
+      const sx = spot ? spot.x : player.x + 6;
+      const sz = spot ? spot.z : player.z + 6;
+      const sy = world && world.getGround ? world.getGround(sx, sz, player.y + 2) : (terrain.heightAt(sx, sz) || 0);
+      const car = vehicles.spawnCustom({ name: design.name, params: design }, sx, sz, spot ? (spot.angle || 0) : 0, 'workshop_car', sy);
+      if (car) {
+        car.fuel = car.capacity;
+        car.y = car.water ? SEA_LEVEL : sy + 0.05;
+        car.group.position.y = car.y;
+        placeParkedCarSafely(car);
+        workshopDeliveredCar = car;
+      }
+      return car;
+    },
+    onToast: (title, text) => showClueToast(title, text),
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
+  if (world && Array.isArray(world.staticColliders) && vehicleWorkshop.colliders) {
+    for (const c of vehicleWorkshop.colliders) world.staticColliders.push(c);
+  }
   goldenDirector = new GoldenAestheticDirector({
     scene,
     onClosePanel: () => {
@@ -2080,6 +2123,8 @@ async function buildSectorWorld(slide) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
+  workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   if (rallyFauna) { rallyFauna.dispose(); rallyFauna = null; }
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
@@ -4316,7 +4361,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4368,6 +4413,14 @@ function bindEvents() {
   if (codexClose) codexClose.addEventListener('click', closeCodex);
   const collectionsBtn = $('pause-collections');
   if (collectionsBtn) collectionsBtn.addEventListener('click', () => openCollections('houses'));
+  const workshopBtn = $('pause-workshop');
+  if (workshopBtn) workshopBtn.addEventListener('click', () => {
+    hidePause();
+    if (vehicleWorkshop) {
+      document.exitPointerLock();
+      vehicleWorkshop.openModal();
+    }
+  });
   const commerceBtn = $('pause-commerce');
   if (commerceBtn) commerceBtn.addEventListener('click', () => {
     hidePause();
@@ -4604,8 +4657,9 @@ function bindEvents() {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
     const resOpen = !!(resilienceLoop && resilienceLoop.opened);
     const bizOpen = !!(livingCommerce && livingCommerce.opened);
+    const wsOpen = !!(vehicleWorkshop && vehicleWorkshop.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4646,7 +4700,7 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
     if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
@@ -4710,6 +4764,10 @@ function bindEvents() {
     }
     if (livingCommerce && livingCommerce.opened) {
       if (e.code === 'Escape') { e.preventDefault(); livingCommerce.closeModal(); }
+      return;
+    }
+    if (vehicleWorkshop && vehicleWorkshop.opened) {
+      if (e.code === 'Escape') { e.preventDefault(); vehicleWorkshop.closeModal(); }
       return;
     }
     if (state.shopOpen) {
@@ -5274,6 +5332,28 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/taller') {
+    if (!vehicleWorkshop) {
+      appendChat('El Taller Hikland aún no está listo.');
+      return;
+    }
+    const sub = (parts[1] || '').toLowerCase();
+    if (sub === 'abrir') {
+      document.exitPointerLock();
+      vehicleWorkshop.openModal();
+      appendChat('Abriendo Taller Hikland (12 vehículos y personalización).');
+    } else {
+      player.x = vehicleWorkshop.position.x;
+      player.z = vehicleWorkshop.position.z + 7.2;
+      player.y = (world.getGround ? world.getGround(player.x, player.z, 4) : terrain.heightAt(player.x, player.z)) + 0.35;
+      player.velY = 0; player.onGround = true;
+      if (player.group) player.group.position.set(player.x, player.y, player.z);
+      world.update({ x: player.x, z: player.z });
+      appendChat('Has llegado al Taller Hikland. Pulsa E para ver vehículos, personalizar color/rines/calaveras o desbloquear nuevos.');
+    }
+    return;
+  }
+
   if (cmd === '/atardecer' || cmd === '/iridiscente') {
     const rawArg = (parts[1] || '').toLowerCase();
     if (!rawArg) {
@@ -5335,6 +5415,7 @@ function runChatCommand(text) {
   }
 
   if (cmd === '/help') {
+    appendChat('/taller [abrir]  viaja al Taller físico Hikland (12 vehículos, rines y calaveras)');
     appendChat('/atardecer [dorado|flamingo|amatista|volcanico|opalo|aurora|auto]  cambia paleta de atardecer iridiscente y rayos');
     appendChat('/nubes  muestra tipo de nubes procedurales, estación, luna (28 días) y marea');
     appendChat('/luna <0-28>  salta a un día del ciclo lunar de 28 días (0 Nueva, 14 Llena)');
@@ -5748,6 +5829,7 @@ function loop(external = false) {
   if (houseAuras) houseAuras.update(dt);
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (livingCommerce && !paused) livingCommerce.update(dt, { x: focusX, z: focusZ });
+  if (vehicleWorkshop && !paused) vehicleWorkshop.update(dt);
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (!paused) updateWildAnimalCapture(dt);
@@ -7047,6 +7129,12 @@ function interact() {
       deliverPetToHouse(house);
       return;
     }
+  }
+
+  if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
+    document.exitPointerLock();
+    vehicleWorkshop.openModal();
+    return;
   }
 
   const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
@@ -9172,6 +9260,7 @@ function updatePrompt() {
       const npc = findNearestNpc(3.4);
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
+      const nearWorkshop = !!(vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5));
       const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
       const musicShop = nearestMusicShop(7.2);
       const cafeNearby = nearestCafeteria(7.2);
@@ -9227,6 +9316,9 @@ function updatePrompt() {
       } else if (petOwner) {
         text = 'E: hablar con el dueño de la mascota';
         ctx = { label: 'Mascota', icon: 'paw', ready: true };
+      } else if (nearWorkshop) {
+        text = 'E: entrar al Taller Hikland (elegir vehículo, color, rines y calaveras)';
+        ctx = { label: 'Taller', icon: 'car', ready: true };
       } else if (nearPlayerBiz) {
         const bDef = BUSINESS_TYPES[nearPlayerBiz.type] || BUSINESS_TYPES.cafeteria;
         text = `E: entrar a ${nearPlayerBiz.customName} (${bDef.name})`;
@@ -9600,7 +9692,8 @@ function currentMapMarks() {
     ? terrain.landmarks
     : (state.mapLandmarks || []);
   const bizMarks = livingCommerce ? livingCommerce.getMapLandmarks() : [];
-  return bizMarks.length ? [...base, ...bizMarks] : base;
+  const wsMark = vehicleWorkshop ? [vehicleWorkshop.getMapLandmark()] : [];
+  return (bizMarks.length || wsMark.length) ? [...base, ...wsMark, ...bizMarks] : base;
 }
 
 function saveWaypoint() {
@@ -13463,6 +13556,7 @@ window.__hiklandSandbox = {
   get parallelLogUI() { return parallelLogUI; },
   get citizenMarket() { return citizenMarket; },
   get livingCommerce() { return livingCommerce; },
+  get vehicleWorkshop() { return vehicleWorkshop; },
   get goldenDirector() { return goldenDirector; },
   get ensenaruaCoast() { return ensenaruaCoast; },
   get mountainRanges() { return mountainRanges; },

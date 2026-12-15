@@ -52,20 +52,20 @@ function addCurvedBlade(pos, col, angle, baseOffset, width, height, lean, rootC,
   pushTri(pos, col, p1L, p1R, p2, midC, midC, tipC);
 }
 
-// 1. Mata de hierba silvestre (7 briznas arqueadas naturales)
+// 1. Mata de pasto en fibras delgadas tipo listones verdes (12 listones largos y flexibles)
 function buildGrassClumpGeo() {
   const pos = [];
   const col = [];
-  const rootC = [0.22, 0.42, 0.16];
-  const midC = [0.40, 0.68, 0.24];
-  const tipC = [0.68, 0.86, 0.36];
-  const blades = 7;
+  const rootC = [0.16, 0.38, 0.13];
+  const midC = [0.34, 0.66, 0.21];
+  const tipC = [0.62, 0.88, 0.32];
+  const blades = 12;
   for (let i = 0; i < blades; i++) {
-    const a = (i / blades) * Math.PI * 2 + (i % 2) * 0.24;
-    const h = 0.42 + (i % 3) * 0.14;
-    const w = 0.10 + (i % 2) * 0.03;
-    const lean = 0.22 + (i % 3) * 0.11;
-    const off = 0.06 + (i % 2) * 0.08;
+    const a = (i / blades) * Math.PI * 2 + (i % 3) * 0.19;
+    const h = 0.50 + (i % 4) * 0.13;
+    const w = 0.036 + (i % 3) * 0.011; // fibras finas como listones verdes
+    const lean = 0.18 + (i % 4) * 0.095;
+    const off = 0.04 + (i % 3) * 0.11;
     addCurvedBlade(pos, col, a, off, w, h, lean, rootC, midC, tipC);
   }
   return finalizeGeo(pos, col);
@@ -394,23 +394,29 @@ export function buildChunkVegetation({
       });
     }
   } else {
-    // 2) Grupos orgánicos de hierba silvestre (en manchones naturales, no ruido uniforme)
-    const clusterCount = Math.round((urban || isSettlement ? 5 : 10) * scaleFactor);
-    const perCluster = urban || isSettlement ? 3 : 4;
+    // 2) Tapiz denso de pasto en listones verdes delgados sobre campo abierto (estilo Ensenarua y praderas)
+    const openField = !urban && !isSettlement;
+    const clusterCount = Math.round((openField ? 18 : 6) * scaleFactor);
+    const perCluster = openField ? 6 : 3;
     for (let c = 0; c < clusterCount; c++) {
       const cx = centerX + (rng() * 2 - 1) * (half - 2);
       const cz = centerZ + (rng() * 2 - 1) * (half - 2);
-      if (roadBlocked(cx, cz) || colliderBlocked(cx, cz, 1.2)) continue;
-      const baseTone = cold ? 0xb4d2be : (tropical ? 0xd8ffbe : 0xe4ffca);
+      if (roadBlocked(cx, cz) || colliderBlocked(cx, cz, 1.1)) continue;
+      // Evita pasto dentro de la arena mojada de Playa Hermosa (z < 118)
+      if (cx >= 870 && cx <= 1070 && cz >= 62 && cz <= 122) continue;
+      const baseTone = cold ? 0xb8d8c2 : (tropical ? 0xc8ffaa : 0xdcffba);
       for (let k = 0; k < perCluster; k++) {
-        const x = cx + (rng() - 0.5) * 4.4;
-        const z = cz + (rng() - 0.5) * 4.4;
+        const x = cx + (rng() - 0.5) * (openField ? 5.6 : 3.8);
+        const z = cz + (rng() - 0.5) * (openField ? 5.6 : 3.8);
         const y = terrain.heightAt(x, z);
-        if (y < 0.55 || roadBlocked(x, z) || colliderBlocked(x, z, 0.75)) continue;
-        const s = 0.8 + rng() * 0.65;
+        if (y < 0.75 || roadBlocked(x, z) || colliderBlocked(x, z, 0.7)) continue;
+        if (x >= 870 && x <= 1070 && z >= 62 && z <= 122) continue;
+        const s = 0.85 + rng() * 0.65;
         grassItems.push({
           x, y: y - 0.02, z,
-          sx: s, sy: s * (0.8 + rng() * 0.45), sz: s,
+          sx: s * (0.9 + rng() * 0.35),
+          sy: s * (0.85 + rng() * 0.55),
+          sz: s * (0.9 + rng() * 0.35),
           ry: rng() * Math.PI * 2,
           color: baseTone
         });

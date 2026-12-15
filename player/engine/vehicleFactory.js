@@ -8,14 +8,43 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const RIM_IDS = ['steel', 'sport', 'offroad', 'racing', 'retro', 'gold'];
+const RIM_COLORS = [
+  { id: 'silver', name: 'Plata', hex: '#c8d0d8' },
+  { id: 'gold', name: 'Dorado', hex: '#d4af37' },
+  { id: 'matte_black', name: 'Negro Mate', hex: '#1e222b' },
+  { id: 'chrome', name: 'Cromado', hex: '#eef3f8' },
+  { id: 'bronze', name: 'Bronce', hex: '#a97442' },
+  { id: 'crimson', name: 'Rojo Racing', hex: '#d62839' },
+  { id: 'cyan', name: 'Cian Neón', hex: '#38d9ff' }
+];
+const TAILLIGHT_SHAPES = [
+  { id: 'classic', name: 'Clásicas Rectangulares' },
+  { id: 'round', name: 'Dobles Redondas' },
+  { id: 'bar', name: 'Barra LED Continua' },
+  { id: 'tribar', name: 'Tríada Mustang (3 Barras)' },
+  { id: 'diamond', name: 'Diamante Futurista' }
+];
+const TAILLIGHT_COLORS = [
+  { id: 'red', name: 'Rojo Clásico', hex: '#ff2424' },
+  { id: 'amber', name: 'Ámbar', hex: '#ff9f1c' },
+  { id: 'xenon', name: 'Blanco Xenón', hex: '#f0f8ff' },
+  { id: 'ice', name: 'Azul Hielo', hex: '#38d9ff' },
+  { id: 'violet', name: 'Violeta Neón', hex: '#b55cff' },
+  { id: 'emerald', name: 'Verde Esmeralda', hex: '#2dff88' },
+  { id: 'pink', name: 'Rosa Neón', hex: '#ff3ea5' }
+];
 const PAINT_SWATCHES = [
   '#ff5533', '#2ec4b6', '#ffd166', '#ef476f',
   '#06d6a0', '#118ab2', '#f4a261', '#8d99ae',
+  '#d91e36', '#2a9df4', '#ff6b00', '#7c3aed',
   '#111111', '#f8f9fa'
 ];
-const BODY_STYLES = ['truck', 'bocho', 'tractor', 'moto', 'avioneta', 'jetski', 'sports', 'sedan', 'pickup'];
+const BODY_STYLES = ['truck', 'bocho', 'tractor', 'moto', 'atv4x4', 'avioneta', 'jetski', 'sports', 'mustang', 'sedan', 'grandi10', 'pickup'];
 
 export function getRimCatalog() { return [...RIM_IDS]; }
+export function getRimColors() { return RIM_COLORS.map(c => ({ ...c })); }
+export function getTaillightShapes() { return TAILLIGHT_SHAPES.map(s => ({ ...s })); }
+export function getTaillightColors() { return TAILLIGHT_COLORS.map(c => ({ ...c })); }
 export function getPaintSwatches() { return [...PAINT_SWATCHES]; }
 export function getVehicleTypes() { return [...BODY_STYLES]; }
 
@@ -61,8 +90,77 @@ function headMaterial() {
   return new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffe9a0, emissiveIntensity: 1.1, roughness: 0.25, side: THREE.DoubleSide });
 }
 
-function tailMaterial() {
-  return new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xb30000, emissiveIntensity: 0.9, roughness: 0.3, side: THREE.DoubleSide });
+function tailMaterial(hex = '#ff2424') {
+  const safe = typeof hex === 'string' && /^#?[0-9a-f]{3,8}$/i.test(hex) ? hex : '#ff2424';
+  const col = new THREE.Color(safe);
+  const em = col.clone().multiplyScalar(0.82);
+  return new THREE.MeshStandardMaterial({ color: col, emissive: em, emissiveIntensity: 0.95, roughness: 0.25, side: THREE.DoubleSide });
+}
+
+function addCustomTaillights(pb, style, d, shapeId = 'classic') {
+  const { W, H, R, y0, half } = d;
+  const tailY = style === 'moto' || style === 'atv4x4'
+    ? y0 + H * 0.52
+    : (style === 'tractor' ? y0 + H * 0.5 : y0 + H * 0.34);
+  const zBack = -half + 0.032;
+  const housingZ = zBack + 0.025;
+  const spanX = style === 'moto' ? 0 : (style === 'atv4x4' ? W * 0.26 : W * 0.34);
+
+  if (shapeId === 'bar') {
+    const bw = style === 'moto' ? W * 0.28 : W * 0.72;
+    pb.part('dark', new THREE.BoxGeometry(bw + 0.06, R * 0.16, 0.05), 0, tailY, housingZ);
+    pb.part('tail', new THREE.BoxGeometry(bw, R * 0.11, 0.05), 0, tailY, zBack);
+    return;
+  }
+  if (shapeId === 'round') {
+    const r = Math.min(R * 0.14, H * 0.085);
+    if (style === 'moto') {
+      pb.part('tail', new THREE.CylinderGeometry(r, r, 0.05, 14).rotateX(Math.PI / 2), 0, tailY, zBack);
+    } else {
+      for (const sx of [-1, 1]) {
+        pb.part('dark', new THREE.BoxGeometry(r * 4.5, r * 2.5, 0.04), sx * spanX, tailY, housingZ);
+        pb.part('tail', new THREE.CylinderGeometry(r, r, 0.05, 14).rotateX(Math.PI / 2), sx * (spanX - r * 1.05), tailY, zBack);
+        pb.part('tail', new THREE.CylinderGeometry(r, r, 0.05, 14).rotateX(Math.PI / 2), sx * (spanX + r * 1.05), tailY, zBack);
+      }
+    }
+    return;
+  }
+  if (shapeId === 'tribar') {
+    const barH = Math.max(0.14, H * 0.14);
+    const barW = Math.max(0.036, W * 0.028);
+    if (style === 'moto') {
+      for (const ox of [-0.06, 0, 0.06]) pb.part('tail', new THREE.BoxGeometry(barW, barH, 0.05), ox, tailY, zBack);
+    } else {
+      for (const sx of [-1, 1]) {
+        pb.part('dark', new THREE.BoxGeometry(barW * 5.6, barH + 0.04, 0.045), sx * spanX, tailY, housingZ);
+        for (const k of [-1, 0, 1]) {
+          pb.part('tail', new THREE.BoxGeometry(barW, barH, 0.055), sx * spanX + k * (barW * 1.65), tailY, zBack);
+        }
+      }
+    }
+    return;
+  }
+  if (shapeId === 'diamond') {
+    const sz = Math.max(0.12, H * 0.11);
+    if (style === 'moto') {
+      pb.part('tail', new THREE.OctahedronGeometry(sz * 0.65, 0), 0, tailY, zBack);
+    } else {
+      for (const sx of [-1, 1]) {
+        pb.part('dark', new THREE.BoxGeometry(sz * 1.85, sz * 1.35, 0.04), sx * spanX, tailY, housingZ);
+        pb.part('tail', new THREE.BoxGeometry(sz, sz, 0.055), sx * spanX, tailY, zBack, 0, 0, Math.PI / 4);
+      }
+    }
+    return;
+  }
+  // classic
+  if (style === 'moto') {
+    pb.part('tail', new THREE.BoxGeometry(W * 0.22, R * 0.16, 0.05), 0, tailY, zBack);
+  } else {
+    for (const sx of [-1, 1]) {
+      pb.part('dark', new THREE.BoxGeometry(W * 0.22, H * 0.12, 0.045), sx * spanX, tailY, housingZ);
+      pb.part('tail', new THREE.BoxGeometry(W * 0.18, H * 0.09, 0.055), sx * spanX, tailY, zBack);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -555,6 +653,27 @@ function profileCmds(style, d) {
       ['Q', L * 0.44, y0 + H * 0.36, h - 0.08, y0 + H * 0.3],
       ['Q', h - 0.03, y0 + 0.18, h - 0.02, y0 + 0.04]
     ];
+  } else if (style === 'mustang') {
+    // Muscle car fastback: cofre largo musculoso + techo tendido hacia la cola
+    return [
+      ['M', -h + 0.05, y0 + 0.1],
+      ['L', -h + 0.08, y0 + H * 0.56],
+      ['Q', -L * 0.32, y0 + H * 0.64, -L * 0.12, y0 + H * 0.88],
+      ['L', L * 0.06, y0 + H * 0.88],
+      ['Q', L * 0.16, y0 + H * 0.64, L * 0.22, y0 + H * 0.54],
+      ['L', h - 0.12, y0 + H * 0.5],
+      ['Q', h - 0.03, y0 + H * 0.32, h - 0.02, y0 + 0.05]
+    ];
+  } else if (style === 'grandi10') {
+    // Hatchback compacto urbano: portón vertical trasero y techo elevado
+    return [
+      ['M', -h + 0.05, y0 + 0.08],
+      ['Q', -h + 0.07, y0 + H * 0.55, -L * 0.36, y0 + H * 0.86],
+      ['L', L * 0.16, y0 + H * 0.88],
+      ['Q', L * 0.28, y0 + H * 0.62, L * 0.34, y0 + H * 0.48],
+      ['Q', L * 0.44, y0 + H * 0.44, h - 0.06, y0 + H * 0.38],
+      ['Q', h - 0.02, y0 + 0.2, h - 0.02, y0 + 0.04]
+    ];
   } else if (style === 'sedan') {
     return [
       ['M', -h + 0.06, y0 + 0.08],
@@ -691,6 +810,14 @@ function cabinGlass(pb, style, d) {
     roofX0 = -L * 0.18; roofX1 = -L * 0.18; roofY = y0 + H * 0.84;
     cowlX = -L * 0.32; cowlY = y0 + H * 0.44;
     rearX = -half + 0.07; rearY = y0 + H * 0.8;
+  } else if (style === 'mustang') {
+    roofX0 = -L * 0.12; roofX1 = L * 0.06; roofY = y0 + H * 0.86;
+    cowlX = L * 0.22; cowlY = y0 + H * 0.54;
+    rearX = -L * 0.34; rearY = y0 + H * 0.62;
+  } else if (style === 'grandi10') {
+    roofX0 = -L * 0.34; roofX1 = L * 0.16; roofY = y0 + H * 0.86;
+    cowlX = L * 0.34; cowlY = y0 + H * 0.48;
+    rearX = -half + 0.08; rearY = y0 + H * 0.54;
   } else {
     roofX0 = -L * 0.02; roofX1 = L * 0.2; roofY = y0 + H * 0.76;
     cowlX = L * 0.36; cowlY = y0 + H * 0.45;
@@ -737,12 +864,13 @@ function cabinGlass(pb, style, d) {
 // Accesorios por estilo
 // ---------------------------------------------------------------------------
 
-function addAccessories(pb, style, d) {
+function addAccessories(pb, style, d, opts = {}) {
   const { L, W, H, R, y0, half, frontZ, rearZ } = d;
   const chrome = 'chrome';
   const dark = 'dark';
   const tail = 'tail';
   const head = 'head';
+  const tailShape = opts.taillightShape || (style === 'mustang' ? 'tribar' : (style === 'sports' ? 'bar' : (style === 'bocho' ? 'round' : 'classic')));
 
   // Faros delanteros
   if (style === 'bocho' || style === 'tractor') {
@@ -765,24 +893,8 @@ function addAccessories(pb, style, d) {
     }
   }
 
-  // Calaveras traseras
-  if (style === 'sports') {
-    pb.part(tail, new THREE.BoxGeometry(W * 0.62, R * 0.12, 0.05), 0, y0 + H * 0.3, -half + 0.03);
-  } else if (style === 'bocho') {
-    for (const sx of [-1, 1]) {
-      pb.part(tail, new THREE.SphereGeometry(R * 0.13, 10, 7), sx * W * 0.27, y0 + H * 0.32, -half + 0.045);
-    }
-  } else if (style === 'moto') {
-    pb.part(tail, new THREE.BoxGeometry(W * 0.18, R * 0.16, 0.05), 0, y0 + H * 0.5, -half + 0.06);
-  } else if (style === 'tractor') {
-    for (const sx of [-1, 1]) {
-      pb.part(tail, new THREE.BoxGeometry(W * 0.08, H * 0.08, 0.05), sx * W * 0.4, y0 + H * 0.5, -half + 0.05);
-    }
-  } else {
-    for (const sx of [-1, 1]) {
-      pb.part(tail, new THREE.BoxGeometry(W * 0.14, H * 0.08, 0.05), sx * W * 0.34, y0 + H * 0.3, -half + 0.03);
-    }
-  }
+  // Calaveras traseras personalizables (forma + color de luz)
+  addCustomTaillights(pb, style, d, tailShape);
 
   // Espejos retrovisores
   if (style !== 'moto' && style !== 'tractor') {
@@ -850,6 +962,26 @@ function addAccessories(pb, style, d) {
     }
   }
 
+  // Aleron, toma de aire y franjas de carreras del Mustang GT
+  if (style === 'mustang') {
+    for (const sx of [-1, 1]) {
+      pb.part('paint2', new THREE.BoxGeometry(W * 0.095, 0.03, L * 0.34), sx * W * 0.12, y0 + H * 0.55, L * 0.29);
+      pb.part('paint2', new THREE.BoxGeometry(W * 0.095, 0.03, L * 0.24), sx * W * 0.12, y0 + H * 0.89, -L * 0.03);
+    }
+    pb.part(dark, new THREE.BoxGeometry(W * 0.34, H * 0.075, L * 0.16), 0, y0 + H * 0.57, L * 0.28);
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.84, 0.055, L * 0.09), 0, y0 + H * 0.68, -half + 0.16);
+    for (const sx of [-1, 1]) {
+      pb.part(dark, new THREE.BoxGeometry(0.06, H * 0.12, 0.1), sx * W * 0.32, y0 + H * 0.61, -half + 0.16);
+      pb.part(chrome, new THREE.CylinderGeometry(0.055, 0.06, 0.24, 10).rotateX(Math.PI / 2), sx * W * 0.28, y0 + 0.08, -half + 0.04);
+    }
+  }
+
+  // Detalles de Grand i10 (parrilla deportiva + alerón superior hatchback)
+  if (style === 'grandi10') {
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.78, 0.06, 0.18), 0, y0 + H * 0.88, -L * 0.36);
+    pb.part(dark, new THREE.BoxGeometry(W * 0.56, H * 0.16, 0.06), 0, y0 + H * 0.24, half - 0.02);
+  }
+
   // Accesorios de pickup
   if (style === 'pickup') {
     for (const sx of [-1, 1]) {
@@ -886,6 +1018,8 @@ function addAccessories(pb, style, d) {
 
 const HW_KEYS = {
   sports: [[-0.5, 0.42], [-0.3, 0.48], [0, 0.5], [0.35, 0.5], [0.5, 0.36]],
+  mustang: [[-0.5, 0.46], [-0.25, 0.50], [0.2, 0.50], [0.46, 0.47], [0.5, 0.43]],
+  grandi10: [[-0.5, 0.45], [-0.28, 0.49], [0.25, 0.49], [0.5, 0.42]],
   sedan: [[-0.5, 0.44], [-0.3, 0.49], [0.3, 0.5], [0.5, 0.42]],
   pickup: [[-0.5, 0.47], [0.2, 0.5], [0.5, 0.46]],
   bocho: [[-0.5, 0.42], [-0.15, 0.49], [0.2, 0.49], [0.5, 0.4]],
@@ -893,7 +1027,7 @@ const HW_KEYS = {
   tractor: [[-0.5, 0.46], [0.1, 0.5], [0.5, 0.44]]
 };
 
-const SWEEP_EXP = { sports: 1.15, sedan: 1.35, pickup: 1.6, bocho: 1.05, truck: 1.9, tractor: 1.3 };
+const SWEEP_EXP = { sports: 1.15, mustang: 1.45, grandi10: 1.38, sedan: 1.35, pickup: 1.6, bocho: 1.05, truck: 1.9, tractor: 1.3 };
 
 function makeHw(style, L, W, archs) {
   const keys = HW_KEYS[style] || HW_KEYS.sedan;
@@ -947,10 +1081,13 @@ export function createVehicle(THREEArg, params = {}) {
   const paintPrimary = paintMaterial(safeColor);
   const paintSecondary = paintMaterial(safeAccent, 0.7);
   const glassMat = glassMaterial();
+  const safeRimCol = typeof p.rimColor === 'string' && /^#?[0-9a-f]{3,8}$/i.test(p.rimColor)
+    ? p.rimColor
+    : (p.rimId === 'gold' ? '#d4af37' : '#b8c0c8');
   const rimMaterial = new THREE.MeshStandardMaterial({
-    color: p.rimId === 'gold' ? '#d4af37' : '#b8c0c8',
-    metalness: p.rimId === 'gold' ? 0.7 : 0.55,
-    roughness: p.rimId === 'gold' ? 0.35 : 0.32
+    color: safeRimCol,
+    metalness: safeRimCol === '#1e222b' ? 0.35 : (p.rimId === 'gold' ? 0.72 : 0.62),
+    roughness: safeRimCol === '#1e222b' ? 0.62 : 0.3
   });
   rimMaterial._rubber = rubberMaterial();
 
@@ -963,13 +1100,16 @@ export function createVehicle(THREEArg, params = {}) {
   vehicle.add(body, accent, glass, lights);
 
   const axles = {
-    truck: { track: W * 0.52, base: L * 0.62, frontR: R, rearR: R },
+    truck: { track: W * 0.47, base: L * 0.66, frontR: R, rearR: R },
     bocho: { track: W * 0.46, base: L * 0.55, frontR: R, rearR: R },
     sports: { track: W * 0.52, base: L * 0.66, frontR: R, rearR: R },
+    mustang: { track: W * 0.52, base: L * 0.64, frontR: R, rearR: R },
+    grandi10: { track: W * 0.49, base: L * 0.64, frontR: R, rearR: R },
     sedan: { track: W * 0.5, base: L * 0.62, frontR: R, rearR: R },
     pickup: { track: W * 0.52, base: L * 0.63, frontR: R, rearR: R },
     tractor: { track: W * 0.54, base: L * 0.56, frontR: Number.isFinite(Number(p.frontWheelRadius)) ? Number(p.frontWheelRadius) : R * 0.68, rearR: Number.isFinite(Number(p.rearWheelRadius)) ? Number(p.rearWheelRadius) : R * 1.22 },
     moto: { track: 0, base: L * 0.72, frontR: R, rearR: R },
+    atv4x4: { track: W * 0.48, base: L * 0.66, frontR: R, rearR: R * 1.04 },
     avioneta: { track: W * 0.4, base: L * 0.72, frontR: R, rearR: R },
     jetski: { track: 0, base: L * 0.78, frontR: R, rearR: R }
   };
@@ -991,7 +1131,7 @@ export function createVehicle(THREEArg, params = {}) {
     tail: lights
   });
   const headMat = headMaterial();
-  const tailMat = tailMaterial();
+  const tailMat = tailMaterial(p.taillightColor || '#ff2424');
   pb.mat('paint', paintPrimary);
   pb.mat('paint2', paintSecondary);
   pb.mat('glass', glassMat);
@@ -1003,7 +1143,7 @@ export function createVehicle(THREEArg, params = {}) {
   const wheels = [];
   const makeWheel = (parent, name, x, z, radius, isFront, side, width) => {
     const wheel = createWheelGroup(parent, name, x, z, radius, width, isFront, side, p.rimId, rimMaterial,
-      style === 'tractor' || style === 'pickup' || style === 'truck' ? 'offroad' : 'road');
+      style === 'tractor' || style === 'pickup' || style === 'truck' || style === 'atv4x4' ? 'offroad' : 'road');
     wheels.push(wheel);
     return wheel;
   };
@@ -1014,7 +1154,67 @@ export function createVehicle(THREEArg, params = {}) {
   let propRef = null;
   let planeY = 0;
 
-  if (style !== 'moto' && style !== 'avioneta' && style !== 'jetski') {
+  if (style === 'truck') {
+    // ---- TRÁILER REAL DE CARRETERA: Tractocamión americano + Semirremolque articulado ----
+    const chY = R * 1.05;
+    pb.part('dark', new THREE.BoxGeometry(W * 0.56, 0.28, L * 0.94), 0, chY, -0.05);
+    const hoodL = L * 0.36;
+    const hoodZ = half - hoodL * 0.5 - 0.15;
+    pb.part('paint', new THREE.BoxGeometry(W * 0.68, H * 0.44, hoodL), 0, chY + H * 0.25, hoodZ);
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.70, 0.14, hoodL * 0.94), 0, chY + H * 0.26, hoodZ);
+    for (const sx of [-1, 1]) {
+      pb.part('paint', new THREE.BoxGeometry(W * 0.22, H * 0.22, R * 2.3), sx * W * 0.42, chY + H * 0.12, frontZ);
+      pb.part('head', new THREE.BoxGeometry(0.28, 0.16, 0.06), sx * W * 0.41, chY + H * 0.14, half - 0.1);
+      pb.part('chrome', new THREE.BoxGeometry(0.32, 0.20, 0.04), sx * W * 0.41, chY + H * 0.14, half - 0.13);
+    }
+    pb.part('chrome', new THREE.BoxGeometry(W * 0.64, H * 0.42, 0.12), 0, chY + H * 0.25, half - 0.11);
+    pb.part('dark', new THREE.BoxGeometry(W * 0.54, H * 0.34, 0.14), 0, chY + H * 0.25, half - 0.1);
+    for (let i = -3; i <= 3; i++) {
+      pb.part('chrome', new THREE.BoxGeometry(0.055, H * 0.35, 0.16), i * (W * 0.072), chY + H * 0.25, half - 0.08);
+    }
+    pb.part('chrome', new THREE.BoxGeometry(W * 0.98, 0.36, 0.26), 0, chY - 0.04, half + 0.02);
+    const cabL = L * 0.34;
+    const cabZ = hoodZ - hoodL * 0.5 - cabL * 0.48;
+    pb.part('paint', new THREE.BoxGeometry(W * 0.92, H * 0.78, cabL), 0, chY + H * 0.44, cabZ);
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.95, 0.22, cabL * 0.96), 0, chY + H * 0.28, cabZ);
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.86, H * 0.22, cabL * 0.62), 0, chY + H * 0.92, cabZ - cabL * 0.14, -0.24, 0, 0);
+    pb.part('glass', new THREE.BoxGeometry(W * 0.82, H * 0.28, 0.08), 0, chY + H * 0.62, cabZ + cabL * 0.5 + 0.01);
+    pb.part('glass', new THREE.BoxGeometry(W * 0.94, H * 0.24, cabL * 0.46), 0, chY + H * 0.62, cabZ + cabL * 0.14);
+    pb.part('chrome', new THREE.BoxGeometry(W * 0.90, 0.11, 0.26), 0, chY + H * 0.79, cabZ + cabL * 0.56, 0.22, 0, 0);
+    for (let i = -2; i <= 2; i++) {
+      pb.part('head', new THREE.BoxGeometry(0.11, 0.07, 0.08), i * 0.32, chY + H * 0.86, cabZ + cabL * 0.48);
+    }
+    for (const sx of [-1, 1]) {
+      pb.part('chrome', new THREE.CylinderGeometry(0.085, 0.095, H * 0.98, 12), sx * W * 0.50, chY + H * 0.52, cabZ - cabL * 0.42);
+      pb.part('chrome', new THREE.CylinderGeometry(0.28, 0.28, L * 0.26, 14).rotateX(Math.PI / 2), sx * W * 0.44, chY - 0.02, cabZ + 0.1);
+      pb.part('chrome', new THREE.BoxGeometry(0.07, 0.44, 0.16), sx * W * 0.58, chY + H * 0.60, cabZ + cabL * 0.35);
+      pb.part('dark', new THREE.BoxGeometry(0.24, 0.04, 0.04), sx * W * 0.50, chY + H * 0.72, cabZ + cabL * 0.35);
+      pb.part('dark', new THREE.BoxGeometry(0.24, 0.04, 0.04), sx * W * 0.50, chY + H * 0.48, cabZ + cabL * 0.35);
+    }
+    pb.part('dark', new THREE.CylinderGeometry(0.55, 0.58, 0.16, 16), 0, chY + 0.20, rearZ + 0.55);
+    addCustomTaillights(pb, style, { L, W, H: H * 0.7, R, y0: chY - 0.2, half }, p.taillightShape || 'tribar');
+  } else if (style === 'atv4x4') {
+    // ---- MOTO 4x4 / CUATRIMOTO DE DUNAS ----
+    const chY = R * 1.18;
+    pb.part('dark', new THREE.BoxGeometry(W * 0.52, 0.22, L * 0.74), 0, chY, 0);
+    pb.part('paint', new THREE.BoxGeometry(W * 0.68, 0.26, L * 0.76), 0, chY + 0.20, 0.04);
+    for (const sx of [-1, 1]) {
+      pb.part('paint', new THREE.BoxGeometry(W * 0.32, 0.10, R * 1.5), sx * W * 0.42, chY + 0.26, frontZ - 0.04, 0.12, 0, 0);
+      pb.part('paint', new THREE.BoxGeometry(W * 0.34, 0.10, R * 1.55), sx * W * 0.43, chY + 0.28, rearZ + 0.04, -0.1, 0, 0);
+      pb.part('chrome', new THREE.CylinderGeometry(0.035, 0.035, 0.52, 8), sx * W * 0.34, chY + 0.02, frontZ, 0, 0, sx * 0.3);
+      pb.part('chrome', new THREE.CylinderGeometry(0.035, 0.035, 0.52, 8), sx * W * 0.34, chY + 0.02, rearZ, 0, 0, sx * 0.26);
+    }
+    pb.part('paint2', new THREE.BoxGeometry(W * 0.38, 0.18, L * 0.36), 0, chY + 0.40, -L * 0.10);
+    pb.part('paint', new THREE.BoxGeometry(W * 0.42, 0.22, L * 0.24), 0, chY + 0.42, L * 0.18);
+    pb.part('dark', new THREE.BoxGeometry(W * 0.62, 0.08, L * 0.22), 0, chY + 0.36, -L * 0.34);
+    pb.part('chrome', new THREE.BoxGeometry(W * 0.66, 0.24, 0.08), 0, chY + 0.22, half - 0.04);
+    pb.part('chrome', new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), 0, chY + 0.56, L * 0.22, -0.25, 0, 0);
+    pb.part('chrome', new THREE.CylinderGeometry(0.026, 0.026, W * 0.62, 8).rotateZ(Math.PI / 2), 0, chY + 0.74, L * 0.18);
+    for (const sx of [-1, 1]) {
+      pb.part('head', new THREE.BoxGeometry(0.18, 0.11, 0.07), sx * W * 0.18, chY + 0.36, half - 0.06);
+    }
+    addCustomTaillights(pb, 'atv4x4', { L, W, H, R, y0: chY - 0.32, half }, p.taillightShape || 'bar');
+  } else if (style !== 'moto' && style !== 'avioneta' && style !== 'jetski') {
     const archs = [
       { x: frontZ, yBase: y0, r: archRf },
       { x: rearZ, yBase: y0, r: archRr }
@@ -1023,7 +1223,7 @@ export function createVehicle(THREEArg, params = {}) {
     const topPoly = resamplePoly(samplePath(profileCmds(style, { L, W, H, R, y0, half })), 80);
     const hull = bodySweep(topPoly, hwFn, {
       exp: SWEEP_EXP[style] || 1.35,
-      shoulder: style === 'truck' ? 1.6 : 1.4,
+      shoulder: 1.4,
       yBottom: y0,
       archs
     });
@@ -1057,7 +1257,7 @@ export function createVehicle(THREEArg, params = {}) {
       { x: -axle.track, z: rearZ, radius: axle.rearR, width: WW * 1.5 },
       { x: axle.track, z: rearZ, radius: axle.rearR, width: WW * 1.5 }
     );
-  } else if (style !== 'avioneta' && style !== 'jetski') {
+  } else if (style !== 'avioneta' && style !== 'jetski' && style !== 'truck' && style !== 'atv4x4') {
     fenderWheels.push(
       { x: -axle.track, z: frontZ, radius: axle.frontR, width: WW },
       { x: axle.track, z: frontZ, radius: axle.frontR, width: WW },
@@ -1067,17 +1267,56 @@ export function createVehicle(THREEArg, params = {}) {
   }
   addFenderSet(pb, fenderWheels);
 
-  if (style !== 'avioneta' && style !== 'jetski') {
-    addAccessories(pb, style, { L, W, H, R, y0, half, frontZ, rearZ });
+  if (style !== 'avioneta' && style !== 'jetski' && style !== 'truck' && style !== 'atv4x4') {
+    addAccessories(pb, style, { L, W, H, R, y0, half, frontZ, rearZ }, { taillightShape: p.taillightShape });
   }
 
   // Proporciones heroicas: rake ligero y suspension baja
   const rake = style === 'tractor' ? 0.006 : 0.015;
   for (const g of [body, accent, glass, lights]) g.rotation.x = rake;
 
+  if (style === 'truck') {
+    // Caja / Semirremolque articulado real de tráiler (7.6 m con doble eje trasero tándem)
+    const boxL = 7.6;
+    const boxW = W * 1.02;
+    const boxH = H * 1.02;
+    const boxY = R * 2.0 + boxH * 0.5;
+    const tb = new PartsBuilder({ paint: body, paint2: accent, dark: body, chrome: body, tail: lights, head: lights });
+    trailerTailMat = tailMaterial(p.taillightColor || '#ff2424');
+    tb.mat('paint', paintSecondary);
+    tb.mat('paint2', paintPrimary);
+    tb.mat('dark', darkMaterial());
+    tb.mat('chrome', chromeMaterial());
+    tb.mat('tail', trailerTailMat);
+    tb.mat('head', headMat);
+    tb.part('paint', new THREE.BoxGeometry(boxW, boxH, boxL), 0, boxY, -boxL * 0.42);
+    tb.part('paint2', new THREE.BoxGeometry(boxW + 0.04, boxH * 0.24, boxL * 0.96), 0, boxY - boxH * 0.05, -boxL * 0.42);
+    tb.part('dark', new THREE.BoxGeometry(boxW * 0.72, 0.26, boxL * 0.92), 0, R * 1.85, -boxL * 0.42);
+    tb.part('chrome', new THREE.BoxGeometry(boxW * 0.94, 0.16, 0.14), 0, R * 1.15, -boxL * 0.91);
+    for (const sx of [-1, 1]) {
+      tb.part('chrome', new THREE.BoxGeometry(0.06, 0.12, boxL * 0.46), sx * boxW * 0.48, R * 1.25, -boxL * 0.36);
+      tb.part('head', new THREE.BoxGeometry(0.08, 0.08, 0.14), sx * boxW * 0.49, boxY + boxH * 0.44, -boxL * 0.02);
+      tb.part('tail', new THREE.BoxGeometry(0.08, 0.08, 0.14), sx * boxW * 0.49, boxY + boxH * 0.44, -boxL * 0.88);
+    }
+    addCustomTaillights(tb, 'truck', { L: boxL, W: boxW, H: boxH * 0.65, R, y0: R * 1.2, half: boxL * 0.92 }, p.taillightShape || 'tribar');
+    trailer = new THREE.Group();
+    trailer.name = 'trailer';
+    trailer.position.set(0, 0, rearZ + 0.55);
+    vehicle.add(trailer);
+    const trailerMeshes = tb.build();
+    trailerMeshes.forEach(m => trailer.add(m));
+    const trailerWheels = [];
+    for (const tz of [-boxL * 0.68, -boxL * 0.82]) {
+      for (const sx of [-1, 1]) {
+        trailerWheels.push(createWheelGroup(trailer, 'semiWheel_' + tz + '_' + sx, sx * axle.track, tz, R * 0.96, WW * 1.15, false, sx < 0 ? 'left' : 'right', p.rimId, rimMaterial, 'offroad'));
+      }
+    }
+    trailer.userData.wheels = trailerWheels;
+  }
+
   if (style === 'tractor') {
     const tb = new PartsBuilder({ paint2: accent, dark: body, chrome: body, tail: lights });
-    trailerTailMat = tailMaterial();
+    trailerTailMat = tailMaterial(p.taillightColor || '#ff2424');
     tb.mat('paint2', paintSecondary);
     tb.mat('dark', darkMaterial());
     tb.mat('chrome', chromeMaterial());
@@ -1207,8 +1446,16 @@ export function createVehicle(THREEArg, params = {}) {
     pb.part('dark', new THREE.CylinderGeometry(H * 0.1, H * 0.12, H * 0.16, 16).rotateX(Math.PI / 2), 0, y0 + H * 0.3, -half + 0.02);
     pb.part('tail', new THREE.BoxGeometry(W * 0.3, 0.05, 0.04), 0, y0 + H * 0.5, -half + 0.04);
     pb.part('head', new THREE.SphereGeometry(H * 0.07, 12, 10), 0, y0 + H * 0.42, half - 0.05);
+  } else if (style === 'truck') {
+    // Tractocamión real de 3 ejes (6 llantas): eje delantero + tándem motriz doble trasero
+    makeWheel(vehicle, 'wheelFL', -axle.track, frontZ, axle.frontR, true, 'left', WW);
+    makeWheel(vehicle, 'wheelFR', axle.track, frontZ, axle.frontR, true, 'right', WW);
+    makeWheel(vehicle, 'wheelRL1', -axle.track, rearZ + 0.88, axle.rearR, false, 'left', WW * 1.25);
+    makeWheel(vehicle, 'wheelRR1', axle.track, rearZ + 0.88, axle.rearR, false, 'right', WW * 1.25);
+    makeWheel(vehicle, 'wheelRL2', -axle.track, rearZ - 0.35, axle.rearR, false, 'left', WW * 1.25);
+    makeWheel(vehicle, 'wheelRR2', axle.track, rearZ - 0.35, axle.rearR, false, 'right', WW * 1.25);
   } else {
-    const rearWidth = style === 'tractor' ? WW * 1.5 : WW * 1.1;
+    const rearWidth = style === 'tractor' ? WW * 1.5 : (style === 'atv4x4' ? WW * 1.2 : WW * 1.1);
     makeWheel(vehicle, 'wheelFL', -axle.track, frontZ, axle.frontR, true, 'left', WW);
     makeWheel(vehicle, 'wheelFR', axle.track, frontZ, axle.frontR, true, 'right', WW);
     makeWheel(vehicle, 'wheelRL', -axle.track, rearZ, axle.rearR, false, 'left', rearWidth);
@@ -1287,6 +1534,8 @@ export function createVehicle(THREEArg, params = {}) {
     water: style === 'jetski',
     seat: style === 'moto'
       ? { x: 0, y: R + H * 0.46, z: -L * 0.08, scale: 0.78 }
+      : style === 'atv4x4'
+        ? { x: 0, y: R * 1.18 + 0.48, z: -L * 0.08, scale: 0.82 }
       : style === 'avioneta'
         ? { x: 0, y: planeY + H * 0.28, z: -L * 0.1, scale: 0.8 }
         : style === 'jetski'
@@ -1294,6 +1543,8 @@ export function createVehicle(THREEArg, params = {}) {
           : null,
     camera: style === 'moto'
       ? { x: 0, y: R + H * 0.82, z: -L * 0.02 }
+      : style === 'atv4x4'
+        ? { x: 0, y: R * 1.18 + 0.95, z: -L * 0.02 }
       : style === 'avioneta'
         ? { x: 0, y: planeY + H * 0.50, z: L * 0.08 }
         : style === 'jetski'

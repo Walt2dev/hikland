@@ -2,29 +2,35 @@
 
 import * as THREE from 'three';
 import { clamp, hashSeed, mulberry32, SEA_LEVEL } from './terrain.js';
-import { createVehicle } from './vehicleFactory.js';
+import { createVehicle } from './vehicleFactory.js?v=20261224workshop';
 import { resolveWorldCollision } from './vehicleCollision.js';
 
 const BODY_HEALTH = {
   moto: 55,
+  atv4x4: 95,
   jetski: 65,
   avioneta: 95,
   bocho: 75,
+  grandi10: 90,
   sports: 85,
+  mustang: 110,
   sedan: 100,
   pickup: 125,
-  truck: 165,
+  truck: 210,
   tractor: 190
 };
 const BODY_MASS = {
   moto: 240,
+  atv4x4: 420,
   jetski: 230,
   avioneta: 280,
   bocho: 780,
+  grandi10: 960,
   sports: 980,
+  mustang: 1480,
   sedan: 1250,
   pickup: 1700,
-  truck: 2850,
+  truck: 3800,
   tractor: 3300
 };
 
@@ -133,6 +139,9 @@ export class VehicleManager {
       color: preset.color || '#d8d8d8',
       accentColor: preset.accentColor || '#222222',
       rimId: preset.rimId || 'sport',
+      rimColor: preset.rimColor || null,
+      taillightShape: preset.taillightShape || 'classic',
+      taillightColor: preset.taillightColor || '#ff2424',
       turbo: !!preset.turbo,
       turboLevel: preset.turboLevel || 1,
       flight: !!preset.flight,
