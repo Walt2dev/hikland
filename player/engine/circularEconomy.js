@@ -8,6 +8,7 @@ import * as THREE from 'three';
 const STORAGE_PREFIX = 'hikland_circular_econ_v1_';
 export const TOTAL_GAME_YEARS = 10;
 export const DAYS_PER_GAME_YEAR = 8; // 4 estaciones x 2 días cada una (sincronizado con SeasonClock)
+export const MIN_ACTIVE_BUSINESSES_FOR_FREIGHT = 2;
 
 // Capacidad y multiplicadores de carga por vehículo del Taller Hikland
 export const CARGO_VEHICLE_SPECS = {
@@ -345,6 +346,7 @@ export class CircularEconomySystem {
     this.getActiveVehicle = options.getActiveVehicle || (() => null);
     this.getMerchantNodes = options.getMerchantNodes || (() => []);
     this.getSocietySnapshot = options.getSocietySnapshot || (() => ({}));
+    this.getActiveSoldBusinessesCount = options.getActiveSoldBusinessesCount || (() => Number(this.getSocietySnapshot().businessesCount) || 0);
     this.getWorkshopState = options.getWorkshopState || (() => ({ unlocked: ['grandi10'] }));
     this.onOpenWorkshop = options.onOpenWorkshop || (() => {});
     this.onAwardDraccoins = options.onAwardDraccoins || (() => {});
@@ -363,6 +365,8 @@ export class CircularEconomySystem {
     this._beaconGroup.name = 'hikland_circular_beacons';
     this._cargoMesh = null;
     this._cargoParent = null;
+    this._lowFuelWarned = false;
+    this._emptyFuelWarned = false;
 
     if (this.scene) this.scene.add(this._beaconGroup);
     injectCircularStyles();
@@ -458,11 +462,26 @@ export class CircularEconomySystem {
     return CARGO_VEHICLE_SPECS.default;
   }
 
+  isFreightUnlocked() {
+    return (Number(this.getActiveSoldBusinessesCount()) || 0) >= MIN_ACTIVE_BUSINESSES_FOR_FREIGHT;
+  }
+
+  getVehicleFuelInfo(car) {
+    if (!car || !Number.isFinite(car.capacity) || car.capacity <= 0) {
+      return { known: false, pct: 100, low: false, empty: false };
+    }
+    const fuel = Math.max(0, Number(car.fuel) || 0);
+    const pct = Math.round(clamp((fuel / car.capacity) * 100, 0, 100));
+    return { known: true, pct, low: pct <= 22 && pct > 0, empty: pct <= 0 };
+  }
+
   // Construye contratos de bienes y servicios disponibles entre los comerciantes actuales
+  // Prioriza comercios activos de casas vendidas y escala el pago proporcionalmente a la distancia.
   generateAvailableContracts(count = 6) {
     const nodes = (this.getMerchantNodes() || []).filter((n) => n && Number.isFinite(n.x) && Number.isFinite(n.z));
     if (nodes.length < 2) return [];
 
+    const soldBizNodes = nodes.filter((n) => String(n.id || '').startsWith('biz_'));
     const activeCar = this.getActiveVehicle();
     const spec = activeCar ? this.getVehicleCargoSpec(activeCar) : this.getBestUnlockedTruckSpec();
     const lastId = this.state.lastDeliveredNodeId;
@@ -476,19 +495,25 @@ export class CircularEconomySystem {
       if (i === 0 && lastId) {
         from = nodes.find((n) => n.id === lastId) || null;
       }
+      if (!from && soldBizNodes.length >= 2 && i < 3) {
+        from = soldBizNodes[(baseIdx + i) % soldBizNodes.length];
+      }
       if (!from) {
         from = nodes[(baseIdx + i * 5) % nodes.length];
       }
-      // Elegir destino lejano y diferente para ruta real entre comerciantes/ciudades
+
+      // Mezclar distancias cortas, medias y largas para que elegir traslados más largos pague mucho más
+      const desiredDist = i % 3 === 0 ? 180 : (i % 3 === 1 ? 420 : 780);
+      const pool = (soldBizNodes.length >= 2 && i < 2) ? soldBizNodes : nodes;
       let bestTo = null;
-      let bestScore = -1;
-      for (let j = 0; j < nodes.length; j++) {
-        const cand = nodes[(j + i * 3 + this.state.deliveriesCompleted) % nodes.length];
+      let bestScore = -1e9;
+      for (let j = 0; j < pool.length; j++) {
+        const cand = pool[(j + i * 3 + this.state.deliveriesCompleted) % pool.length];
         if (cand.id === from.id) continue;
         const d = Math.hypot(cand.x - from.x, cand.z - from.z);
-        if (d < 35) continue;
-        const cityBonus = cand.cityName !== from.cityName ? 220 : 0;
-        const distScore = 600 - Math.abs(d - (spec.isHeavyTruck ? 420 : 210));
+        if (d < 30) continue;
+        const cityBonus = cand.cityName !== from.cityName ? 180 : 0;
+        const distScore = 700 - Math.abs(d - desiredDist);
         const sc = cityBonus + distScore;
         if (sc > bestScore) {
           bestScore = sc;
@@ -500,8 +525,11 @@ export class CircularEconomySystem {
 
       const dist = Math.round(Math.hypot(bestTo.x - from.x, bestTo.z - from.z));
       const isChained = !!(lastId && from.id === lastId);
-      const distMult = 1 + clamp(dist / 500, 0.12, 1.45);
+      // Entre más largo el traslado, mayor el pago (escala lineal clara con la distancia)
+      const distMult = clamp(0.70 + dist / 220, 0.75, 4.2);
       const chainMult = isChained ? 1.25 : 1.0;
+      const timeLimitSec = Math.round(clamp(58 + dist * 0.25, 75, 320));
+      const distTier = dist >= 450 ? 'Larga distancia' : (dist >= 200 ? 'Media distancia' : 'Ruta local');
       const estPay = Math.round(good.basePay * distMult * spec.payMult * chainMult);
       const estTons = Number((Math.min(spec.tons, good.baseTons * (spec.isHeavyTruck ? 1.25 : 0.75))).toFixed(1));
       const estCircular = Math.round((estPay + good.circularBonus * 3) * spec.circularMult * chainMult);
@@ -513,6 +541,8 @@ export class CircularEconomySystem {
         from: { id: from.id, name: from.name, cityName: from.cityName || 'Hikland', x: from.x, z: from.z, kind: from.kind || 'Comerciante' },
         to: { id: bestTo.id, name: bestTo.name, cityName: bestTo.cityName || 'Hikland', x: bestTo.x, z: bestTo.z, kind: bestTo.kind || 'Comerciante' },
         distance: dist,
+        distTier,
+        timeLimitSec,
         isChained,
         estPay,
         estTons,
@@ -524,27 +554,40 @@ export class CircularEconomySystem {
 
   acceptContract(contract) {
     if (!contract || !contract.from || !contract.to) return false;
+    if (!this.isFreightUnlocked()) {
+      const cur = Number(this.getActiveSoldBusinessesCount()) || 0;
+      this.onToast(
+        'Traslados bloqueados',
+        `Necesitas al menos ${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT} comercios activos de casas vendidas (llevas ${cur}/${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT}).`
+      );
+      return false;
+    }
     if (this.state.decadeEnded && !this.state.freePlayAfterEnd) {
       this.onToast('Decenio finalizado', 'Puedes iniciar un nuevo Decenio o continuar en Modo Libre desde el informe.');
       return false;
     }
+    const timeLimitSec = Math.max(60, Number(contract.timeLimitSec) || Math.round(clamp(58 + (contract.distance || 180) * 0.25, 75, 320)));
     this.state.activeContract = {
       id: contract.id,
       goodId: contract.goodId,
       from: contract.from,
       to: contract.to,
       distance: contract.distance,
+      timeLimitSec,
+      timeLeftSec: timeLimitSec,
       isChained: !!contract.isChained,
       phase: 'pickup',
       startedAt: Date.now()
     };
+    this._lowFuelWarned = false;
+    this._emptyFuelWarned = false;
     this.save();
     this._rebuildBeacon();
     this._refreshHud();
     this.onNavigate(contract.from.x, contract.from.z, `Recoger: ${contract.good.name}`);
     this.onToast(
       `Contrato aceptado · ${contract.good.icon} ${contract.good.name}`,
-      `Conduce tu camión del taller hasta ${contract.from.name} (${contract.from.cityName}) para cargar.`
+      `Distancia ${contract.distance} m · Tiempo límite ${Math.floor(timeLimitSec / 60)}:${String(timeLimitSec % 60).padStart(2, '0')} · ¡Cuida tu combustible!`
     );
     return true;
   }
@@ -644,6 +687,8 @@ export class CircularEconomySystem {
     }
     this._cargoMesh = null;
     this._cargoParent = null;
+    this._lowFuelWarned = false;
+    this._emptyFuelWarned = false;
   }
 
   // ---------------- Estadística de Comercio y Sociedad ----------------
@@ -818,11 +863,19 @@ export class CircularEconomySystem {
         const target = c.phase === 'pickup' ? c.from : c.to;
         const p = this.getPlayerPos();
         const dist = Math.round(Math.hypot(target.x - p.x, target.z - p.z));
+        const sec = Math.max(0, Math.ceil(Number(c.timeLeftSec) || 0));
+        const timeStr = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+        const timeCol = sec <= 15 ? '#ff6b6b' : (sec <= 35 ? '#ffd166' : '#7dffae');
+        const fuel = this.getVehicleFuelInfo(this.getActiveVehicle());
+        const fuelCol = fuel.empty ? '#ff595e' : (fuel.low ? '#ffd166' : '#7dffae');
+        const fuelTxt = fuel.known ? `<span style="color:${fuelCol};font-weight:800;">⛽ ${fuel.pct}%</span>` : '<span style="opacity:.75;">⛽ Sube a tu camión</span>';
         trEl.style.display = 'block';
         trEl.innerHTML = `
-          <span class="phase ${c.phase}">${c.phase === 'pickup' ? '1/2 RECOGER CARGA' : '2/2 ENTREGAR CARGA'}</span><br>
+          <span class="phase ${c.phase}">${c.phase === 'pickup' ? '1/2 RECOGER CARGA' : '2/2 ENTREGAR CARGA'}</span>
+          <span style="float:right;font:800 .72rem monospace;color:${timeCol};">⏱️ ${timeStr}</span><br>
           <b>${good.icon} ${esc(good.name)}</b><br>
-          ${c.phase === 'pickup' ? 'Origen' : 'Destino'}: ${esc(target.name)} (${esc(target.cityName)}) · <b>${dist} m</b>
+          ${c.phase === 'pickup' ? 'Origen' : 'Destino'}: ${esc(target.name)} (${esc(target.cityName)}) · <b>${dist} m</b><br>
+          <span style="font-size:.66rem;">${fuelTxt}${fuel.low ? ' · ¡Pasa por gasolina (G)!' : (fuel.empty ? ' · ¡SIN COMBUSTIBLE!' : '')}</span>
         `;
       }
     }
@@ -926,12 +979,14 @@ export class CircularEconomySystem {
       // Pestaña de Contratos de Carga entre Comerciantes
       const active = this.state.activeContract;
       const activeGood = active ? (CIRCULAR_GOODS.find((g) => g.id === active.goodId) || CIRCULAR_GOODS[0]) : null;
+      const activeShopsCount = Number(this.getActiveSoldBusinessesCount()) || 0;
+      const freightUnlocked = this.isFreightUnlocked();
       const contracts = this.generateAvailableContracts(6);
 
       content = `
         <div class="hk-ce-banner">
-          <b>Mandato de 10 Años · Año ${cal.yearNumber}/${TOTAL_GAME_YEARS} (${cal.seasonName})</b> — Lleva bienes y servicios entre comerciantes para crear una <b>economía circular</b>.
-          Encadenar salidas desde el último comercio donde entregaste otorga <b>+25 % Bono Cero Desperdicio</b>.<br>
+          <b>Mandato de 10 Años · Año ${cal.yearNumber}/${TOTAL_GAME_YEARS} (${cal.seasonName})</b> — Lleva bienes y servicios en camión entre comercios activos.
+          <b>Entre más largo el traslado, más dinero ganas</b>, pero siempre debes vigilar el <b>⏱️ tiempo límite</b> y el <b>⛽ combustible</b>.<br>
           <span style="color:#7dffae;">🚛 Vehículo de referencia: <b>${esc(curSpec.label)}</b> (${curSpec.tons} ton · Pago ×${curSpec.payMult} · Valor Circular ×${curSpec.circularMult})</span>
           <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="button" class="hk-ce-btn gold" id="hk-ce-open-ws">🔧 Ir al Taller (Pick Up / Tractor / Tráiler)</button>
@@ -940,11 +995,19 @@ export class CircularEconomySystem {
           <div class="hk-ce-bar-wrap"><div class="hk-ce-bar-fill" style="width:${cal.progressPct.toFixed(1)}%"></div></div>
         </div>
 
+        ${!freightUnlocked ? `
+          <div class="hk-ce-banner" style="border-color:rgba(176,92,255,.6);background:rgba(176,92,255,.11);">
+            <b style="color:#e3beff;">🔒 Traslados en camión bloqueados · Comercios activos de casas vendidas: ${activeShopsCount}/${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT}</b><br>
+            Para activar la red de traslados en camión debes tener al menos <b>${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT} comercios activos</b> abiertos en casas vendidas:<br>
+            1) Rescata una mascota (te seguirá hasta la propiedad) → 2) Déjala en una casa (<b>🟢 Aura Verde</b>) → 3) Véndela a un dueño para que adopte a la mascota (<b>🟣 Aura Morada</b>) y elige su profesión (×2).
+          </div>
+        ` : ''}
+
         ${active ? `
           <div class="hk-ce-card chained" style="margin-bottom:14px;">
             <div class="hk-ce-meta">
               <span>${active.phase === 'pickup' ? '🟡 FASE 1/2 · RECOGER CARGA' : '🟢 FASE 2/2 · EN RUTA AL DESTINO'}</span>
-              <span>${active.distance} m · ${active.isChained ? '♻️ CADENA +25%' : 'FLETE ACTIVO'}</span>
+              <span>${active.distance} m · ⏱️ ${Math.floor(Math.max(0, active.timeLeftSec || 0) / 60)}:${String(Math.floor(Math.max(0, active.timeLeftSec || 0)) % 60).padStart(2, '0')}</span>
             </div>
             <h4>${activeGood.icon} ${esc(activeGood.name)} (${esc(activeGood.kind)})</h4>
             <div class="hk-ce-route">
@@ -962,8 +1025,8 @@ export class CircularEconomySystem {
           ${contracts.map((c, idx) => `
             <div class="hk-ce-card ${c.isChained ? 'chained' : ''}">
               <div class="hk-ce-meta">
-                <span>${c.good.kind.toUpperCase()} · ${c.estTons} TON</span>
-                <span>${c.isChained ? '♻️ CADENA +25%' : `${c.distance} m`}</span>
+                <span>${c.good.kind.toUpperCase()} · ${c.estTons} TON · ⏱️ ${Math.floor(c.timeLimitSec / 60)}:${String(c.timeLimitSec % 60).padStart(2, '0')}</span>
+                <span>${c.isChained ? '♻️ CADENA +25%' : `📏 ${c.distance} m (${c.distTier})`}</span>
               </div>
               <h4>${c.good.icon} ${esc(c.good.name)}</h4>
               <p>${esc(c.good.desc)}</p>
@@ -975,8 +1038,8 @@ export class CircularEconomySystem {
                 <span>Pago est.: +${c.estPay} D</span>
                 <span>Valor Circular: +${c.estCircular}</span>
               </div>
-              <button type="button" class="hk-ce-btn" data-ce-accept="${idx}" ${active ? 'disabled style="opacity:.55;cursor:not-allowed;"' : ''}>
-                ${active ? 'Termina tu flete activo' : '🚛 Aceptar contrato'}
+              <button type="button" class="hk-ce-btn" data-ce-accept="${idx}" ${(!freightUnlocked || active) ? 'disabled style="opacity:.5;cursor:not-allowed;"' : ''}>
+                ${!freightUnlocked ? `🔒 Requiere ${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT} comercios (${activeShopsCount}/${MIN_ACTIVE_BUSINESSES_FOR_FREIGHT})` : (active ? 'Termina tu flete activo' : '🚛 Aceptar traslado')}
               </button>
             </div>
           `).join('')}
@@ -1089,11 +1152,38 @@ export class CircularEconomySystem {
       }
     }
 
-    // Revisar progreso de flete activo (recogida y entrega)
+    // Revisar progreso de flete activo (tiempo límite, combustible, recogida y entrega)
     const c = this.state.activeContract;
     if (c) {
+      if (!Number.isFinite(c.timeLeftSec)) {
+        c.timeLeftSec = Number(c.timeLimitSec) || 120;
+      }
+      c.timeLeftSec = Math.max(0, c.timeLeftSec - safeDt);
+      if (c.timeLeftSec <= 0) {
+        this.state.activeContract = null;
+        this.state.circularChainStreak = 0;
+        this._detachCargoVisual();
+        this._rebuildBeacon();
+        this.save();
+        this._refreshHud();
+        this.onToast('⏱️ ¡Tiempo agotado!', 'El traslado no llegó a tiempo y el comerciante canceló el envío. Planea tu ruta y combustible.');
+        return;
+      }
+
       const p = this.getPlayerPos();
       const car = this.getActiveVehicle();
+      const fuel = this.getVehicleFuelInfo(car);
+      if (fuel.empty && !this._emptyFuelWarned) {
+        this._emptyFuelWarned = true;
+        this.onToast('⛽ ¡Te quedaste sin combustible!', 'Recarga en la gasolinera (G) o recoge un bidón de gasolina para continuar el flete.');
+      } else if (fuel.low && !this._lowFuelWarned) {
+        this._lowFuelWarned = true;
+        this.onToast('⛽ Combustible bajo (' + fuel.pct + '%)', 'Cuida la gasolina de tu camión durante este traslado.');
+      } else if (!fuel.low && !fuel.empty) {
+        this._lowFuelWarned = false;
+        this._emptyFuelWarned = false;
+      }
+
       const target = c.phase === 'pickup' ? c.from : c.to;
       const dist = Math.hypot(target.x - p.x, target.z - p.z);
 
@@ -1106,7 +1196,7 @@ export class CircularEconomySystem {
         this.onNavigate(c.to.x, c.to.z, `Entregar: ${good.name}`);
         this.onToast(
           `¡Carga embarcada! · ${good.icon} ${good.name}`,
-          `Llévala a ${c.to.name} (${c.to.cityName}) para completar el ciclo circular.`
+          `Llévala a ${c.to.name} (${c.to.cityName}) antes de que se agote el tiempo (${Math.ceil(c.timeLeftSec)} s).`
         );
         this._refreshHud();
       } else if (c.phase === 'dropoff' && dist <= 18.0) {
@@ -1125,10 +1215,12 @@ export class CircularEconomySystem {
     if (!c) return;
     const good = CIRCULAR_GOODS.find((g) => g.id === c.goodId) || CIRCULAR_GOODS[0];
     const spec = this.getVehicleCargoSpec(car);
-    const distMult = 1 + clamp((c.distance || 150) / 500, 0.12, 1.45);
+    const distMult = clamp(0.70 + (c.distance || 150) / 220, 0.75, 4.2);
     const chainMult = c.isChained ? 1.25 : 1.0;
+    const timeRatio = c.timeLimitSec > 0 ? clamp((c.timeLeftSec || 0) / c.timeLimitSec, 0, 1) : 0;
+    const punctualityMult = timeRatio >= 0.35 ? 1.2 : 1.0;
 
-    const pay = Math.round(good.basePay * distMult * spec.payMult * chainMult);
+    const pay = Math.round(good.basePay * distMult * spec.payMult * chainMult * punctualityMult);
     const tons = Number(Math.min(spec.tons, good.baseTons * (spec.isHeavyTruck ? 1.25 : 0.75)).toFixed(1));
     const circularGain = Math.round((pay + good.circularBonus * 3) * spec.circularMult * chainMult);
 
@@ -1171,7 +1263,7 @@ export class CircularEconomySystem {
     this.onBoostDividends(Math.round(pay * 0.25));
     this.onToast(
       `♻️ ¡Entrega Circular Completada! +${pay} D`,
-      `${good.icon} ${tons} ton en ${spec.label} · Valor Circular +${circularGain}${c.isChained ? ' · ¡Bono Cadena +25%!' : ''}`
+      `${good.icon} ${c.distance} m (${tons}t en ${spec.label}) · Valor Circular +${circularGain}${punctualityMult > 1 ? ' · ⚡ Bono puntualidad +20%' : ''}${c.isChained ? ' · ♻️ Cadena +25%' : ''}`
     );
   }
 

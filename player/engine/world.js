@@ -9,7 +9,7 @@ import {
   getBuildingMaterial,
   getConcreteMaterial,
   getCastleMaterial
-} from './buildingTextures.js';
+} from './buildingTextures.js?v=20261224arch';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
 import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224trees';

@@ -9,7 +9,7 @@ import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
 import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
-import { getTowerMaterial } from './engine/buildingTextures.js';
+import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224arch';
 import { VehicleManager } from './engine/vehicles.js?v=20261224workshop';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
@@ -69,7 +69,7 @@ import { PetSystem } from './engine/pets.js?v=20261224petfix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
-import { HouseAuraSystem } from './engine/houseAura.js?v=20261216nahualghost';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261224arch';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
 import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -137,7 +137,9 @@ import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureP
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
-import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224circular';
+import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
+import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224arch';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -436,6 +438,8 @@ let citizenMarket = null;
 let livingCommerce = null;
 let vehicleWorkshop = null;
 let circularEconomy = null;
+let petFollowers = null;
+let houseInterior = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1100,6 +1104,8 @@ async function buildWorld(opts = {}) {
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
+  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
+  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1425,6 +1431,67 @@ async function buildWorld(opts = {}) {
   if (world && world.getLoadedChunks) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
   }
+  houseAuras.refresh();
+  petFollowers = new PetFollowerSystem(scene, {
+    terrain,
+    getCarriedPets: () => {
+      if (!realEstate || !realEstate.progress || !Array.isArray(realEstate.progress.captured)) return [];
+      return realEstate.progress.captured
+        .map((id) => realEstate.progress.ghosts && realEstate.progress.ghosts[id])
+        .filter((r) => r && !isSpiritRecord(r));
+    }
+  });
+  houseInterior = new HouseInteriorSystem(scene, {
+    onDeliverPet: (ctx) => {
+      if (!ctx || !realEstate || realEstate.getCapturedCount() <= 0) return null;
+      const delivered = deliverPetToHouse({
+        key: ctx.houseId,
+        x: ctx.x,
+        z: ctx.z,
+        w: ctx.w || 8,
+        d: ctx.d || 8
+      });
+      if (!delivered) return null;
+      return {
+        status: 'pet',
+        canLeavePet: false,
+        petName: delivered.petBreed || 'Mascota',
+        petRecord: { id: delivered.petId || delivered.id, breed: delivered.petBreed, species: delivered.petSpecies }
+      };
+    },
+    onOpenBusiness: (ctx, chooseMode) => {
+      if (!livingCommerce || !ctx) return;
+      document.exitPointerLock();
+      if (!chooseMode && ctx.business) {
+        livingCommerce.openBusinessModal(ctx.business);
+      } else {
+        livingCommerce.openBusinessChoiceModal({
+          id: ctx.houseId,
+          name: ctx.name || 'Casa vendida',
+          ownerName: ctx.ownerName || 'Dueño',
+          petBreed: ctx.petName || '',
+          x: ctx.x,
+          z: ctx.z,
+          w: ctx.w || 8,
+          d: ctx.d || 8
+        });
+      }
+    },
+    onExit: (ret) => {
+      if (ret) {
+        player.x = ret.x;
+        player.y = ret.y;
+        player.z = ret.z;
+        player.yaw = ret.yaw || 0;
+        if (player.group) {
+          player.group.position.set(player.x, player.y, player.z);
+          player.group.rotation.y = player.yaw;
+        }
+      }
+      state.snapCamera = true;
+    },
+    onToast: (title, text) => showClueToast(title, text)
+  });
   if (citizenMarket) { citizenMarket.dispose(); citizenMarket = null; }
   if (terrain && terrain.settlementPlan) {
     citizenMarket = new CitizenMarketSystem({
@@ -1474,6 +1541,8 @@ async function buildWorld(opts = {}) {
   }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
+  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
+  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1699,6 +1768,7 @@ async function buildWorld(opts = {}) {
         playerDraccoins: player.draccoins || 0
       };
     },
+    getActiveSoldBusinessesCount: () => (livingCommerce ? livingCommerce.getBusinesses().length : 0),
     getWorkshopState: () => (vehicleWorkshop ? vehicleWorkshop.state : { unlocked: ['grandi10'] }),
     onOpenWorkshop: () => {
       if (vehicleWorkshop) {
@@ -2230,6 +2300,8 @@ async function buildSectorWorld(slide) {
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
+  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
+  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -4818,7 +4890,7 @@ function bindEvents() {
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
     if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -5061,7 +5133,9 @@ function bindEvents() {
       else inspectNearestBuilding();
     }
     else if (e.code === 'Escape') {
-      if (state.buildMode) {
+      if (houseInterior && houseInterior.active) {
+        houseInterior.exit();
+      } else if (state.buildMode) {
         if (state.buildStart) cancelBuildStart();
         else toggleBuildMode(false);
       } else if (state.journalOpen) toggleJournal(false);
@@ -5944,7 +6018,10 @@ function loop(external = false) {
   if (loreArtifacts) loreArtifacts.update(dt, { x: player.x, y: player.y, z: player.z });
   updateMissionArrow();
 
-  world.update({ x: state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x, z: state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z });
+  const streamFocus = (houseInterior && houseInterior.active && houseInterior.returnPos)
+    ? { x: houseInterior.returnPos.x, z: houseInterior.returnPos.z }
+    : { x: state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x, z: state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z };
+  world.update(streamFocus);
   if (terracedRidge) terracedRidge.update(dt);
   if (principadoExpansion) principadoExpansion.update(dt);
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;
@@ -5970,6 +6047,11 @@ function loop(external = false) {
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
+  if (houseInterior && houseInterior.active) houseInterior.update(dt);
+  if (petFollowers) {
+    const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
+    petFollowers.update(dt, player, player.yaw, showPets);
+  }
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (livingCommerce && !paused) livingCommerce.update(dt, { x: focusX, z: focusZ });
   if (vehicleWorkshop && !paused) vehicleWorkshop.update(dt);
@@ -6381,6 +6463,20 @@ function updatePlayerOnFoot(dt) {
   }
   let nx0 = player.x + move.x * speed * dt;
   let nz0 = player.z + move.z * speed * dt;
+  if (houseInterior && houseInterior.active) {
+    player.x = nx0;
+    player.z = nz0;
+    houseInterior.clampPlayerPosition(player);
+    state.swimming = false;
+    state.playerMotion = moving ? (sprint ? 'run' : 'walk') : 'idle';
+    state.playerMotionSpeed = moving ? speed : 0;
+    if (moving) player.yaw = dampAngle(player.yaw, Math.atan2(move.x, move.z), 12, dt);
+    if (player.group) {
+      player.group.position.set(player.x, player.y, player.z);
+      player.group.rotation.y = player.yaw;
+    }
+    return;
+  }
   if (exoskeleton && exoskeleton.isEquipped && player.exoDashUntil && performance.now() < player.exoDashUntil) {
     nx0 += (player.exoDashVx || 0) * dt;
     nz0 += (player.exoDashVz || 0) * dt;
@@ -7057,10 +7153,19 @@ function updateCamera(dt) {
     }
   }
   const right = new THREE.Vector3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
-  let desired = target.clone().addScaledVector(forward3, -dist).addScaledVector(right, rightOffset);
-  desired = avoidCameraCollision(target, desired);
-  const camGround = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
-  if (desired.y < camGround) desired.y = camGround;
+  const inHouse = !!(houseInterior && houseInterior.active);
+  const effDist = inHouse ? Math.min(dist, 3.1) : dist;
+  let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, inHouse ? 0.15 : rightOffset);
+  if (inHouse) {
+    const b = houseInterior.bounds;
+    desired.x = clamp(desired.x, b.minX + 0.15, b.maxX - 0.15);
+    desired.z = clamp(desired.z, b.minZ + 0.15, b.maxZ - 0.15);
+    desired.y = clamp(desired.y, houseInterior.floorY + 0.65, houseInterior.floorY + 3.35);
+  } else {
+    desired = avoidCameraCollision(target, desired);
+    const camGround = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
+    if (desired.y < camGround) desired.y = camGround;
+  }
 
   const lambdaH = isDrive ? 12 : 16;
   const lambdaV = isDrive ? 4.2 : 10;
@@ -7075,8 +7180,12 @@ function updateCamera(dt) {
     camera.position.z = THREE.MathUtils.damp(camera.position.z, desired.z, lambdaH, dt);
     if (state.camFollowY == null) state.camFollowY = desired.y;
     state.camFollowY = THREE.MathUtils.damp(state.camFollowY, desired.y, lambdaV, dt);
-    const floorY = (world.sampleHeight ? world.sampleHeight(camera.position.x, camera.position.z) : world.terrain.heightAt(camera.position.x, camera.position.z)) + 0.4;
-    camera.position.y = Math.max(state.camFollowY, floorY);
+    if (inHouse) {
+      camera.position.y = clamp(state.camFollowY, houseInterior.floorY + 0.6, houseInterior.floorY + 3.4);
+    } else {
+      const floorY = (world.sampleHeight ? world.sampleHeight(camera.position.x, camera.position.z) : world.terrain.heightAt(camera.position.x, camera.position.z)) + 0.4;
+      camera.position.y = Math.max(state.camFollowY, floorY);
+    }
   }
 
   if (useAimLook) {
@@ -7241,6 +7350,25 @@ function interact() {
     }
   }
 
+  if (houseInterior && houseInterior.active) {
+    if (houseInterior.isNearExitDoor(player.x, player.z)) {
+      houseInterior.exit();
+      return;
+    }
+    const ch = houseInterior.currentHouse;
+    if (ch && ch.status === 'empty' && realEstate && realEstate.getCapturedCount() > 0) {
+      const updated = houseInterior.onDeliverPet ? houseInterior.onDeliverPet(ch) : null;
+      if (updated) {
+        houseInterior.currentHouse = { ...ch, ...updated };
+        houseInterior._populateOccupants(houseInterior.currentHouse);
+        houseInterior._renderBar();
+      }
+      return;
+    }
+    houseInterior.exit();
+    return;
+  }
+
   if (terracedRidge && terracedRidge.getNearFood) {
     const crop = terracedRidge.getNearFood(player, 3.2);
     if (crop) {
@@ -7327,6 +7455,12 @@ function interact() {
 
   const npc = findNearestNpc(3.4);
   if (npc) { startDialogue(npc); return; }
+
+  const enterHouse = findNearestEnterableHouse(6.5);
+  if (enterHouse && houseInterior && state.mode === 'foot') {
+    enterHouse3D(enterHouse);
+    return;
+  }
 }
 
 function grantMesaFood(item) {
@@ -9424,7 +9558,12 @@ function updatePrompt() {
       const petOwner = (!isDeathValley() && petQuests && state.mode === 'foot')
         ? petQuests.nearestOwnerHouse(player.x, player.z, 9)
         : null;
-      if (state.swimming) {
+      if (houseInterior && houseInterior.active) {
+        text = houseInterior.isNearExitDoor(player.x, player.z)
+          ? 'E: salir de la casa a la calle'
+          : 'Dentro de la casa · Camina a la puerta (E) o pulsa Esc para salir';
+        ctx = { label: 'Salir', icon: 'interact', ready: true };
+      } else if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'
           : 'Nadando en la superficie · Shift: impulso';
@@ -9458,7 +9597,7 @@ function updatePrompt() {
         ctx = { label: 'Recoger', icon: 'inventory', ready: true };
       } else if (deliverHouse) {
         const carried = realEstate ? realEstate.peekCaptured() : null;
-        text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (' + realEstate.getCapturedCount() + ')';
+        text = 'E: dejar ' + (isSpiritRecord(carried) ? 'espíritu' : 'mascota') + ' en esta casa (Aura Verde · ' + realEstate.getCapturedCount() + ')';
         ctx = { label: 'Entregar', icon: 'paw', ready: true };
       } else if (petOwner) {
         text = 'E: hablar con el dueño de la mascota';
@@ -9479,6 +9618,17 @@ function updatePrompt() {
       } else if (specialtyNearby) {
         text = SHOP_META[specialtyNearby.type].prompt;
         ctx = { label: SPECIALTY_TOUCH_LABELS[specialtyNearby.type] || 'Tienda', icon: 'shop', ready: true };
+      } else if (findNearestEnterableHouse(6.5)) {
+        const eh = findNearestEnterableHouse(6.5);
+        const reg = realEstate ? (realEstate.getHouse(eh.key) || Object.values(realEstate.progress?.houses || {}).find((h) => h && Math.hypot(h.x - eh.x, h.z - eh.z) < 3.5)) : null;
+        if (reg && (reg.status === 'sold' || reg.status === 'paid')) {
+          text = 'E: entrar a la casa vendida (🟣 Aura Morada · Dueño y mascota)';
+        } else if (reg) {
+          text = 'E: entrar a la casa con mascota (🟢 Aura Verde)';
+        } else {
+          text = 'E: entrar a esta casa';
+        }
+        ctx = { label: 'Entrar', icon: 'interact', ready: true };
       } else if (hasGrapple() && state.aiming && grapple) {
         const origin = new THREE.Vector3(player.x, player.y + 1.35, player.z);
         const cosP = Math.cos(cam.pitch);
@@ -12709,6 +12859,61 @@ function collectCandidateHousesForDelivery() {
   return out;
 }
 
+function findNearestEnterableHouse(radius = 6.5) {
+  const houses = collectCandidateHousesForDelivery();
+  let best = null;
+  let bestDist = radius;
+  for (const h of houses) {
+    const centerDist = Math.hypot(player.x - h.x, player.z - h.z);
+    const edgeDist = Math.max(0, centerDist - Math.max(h.w || 6, h.d || 6) * 0.5);
+    if (edgeDist < bestDist) {
+      best = h;
+      bestDist = edgeDist;
+    }
+  }
+  return best;
+}
+
+function enterHouse3D(house) {
+  if (!houseInterior || !house) return;
+  let reg = realEstate ? realEstate.getHouse(house.key) : null;
+  if (!reg && realEstate && realEstate.progress && realEstate.progress.houses) {
+    reg = Object.values(realEstate.progress.houses).find((h) => h && Math.hypot(h.x - house.x, h.z - house.z) < 3.5) || null;
+  }
+  const houseId = (reg && reg.id) || house.key;
+  const biz = livingCommerce ? livingCommerce.getBusinessByHouse(houseId) : null;
+  const isSold = !!(reg && (reg.status === 'sold' || reg.status === 'paid'));
+  const hasPet = !!(reg && !isSold);
+  const npcRec = (reg && reg.buyerNpcId && realEstate) ? realEstate.getNpcRecord(reg.buyerNpcId) : null;
+
+  const spawnIn = houseInterior.enter({
+    houseId,
+    name: (reg && reg.name) || (biz && biz.customName) || 'Casa de Hikland',
+    x: house.x,
+    z: house.z,
+    w: house.w || 8,
+    d: house.d || 8,
+    status: isSold ? 'sold' : (hasPet ? 'pet' : 'empty'),
+    canLeavePet: !reg && !!(realEstate && realEstate.getCapturedCount() > 0),
+    ownerName: (biz && biz.ownerName) || (npcRec && npcRec.name) || (isSold ? 'Dueño adoptivo' : ''),
+    petName: (reg && reg.petBreed) || (biz && biz.petBreed) || '',
+    petRecord: reg ? { id: reg.petId || reg.id, breed: reg.petBreed, species: reg.petSpecies } : null,
+    business: biz
+  }, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
+
+  if (spawnIn) {
+    player.x = spawnIn.x;
+    player.y = spawnIn.y;
+    player.z = spawnIn.z;
+    player.yaw = spawnIn.yaw;
+    if (player.group) {
+      player.group.position.set(player.x, player.y, player.z);
+      player.group.rotation.y = player.yaw;
+    }
+    state.snapCamera = true;
+  }
+}
+
 function findNearestHouseForDelivery(radius = 20) {
   if (!realEstate) return null;
   const houses = collectCandidateHousesForDelivery();
@@ -12757,7 +12962,7 @@ function deliverPetToHouse(house, opts = {}) {
       showClueToast('Espíritu en paz', creature.name + ' descansa en ' + record.name + '. Habla con un vecino (K).' + leftTxt);
       adventureFlag('av4_ghost_deliver', 'Miztli: La casa está en paz. Habla con un vecino para cerrar el trato.');
     } else {
-      showClueToast('Mascota a salvo', creature.name + ' está a salvo en ' + record.name + '. Habla con un vecino (K).' + leftTxt);
+      showClueToast('🟢 Aura Verde · Mascota en casa', creature.name + ' ya vive en ' + record.name + '. Habla con un vecino (K) para venderla y que adopte a la mascota (Aura Morada).' + leftTxt);
       adventureFlag('av3_pet_deliver', 'Miztli: La mascota está a salvo. Una vida ha vuelto a casa.');
     }
   }
@@ -12803,12 +13008,13 @@ function tryNegotiateHouse(npcOverride) {
     showClueToast('Vecino', 'Esa casa ya fue agradecida.');
     return;
   }
+  if (houseAuras) houseAuras.refresh();
   const spirit = paid.petSpecies === 'Espíritu';
   const remaining = realEstate.getCapturedCount();
   const remText = remaining > 0 ? ` · Aún llevas ${remaining} rescatadas para más casas.` : '';
   awardDraccoins(player, 100);
   if (spirit) adventureFlag('av4_house_sold', 'Miztli: El trato está hecho. El valle respira un poco mejor.');
-  showClueToast(spirit ? 'Espíritu en paz' : '¡Casa comprada!', (spirit ? 'El espíritu de ' : 'Recuperaste a ') + (paid.petBreed || (spirit ? 'un nahual' : 'una mascota')) + '. +100 D. ¡Elige qué profesión abrirá el vecino!' + remText);
+  showClueToast(spirit ? '🟣 Aura Morada · Casa vendida' : '🟣 Aura Morada · ¡Casa vendida y mascota adoptada!', (spirit ? 'El espíritu de ' : (npc ? npc.name : 'El dueño') + ' adoptó a ') + (paid.petBreed || (spirit ? 'un nahual' : 'la mascota')) + '. +100 D. ¡Elige qué comercio abrirá!' + remText);
   updateHUD();
   if (livingCommerce && paid) {
     setTimeout(() => {
