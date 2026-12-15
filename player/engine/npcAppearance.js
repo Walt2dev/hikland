@@ -1,6 +1,6 @@
 // npcAppearance.js - Genera humanos con rostro (mismo modelo que el jugador).
 import * as THREE from 'three';
-import { createCustomHumanoid } from './characters.js?v=20261218face2';
+import { createCustomHumanoid } from './characters.js?v=20261224dixar3d';
 import { SKIN_LAYOUT } from './skinTemplate.js';
 
 const FACE_ROOT = new URL('../content/faces/', import.meta.url);
@@ -387,26 +387,27 @@ export function createNpcHumanoid(opts = {}) {
   const seed = hashStr(seedText);
   const list = manifest && Array.isArray(manifest[category]) ? manifest[category] : [];
   const faceIndex = list.length ? seed % list.length : 0;
-  let faceTexture = null;
-  let overrides = {};
-  let useProcedural = !list.length || category === 'country';
-  if (!useProcedural) {
-    const tex = loadFace(list, category, faceIndex);
-    if (!tex || !tex.image || !tex.image.width) {
-      useProcedural = true;
-    } else {
-      faceTexture = tex;
-      const info = faceInfo.get(category + ':' + faceIndex);
-      if (info) overrides = { skin: info.skin, hair: info.hair };
+  let skinColor = null;
+  let hairColor = null;
+  if (list.length && category !== 'country') {
+    const info = faceInfo.get(category + ':' + faceIndex);
+    if (info) {
+      if (info.skin) skinColor = info.skin;
+      if (info.hair) hairColor = info.hair;
     }
   }
-  if (useProcedural) {
-    const proc = proceduralAppearance(seed, category, opts.role);
-    faceTexture = proc.texture;
-    overrides = { skin: proc.skin, hair: proc.hair };
-  }
-  const skinTexture = makeSkinTexture(seed, category, opts.color, overrides);
-  const api = createCustomHumanoid(skinTexture, { faceTexture, faceSize: 0.6 });
+  const api = createCustomHumanoid(null, {
+    isNpc: true,
+    isPlayer: false,
+    detail: 'npc',
+    category,
+    role: opts.role,
+    color: opts.color,
+    seed: seedText,
+    seedNum: seed,
+    skinColor: skinColor || undefined,
+    hairColor: hairColor || undefined
+  });
   if (!api) return null;
   const size = 0.94 + ((seed >>> 8) % 100) / 100 * 0.12;
   api.group.scale.setScalar(size);

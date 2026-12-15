@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { SEA_LEVEL } from './terrain.js';
-import { createNpcHumanoid, faceCategoryForRole } from './npcAppearance.js';
+import { createNpcHumanoid, faceCategoryForRole } from './npcAppearance.js?v=20261224dixar3d';
 
 const COLORS = ['#c9a07a', '#a97b5c', '#e0b48f', '#8d6a52', '#d8c3a5', '#b98d6f'];
 
@@ -124,6 +124,7 @@ export class AmbientCrowd {
       if (npc.wait > 0) {
         npc.wait -= dt;
         npc.group.rotation.y = npc.yaw + Math.sin(this.time * 0.8 + npc.phase) * 0.12;
+        if (npc.api) npc.api.update(dt, { state: 'idle', speed: 0 });
         continue;
       }
       if (!npc.target) {

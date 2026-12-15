@@ -1,5 +1,5 @@
 [
-  { "id": "custom", "name": "Personalizado (PNG)", "file": null },
+  { "id": "custom", "name": "Explorador Dixar3D (Realista)", "file": null },
   { "id": "king", "name": "Rey", "file": "king.glb", "rotate": 0 },
   { "id": "bot", "name": "Robot", "file": "bot.glb", "rotate": 0 },
   { "id": "tauro", "name": "Tauro", "file": "tauro.glb", "rotate": 0 },

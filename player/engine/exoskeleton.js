@@ -979,7 +979,12 @@ export class ExoskeletonSystem {
     const parts = characterApi.parts || null;
 
     if (parts && parts.body && parts.head && parts.armL && parts.armR && parts.legL && parts.legR) {
+      const realistic = !!characterApi.isRealistic;
       const torso = buildTorsoArmor(mats);
+      if (realistic) {
+        torso.group.scale.set(0.76, 0.78, 0.80);
+        torso.group.position.set(0, 0.04, 0);
+      }
       parts.body.add(torso.group);
       this.visualParts.push(torso.group);
       this.visualRings.push(...torso.rings);
@@ -988,24 +993,44 @@ export class ExoskeletonSystem {
       this.visualWings.push(...torso.wings);
 
       const head = buildHeadArmor(mats);
+      if (realistic) {
+        head.group.scale.set(0.58, 0.58, 0.58);
+        head.group.position.set(0, 0.015, 0.01);
+      }
       parts.head.add(head.group);
       this.visualParts.push(head.group);
       this.visualVisor = head.visor;
 
       const armL = buildArmArmor(mats, -1);
+      if (realistic) {
+        armL.scale.set(0.68, 0.72, 0.68);
+        armL.position.set(0, 0.01, 0);
+      }
       parts.armL.add(armL);
       this.visualParts.push(armL);
 
       const armR = buildArmArmor(mats, 1);
+      if (realistic) {
+        armR.scale.set(0.68, 0.72, 0.68);
+        armR.position.set(0, 0.01, 0);
+      }
       parts.armR.add(armR);
       this.visualParts.push(armR);
 
       const legL = buildLegArmor(mats, -1);
+      if (realistic) {
+        legL.group.scale.set(0.74, 0.86, 0.74);
+        legL.group.position.set(0, 0.02, 0);
+      }
       parts.legL.add(legL.group);
       this.visualParts.push(legL.group);
       this.visualFlames.push(legL.flame);
 
       const legR = buildLegArmor(mats, 1);
+      if (realistic) {
+        legR.group.scale.set(0.74, 0.86, 0.74);
+        legR.group.position.set(0, 0.02, 0);
+      }
       parts.legR.add(legR.group);
       this.visualParts.push(legR.group);
       this.visualFlames.push(legR.flame);

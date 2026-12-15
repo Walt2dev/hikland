@@ -33,11 +33,14 @@ export const OUTFIT_CATALOG = [
 
 export const BARBER_STYLES = [
   { id: 'natural', name: 'Natural (sin corte extra)', price: 0, minEra: 1, desc: 'Conserva tu peinado original.' },
-  { id: 'clasico', name: 'Corte Clásico Peinado', price: 25, minEra: 1, desc: 'Volumen ordenado y elegante.' },
-  { id: 'pompadour', name: 'Pompadour Retro', price: 35, minEra: 2, desc: 'Copete alto con estilo clásico.' },
+  { id: 'clasico', name: 'Corte Clásico Peinado', price: 25, minEra: 1, desc: 'Volumen ordenado con mechones fluidos.' },
+  { id: 'bob', name: 'Melena Bob Fluida', price: 30, minEra: 1, desc: 'Corte bob elegante con caída suave al movimiento.' },
+  { id: 'pompadour', name: 'Pompadour Retro', price: 35, minEra: 2, desc: 'Copete alto con estilo clásico Dixar3D.' },
+  { id: 'coleta', name: 'Coleta Alta Fluida', price: 35, minEra: 2, desc: 'Coleta dinámica que ondea al correr y girar.' },
   { id: 'sombrero', name: 'Sombrero Explorador', price: 55, minEra: 2, desc: 'Sombrero de ala ancha ideal para montañas y desierto.' },
+  { id: 'rizado', name: 'Rizos Naturales', price: 38, minEra: 2, desc: 'Rizos orgánicos 3D con volumen y rebote suave.' },
   { id: 'mohawk', name: 'Cresta Urbana', price: 40, minEra: 3, desc: 'Corte atrevido de perfil alto.' },
-  { id: 'largo', name: 'Melena Larga', price: 40, minEra: 3, desc: 'Cabello largo cayendo sobre los hombros.' },
+  { id: 'largo', name: 'Melena Larga Ondulada', price: 40, minEra: 3, desc: 'Cabello largo ondulado fluido cayendo sobre los hombros.' },
   { id: 'gorra', name: 'Gorra Callejera', price: 45, minEra: 3, desc: 'Gorra con visera frontal de estilo urbano.' },
   { id: 'gafas_barba', name: 'Gafas Oscuras + Barba', price: 50, minEra: 4, desc: 'Lentes oscuros modernos y barba perfilada de élite.' }
 ];
@@ -789,6 +792,19 @@ export class LivingCommerceSystem {
   // Aplica ropa (Sastrería/Boutique) y estilo (Barbería) directamente en el modelo 3D del personaje
   applyStyleToCharacter(characterApi) {
     if (!characterApi || !characterApi.parts) return;
+    const outfit = OUTFIT_CATALOG.find((o) => o.id === this.state.equippedOutfit) || OUTFIT_CATALOG[0];
+    const styleId = this.state.equippedHairStyle || 'natural';
+    const colorObj = BARBER_COLORS.find((c) => c.id === this.state.equippedHairColor) || BARBER_COLORS[0];
+
+    // Ruta nativa realista Dixar3D: prendas esculpidas fluidas + cabello 3D fluido real
+    if (characterApi.isRealistic && typeof characterApi.applyCommerceOutfit === 'function') {
+      characterApi.applyCommerceOutfit(outfit);
+      if (typeof characterApi.applyCommerceHair === 'function') {
+        characterApi.applyCommerceHair(styleId, colorObj.hex);
+      }
+      return;
+    }
+
     const { body, head, armL, armR, legL, legR } = characterApi.parts;
     const cleanup = (parent) => {
       if (!parent) return;
@@ -799,7 +815,6 @@ export class LivingCommerceSystem {
     };
     cleanup(body); cleanup(head); cleanup(armL); cleanup(armR); cleanup(legL); cleanup(legR);
 
-    const outfit = OUTFIT_CATALOG.find((o) => o.id === this.state.equippedOutfit) || OUTFIT_CATALOG[0];
     if (outfit && outfit.id !== 'default' && body) {
       const jacketMat = new THREE.MeshStandardMaterial({ color: outfit.torso, roughness: 0.62, metalness: 0.08 });
       const sleeveMat = new THREE.MeshStandardMaterial({ color: outfit.sleeves, roughness: 0.65, metalness: 0.06 });
@@ -835,8 +850,6 @@ export class LivingCommerceSystem {
       }
     }
 
-    const styleId = this.state.equippedHairStyle || 'natural';
-    const colorObj = BARBER_COLORS.find((c) => c.id === this.state.equippedHairColor) || BARBER_COLORS[0];
     if (styleId !== 'natural' && head) {
       const hairMat = new THREE.MeshStandardMaterial({ color: colorObj.hex, roughness: 0.72, metalness: 0.05 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x10151f, roughness: 0.25, metalness: 0.5 });

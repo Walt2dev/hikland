@@ -14,12 +14,12 @@ import { VehicleManager } from './engine/vehicles.js?v=20261224workshop';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261218face2';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261224dixar3d';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
-import { AmbientCrowd } from './engine/crowd.js?v=20261216npc';
+import { AmbientCrowd } from './engine/crowd.js?v=20261224dixar3d';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
 import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224ensenada';
 import { MirrorSystem } from './engine/mirrors.js';
@@ -120,8 +120,8 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224commerce';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261218face2';
+} from './engine/saveGame.js?v=20261224circular';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -134,9 +134,10 @@ import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HT
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
-import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224exojet';
-import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224canon12';
-import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224workshop';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
+import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
+import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
+import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224circular';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -434,6 +435,7 @@ let parallelLogUI = null;
 let citizenMarket = null;
 let livingCommerce = null;
 let vehicleWorkshop = null;
+let circularEconomy = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1097,6 +1099,7 @@ async function buildWorld(opts = {}) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1470,6 +1473,7 @@ async function buildWorld(opts = {}) {
     });
   }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1478,7 +1482,7 @@ async function buildWorld(opts = {}) {
     terrain,
     seed: state.seedText || terrain.seedText || 'marcopolo',
     spawn: { x: player.x, z: player.z },
-    getPresets: () => vehiclesManifest || [],
+    getPresets: () => vehiclePresets || [],
     getDraccoins: () => player.draccoins || 0,
     spendDraccoins: (amt) => spendDraccoins(player, amt),
     onSpawnVehicle: (design, spot) => {
@@ -1498,6 +1502,12 @@ async function buildWorld(opts = {}) {
         workshopDeliveredCar = car;
       }
       return car;
+    },
+    onOpenCircularEconomy: () => {
+      if (circularEconomy) {
+        document.exitPointerLock();
+        circularEconomy.openModal('contracts');
+      }
     },
     onToast: (title, text) => showClueToast(title, text),
     onClose: () => {
@@ -1615,6 +1625,102 @@ async function buildWorld(opts = {}) {
         }
       }
       return out;
+    }
+  });
+  circularEconomy = new CircularEconomySystem({
+    scene,
+    terrain,
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getDayIndex: () => state.dayIndex || 0,
+    getDayTime: () => state.dayTime || 0,
+    getPlayerPos: () => {
+      if (state.mode === 'drive' && vehicles && vehicles.active && vehicles.active.group) {
+        const p = vehicles.active.group.position;
+        return { x: p.x, y: p.y, z: p.z };
+      }
+      return { x: player.x, y: player.y, z: player.z };
+    },
+    getActiveVehicle: () => (state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active : workshopDeliveredCar),
+    getMerchantNodes: () => {
+      const nodes = [];
+      const seen = new Set();
+      const pushNode = (id, name, cityName, x, z, kind) => {
+        if (!id || seen.has(id) || !Number.isFinite(x) || !Number.isFinite(z)) return;
+        seen.add(id);
+        nodes.push({ id, name, cityName: cityName || 'Hikland', x, z, kind: kind || 'Comerciante' });
+      };
+      if (livingCommerce) {
+        for (const b of livingCommerce.getBusinesses()) {
+          pushNode('biz_' + b.houseId, b.customName || b.type, b.cityName || 'Hikland', b.x, b.z, 'Negocio 12 Prof.');
+        }
+      }
+      if (Array.isArray(specialtyShops)) {
+        for (const s of specialtyShops) {
+          pushNode('shop_' + s.id, s.name || s.type, s.region || 'Ciudad', s.x, s.z, 'Tienda');
+        }
+      }
+      if (Array.isArray(musicShops)) {
+        for (const m of musicShops) {
+          pushNode('music_' + m.id, m.name || 'Tienda de Música', m.region || 'Ciudad', m.x, m.z, 'Lutería');
+        }
+      }
+      if (vehicleWorkshop && vehicleWorkshop.position) {
+        pushNode('hub_taller', 'Taller y Central Logística Hikland', 'Centro', vehicleWorkshop.position.x, vehicleWorkshop.position.z, 'Taller');
+      }
+      if (terrain && Array.isArray(terrain.settlements)) {
+        for (const st of terrain.settlements.slice(0, 8)) {
+          if (st && Number.isFinite(st.x) && Number.isFinite(st.z)) {
+            pushNode('city_' + (st.id || st.name), `Mercado Central de ${st.name || 'Villa'}`, st.name || 'Hikland', st.x, st.z, 'Mercado');
+          }
+        }
+      }
+      if (nodes.length < 4) {
+        pushNode('hub_union', 'Mercado de G. De la Unión', 'G. De la Unión', 45, 35, 'Mercado');
+        pushNode('hub_ensenarua', 'Muelle Comercial de Ensenarua', 'Ensenarua', 920, 110, 'Puerto');
+        pushNode('hub_arua', 'Cooperativa Norte de Arua', 'Arua', -640, -180, 'Cooperativa');
+        pushNode('hub_principado', 'Plaza del Principado', 'Principado', 140, -340, 'Plaza');
+      }
+      return nodes;
+    },
+    getSocietySnapshot: () => {
+      const bizList = livingCommerce ? livingCommerce.getBusinesses() : [];
+      const profSet = new Set(bizList.map((b) => b.type).filter(Boolean));
+      const maxEra = livingCommerce ? livingCommerce.getCurrentUnlockedEra() : 1;
+      const soldHouses = realEstate && realEstate.progress && realEstate.progress.houses
+        ? Object.values(realEstate.progress.houses).filter((h) => h && (h.status === 'sold' || h.status === 'paid')).length
+        : 0;
+      return {
+        businessesCount: bizList.length,
+        uniqueProfessions: profSet.size,
+        maxEra,
+        rescuedPets: getTotalRescuedPetsCount(),
+        soldHouses,
+        businessDividends: livingCommerce ? Math.round((livingCommerce.state.totalEarned || 0) + (livingCommerce.state.pendingDividend || 0)) : 0,
+        playerDraccoins: player.draccoins || 0
+      };
+    },
+    getWorkshopState: () => (vehicleWorkshop ? vehicleWorkshop.state : { unlocked: ['grandi10'] }),
+    onOpenWorkshop: () => {
+      if (vehicleWorkshop) {
+        document.exitPointerLock();
+        vehicleWorkshop.openModal();
+      }
+    },
+    onAwardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    onBoostDividends: (amt) => {
+      if (livingCommerce && amt > 0) {
+        livingCommerce.state.pendingDividend = Math.min(4000, (livingCommerce.state.pendingDividend || 0) + amt);
+        livingCommerce.save();
+      }
+    },
+    onNavigate: (x, z, name) => {
+      setWaypoint(x, z, name || 'Ruta Circular', false);
+    },
+    onToast: (title, text) => showClueToast(title, text),
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
     }
   });
   if (petQuests) petQuests.dispose();
@@ -2123,6 +2229,7 @@ async function buildSectorWorld(slide) {
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
+  if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -2755,6 +2862,7 @@ function updatePlayerWeaponModel() {
 }
 
 async function createPlayerCharacter(entry, texture) {
+  const hasUserTexture = !!texture;
   if (!texture && entry && entry.id === 'custom') {
     try {
       texture = await loadPngTextureFromUrl('./content/skins/uv_base_64.png');
@@ -2767,10 +2875,10 @@ async function createPlayerCharacter(entry, texture) {
     if (player.characterApi && player.characterApi.dispose) player.characterApi.dispose();
   }
   try {
-    player.characterApi = await createCharacter(entry, { texture });
+    player.characterApi = await createCharacter(entry, { texture, useTexturePalette: hasUserTexture, isPlayer: true });
   } catch (e) {
     console.warn('No se pudo cargar el modelo, usando personaje base', e);
-    player.characterApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { texture });
+    player.characterApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { texture, useTexturePalette: hasUserTexture, isPlayer: true });
   }
   player.group = player.characterApi.group;
   player.group.position.set(player.x, player.y, player.z);
@@ -4361,7 +4469,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4427,6 +4535,14 @@ function bindEvents() {
     if (livingCommerce) {
       document.exitPointerLock();
       livingCommerce.openCityCommerceModal();
+    }
+  });
+  const circularBtn = $('pause-circular');
+  if (circularBtn) circularBtn.addEventListener('click', () => {
+    hidePause();
+    if (circularEconomy) {
+      document.exitPointerLock();
+      circularEconomy.openModal('contracts');
     }
   });
   const directorBtn = $('pause-director');
@@ -4658,8 +4774,9 @@ function bindEvents() {
     const resOpen = !!(resilienceLoop && resilienceLoop.opened);
     const bizOpen = !!(livingCommerce && livingCommerce.opened);
     const wsOpen = !!(vehicleWorkshop && vehicleWorkshop.opened);
+    const ceOpen = !!(circularEconomy && circularEconomy.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4700,8 +4817,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -4768,6 +4885,10 @@ function bindEvents() {
     }
     if (vehicleWorkshop && vehicleWorkshop.opened) {
       if (e.code === 'Escape') { e.preventDefault(); vehicleWorkshop.closeModal(); }
+      return;
+    }
+    if (circularEconomy && circularEconomy.opened) {
+      if (e.code === 'Escape' || e.code === 'Digit8') { e.preventDefault(); circularEconomy.closeModal(); }
       return;
     }
     if (state.shopOpen) {
@@ -4914,6 +5035,12 @@ function bindEvents() {
     }
     if (e.code === 'Digit4' && state.mode === 'foot' && !state.buildMode) {
       useExoJetBoost();
+      return;
+    }
+    if (e.code === 'Digit8' && !e.repeat && circularEconomy) {
+      e.preventDefault();
+      document.exitPointerLock();
+      circularEconomy.openModal('contracts');
       return;
     }
     if (e.code === 'KeyF' && !e.repeat && state.mode === 'foot') {
@@ -5329,6 +5456,22 @@ function runChatCommand(text) {
     appendChat(
       `Nubes: ${st.cloudType} · Estación: ${st.seasonName} · Luna: Día ${lt.lunarDayDisplay}/28 (${lt.lunarPhaseName}) · ${lt.tideLabel} · Paleta: ${sunName} (cobertura ${Math.round(st.coverage * 100)}%).`
     );
+    return;
+  }
+
+  if (cmd === '/economia' || cmd === '/flete' || cmd === '/claudicar') {
+    if (!circularEconomy) {
+      appendChat('El sistema de Economía Circular aún no está listo.');
+      return;
+    }
+    document.exitPointerLock();
+    if (cmd === '/claudicar') {
+      circularEconomy.openModal('report');
+      appendChat('Abriendo panel de Claudicación e Informe de Comercio y Sociedad.');
+    } else {
+      circularEconomy.openModal('contracts');
+      appendChat('Abriendo Logística de Economía Circular (Decenio de 10 Años).');
+    }
     return;
   }
 
@@ -5830,6 +5973,10 @@ function loop(external = false) {
   if (citizenMarket && !paused) citizenMarket.update(dt, { x: focusX, z: focusZ });
   if (livingCommerce && !paused) livingCommerce.update(dt, { x: focusX, z: focusZ });
   if (vehicleWorkshop && !paused) vehicleWorkshop.update(dt);
+  if (circularEconomy) {
+    circularEconomy.setHudVisible(state.started && !state.photoMode && state.mode !== 'menu');
+    if (!paused) circularEconomy.update(dt);
+  }
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (!paused) updateWildAnimalCapture(dt);
@@ -10011,6 +10158,7 @@ function currentSavePayload() {
     minerals: mineralSystem ? mineralSystem.exportSave() : null,
     wildAnimals: loadWildAnimalAlbum(),
     livingCommerce: livingCommerce ? livingCommerce.serialize() : null,
+    circularEconomy: circularEconomy ? circularEconomy.serialize() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -10102,6 +10250,7 @@ function applySaveData(save) {
   if (mineralSystem && save.minerals) mineralSystem.applySave(save.minerals);
   if (save.wildAnimals && typeof save.wildAnimals === 'object') saveWildAnimalAlbum(save.wildAnimals);
   if (livingCommerce && save.livingCommerce) livingCommerce.restore(save.livingCommerce);
+  if (circularEconomy && save.circularEconomy) circularEconomy.restore(save.circularEconomy);
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;

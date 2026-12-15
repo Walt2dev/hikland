@@ -179,6 +179,7 @@ export class VehicleWorkshopSystem {
     this.getDraccoins = options.getDraccoins || (() => 0);
     this.spendDraccoins = options.spendDraccoins || (() => false);
     this.onSpawnVehicle = options.onSpawnVehicle || (() => null);
+    this.onOpenCircularEconomy = options.onOpenCircularEconomy || null;
     this.onToast = options.onToast || (() => {});
     this.onClose = options.onClose || (() => {});
 
@@ -591,6 +592,7 @@ export class VehicleWorkshopSystem {
         </div>
         ${customHtml}
         ${actionHtml}
+        ${this.onOpenCircularEconomy ? `<button type="button" class="hk-ws-btn" id="hk-ws-circular" style="margin-top:6px;border-color:rgba(125,255,174,.55);background:linear-gradient(135deg,rgba(125,255,174,.18),rgba(94,231,255,.12));color:#d8ffe9;">♻️ Misiones de Carga y Economía Circular (Decenio 10 Años)</button>` : ''}
       </div>
     `;
 
@@ -645,6 +647,13 @@ export class VehicleWorkshopSystem {
         }, this.deliverySpot);
         this.onToast('¡Vehículo listo!', `${item.name} te espera afuera del Taller Hikland con tanque lleno (pulsa F para subir).`);
         this.closeModal();
+      });
+    }
+    const circBtn = layout.querySelector('#hk-ws-circular');
+    if (circBtn && this.onOpenCircularEconomy) {
+      circBtn.addEventListener('click', () => {
+        this.closeModal();
+        this.onOpenCircularEconomy();
       });
     }
   }
