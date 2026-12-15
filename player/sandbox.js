@@ -139,7 +139,7 @@ import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './en
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
-import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224arch';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224enterfix';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
@@ -1100,8 +1100,6 @@ async function buildWorld(opts = {}) {
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
-  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
-  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
@@ -1424,6 +1422,8 @@ async function buildWorld(opts = {}) {
     }
   });
   if (houseAuras) houseAuras.dispose();
+  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
+  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate });
   if (world && world.getLoadedChunks) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
@@ -1538,8 +1538,6 @@ async function buildWorld(opts = {}) {
   }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
-  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
-  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
@@ -2316,8 +2314,6 @@ async function buildSectorWorld(slide) {
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
-  if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
-  if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   workshopDeliveredCar = null;
@@ -7586,7 +7582,7 @@ function interact() {
   const npc = findNearestNpc(3.4);
   if (npc) { startDialogue(npc); return; }
 
-  const enterHouse = findNearestEnterableHouse(6.5);
+  const enterHouse = findNearestEnterableHouse(8.5);
   if (enterHouse && houseInterior && state.mode === 'foot') {
     enterHouse3D(enterHouse);
     return;
@@ -9752,8 +9748,8 @@ function updatePrompt() {
       } else if (specialtyNearby) {
         text = SHOP_META[specialtyNearby.type].prompt;
         ctx = { label: SPECIALTY_TOUCH_LABELS[specialtyNearby.type] || 'Tienda', icon: 'shop', ready: true };
-      } else if (findNearestEnterableHouse(6.5)) {
-        const eh = findNearestEnterableHouse(6.5);
+      } else if (findNearestEnterableHouse(8.5)) {
+        const eh = findNearestEnterableHouse(8.5);
         const reg = realEstate ? (realEstate.getHouse(eh.key) || Object.values(realEstate.progress?.houses || {}).find((h) => h && Math.hypot(h.x - eh.x, h.z - eh.z) < 3.5)) : null;
         if (reg && (reg.status === 'sold' || reg.status === 'paid')) {
           text = 'E: entrar a la casa vendida (🟣 Aura Morada · Dueño y mascota)';

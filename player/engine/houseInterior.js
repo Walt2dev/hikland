@@ -261,7 +261,7 @@ export class HouseInteriorSystem {
     lampShade.position.set(0, ROOM_H - 0.55, -0.3);
     this.group.add(lampShade);
 
-    const ptLight = new THREE.PointLight(0xffe9c2, 1.45, 16, 1.2);
+    const ptLight = new THREE.PointLight(0xffe9c2, 2.1, 18, 1.1);
     ptLight.position.set(0, ROOM_H - 0.72, -0.3);
     ptLight.visible = false;
     this.group.add(ptLight);
