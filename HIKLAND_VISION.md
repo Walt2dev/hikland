@@ -129,8 +129,13 @@ DESCUBRIR NUEVAS POSIBILIDADES (vehículos especializados, regiones inaccesibles
 - [x] **Reputación regional (`Forastero → Conocido → Aliado → Ciudadano de Honor`)**, lugares secretos desbloqueables, reliquias territoriales, **Acontecimientos Regionales diarios** y **Encargos Regionales finitos (1/día/región)** integrados en la pestaña `🗺️ Territorios Vivos` (`[7]`) y persistidos en `.hik` sin alterar los `0` exploits del Mercado Vivo.
 - [x] **Suite de pruebas reproducible:** `player/tests/verify_territory_fase2.mjs`.
 
-### Fase 3 · Sociedad y Propiedades
-Consolidar negocios vivos, viviendas, especialización profesional, comercio entre comercios/jugadores y cooperación en barrios que evolucionan con tus decisiones.
+### Fase 3 · Sociedad y Propiedades *(Completada — pendiente prueba en juego)*
+- [x] **Especialización Gremial del Jugador** (`Gremio de Mineros`, `Gremio de Herreros`, `Gremio de Mecánicos y Transportistas`) en `player/engine/societyNetwork.js` con cambio acotado a 1/día y bonos reales (`+15%` XP + ventajas vecinales).
+- [x] **Propiedades y Negocios Vivos con Producción Real:** abastece un negocio hoy consumiendo insumos reales → recoge al amanecer siguiente (`readyDay = day + 1`) el producto fabricado + dividendo vecinal + prosperidad de barrio (máx. 1 ciclo/día/negocio, cero producción gratuita).
+- [x] **4 Proyectos Cooperativos de Barrio y Evolución de Prosperidad** (`Asentamiento Inicial → Barrio Próspero → Comunidad Floreciente`): aportes discretos de materiales reales que levantan un monumento/baliza 3D permanente en el barrio (estructura lista para aportes multi-jugador en Fase 4).
+- [x] **Acuerdos Comerciales entre Comercios (Trueque 1:1 diario):** intercambio directo de recursos entre regiones desbloqueado por cantidad de comercios activos sin imprimir dinero.
+- [x] Integrado como pestaña **`🏘️ Sociedad y Barrios`** dentro de `[7]` (`/sociedad`, `/barrios`, `/gremio`) y persistido en `.hik` con higiene para partidas antiguas.
+- [x] **Suite de pruebas reproducible:** `player/tests/verify_society_fase3.mjs`.
 
 ### Fase 4 · Multijugador Persistente (Servidor Autoritativo)
 Transición a MMO real bajo **autoridad de servidor**:

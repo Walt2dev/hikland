@@ -120,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224fase2';
+} from './engine/saveGame.js?v=20261224fase3';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -138,8 +138,9 @@ import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './eng
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
-import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase2';
+import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase3';
 import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase2';
+import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
@@ -457,6 +458,8 @@ let playerCustomizer = null;
 let soulSystem = null;
 let coreEconomy = null;
 let livingTerritory = null;
+let societyNetwork = null;
+let communityMonuments = new Map();
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1676,6 +1679,8 @@ async function buildWorld(opts = {}) {
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   if (coreEconomy) { coreEconomy.dispose(); coreEconomy = null; }
   livingTerritory = null;
+  societyNetwork = null;
+  clearCommunityMonuments();
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   coreEconomy = new CoreEconomySystem({
@@ -1738,6 +1743,18 @@ async function buildWorld(opts = {}) {
     onNavigate: (x, z, label) => setWaypoint(x, z, label || 'Territorio Vivo', false)
   });
   coreEconomy.setLivingTerritory(livingTerritory);
+  societyNetwork = new SocietyNetworkSystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    coreEconomy,
+    livingTerritory,
+    getBusinesses: () => (livingCommerce ? livingCommerce.getBusinesses() : []),
+    getDayIndex: () => state.dayIndex || 0,
+    awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    onToast: (title, text) => showClueToast(title, text),
+    onProjectCompleted: () => syncCommunityMonuments()
+  });
+  coreEconomy.setSocietyNetwork(societyNetwork);
+  syncCommunityMonuments();
   vehicleWorkshop = new VehicleWorkshopSystem({
     scene,
     terrain,
@@ -4289,6 +4306,69 @@ function spawnRegionalNpcs() {
   return spawned;
 }
 
+function clearCommunityMonuments() {
+  for (const g of communityMonuments.values()) {
+    if (scene) scene.remove(g);
+    g.traverse((o) => {
+      if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+      if (o.material && o.material.dispose) o.material.dispose();
+    });
+  }
+  communityMonuments.clear();
+}
+
+// Huella física permanente en el barrio cuando se completa un Proyecto Cooperativo (Fase 3)
+function syncCommunityMonuments() {
+  if (!scene || !societyNetwork || !livingTerritory) return;
+  for (const proj of NEIGHBORHOOD_PROJECTS) {
+    const prog = societyNetwork.state.projectProgress && societyNetwork.state.projectProgress[proj.id];
+    const done = !!(prog && prog.completed);
+    const existing = communityMonuments.get(proj.id);
+    if (!done && existing) {
+      scene.remove(existing);
+      communityMonuments.delete(proj.id);
+      continue;
+    }
+    if (!done || existing) continue;
+    const t = livingTerritory.getTerritory(proj.territoryId);
+    if (!t || !t.npcPos) continue;
+    const mx = t.npcPos.x + 3.8;
+    const mz = t.npcPos.z - 2.6;
+    const my = world && world.getGround ? world.getGround(mx, mz, 20) : (terrain && terrain.heightAt ? terrain.heightAt(mx, mz) : 0);
+    const g = new THREE.Group();
+    g.name = 'community_monument_' + proj.id;
+    g.position.set(mx, my, mz);
+
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.15, 0.55, 8),
+      new THREE.MeshLambertMaterial({ color: 0x5c554a })
+    );
+    base.position.y = 0.28;
+    g.add(base);
+
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.34, 3.1, 8),
+      new THREE.MeshLambertMaterial({ color: 0x2e3b52 })
+    );
+    pillar.position.y = 1.95;
+    g.add(pillar);
+
+    const beacon = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.42, 0),
+      new THREE.MeshBasicMaterial({ color: t.color || '#ffd166' })
+    );
+    beacon.position.y = 3.85;
+    g.add(beacon);
+
+    const glow = new THREE.PointLight(new THREE.Color(t.color || '#ffd166'), 1.35, 14, 1.6);
+    glow.position.y = 3.85;
+    g.add(glow);
+
+    scene.add(g);
+    communityMonuments.set(proj.id, g);
+  }
+}
+
 function decorateKatti(npc) {
   const group = npc.group;
   const skirt = new THREE.Mesh(
@@ -5951,17 +6031,19 @@ function runChatCommand(text) {
     return;
   }
 
-  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico' || cmd === '/territorios' || cmd === '/regiones') {
+  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico' || cmd === '/territorios' || cmd === '/regiones' || cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio') {
     if (!coreEconomy) {
       appendChat('El Núcleo Económico aún no está listo.');
       return;
     }
     document.exitPointerLock();
-    const tab = (cmd === '/territorios' || cmd === '/regiones')
-      ? 'territorios'
-      : (cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero'));
+    const tab = (cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio')
+      ? 'sociedad'
+      : ((cmd === '/territorios' || cmd === '/regiones')
+        ? 'territorios'
+        : (cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero')));
     coreEconomy.openModal(tab);
-    appendChat('Abriendo Núcleo Económico y Territorios Vivos (tecla 7).');
+    appendChat('Abriendo Núcleo Económico, Territorios y Sociedad (tecla 7).');
     return;
   }
 
@@ -11150,6 +11232,7 @@ function currentSavePayload() {
     soul: soulSystem ? soulSystem.serialize() : null,
     coreEconomy: coreEconomy ? coreEconomy.serialize() : null,
     livingTerritory: livingTerritory ? livingTerritory.serialize() : null,
+    societyNetwork: societyNetwork ? societyNetwork.serialize() : null,
     realEstate: realEstate && realEstate.serialize ? realEstate.serialize() : null,
     vehicleWorkshop: vehicleWorkshop && vehicleWorkshop.serialize ? vehicleWorkshop.serialize() : null,
     observatory: observatory && observatory.serialize ? observatory.serialize() : null,
@@ -11259,6 +11342,11 @@ function applySaveData(save) {
   if (livingTerritory) {
     if (save.livingTerritory) livingTerritory.restore(save.livingTerritory);
     else if (livingTerritory.resetToDefault) livingTerritory.resetToDefault();
+  }
+  if (societyNetwork) {
+    if (save.societyNetwork) societyNetwork.restore(save.societyNetwork);
+    else if (societyNetwork.resetToDefault) societyNetwork.resetToDefault();
+    syncCommunityMonuments();
   }
   if (realEstate) {
     if (save.realEstate && realEstate.restore) realEstate.restore(save.realEstate);

@@ -356,6 +356,7 @@ export class CoreEconomySystem {
     this.onOpenWorkshop = options.onOpenWorkshop || null;
     this.onClose = options.onClose || (() => {});
     this.livingTerritory = options.livingTerritory || null;
+    this.societyNetwork = options.societyNetwork || null;
     this.rng = options.rng || Math.random;
 
     this.state = this.load();
@@ -367,6 +368,10 @@ export class CoreEconomySystem {
 
   setLivingTerritory(lt) {
     this.livingTerritory = lt || null;
+  }
+
+  setSocietyNetwork(sn) {
+    this.societyNetwork = sn || null;
   }
 
   load() {
@@ -466,7 +471,8 @@ export class CoreEconomySystem {
   addProfessionXp(profId, amount) {
     const p = this.state.professions[profId];
     if (!p || amount <= 0) return { leveledUp: false, level: 1 };
-    p.xp = (p.xp || 0) + Math.round(amount);
+    const specBonus = (this.societyNetwork && this.societyNetwork.state && this.societyNetwork.state.specialization === profId) ? 1.15 : 1.0;
+    p.xp = (p.xp || 0) + Math.round(amount * specBonus);
     p.crafted = (p.crafted || 0) + 1;
     let leveledUp = false;
     while (p.xp >= p.level * 100 && p.level < 10) {
@@ -847,11 +853,14 @@ export class CoreEconomySystem {
       <button type="button" class="hk-eco-tab ${this._tab === 'mecanico' ? 'active' : ''}" data-eco-tab="mecanico">🔧 Banco del Mecánico</button>
       <button type="button" class="hk-eco-tab ${this._tab === 'mercado' ? 'active' : ''}" data-eco-tab="mercado">📊 Mercado Vivo</button>
       ${this.livingTerritory ? `<button type="button" class="hk-eco-tab ${this._tab === 'territorios' ? 'active' : ''}" data-eco-tab="territorios">🗺️ Territorios Vivos</button>` : ''}
+      ${this.societyNetwork ? `<button type="button" class="hk-eco-tab ${this._tab === 'sociedad' ? 'active' : ''}" data-eco-tab="sociedad">🏘️ Sociedad y Barrios</button>` : ''}
       ${this.onOpenWorkshop ? '<button type="button" class="hk-eco-tab" id="hk-eco-go-workshop" style="margin-left:auto;border-color:#7dffae;color:#b7ffd3;">🚗 Ir al Taller Hikland</button>' : ''}
     </div>`;
 
     let content = '';
-    if (this._tab === 'territorios' && this.livingTerritory) {
+    if (this._tab === 'sociedad' && this.societyNetwork) {
+      content = this.societyNetwork.renderSocietyTabHtml();
+    } else if (this._tab === 'territorios' && this.livingTerritory) {
       content = this.livingTerritory.renderTerritoryTabHtml();
     } else if (this._tab === 'minero') {
       const zones = this.getMiningZones ? this.getMiningZones() : [];
@@ -998,6 +1007,44 @@ export class CoreEconomySystem {
             this.onNavigateZone(t.secretSpot.x, t.secretSpot.z, `✨ ${t.secretSpot.name}`);
             this.closeModal();
           }
+        });
+      });
+    }
+    if (this.societyNetwork) {
+      body.querySelectorAll('[data-soc-spec]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.societyNetwork.setSpecialization(b.dataset.socSpec);
+          if (!res.ok) this.onToast('Gremio', res.reason);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-soc-supply]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.societyNetwork.supplyProperty(b.dataset.socSupply);
+          if (!res.ok) this.onToast('Propiedades', res.reason);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-soc-claim]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.societyNetwork.claimPropertyProduction(b.dataset.socClaim);
+          if (!res.ok) this.onToast('Propiedades', res.reason);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-soc-contrib]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [pid, iid] = String(b.dataset.socContrib || '').split('|');
+          const res = this.societyNetwork.contributeToProject(pid, iid);
+          if (!res.ok) this.onToast('Proyecto Comunitario', res.reason);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-soc-pact]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.societyNetwork.executeTradePact(b.dataset.socPact);
+          if (!res.ok) this.onToast('Pacto Comercial', res.reason);
+          this.renderModal();
         });
       });
     }
