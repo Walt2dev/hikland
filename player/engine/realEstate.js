@@ -1,7 +1,8 @@
 // realEstate.js - Progreso del modo inmobiliario y fantasmas.
 const PROGRESS_PREFIX = 'hikland_realestate_v1_';
 const RALLY_UNLOCK_KEY = 'hikland_rally_villa_unlocked';
-export const MAX_HOUSES = 100;
+export const MAX_HOUSES = 100; // Casas comunes de comercio en todo el mundo
+export const MEMORY_HOUSES_TARGET = 12; // Las 12 Casas-Memoria que desbloquean Villa Hikland
 export const MAX_NPCS = 100;
 export const SALE_PRICE = 150;
 
@@ -85,6 +86,17 @@ export class RealEstateSystem {
 
   setGlobalUnlock() {
     try { localStorage.setItem(RALLY_UNLOCK_KEY, '1'); } catch (e) { /* noop */ }
+  }
+
+  // Reconciliación 12 vs 100: Villa Hikland se desbloquea al completar las 12 Casas-Memoria
+  // (las demás casas siguen disponibles como casas comunes de comercio).
+  unlockVillaByMemoryHouses() {
+    if (this.progress.rallyUnlocked) return false;
+    this.progress.rallyUnlocked = true;
+    this.setGlobalUnlock();
+    this.save();
+    if (this.onUnlock) this.onUnlock();
+    return true;
   }
 
   get soldCount() {
@@ -217,11 +229,8 @@ export class RealEstateSystem {
     house.status = 'paid';
     house.soldAt = Date.now();
     this.progress.sales += 1;
-    if (this.progress.sales >= MAX_HOUSES && !this.progress.rallyUnlocked) {
-      this.progress.rallyUnlocked = true;
-      this.setGlobalUnlock();
-      if (this.onUnlock) this.onUnlock();
-    }
+    // Nota de diseño (Alma v2): Villa Hikland se desbloquea al completar las 12 Casas-Memoria;
+    // las demás ventas corresponden a casas comunes de comercio.
     this.save();
     return house;
   }
@@ -370,11 +379,8 @@ export class RealEstateSystem {
     house.attempts = npc.attempts;
     npc.sold = true;
     this.progress.sales += 1;
-    if (this.progress.sales >= MAX_HOUSES && !this.progress.rallyUnlocked) {
-      this.progress.rallyUnlocked = true;
-      this.setGlobalUnlock();
-      if (this.onUnlock) this.onUnlock();
-    }
+    // Nota de diseño (Alma v2): Villa Hikland se desbloquea al completar las 12 Casas-Memoria;
+    // las demás ventas corresponden a casas comunes de comercio.
     this.save();
     const sale = {
       house,
@@ -396,6 +402,7 @@ export class RealEstateSystem {
       npcs: this.progress.npcOrder.length,
       houses: this.progress.houseOrder.length,
       totalHouses: MAX_HOUSES,
+      memoryHousesTarget: MEMORY_HOUSES_TARGET,
       totalNpcs: MAX_NPCS,
       rallyUnlocked: this.progress.rallyUnlocked
     };

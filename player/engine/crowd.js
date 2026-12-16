@@ -111,11 +111,26 @@ export class AmbientCrowd {
     }
   }
 
-  update(dt, center) {
+  update(dt, center, talkingNpc = null) {
     if (!center) return;
     this.time += dt;
     for (const npc of this.items) {
       if (npc.hostile) continue; // los hostiles los maneja la IA de combate
+      if (npc.talking || (talkingNpc && npc === talkingNpc)) {
+        // Se detiene por completo al platicar y gira suavemente hacia el jugador
+        const toPx = center.x - npc.x;
+        const toPz = center.z - npc.z;
+        if (toPx * toPx + toPz * toPz > 1e-4) {
+          const faceYaw = Math.atan2(toPx, toPz);
+          let diff = faceYaw - npc.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          npc.yaw += diff * Math.min(1, dt * 9);
+          npc.group.rotation.y = npc.yaw;
+        }
+        if (npc.api) npc.api.update(dt, { state: 'idle', speed: 0 });
+        continue;
+      }
       const far = Math.hypot(npc.x - center.x, npc.z - center.z);
       if (far > this.maxDist) {
         this.respawn(npc, center);

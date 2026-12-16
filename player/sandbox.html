@@ -1489,6 +1489,15 @@
       .touch-house { right: calc(env(safe-area-inset-right) + 190px); bottom: calc(env(safe-area-inset-bottom) + 148px); }
       .touch-pad-config .tpc-body { grid-template-columns: 1fr; }
     }
+    .talk-letterbox {
+      position: fixed; left: 0; right: 0; height: 34px; z-index: 420;
+      background: linear-gradient(180deg, rgba(4,6,12,.92), rgba(4,6,12,.72));
+      pointer-events: none; transition: transform .38s cubic-bezier(.22,1,.36,1), opacity .35s ease;
+      opacity: 0;
+    }
+    .talk-letterbox.top { top: 0; transform: translateY(-100%); }
+    .talk-letterbox.bot { bottom: 0; transform: translateY(100%); background: linear-gradient(0deg, rgba(4,6,12,.92), rgba(4,6,12,.72)); }
+    body.talk-cinema .talk-letterbox { transform: translateY(0); opacity: 1; }
   </style>
 </head>
 <body>
@@ -1770,6 +1779,7 @@
       <button class="btn ghost" id="pause-collections">Colecciones · Casas, Mascotas y Minerales</button>
       <button class="btn ghost" id="pause-workshop">Taller Hikland (Vehículos)</button>
       <button class="btn ghost" id="pause-circular">Economía Circular · Decenio 10 Años (8)</button>
+      <button class="btn ghost" id="pause-soul">📖 Crónica · El tiempo que falta (9)</button>
       <button class="btn ghost" id="pause-commerce">12 Profesiones y Comercio (4 Eras)</button>
       <button class="btn ghost" id="pause-minerals">Registro de Minerales y Geología</button>
       <button class="btn ghost" id="pause-discoveries">Descubrimientos astronómicos</button>
@@ -1911,7 +1921,9 @@
   </div>
 
   <input id="save-load-input" type="file" accept=".hik,application/json" />
-  <script type="module" src="./sandbox.js?v=20261224intfix2"></script>
+  <div class="talk-letterbox top" aria-hidden="true"></div>
+  <div class="talk-letterbox bot" aria-hidden="true"></div>
+  <script type="module" src="./sandbox.js?v=20261224almav2"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

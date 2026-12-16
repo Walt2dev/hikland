@@ -57,6 +57,38 @@ function makeRugTexture(accentHex = '#3a7c80') {
   return tex;
 }
 
+function makeStoppedClockTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#f6efe2';
+  ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a3524'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.strokeStyle = '#2b241d'; ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(64 + Math.sin(a) * 44, 64 - Math.cos(a) * 44);
+    ctx.lineTo(64 + Math.sin(a) * 52, 64 - Math.cos(a) * 52);
+    ctx.stroke();
+  }
+  // Manecillas detenidas a las 06:55 (en todas las casas de Hikland!)
+  const hourAng = ((6 + 55 / 60) / 12) * Math.PI * 2;
+  const minAng = (55 / 60) * Math.PI * 2;
+  ctx.strokeStyle = '#1b1815'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.sin(hourAng) * 29, 64 - Math.cos(hourAng) * 29); ctx.stroke();
+  ctx.strokeStyle = '#8f2424'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.sin(minAng) * 42, 64 - Math.cos(minAng) * 42); ctx.stroke();
+  ctx.fillStyle = '#8f2424';
+  ctx.beginPath(); ctx.arc(64, 64, 4.5, 0, Math.PI * 2); ctx.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 let stylesInjected = false;
 function injectInteriorStyles() {
   if (stylesInjected || typeof document === 'undefined') return;
@@ -94,6 +126,7 @@ export class HouseInteriorSystem {
     this.scene = scene;
     this.onDeliverPet = options.onDeliverPet || null;
     this.onOpenBusiness = options.onOpenBusiness || null;
+    this.onHangPhoto = options.onHangPhoto || null;
     this.onExit = options.onExit || null;
     this.onToast = options.onToast || (() => {});
 
@@ -119,6 +152,9 @@ export class HouseInteriorSystem {
 
     this._petMesh = null;
     this._ownerApi = null;
+    this._anchorMesh = null;
+    this._photoPlane = null;
+    this._photoMat = null;
     this._wallMat = null;
     this._rugMat = null;
     this._light = null;
@@ -256,6 +292,27 @@ export class HouseInteriorSystem {
     bush.position.set(3.5, 0.62, -3.3);
     this.group.add(bush);
 
+    // Reloj de pared detenido a las 06:55 (pista en todas las casas de «El tiempo que falta»)
+    const clockTex = makeStoppedClockTexture();
+    const clockFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.42, 20),
+      new THREE.MeshBasicMaterial({ map: clockTex, color: clockTex ? 0xffffff : 0xf4ead8 })
+    );
+    clockFace.position.set(2.8, 2.35, -ROOM_D * 0.5 + 0.08);
+    this.group.add(clockFace);
+
+    // Marco para colgar fotografía del jugador en la pared izquierda (huella visible)
+    const photoFrame = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.15, 1.48), trimMat);
+    photoFrame.position.set(-ROOM_W * 0.5 + 0.06, 2.05, 0.85);
+    this.group.add(photoFrame);
+    const photoMat = new THREE.MeshBasicMaterial({ color: 0x2a3548 });
+    const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.98), photoMat);
+    photoPlane.rotation.y = Math.PI / 2;
+    photoPlane.position.set(-ROOM_W * 0.5 + 0.13, 2.05, 0.85);
+    this.group.add(photoPlane);
+    this._photoPlane = photoPlane;
+    this._photoMat = photoMat;
+
     // Lámpara colgante cálida (solo ilumina mientras estamos adentro)
     const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.32, 10), new THREE.MeshBasicMaterial({ color: 0xffe4a8 }));
     lampShade.position.set(0, ROOM_H - 0.55, -0.3);
@@ -283,6 +340,31 @@ export class HouseInteriorSystem {
       });
     }
     this._petMesh = null;
+    this._anchorMesh = null;
+  }
+
+  _applyWallPhoto(photoObj) {
+    if (!this._photoMat) return;
+    if (this._photoMat.map) {
+      this._photoMat.map.dispose();
+      this._photoMat.map = null;
+    }
+    if (!photoObj || !photoObj.dataUrl || typeof Image === 'undefined') {
+      this._photoMat.color.setHex(0x2a3548);
+      this._photoMat.needsUpdate = true;
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (!this._photoMat) return;
+      const tex = new THREE.Texture(img);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      this._photoMat.map = tex;
+      this._photoMat.color.setHex(0xffffff);
+      this._photoMat.needsUpdate = true;
+    };
+    img.src = photoObj.dataUrl;
   }
 
   _populateOccupants(ctx) {
@@ -295,6 +377,25 @@ export class HouseInteriorSystem {
       else if (ctx.status === 'pet') this._wallMat.color.setHex(0xeaf5ee); // tono menta suave (casa con mascota / aura verde)
       else this._wallMat.color.setHex(0xf3ece0);
     }
+
+    // Objeto-ancla de la Casa-Memoria sobre la mesa de centro
+    if (ctx.memory) {
+      const aCol = ctx.memory.anchorColor || 0xf4c44e;
+      const anchorMat = new THREE.MeshStandardMaterial({
+        color: aCol,
+        emissive: aCol,
+        emissiveIntensity: 0.35,
+        roughness: 0.35,
+        metalness: 0.25
+      });
+      const anchor = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), anchorMat);
+      anchor.position.set(-1.3, 0.78, -1.6);
+      this.dynamicGroup.add(anchor);
+      this._anchorMesh = anchor;
+    }
+
+    // Fotografía colgada en la pared si el jugador dejó su huella aquí
+    this._applyWallPhoto(ctx.housePhoto || null);
 
     // Mascota adentro si la casa ya tiene mascota o fue vendida con mascota adoptada
     if (ctx.petRecord) {
@@ -348,12 +449,24 @@ export class HouseInteriorSystem {
     } else if (c.status === 'sold' && !c.business) {
       actions += `<button type="button" class="hk-int-btn purple" id="hk-int-choose-biz">✨ Elegir profesión del negocio</button>`;
     }
+    if (this.onHangPhoto) {
+      actions += `<button type="button" class="hk-int-btn" id="hk-int-hang-photo">🖼️ ${c.housePhoto ? 'Cambiar foto colgada' : 'Colgar tu última foto'}</button>`;
+    }
     actions += `<button type="button" class="hk-int-btn exit" id="hk-int-exit">🚪 Salir a la calle [E]</button>`;
+
+    const mem = c.memory;
+    const memHtml = mem
+      ? `<div style="width:100%;font-size:.72rem;color:#ffe6b5;border-top:1px solid rgba(255,209,102,.22);padding-top:6px;margin-top:2px;line-height:1.4;">
+          <b>🕰️ 06:55 · ${mem.name} (${mem.family})</b> — <i>"${mem.oneLine}"</i><br>
+          <span style="color:#9eeeff;">✦ Objeto-ancla (${mem.anchorName}): ${mem.fragment}</span>
+        </div>`
+      : '';
 
     this._barEl.innerHTML = `
       <span class="hk-int-tag ${tagCls}">${tagText}</span>
-      <span><b>${c.name || 'Casa de Hikland'}</b>${c.ownerName ? ` · Dueño: ${c.ownerName}` : ''}${c.petName ? ` · 🐾 ${c.petName}` : ''}</span>
+      <span><b>${c.name || (mem ? mem.name : 'Casa de Hikland')}</b>${c.ownerName ? ` · Dueño: ${c.ownerName}` : ''}${c.petName ? ` · 🐾 ${c.petName}` : ''}</span>
       ${actions}
+      ${memHtml}
     `;
 
     const leaveBtn = this._barEl.querySelector('#hk-int-leave-pet');
@@ -387,6 +500,18 @@ export class HouseInteriorSystem {
       exitBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.exit();
+      });
+    }
+    const photoBtn = this._barEl.querySelector('#hk-int-hang-photo');
+    if (photoBtn && this.onHangPhoto) {
+      photoBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const photoObj = await this.onHangPhoto(this.currentHouse);
+        if (photoObj) {
+          this.currentHouse.housePhoto = photoObj;
+          this._applyWallPhoto(photoObj);
+          this._renderBar();
+        }
       });
     }
   }
@@ -446,6 +571,10 @@ export class HouseInteriorSystem {
     this._clock += safeDt;
     if (this._ownerApi && this._ownerApi.update) {
       this._ownerApi.update(safeDt, { state: 'idle', speed: 0 });
+    }
+    if (this._anchorMesh) {
+      this._anchorMesh.rotation.y += safeDt * 1.4;
+      this._anchorMesh.position.y = 0.78 + Math.sin(this._clock * 2.6) * 0.04;
     }
     if (this._petMesh) {
       const ud = this._petMesh.userData || {};

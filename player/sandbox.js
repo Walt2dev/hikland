@@ -19,7 +19,7 @@ import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId,
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
-import { AmbientCrowd } from './engine/crowd.js?v=20261224dixar3d';
+import { AmbientCrowd } from './engine/crowd.js?v=20261224talkcine';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
 import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224ensenada';
 import { MirrorSystem } from './engine/mirrors.js';
@@ -64,12 +64,12 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261218katti';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261224petfix';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261224almav2';
 import { PetSystem } from './engine/pets.js?v=20261224petfix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
-import { ObservatorySystem } from './engine/observatory.js?v=20261216disc';
-import { HouseAuraSystem } from './engine/houseAura.js?v=20261224arch';
+import { ObservatorySystem } from './engine/observatory.js?v=20261224almav2';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261224almav2';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
 import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -132,16 +132,17 @@ import { FloraSystem } from './engine/flora.js?v=20261224perf';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261222curiosidad';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
-import { NahualGuide } from './engine/nahualGuide.js?v=20261216adventure';
+import { NahualGuide } from './engine/nahualGuide.js?v=20261224almav2';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
-import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224intfix2';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
+import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261224almav2';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -414,6 +415,7 @@ let renderer, scene, camera, clock, world, terrain, vehicles, dialogue, mirrors;
 let hemi, sun, moon, water, gasGroup;
 let terracedRidge = null;
 let kattiNpc = null;
+let luthierNpc = null;
 let principadoExpansion = null;
 let wildlife = null;
 let sky = null;
@@ -449,6 +451,7 @@ let petFollowers = null;
 let houseInterior = null;
 let clothingShops = null;
 let playerCustomizer = null;
+let soulSystem = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1108,6 +1111,7 @@ async function buildWorld(opts = {}) {
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
+  if (luthierNpc) { removeNpc(luthierNpc); luthierNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
@@ -1123,6 +1127,7 @@ async function buildWorld(opts = {}) {
     }
   }
   if (terracedRidge && terracedRidge.kattiSpot) kattiNpc = spawnKatti(terracedRidge.kattiSpot);
+  luthierNpc = spawnLuthier();
   if (terrain.isRegionWorld && params.get('principado') !== '0') {
     try {
       principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, camera, seed: state.seedText, progress: adventureHaloProgress() });
@@ -1264,7 +1269,11 @@ async function buildWorld(opts = {}) {
         if (exoskeleton) exoskeleton.addKnowledge('astronomia', 28, `Constelación calibrada: ${def.name}`);
         if (parallelLog) parallelLog.completeStep('plan_c', 'c3', `Constelación ${def.name} calibrada desde la Cima Astronómica.`);
         adventureFlag('av7_star_discover', 'Miztli: El cielo te ha mostrado su memoria.');
-        showClueToast('¡Descubrimiento astronómico!', def.name + ' · ' + (def.fact || '') + ' (+80 D · +28 Astronomía)');
+        if (soulSystem) {
+          soulSystem.recordConstellationDiscovery(def);
+          if (soulSystem.isSunFrozenByPrologue()) soulSystem.markSunNoticed('sky');
+        }
+        showClueToast(def.memoryTitle || '¡Descubrimiento astronómico!', (def.memoryScene || def.fact || '') + ' (+80 D)');
         updateHUD();
       }
     });
@@ -1400,6 +1409,15 @@ async function buildWorld(opts = {}) {
       updateHUD();
       if (houseAuras) houseAuras.refresh();
       refreshRallyPortal();
+      if (soulSystem && sale.house) {
+        soulSystem.recordAction('house_sold', `Vendiste ${sale.house.name} a ${sale.npc ? sale.npc.name : 'una familia'}`, {
+          houseName: sale.house.name,
+          houseId: sale.house.id,
+          ownerName: sale.npc ? sale.npc.name : 'Familia del barrio',
+          x: sale.house.x,
+          z: sale.house.z
+        });
+      }
       if (livingCommerce && sale.house) {
         setTimeout(() => {
           document.exitPointerLock();
@@ -1418,13 +1436,72 @@ async function buildWorld(opts = {}) {
     },
     onUnlock: () => {
       refreshRallyPortal();
-      showClueToast('Rally desbloqueado', 'La pista Villa Hikland te espera en el portal de la plaza.');
+      showClueToast('Rally desbloqueado', 'Completaste las 12 Casas-Memoria: la pista Villa Hikland te espera en el portal de la plaza.');
     }
   });
   if (houseAuras) houseAuras.dispose();
   if (petFollowers) { petFollowers.dispose(); petFollowers = null; }
   if (houseInterior) { houseInterior.dispose(); houseInterior = null; }
-  houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate });
+  if (soulSystem) { soulSystem.dispose(); soulSystem = null; }
+  soulSystem = new HiklandSoulSystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getDayIndex: () => state.dayIndex || 0,
+    getDayTime: () => state.dayTime || 0.288,
+    getSeason: () => state.season || 'spring',
+    getPlayerPos: () => ({ x: player.x, y: player.y, z: player.z }),
+    getConstellationsCount: () => (observatory && observatory.discoveredCount ? observatory.discoveredCount() : 0),
+    onToast: (title, text) => showClueToast(title, text),
+    onMiztliSpeak: (msg) => showClueToast('🐱 Miztli', msg),
+    onMiztliSkyCue: () => { if (nahualGuide && nahualGuide.triggerSkyStareCue) nahualGuide.triggerSkyStareCue(); },
+    onWorldMarkAdded: () => { if (houseAuras && houseAuras.syncSoulWorldMarks) houseAuras.syncSoulWorldMarks(); },
+    onVillaMemoryUnlock: () => { if (realEstate && realEstate.unlockVillaByMemoryHouses) realEstate.unlockVillaByMemoryHouses(); },
+    onNavigate: (x, z, name) => setWaypoint(x, z, name || 'Memoria', false),
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
+  if (soulSystem.state.villaUnlockedByMemory && realEstate && !realEstate.progress.rallyUnlocked) {
+    realEstate.unlockVillaByMemoryHouses();
+  }
+  // Si el prólogo del Sol Detenido está activo, fijamos el amanecer en las 06:55
+  if (soulSystem.isSunFrozenByPrologue()) {
+    state.dayTime = 0.288;
+  }
+  // Miztli acompaña siempre al jugador (también en Sandbox) como corazón emocional vivo
+  if (!isAdventureMode()) {
+    if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
+    nahualGuide = new NahualGuide({
+      scene,
+      world,
+      player,
+      name: 'Miztli',
+      soul: soulSystem,
+      onOpenChronicle: () => {
+        if (soulSystem) {
+          document.exitPointerLock();
+          soulSystem.openModal('miztli');
+        }
+      },
+      onToast: (title, text) => showClueToast(title, text),
+      onMark: (x, z, name) => {
+        setWaypoint(x, z, name || 'Objetivo', false);
+        showClueToast('Miztli', 'Destino marcado: ' + (name || 'objetivo'));
+      }
+    });
+    nahualGuide.setObjective({
+      chapter: CAMPAIGN_TITLE.toUpperCase(),
+      title: '¿Por qué todos los relojes marcaron las 06:55?',
+      objectives: [
+        'Entra a las casas (E) y descubre sus objetos-ancla y memorias familiares.',
+        'Rescata mascotas de noche, déjalas en casas (Aura Verde) y véndelas (Aura Morada).',
+        'Lee las 7 constelaciones en el Observatorio y escucha a los nahuales.'
+      ],
+      hint: 'Miztli reacciona a tus decisiones, guarda memoria de tus últimas 5 acciones y te traerá pistas si cuidas del mundo.'
+    });
+  }
+  houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate, soul: soulSystem });
   if (world && world.getLoadedChunks) {
     for (const chunk of world.getLoadedChunks().values()) houseAuras.registerChunk(chunk);
   }
@@ -1472,6 +1549,53 @@ async function buildWorld(opts = {}) {
           w: ctx.w || 8,
           d: ctx.d || 8
         });
+      }
+    },
+    onHangPhoto: async (ctx) => {
+      if (!ctx || !soulSystem) return null;
+      try {
+        const items = mediaStore && mediaStore.list ? await mediaStore.list() : [];
+        const latestPhoto = (items || []).find((m) => m && m.kind === 'photo' && m.blob);
+        if (!latestPhoto) {
+          showClueToast('Fotografía', 'Aún no tienes fotos en tu galería. Pulsa P para tomar una foto primero y podrás colgarla en esta casa.');
+          return null;
+        }
+        const dataUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const rawUrl = typeof reader.result === 'string' ? reader.result : null;
+            if (!rawUrl || typeof Image === 'undefined') { resolve(rawUrl); return; }
+            const img = new Image();
+            img.onload = () => {
+              try {
+                const c = document.createElement('canvas');
+                c.width = 256;
+                c.height = 192;
+                const ctx2 = c.getContext('2d');
+                if (!ctx2) { resolve(rawUrl); return; }
+                ctx2.drawImage(img, 0, 0, 256, 192);
+                resolve(c.toDataURL('image/jpeg', 0.78));
+              } catch (err) {
+                resolve(rawUrl);
+              }
+            };
+            img.onerror = () => resolve(rawUrl);
+            img.src = rawUrl;
+          };
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(latestPhoto.blob);
+        });
+        if (!dataUrl) return null;
+        soulSystem.hangPhotoInHouse(
+          ctx.houseId,
+          dataUrl,
+          latestPhoto.caption || 'Recuerdo de Hikland',
+          { x: ctx.x, z: ctx.z }
+        );
+        showClueToast('🖼️ Huella en el barrio', 'Colgaste tu fotografía en la pared y ahora se ve desde la ventana exterior.');
+        return soulSystem.getHousePhoto(ctx.houseId);
+      } catch (e) {
+        return null;
       }
     },
     onExit: (ret) => {
@@ -1790,7 +1914,11 @@ async function buildWorld(opts = {}) {
         vehicleWorkshop.openModal();
       }
     },
-    onAwardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    onAwardDraccoins: (amt) => {
+      awardDraccoins(player, amt);
+      if (soulSystem) soulSystem.recordAction('freight_delivered', `Completaste un traslado circular (+${amt} D)`, { silent: true });
+      updateHUD();
+    },
     onBoostDividends: (amt) => {
       if (livingCommerce && amt > 0) {
         livingCommerce.state.pendingDividend = Math.min(4000, (livingCommerce.state.pendingDividend || 0) + amt);
@@ -1849,6 +1977,7 @@ async function buildWorld(opts = {}) {
       const prevRescues = getTotalRescuedPetsCount();
       if (petQuests) petQuests.noteCapture(pet);
       if (realEstate) realEstate.addPet(pet);
+    if (soulSystem) soulSystem.recordAction('pet_rescue', `Rescataste a ${pet.breed || 'una mascota'}`);
       const key = 'hikland_pets_v1';
       try {
         const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -1892,6 +2021,7 @@ async function buildWorld(opts = {}) {
     onCapture: (ghost) => {
       const prevRescues = getTotalRescuedPetsCount();
       if (realEstate) realEstate.addGhost(ghost);
+    if (soulSystem) soulSystem.recordAction('spirit_freed', `Escuchaste y liberaste a ${ghost.breed || ghost.latinName || 'un espíritu del valle'}`);
       completeTutorialStep('pet');
       adventureFlag('av4_ghost_capture', 'Miztli: El espíritu te sigue. Llévalo a una casa del valle.');
       notifyProfessionUnlockMilestone(prevRescues, getTotalRescuedPetsCount());
@@ -2111,6 +2241,13 @@ function initAdventureGuide(slide) {
     world,
     player,
     name: 'Miztli',
+    soul: soulSystem,
+    onOpenChronicle: () => {
+      if (soulSystem) {
+        document.exitPointerLock();
+        soulSystem.openModal('miztli');
+      }
+    },
     onToast: (title, text) => showClueToast(title, text),
     onMark: (x, z, name) => {
       setWaypoint(x, z, name || 'Objetivo', false);
@@ -2322,6 +2459,7 @@ async function buildSectorWorld(slide) {
   if (mineralSystem) { mineralSystem.dispose(); mineralSystem = null; }
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
+  if (luthierNpc) { removeNpc(luthierNpc); luthierNpc = null; }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
@@ -3978,6 +4116,38 @@ function spawnKatti(spot) {
   return npc;
 }
 
+// Capa humana nombrada: Sofía Almaraz, la Luthier del Mar (Casa I).
+// NPC recurrente en la plaza central que recuerda tus fotos, tus nahuales, el sol de las 06:55 y te enseña canciones.
+function spawnLuthier() {
+  if (!terrain) return null;
+  const x = 9.5;
+  const z = -7.5;
+  const y = world && world.getGround ? world.getGround(x, z, 2) : (terrain.heightAt ? terrain.heightAt(x, z) : 0);
+  const npc = createNpc({
+    x,
+    y,
+    z,
+    name: 'Sofía Almaraz · Luthier del Mar',
+    role: 'luthier',
+    color: '#c27b48',
+    isKey: true,
+    faceCategory: 'city'
+  });
+  if (!npc) return null;
+  npc.luthier = true;
+  npc.baseYaw = Math.PI * 0.78;
+  npc.group.rotation.y = npc.baseYaw;
+  // Pequeño violín artesanal junto a Sofía
+  const violin = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.56, 0.08),
+    new THREE.MeshStandardMaterial({ color: 0x9e5428, roughness: 0.45, metalness: 0.1 })
+  );
+  violin.position.set(0.32, 1.08, 0.14);
+  violin.rotation.z = -0.35;
+  npc.group.add(violin);
+  return npc;
+}
+
 function decorateKatti(npc) {
   const group = npc.group;
   const skirt = new THREE.Mesh(
@@ -4303,6 +4473,7 @@ function startLoreDialogue(npc) {
   state.mode = 'talk';
   state.aiming = false;
   state.mouseAiming = false;
+  beginTalkCinema(npc);
   $('crosshair').classList.add('hidden');
   $('dialogue').classList.add('show');
   document.exitPointerLock();
@@ -4559,7 +4730,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4633,6 +4804,14 @@ function bindEvents() {
     if (circularEconomy) {
       document.exitPointerLock();
       circularEconomy.openModal('contracts');
+    }
+  });
+  const soulBtn = $('pause-soul');
+  if (soulBtn) soulBtn.addEventListener('click', () => {
+    hidePause();
+    if (soulSystem) {
+      document.exitPointerLock();
+      soulSystem.openModal('miztli');
     }
   });
   const directorBtn = $('pause-director');
@@ -4871,8 +5050,9 @@ function bindEvents() {
     const wsOpen = !!(vehicleWorkshop && vehicleWorkshop.opened);
     const ceOpen = !!(circularEconomy && circularEconomy.opened);
     const csOpen = !!(clothingShops && clothingShops.opened);
+    const soulOpen = !!(soulSystem && soulSystem.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !soulOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -4909,7 +5089,7 @@ function bindEvents() {
     const anyModal = state.journalOpen || state.mapOpen || state.chatOpen || state.controlsOpen || state.inventoryOpen
       || state.codexOpen || state.galleryOpen || state.musicShopOpen || state.shopOpen || state.realEstateOpen || state.collectionsOpen
       || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened)
-      || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened)
+      || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened)
       || (playerCustomizer && playerCustomizer.opened) || $('pause').classList.contains('show');
     if (anyModal) return;
     if (state.cameraMode === 'drone') {
@@ -4930,8 +5110,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar,#hikland-clothshop-modal,#hikland-player-customizer')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar,#hikland-clothshop-modal,#hikland-player-customizer,#hikland-soul-modal')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -5006,6 +5186,10 @@ function bindEvents() {
     }
     if (clothingShops && clothingShops.opened) {
       if (e.code === 'Escape') { e.preventDefault(); clothingShops.closeModal(); }
+      return;
+    }
+    if (soulSystem && soulSystem.opened) {
+      if (e.code === 'Escape' || e.code === 'Digit9') { e.preventDefault(); soulSystem.closeModal(); }
       return;
     }
     if (playerCustomizer && playerCustomizer.opened) {
@@ -5162,6 +5346,12 @@ function bindEvents() {
       e.preventDefault();
       document.exitPointerLock();
       circularEconomy.openModal('contracts');
+      return;
+    }
+    if (e.code === 'Digit9' && !e.repeat && soulSystem) {
+      e.preventDefault();
+      document.exitPointerLock();
+      soulSystem.openModal('miztli');
       return;
     }
     if (e.code === 'KeyF' && !e.repeat && state.mode === 'foot') {
@@ -5579,6 +5769,17 @@ function runChatCommand(text) {
     appendChat(
       `Nubes: ${st.cloudType} · Estación: ${st.seasonName} · Luna: Día ${lt.lunarDayDisplay}/28 (${lt.lunarPhaseName}) · ${lt.tideLabel} · Paleta: ${sunName} (cobertura ${Math.round(st.coverage * 100)}%).`
     );
+    return;
+  }
+
+  if (cmd === '/alma' || cmd === '/miztli' || cmd === '/cronica') {
+    if (!soulSystem) {
+      appendChat('La Crónica de «El tiempo que falta» aún no está lista.');
+      return;
+    }
+    document.exitPointerLock();
+    soulSystem.openModal('miztli');
+    appendChat('Abriendo Crónica de «El tiempo que falta» y memoria de Miztli (tecla 9).');
     return;
   }
 
@@ -6083,7 +6284,8 @@ function loop(external = false) {
   updateSafePoints(dt);
   if (!paused) updateRescue(dt);
   updateRespawnFx(dt);
-  if (crowd) crowd.update(dt, { x: player.x, z: player.z });
+  if (crowd) crowd.update(dt, { x: player.x, z: player.z }, state.dialogueTarget);
+  if (state.mode === 'talk' && state.dialogueTarget) updateTalkActors(dt);
   if (loreArtifacts) loreArtifacts.update(dt, { x: player.x, y: player.y, z: player.z });
   updateMissionArrow();
 
@@ -6249,7 +6451,31 @@ function loop(external = false) {
   if (resilienceLoop && !paused) resilienceLoop.update(dt, { player, state });
   buffHudClock += dt;
   if (buffHudClock >= 0.4) { buffHudClock = 0; renderBuffBar(); updateExoHud(); }
-  if (nahualGuide) nahualGuide.update(dt, { state, vehicles });
+  if (nahualGuide) {
+    nahualGuide.update(dt, {
+      state,
+      vehicles,
+      flying: !!(state.flyMode || (exoskeleton && exoskeleton.jetActive)),
+      playingMusic: performance.now() < (state.lastMusicPlayedAt || 0) + 6000,
+      flashlightOn: !!(flashlight && flashlight.isOn),
+      aimDir: getAimDirection()
+    });
+  }
+  if (soulSystem && !paused) {
+    soulSystem.update(dt, { valleyPoint: { x: -420, z: 360 } });
+    // Detección orgánica del prólogo: si el jugador mira al cielo/sol mientras está detenido en las 06:55
+    if (soulSystem.isSunFrozenByPrologue() && state.started && state.mode === 'foot') {
+      if (cam.pitch < -0.34) {
+        state._skyLookTime = (state._skyLookTime || 0) + dt;
+        if (state._skyLookTime >= 1.15) {
+          soulSystem.markSunNoticed('sky');
+          state._skyLookTime = 0;
+        }
+      } else {
+        state._skyLookTime = Math.max(0, (state._skyLookTime || 0) - dt * 0.8);
+      }
+    }
+  }
   updateAdventureProgress(dt);
   if (player.weaponRecoil > 0) {
     const armR = player.characterApi && player.characterApi.parts && player.characterApi.parts.armR;
@@ -7236,14 +7462,69 @@ function updateCamera(dt) {
     // La orbita es 100% manual: sin re-centrado automatico al rumbo del coche.
   } else if (state.mode === 'talk' && state.dialogueTarget) {
     const npc = state.dialogueTarget;
-    const mid = new THREE.Vector3((player.x + npc.x) / 2, player.y + 1.4, (player.z + npc.z) / 2);
-    const dx = npc.x - player.x, dz = npc.z - player.z;
+    state.talkCamClock = (state.talkCamClock || 0) + dt;
+    const t = state.talkCamClock;
+    const nx = npc.group ? npc.group.position.x : npc.x;
+    const ny = npc.group ? npc.group.position.y : (terrain.heightAt(npc.x, npc.z) || player.y);
+    const nz = npc.group ? npc.group.position.z : npc.z;
+    const dx = nx - player.x;
+    const dz = nz - player.z;
     const len = Math.max(0.001, Math.hypot(dx, dz));
-    const perp = new THREE.Vector3(-dz / len, 0, dx / len);
-    const desired = mid.clone().addScaledVector(perp, 4.6).add(new THREE.Vector3(0, 1.4, 0));
-    camera.position.lerp(desired, smoothing);
-    camera.lookAt(mid);
-    camera.fov = lerp(camera.fov, 52, smoothing);
+    const fwdX = dx / len, fwdZ = dz / len; // jugador -> NPC
+    const side = state.talkCamSide || 1;
+    const perpX = -fwdZ * side, perpZ = fwdX * side;
+    const drift = Math.sin(t * 0.42) * 0.16;
+    const breathY = Math.cos(t * 0.65) * 0.035;
+    const shot = (state.talkCamShot || 0) % 3;
+
+    let desired;
+    let lookAtPos;
+    let targetFov;
+    if (shot === 0) {
+      // Plano sobre el hombro (encuadre áureo enfocado en el rostro expresivo del NPC)
+      desired = new THREE.Vector3(
+        player.x - fwdX * 0.95 + perpX * (1.28 + drift),
+        player.y + 1.66 + breathY,
+        player.z - fwdZ * 0.95 + perpZ * (1.28 + drift)
+      );
+      lookAtPos = new THREE.Vector3(
+        nx - perpX * 0.14,
+        ny + 1.52,
+        nz - perpZ * 0.14
+      );
+      targetFov = 42;
+    } else if (shot === 1) {
+      // Plano medio cinematográfico de ambos personajes cara a cara
+      const midX = (player.x + nx) * 0.5;
+      const midZ = (player.z + nz) * 0.5;
+      desired = new THREE.Vector3(
+        midX + perpX * (3.15 + drift * 0.8) + fwdX * 0.25,
+        Math.max(player.y, ny) + 1.56 + breathY,
+        midZ + perpZ * (3.15 + drift * 0.8) + fwdZ * 0.25
+      );
+      lookAtPos = new THREE.Vector3(midX, Math.max(player.y, ny) + 1.38, midZ);
+      targetFov = 46;
+    } else {
+      // Primer plano íntimo del NPC reaccionando
+      desired = new THREE.Vector3(
+        nx - fwdX * 1.85 + perpX * (0.72 + drift * 0.5),
+        ny + 1.58 + breathY,
+        nz - fwdZ * 1.85 + perpZ * (0.72 + drift * 0.5)
+      );
+      lookAtPos = new THREE.Vector3(nx, ny + 1.54, nz);
+      targetFov = 38;
+    }
+
+    desired = avoidCameraCollision(lookAtPos, desired);
+    const camFloor = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
+    if (desired.y < camFloor) desired.y = camFloor;
+
+    const kPos = 1 - Math.exp(-dt * 6.5);
+    camera.position.lerp(desired, kPos);
+    if (!state._talkLookVec) state._talkLookVec = lookAtPos.clone();
+    else state._talkLookVec.lerp(lookAtPos, 1 - Math.exp(-dt * 8.0));
+    camera.lookAt(state._talkLookVec);
+    camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 7, dt);
     camera.updateProjectionMatrix();
     return;
   } else if (state.aiming) {
@@ -7489,6 +7770,14 @@ function interact() {
     }
     houseInterior.exit();
     return;
+  }
+
+  if (soulSystem && soulSystem.state.miztliLostInValley && soulSystem.state.miztliValleyPos) {
+    const mp = soulSystem.state.miztliValleyPos;
+    if (Math.hypot(player.x - mp.x, player.z - mp.z) < 6.0) {
+      soulSystem.rescueLostMiztli();
+      return;
+    }
   }
 
   if (terracedRidge && terracedRidge.getNearFood) {
@@ -8130,7 +8419,7 @@ function updateNpcAi(dt) {
       if (npc.modelApi) npc.modelApi.update(dt, { state: npc.hostile && dist > 1.4 ? 'walk' : 'idle', speed: npc.hostile && dist > 1.4 ? 2.0 : 0 });
     }
     npc.group.position.set(npc.x, y, npc.z);
-    if (npc.katti) {
+    if (npc.katti && !npc.talking && npc !== state.dialogueTarget) {
       npc.group.rotation.y = (npc.baseYaw || 0) + Math.sin(now * 0.0013) * 0.28;
       npc.group.position.y += Math.abs(Math.sin(now * 0.0027)) * 0.035;
       if (npc.modelApi) npc.modelApi.update(dt, { state: 'idle', speed: 0 });
@@ -8867,6 +9156,11 @@ function playEquippedInstrument() {
       exoskeleton.addKnowledge('acustica', 4, 'Práctica acústica en campo');
     }
   }
+  state.lastMusicPlayedAt = performance.now();
+  if (soulSystem) {
+    const inst = getInstrument(musicShopSystem.equippedId);
+    soulSystem.recordAction('music_played', `Tocaste ${inst ? inst.name : 'tu instrumento'} en Hikland`);
+  }
   return playInstrumentSound(musicShopSystem.equippedId, audio, { preview: false });
 }
 
@@ -9092,10 +9386,149 @@ function startKattiDialogue(npc) {
   state.mode = 'talk';
   state.aiming = false;
   state.mouseAiming = false;
+  beginTalkCinema(npc);
   $('crosshair').classList.add('hidden');
   $('dialogue').classList.add('show');
   document.exitPointerLock();
   renderDialogueTurn();
+}
+
+function startLuthierDialogue(npc) {
+  const s = soulSystem ? soulSystem.state : {};
+  const turns = [];
+  const nahualNow = state.nahual || 'none';
+  const visited = Array.isArray(s.visitedHouseMemories) ? s.visitedHouseMemories : [];
+  const photosCount = s.housePhotos ? Object.keys(s.housePhotos).length : 0;
+  const songs = Array.isArray(s.learnedSongs) ? s.learnedSongs : [];
+  const hasVals = songs.some((x) => x.id === 'vals_0655');
+
+  if (nahualNow === 'perro') {
+    turns.push('¡Oh! Vienes con la piel del perro nahual… Mi abuelo decía que solo los perros leales escuchan el verdadero nombre de cada casa.');
+  } else if (nahualNow === 'gato') {
+    turns.push('Un doble felino frente a mi banco de madera… Entonces ya hablas el mismo silencio que Miztli. Cuídala; ella recuerda cosas que nadie más se atreve a nombrar.');
+  } else if (nahualNow === 'aguila') {
+    turns.push('¡El águila nahual bajó a la plaza! Dime la verdad: desde arriba la sombra de la Torre Roja no apunta adonde debería, ¿verdad?');
+  } else if (!s.luthierMet) {
+    turns.push('Soy Sofía Almaraz. Afinaba violines frente a la marea en la Casa I hasta la mañana en que el tiempo se quedó quieto a las 06:55.');
+  } else {
+    turns.push('Qué bueno volver a verte por la plaza. El sonido de las calles cambia cada vez que alguien decide recordar.');
+  }
+
+  if (s.prologueNoticedSun) {
+    turns.push('Vi que miraste al cielo cuando el sol estaba detenido en las 06:55. Casi nadie levanta la vista; por eso el Guardián de la Memoria Total pudo archivar la mañana sin que el pueblo protestara.');
+  } else if (s.prologueMissed) {
+    turns.push('¿No lo sentiste al despertar? El sol estuvo tres minutos inmóvil en las 06:55 antes de avanzar. Así trabaja la sombra que guarda las horas en la Torre Roja: espera a que nadie mire.');
+  } else {
+    turns.push('Fíjate bien en tu sombra y en el sol… llevan demasiado tiempo en el mismo ángulo exacto de las 06:55. Alguien allá arriba no soporta que un segundo se pierda.');
+  }
+
+  if (photosCount > 0) {
+    turns.push(`Hoy pasé frente a una casa y vi ${photosCount === 1 ? 'la fotografía que colgaste en su ventana' : `las ${photosCount} fotografías que has colgado en el barrio`}. Cuando alguien deja su mirada en una casa, la calle vuelve a tener pulso.`);
+  }
+  if (visited.includes(1)) {
+    turns.push('Entraste a mi antiguo taller y viste el violín sin afinar… Sí, fui yo quien talló esa marca en el clavijero al ver la sombra alta del Guardián anotando los segundos.');
+  } else if (visited.length > 0) {
+    turns.push(`Ya escuchaste ${visited.length} de las 12 Casas-Memoria. Cuando completes las 12, se abrirá el camino a Villa Hikland y entenderás qué es realmente la Torre Roja.`);
+  }
+
+  let onComplete = null;
+  if (!hasVals) {
+    turns.push('Antes de que sigas caminando, guarda esta melodía: el "Vals de las 06:55". Si tocas música en la plaza, los vecinos la recordarán días después.');
+    onComplete = () => {
+      if (soulSystem) {
+        soulSystem.state.luthierMet = true;
+        soulSystem.state.luthierTalkCount = (soulSystem.state.luthierTalkCount || 0) + 1;
+        soulSystem.learnSong({
+          id: 'vals_0655',
+          title: 'Vals de las 06:55',
+          desc: 'Enseñada por Sofía Almaraz en la plaza: el compás que el mar dejó inconcluso.'
+        });
+        soulSystem.unlockMemoryFragment(
+          'luthier_guardian_seed',
+          'Sofía Almaraz (Luthier del Mar): "Una sombra alta —el Guardián de la Memoria Total— anota cada segundo desde la Torre Roja para que nada cambie."',
+          false
+        );
+        soulSystem.recordAction('luthier_talk', 'Conversaste con Sofía Almaraz en la plaza', { trustDelta: 4, silent: true });
+        showClueToast('🎵 Canción aprendida', 'Sofía Almaraz te enseñó el "Vals de las 06:55" (guardado en tu Crónica Viva · tecla 9).');
+      }
+    };
+  } else {
+    onComplete = () => {
+      if (soulSystem) {
+        soulSystem.state.luthierMet = true;
+        soulSystem.state.luthierTalkCount = (soulSystem.state.luthierTalkCount || 0) + 1;
+        soulSystem.save();
+      }
+    };
+  }
+
+  state.dialogueState = {
+    turns,
+    index: 0,
+    node: null,
+    npc,
+    locked: false,
+    choices: [],
+    onComplete
+  };
+  state.dialogueTarget = npc;
+  state.mode = 'talk';
+  state.aiming = false;
+  state.mouseAiming = false;
+  beginTalkCinema(npc);
+  $('crosshair').classList.add('hidden');
+  $('dialogue').classList.add('show');
+  document.exitPointerLock();
+  renderDialogueTurn();
+}
+
+function beginTalkCinema(npc) {
+  if (!npc) return;
+  npc.talking = true;
+  state.talkCamShot = 0;
+  state.talkCamClock = 0;
+  state.talkCamSide = (Math.random() < 0.5 ? 1 : -1);
+  state._talkLookVec = null;
+  document.body.classList.add('talk-cinema');
+  const dx = player.x - npc.x;
+  const dz = player.z - npc.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 0.01 && dist < 1.65) {
+    const push = (1.85 - dist);
+    player.x += (dx / dist) * push;
+    player.z += (dz / dist) * push;
+    const gy = world && world.getGround ? world.getGround(player.x, player.z, player.y + 1) : player.y;
+    if (Number.isFinite(gy) && Math.abs(gy - player.y) < 1.2) player.y = gy;
+    if (player.group) player.group.position.set(player.x, player.y, player.z);
+  }
+  state.playerMotion = 'idle';
+  state.playerMotionSpeed = 0;
+}
+
+function updateTalkActors(dt) {
+  const npc = state.dialogueTarget;
+  if (!npc) return;
+  const nx = npc.group ? npc.group.position.x : npc.x;
+  const nz = npc.group ? npc.group.position.z : npc.z;
+  const dx = nx - player.x;
+  const dz = nz - player.z;
+  if (dx * dx + dz * dz > 1e-4) {
+    player.yaw = dampAngle(player.yaw, Math.atan2(dx, dz), dt, 10, 0.01);
+    if (player.group) player.group.rotation.y = player.yaw;
+    const npcYaw = Math.atan2(-dx, -dz);
+    if (npc.group) {
+      npc.group.rotation.y = dampAngle(npc.group.rotation.y, npcYaw, dt, 10, 0.01);
+      if (npc.yaw !== undefined) npc.yaw = npc.group.rotation.y;
+    }
+  }
+  state.playerMotion = 'idle';
+  state.playerMotionSpeed = 0;
+  const api = npc.modelApi || npc.api;
+  if (api && typeof api.setExpression === 'function') {
+    const t = state.talkCamClock || 0;
+    const pulse = (Math.sin(t * 9.5) * 0.5 + 0.5) * 0.65;
+    api.setExpression('hablar', pulse);
+  }
 }
 
 function startDialogue(npc) {
@@ -9105,6 +9538,10 @@ function startDialogue(npc) {
   }
   if (npc && npc.katti) {
     startKattiDialogue(npc);
+    return;
+  }
+  if (npc && npc.luthier) {
+    startLuthierDialogue(npc);
     return;
   }
   if (npc && npc.cafeId) {
@@ -9162,6 +9599,7 @@ function startDialogue(npc) {
   state.mode = 'talk';
   state.aiming = false;
   state.mouseAiming = false;
+  beginTalkCinema(npc);
   $('crosshair').classList.add('hidden');
   $('dialogue').classList.add('show', 'comic-dialogue', 'comic-text');
   document.exitPointerLock();
@@ -9171,6 +9609,7 @@ function startDialogue(npc) {
 function renderDialogueTurn() {
   const d = state.dialogueState;
   if (!d) return;
+  state.talkCamShot = (d.index || 0) % 3;
   const box = $('dialogue');
   if (box) {
     box.classList.add('comic-dialogue', 'comic-text');
@@ -9230,6 +9669,14 @@ function advanceDialogue() {
 
 function closeDialogue(completed) {
   const d = state.dialogueState;
+  const prevNpc = state.dialogueTarget || (d && d.npc) || null;
+  if (prevNpc) {
+    prevNpc.talking = false;
+    const api = prevNpc.modelApi || prevNpc.api;
+    if (api && typeof api.resetExpression === 'function') api.resetExpression();
+  }
+  document.body.classList.remove('talk-cinema');
+  state._talkLookVec = null;
   $('dialogue').classList.remove('show');
   if (uiNav) uiNav.close($('dialogue-choices'));
   state.dialogueState = null;
@@ -10443,6 +10890,7 @@ function currentSavePayload() {
     wildAnimals: loadWildAnimalAlbum(),
     livingCommerce: livingCommerce ? livingCommerce.serialize() : null,
     circularEconomy: circularEconomy ? circularEconomy.serialize() : null,
+    soul: soulSystem ? soulSystem.serialize() : null,
     questMode: state.questMode,
     questId: state.questId
   });
@@ -10535,6 +10983,10 @@ function applySaveData(save) {
   if (save.wildAnimals && typeof save.wildAnimals === 'object') saveWildAnimalAlbum(save.wildAnimals);
   if (livingCommerce && save.livingCommerce) livingCommerce.restore(save.livingCommerce);
   if (circularEconomy && save.circularEconomy) circularEconomy.restore(save.circularEconomy);
+  if (soulSystem && save.soul) {
+    soulSystem.restore(save.soul);
+    if (houseAuras && houseAuras.syncSoulWorldMarks) houseAuras.syncSoulWorldMarks();
+  }
   state.snapCamera = true;
   state.camFollowY = null;
   state.camLookY = null;
@@ -11152,6 +11604,31 @@ function drawMinimap(now) {
       ctx.arc(sx, sy, 4, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Zona difusa en el minimapa cuando Miztli se pierde de noche en el Valle de la Muerte (NO punto exacto!)
+  if (soulSystem && soulSystem.state && soulSystem.state.miztliLostInValley && soulSystem.state.miztliValleyPos) {
+    const mp = soulSystem.state.miztliValleyPos;
+    // Desfase sutil del centro de zona para invitar a barrer con la linterna (L) y seguir los maullidos
+    const zx = mp.x + 12;
+    const zz = mp.z - 10;
+    const mx = (zx - bounds.minX) * ppuX;
+    const my = (zz - bounds.minZ) * ppuZ;
+    const sx = ((mx - srcX) / srcW) * w;
+    const sy = ((my - srcY) / srcH) * h;
+    const radPx = Math.max(16, (48 / range) * w);
+    const pulse = 0.55 + Math.sin(now * 0.004) * 0.25;
+    ctx.save();
+    ctx.fillStyle = `rgba(176, 118, 255, ${(0.18 * pulse).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(216, 180, 254, ${(0.65 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(sx, sy, radPx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   drawPlayerArrow(ctx, w / 2, h / 2, cam.yaw, 0.8);
@@ -12055,8 +12532,13 @@ function updateEclipseBanner(eclipse) {
 function updateDayNight(dt) {
   if (state.timePaused) return;
   const prev = state.dayTime;
-  state.dayTime = (state.dayTime + dt / 620) % 1;
-  if (state.dayTime < prev) state.dayIndex = (state.dayIndex + 1) % 100000;
+  if (soulSystem && soulSystem.isSunFrozenByPrologue()) {
+    // Prólogo: el sol permanece detenido en las 06:55 durante los primeros 3 minutos
+    state.dayTime = 0.288;
+  } else {
+    state.dayTime = (state.dayTime + dt / 620) % 1;
+    if (state.dayTime < prev) state.dayIndex = (state.dayIndex + 1) % 100000;
+  }
 
   let focus = { x: player.x, y: player.y + 1, z: player.z };
   if (state.mode === 'drive' && vehicles && vehicles.active) {
@@ -12168,6 +12650,34 @@ function applyNahual(form, reason) {
   }
   if (!NAHUAL_INFO[form]) return;
   state.nahual = form;
+  if (soulSystem) {
+    const lore = NAHUAL_FACTION_LORE[form];
+    if (lore) {
+      soulSystem.unlockMemoryFragment('nahual_' + form, `Vínculo Nahual (${lore.bond}): ${lore.whisper}`, false);
+      // Reacción pública si hay vecinos cerca al transformarte!
+      let witness = null;
+      const checkWitness = (list) => {
+        if (!Array.isArray(list)) return;
+        for (const n of list) {
+          if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.z)) continue;
+          if (Math.hypot(n.x - player.x, n.z - player.z) < 18) {
+            if (n.group) n.group.rotation.y = Math.atan2(player.x - n.x, player.z - n.z);
+            if (!witness) witness = n;
+          }
+        }
+      };
+      checkWitness(state.npcs);
+      if (crowd && crowd.items) checkWitness(crowd.items);
+      if (witness) {
+        const line = lore.publicReactions[Math.floor(Math.random() * lore.publicReactions.length)];
+        showClueToast(`${witness.name || 'Vecino'} te vio transformarte`, `"${line}"`);
+        soulSystem.recordAction('nahual_public', `Te transformaste en ${form} frente a vecinos`);
+      } else {
+        soulSystem.recordAction('nahual_shift', `Caminaste como nahual ${form}`, { silent: true });
+        showClueToast(`Nahual · ${lore.bond}`, lore.whisper);
+      }
+    }
+  }
   if (nahualApi) { nahualApi.dispose(); nahualApi = null; }
   if (nahualGroup) { scene.remove(nahualGroup); nahualGroup = null; }
   applyPlayerVisibility();
@@ -13020,9 +13530,11 @@ function enterHouse3D(house) {
   const hasPet = !!(reg && !isSold);
   const npcRec = (reg && reg.buyerNpcId && realEstate) ? realEstate.getNpcRecord(reg.buyerNpcId) : null;
 
+  const memory = soulSystem ? soulSystem.recordHouseMemoryVisit(houseId) : null;
+  const housePhoto = soulSystem ? soulSystem.getHousePhoto(houseId) : null;
   const spawnIn = houseInterior.enter({
     houseId,
-    name: (reg && reg.name) || (biz && biz.customName) || 'Casa de Hikland',
+    name: (reg && reg.name) || (biz && biz.customName) || (memory && memory.name) || 'Casa de Hikland',
     x: house.x,
     z: house.z,
     w: house.w || 8,
@@ -13032,7 +13544,9 @@ function enterHouse3D(house) {
     ownerName: (biz && biz.ownerName) || (npcRec && npcRec.name) || (isSold ? 'Dueño adoptivo' : ''),
     petName: (reg && reg.petBreed) || (biz && biz.petBreed) || '',
     petRecord: reg ? { id: reg.petId || reg.id, breed: reg.petBreed, species: reg.petSpecies } : null,
-    business: biz
+    business: biz,
+    memory,
+    housePhoto
   }, { x: player.x, y: player.y, z: player.z, yaw: player.yaw });
 
   if (spawnIn) {
@@ -13104,6 +13618,9 @@ function deliverPetToHouse(house, opts = {}) {
     }
   }
   if (houseAuras) houseAuras.refresh();
+  if (soulSystem) {
+    soulSystem.recordAction('house_pet', `Dejaste a ${carriedCreatureLabel(pet).name} en ${record.name}`, { silent: true });
+  }
   updateGhostCaptureUI(null);
   return record;
 }
@@ -13146,6 +13663,15 @@ function tryNegotiateHouse(npcOverride) {
     return;
   }
   if (houseAuras) houseAuras.refresh();
+  if (soulSystem) {
+    soulSystem.recordAction('house_sold', `Vendiste ${paid.name} con mascota adoptada`, {
+      houseName: paid.name,
+      houseId: paid.id,
+      ownerName: npc ? npc.name : 'Familia del barrio',
+      x: paid.x,
+      z: paid.z
+    });
+  }
   const spirit = paid.petSpecies === 'Espíritu';
   const remaining = realEstate.getCapturedCount();
   const remText = remaining > 0 ? ` · Aún llevas ${remaining} rescatadas para más casas.` : '';

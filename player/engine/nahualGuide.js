@@ -50,12 +50,59 @@ function esc(text) {
   ));
 }
 
+// Maullido felino sutil sintetizado con WebAudio (atenuable por distancia para el ritual del Valle y los 90s del prólogo)
+let _meowCtx = null;
+export function playMiztliMeow(volume = 0.22) {
+  if (typeof window === 'undefined') return;
+  const vol = Math.max(0.01, Math.min(0.35, Number(volume) || 0.16));
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!_meowCtx) _meowCtx = new AudioCtx();
+    if (_meowCtx.state === 'suspended') _meowCtx.resume().catch(() => {});
+    const now = _meowCtx.currentTime;
+    const osc = _meowCtx.createOscillator();
+    const harm = _meowCtx.createOscillator();
+    const filter = _meowCtx.createBiquadFilter();
+    const gain = _meowCtx.createGain();
+
+    osc.type = 'triangle';
+    harm.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(790, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(460, now + 0.56);
+
+    harm.frequency.setValueAtTime(1040, now);
+    harm.frequency.exponentialRampToValueAtTime(1480, now + 0.14);
+    harm.frequency.exponentialRampToValueAtTime(840, now + 0.56);
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1150, now);
+    filter.Q.setValueAtTime(2.6, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+
+    osc.connect(filter);
+    harm.connect(filter);
+    filter.connect(gain);
+    gain.connect(_meowCtx.destination);
+    osc.start(now);
+    harm.start(now);
+    osc.stop(now + 0.65);
+    harm.stop(now + 0.65);
+  } catch (e) { /* audio bloqueado hasta interacción */ }
+}
+
 export class NahualGuide {
   constructor(options = {}) {
     this.scene = options.scene || null;
     this.world = options.world || null;
     this.player = options.player || null;
     this.name = options.name || 'Miztli';
+    this.soul = options.soul || null;
+    this.onOpenChronicle = options.onOpenChronicle || null;
     this.onMark = options.onMark || null;
     this.onToast = options.onToast || null;
     this.objective = { chapter: '', title: '', objectives: [], hint: '', target: null, targetName: '' };
@@ -64,6 +111,9 @@ export class NahualGuide {
     this.hintTimer = 0;
     this.ridingParent = null;
     this.lastDistance = 0;
+    this.skyStareTimer = 0;
+    this.valleyMeowTimer = 4;
+    this.valleyLitAmount = 0;
 
     this.api = createNahualForm('gato', { seed: 7 });
     this.group = this.api.group;
@@ -91,6 +141,21 @@ export class NahualGuide {
     this.light = new THREE.PointLight(0x66e6ff, 0.35, 7, 2);
     this.light.position.y = 1;
     this.group.add(this.light);
+    // Halo vertical sutil que se enciende cuando la linterna (60° / 30m) ilumina a Miztli en el Valle
+    this.revealBeacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.85, 4.8, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xd8b4fe,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    this.revealBeacon.position.y = 2.4;
+    this.revealBeacon.visible = false;
+    this.group.add(this.revealBeacon);
     this.scene.add(this.group);
     const p = this.player;
     this.group.position.set((p ? p.x : 0) + 1.2, p ? p.y : 0, (p ? p.z : 0) + 1.2);
@@ -118,6 +183,10 @@ export class NahualGuide {
       event.stopPropagation();
       if (event.target && event.target.closest('[data-guide-close]')) this.toggleHelp(false);
       if (event.target && event.target.closest('[data-guide-mark]')) this.markObjective();
+      if (event.target && event.target.closest('[data-guide-chronicle]')) {
+        this.toggleHelp(false);
+        if (this.onOpenChronicle) this.onOpenChronicle();
+      }
     });
     this.renderPanel();
   }
@@ -140,20 +209,27 @@ export class NahualGuide {
     const objectives = o.objectives.length
       ? o.objectives.map((text) => '<li>' + esc(text) + '</li>').join('')
       : '<li>Sigue a ' + esc(this.name) + ' y explora Hikland.</li>';
+    const mood = (this.soul && this.soul.state && this.soul.state.miztliMood) || 'curioso';
+    const moodText = mood === 'carinoso' ? 'CARIÑOSO' : (mood === 'asustado' ? 'ASUSTADO' : 'CURIOSO');
+    if (this.chip) {
+      const sm = this.chip.querySelector('.gc-copy small');
+      if (sm) sm.textContent = moodText + ' · EL TIEMPO QUE FALTA';
+    }
     this.panel.innerHTML = `
       <div class="gp-head">
         <span class="gp-avatar">${GUIDE_ICON}</span>
-        <span><b>${esc(this.name)}</b><small>GATO NAHUAL · GUÍA</small></span>
+        <span><b>${esc(this.name)}</b><small>GATO NAHUAL · ÁNIMO: ${moodText}</small></span>
         <button type="button" class="gp-close" data-guide-close aria-label="Cerrar">×</button>
       </div>
-      <div class="gp-chapter">${esc(o.chapter || 'AVENTURA')}</div>
-      <h3>${esc(o.title || 'El Eterno Ahora')}</h3>
+      <div class="gp-chapter">${esc(o.chapter || 'EL TIEMPO QUE FALTA')}</div>
+      <h3>${esc(o.title || 'El tiempo que falta')}</h3>
       <ul class="gp-objectives">${objectives}</ul>
       ${o.hint ? '<div class="gp-hint">' + esc(o.hint) + '</div>' : ''}
       <div class="gp-actions">
         <button type="button" class="gp-btn" data-guide-mark ${o.target ? '' : 'disabled'}>MARCAR OBJETIVO</button>
+        ${this.onOpenChronicle ? '<button type="button" class="gp-btn" data-guide-chronicle>📖 CRÓNICA Y MEMORIA</button>' : ''}
       </div>
-      <div class="gp-key">Pulsa U en cualquier momento para pedir ayuda.</div>
+      <div class="gp-key">Miztli recuerda tus últimas 5 acciones y reacciona a cómo tratas Hikland.</div>
     `;
   }
 
@@ -167,6 +243,12 @@ export class NahualGuide {
 
   notify(text) {
     if (text && this.onToast) this.onToast(this.name, text);
+  }
+
+  // Señal orgánica de los 90s del prólogo: Miztli se detiene en seco, mira al cielo y maúlla una sola vez
+  triggerSkyStareCue() {
+    this.skyStareTimer = 6.5;
+    playMiztliMeow(0.24);
   }
 
   markObjective() {
@@ -202,12 +284,94 @@ export class NahualGuide {
     return true;
   }
 
-  followFoot(dt) {
+  followFoot(dt, ctx = {}) {
     const p = this.player;
     if (!p) return;
+    const mood = (this.soul && this.soul.state && this.soul.state.miztliMood) || 'curioso';
+    const lostPos = (this.soul && this.soul.state && this.soul.state.miztliLostInValley) ? this.soul.state.miztliValleyPos : null;
+
+    // Color del aura según estado de ánimo vivo de Miztli
+    const auraHex = lostPos ? 0xa78bfa : (mood === 'carinoso' ? 0xffd166 : (mood === 'asustado' ? 0x9d8df1 : 0x66e6ff));
+    if (this.ring && this.ring.material) this.ring.material.color.setHex(auraHex);
+    if (this.light) this.light.color.setHex(auraHex);
+
+    // Si Miztli se perdió de noche en el Valle de la Muerte: rescate sensorial (linterna 60° a 30m + maullido cada 15s)
+    if (lostPos && Number.isFinite(lostPos.x) && Number.isFinite(lostPos.z)) {
+      const gy = this.world && this.world.getGround ? this.world.getGround(lostPos.x, lostPos.z, 10) : 2;
+      this.group.position.set(lostPos.x, gy + 0.05, lostPos.z);
+      this.group.rotation.x = 0;
+      this.group.rotation.y = Math.atan2(p.x - lostPos.x, p.z - lostPos.z);
+      this.group.scale.setScalar(0.46);
+
+      const toMx = lostPos.x - p.x;
+      const toMz = lostPos.z - p.z;
+      const dist = Math.hypot(toMx, toMz);
+      let revealed = dist < 7.0;
+      if (!revealed && ctx.flashlightOn && ctx.aimDir && dist <= 30.0 && dist > 0.1) {
+        const aimLen = Math.hypot(ctx.aimDir.x, ctx.aimDir.z) || 1;
+        const dot = (toMx / dist) * (ctx.aimDir.x / aimLen) + (toMz / dist) * (ctx.aimDir.z / aimLen);
+        // Barrido de 60° total (±30° => cos(30°) ≈ 0.866)
+        if (dot >= 0.866) revealed = true;
+      }
+      const targetLit = revealed ? 1 : 0;
+      this.valleyLitAmount += (targetLit - this.valleyLitAmount) * Math.min(1, dt * 6);
+      if (this.revealBeacon) {
+        this.revealBeacon.visible = this.valleyLitAmount > 0.03;
+        this.revealBeacon.material.opacity = this.valleyLitAmount * (0.42 + Math.sin(this.time * 4.5) * 0.12);
+      }
+      if (this.ring && this.ring.material) {
+        this.ring.material.opacity = 0.08 + this.valleyLitAmount * 0.78;
+      }
+      if (this.light) {
+        this.light.intensity = 0.15 + this.valleyLitAmount * 2.2;
+      }
+
+      // Maullido cada 15s atenuado por distancia
+      this.valleyMeowTimer -= dt;
+      if (this.valleyMeowTimer <= 0) {
+        this.valleyMeowTimer = 15.0;
+        if (dist < 160) {
+          const att = 0.28 / (1 + dist / 24);
+          playMiztliMeow(att);
+          if (dist < 75 && dist > 7 && this.onToast) {
+            const closeness = dist < 24 ? 'muy cerca en la niebla' : (dist < 48 ? 'no muy lejos' : 'a lo lejos en el valle');
+            this.onToast('🐾 Maullido de Miztli', `Escuchas un maullido ${closeness}… barre con tu linterna (L) para revelar su aura.`);
+          }
+        }
+      }
+      if (this.api) this.api.update(dt, { state: 'idle', speed: 0 });
+      return;
+    }
+
+    if (this.revealBeacon) this.revealBeacon.visible = false;
+
+    // A los 90s del prólogo: Miztli se detiene en seco y mira hacia arriba al cielo
+    if (this.skyStareTimer > 0) {
+      this.skyStareTimer = Math.max(0, this.skyStareTimer - dt);
+      this.group.rotation.x = -0.34;
+      if (this.api) this.api.update(dt, { state: 'idle', speed: 0 });
+      return;
+    }
+    this.group.rotation.x = 0;
+
+    // Si el jugador vuela (modo vuelo o jet del exoesqueleto), Miztli se agarra a tu hombro
+    if (ctx.flying && p.group) {
+      const yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
+      const sx = p.x + Math.cos(yaw) * 0.34 - Math.sin(yaw) * 0.14;
+      const sz = p.z - Math.sin(yaw) * 0.34 - Math.cos(yaw) * 0.14;
+      this.group.position.set(sx, p.y + 1.48, sz);
+      this.group.rotation.y = yaw;
+      this.group.scale.setScalar(0.30);
+      if (this.api) this.api.update(dt, { state: 'idle', speed: 0 });
+      return;
+    }
+
     const yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
-    const tx = p.x - Math.sin(yaw) * 1.7 + Math.cos(yaw) * 1.0;
-    const tz = p.z - Math.cos(yaw) * 1.7 - Math.sin(yaw) * 1.0;
+    // Distancia emocional: muy cerca si tocas música o está cariñosa; lejos si está asustada
+    const followDist = ctx.playingMusic ? 0.95 : (mood === 'carinoso' ? 1.15 : (mood === 'asustado' ? 4.4 : 1.75));
+    const sideOff = ctx.playingMusic ? 0.45 : (mood === 'asustado' ? 1.8 : 0.95);
+    const tx = p.x - Math.sin(yaw) * followDist + Math.cos(yaw) * sideOff;
+    const tz = p.z - Math.cos(yaw) * followDist - Math.sin(yaw) * sideOff;
     let ground = p.y;
     try {
       ground = this.world && this.world.getGround ? this.world.getGround(tx, tz, p.y + 2) : p.y;
@@ -252,15 +416,16 @@ export class NahualGuide {
       this.rideVehicle(car);
     } else {
       this.detachFromVehicle();
-      this.followFoot(dt);
+      this.followFoot(dt, ctx);
     }
 
     const night = Number(state.dayFactor) < 0.35;
-    if (this.ring) {
+    const lostInValley = !!(this.soul && this.soul.state && this.soul.state.miztliLostInValley);
+    if (this.ring && !lostInValley) {
       this.ring.material.opacity = (night ? 0.42 : 0.26) + Math.sin(this.time * 2.3) * 0.08;
       this.ring.visible = !car;
     }
-    if (this.light) {
+    if (this.light && !lostInValley) {
       this.light.intensity = night ? 0.9 : 0.18;
     }
 
@@ -281,6 +446,11 @@ export class NahualGuide {
       this.ring.geometry.dispose();
       this.ring.material.dispose();
       this.ring = null;
+    }
+    if (this.revealBeacon) {
+      this.revealBeacon.geometry.dispose();
+      this.revealBeacon.material.dispose();
+      this.revealBeacon = null;
     }
     if (this.light) this.light = null;
     if (this.chip) this.chip.remove();

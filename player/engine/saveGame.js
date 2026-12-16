@@ -60,6 +60,7 @@ export function buildSavePayload(input = {}) {
     wildAnimals: input.wildAnimals && typeof input.wildAnimals === 'object' ? input.wildAnimals : null,
     livingCommerce: input.livingCommerce && typeof input.livingCommerce === 'object' ? input.livingCommerce : null,
     circularEconomy: input.circularEconomy && typeof input.circularEconomy === 'object' ? input.circularEconomy : null,
+    soul: input.soul && typeof input.soul === 'object' ? input.soul : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }
