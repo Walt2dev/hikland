@@ -357,6 +357,7 @@ export class CoreEconomySystem {
     this.onClose = options.onClose || (() => {});
     this.livingTerritory = options.livingTerritory || null;
     this.societyNetwork = options.societyNetwork || null;
+    this.worldSync = options.worldSync || null;
     this.rng = options.rng || Math.random;
 
     this.state = this.load();
@@ -372,6 +373,10 @@ export class CoreEconomySystem {
 
   setSocietyNetwork(sn) {
     this.societyNetwork = sn || null;
+  }
+
+  setWorldSync(ws) {
+    this.worldSync = ws || null;
   }
 
   load() {
@@ -854,11 +859,14 @@ export class CoreEconomySystem {
       <button type="button" class="hk-eco-tab ${this._tab === 'mercado' ? 'active' : ''}" data-eco-tab="mercado">📊 Mercado Vivo</button>
       ${this.livingTerritory ? `<button type="button" class="hk-eco-tab ${this._tab === 'territorios' ? 'active' : ''}" data-eco-tab="territorios">🗺️ Territorios Vivos</button>` : ''}
       ${this.societyNetwork ? `<button type="button" class="hk-eco-tab ${this._tab === 'sociedad' ? 'active' : ''}" data-eco-tab="sociedad">🏘️ Sociedad y Barrios</button>` : ''}
+      ${this.worldSync ? `<button type="button" class="hk-eco-tab ${this._tab === 'mundo' ? 'active' : ''}" data-eco-tab="mundo">🌐 Mundo Compartido</button>` : ''}
       ${this.onOpenWorkshop ? '<button type="button" class="hk-eco-tab" id="hk-eco-go-workshop" style="margin-left:auto;border-color:#7dffae;color:#b7ffd3;">🚗 Ir al Taller Hikland</button>' : ''}
     </div>`;
 
     let content = '';
-    if (this._tab === 'sociedad' && this.societyNetwork) {
+    if (this._tab === 'mundo' && this.worldSync) {
+      content = this.worldSync.renderWorldTabHtml();
+    } else if (this._tab === 'sociedad' && this.societyNetwork) {
       content = this.societyNetwork.renderSocietyTabHtml();
     } else if (this._tab === 'territorios' && this.livingTerritory) {
       content = this.livingTerritory.renderTerritoryTabHtml();
@@ -1044,6 +1052,69 @@ export class CoreEconomySystem {
         b.addEventListener('click', () => {
           const res = this.societyNetwork.executeTradePact(b.dataset.socPact);
           if (!res.ok) this.onToast('Pacto Comercial', res.reason);
+          this.renderModal();
+        });
+      });
+    }
+    if (this.worldSync && this._tab === 'mundo') {
+      const connBtn = body.querySelector('#hk-wsync-connect');
+      if (connBtn) {
+        connBtn.addEventListener('click', async () => {
+          const nameIn = body.querySelector('#hk-wsync-name');
+          const res = await this.worldSync.connect(nameIn ? nameIn.value : null);
+          if (!res.ok) this.onToast('Mundo Compartido', res.error || 'Sin conexión al servidor.');
+          else this.onToast('🌐 Mundo Compartido', 'Sincronizado con el servidor autoritativo.');
+          this.renderModal();
+        });
+      }
+      const pubBtn = body.querySelector('#hk-p2p-publish');
+      if (pubBtn) {
+        pubBtn.addEventListener('click', async () => {
+          const itemEl = body.querySelector('#hk-p2p-item');
+          const qtyEl = body.querySelector('#hk-p2p-qty');
+          const priceEl = body.querySelector('#hk-p2p-price');
+          const res = await this.worldSync.p2pList(itemEl ? itemEl.value : '', Number(qtyEl ? qtyEl.value : 1), Number(priceEl ? priceEl.value : 50));
+          if (!res.ok) this.onToast('Mercado P2P', res.error || 'No se pudo publicar.');
+          else this.onToast('📣 Oferta P2P publicada', 'Ítems protegidos en custodia (escrow) del servidor.');
+          this.renderModal();
+        });
+      }
+      body.querySelectorAll('[data-p2p-buy]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const res = await this.worldSync.p2pBuy(b.dataset.p2pBuy);
+          if (!res.ok) this.onToast('Mercado P2P', res.error || 'Compra rechazada.');
+          else this.onToast('🤝 Compra P2P completada', 'Intercambio ejecutado atómicamente por el servidor.');
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-p2p-cancel]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const res = await this.worldSync.p2pCancel(b.dataset.p2pCancel);
+          if (!res.ok) this.onToast('Mercado P2P', res.error || 'No se pudo cancelar.');
+          else this.onToast('↩ Oferta cancelada', 'Tus ítems regresaron del escrow a tu inventario.');
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-srv-buy]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const res = await this.worldSync.marketBuy(b.dataset.srvBuy, 1);
+          if (!res.ok) this.onToast('Mercado Global', res.error || 'Compra rechazada.');
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-srv-sell]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const res = await this.worldSync.marketSell(b.dataset.srvSell, 1);
+          if (!res.ok) this.onToast('Mercado Global', res.error || 'Venta rechazada.');
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-srv-contrib]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const [pid, iid] = String(b.dataset.srvContrib || '').split('|');
+          const res = await this.worldSync.contributeProject(pid, iid);
+          if (!res.ok) this.onToast('Proyecto Global', res.error || 'Aporte rechazado.');
+          else this.onToast('🧱 Aporte global registrado', 'Tu aporte quedó guardado en el servidor compartido.');
           this.renderModal();
         });
       });

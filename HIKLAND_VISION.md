@@ -137,11 +137,11 @@ DESCUBRIR NUEVAS POSIBILIDADES (vehículos especializados, regiones inaccesibles
 - [x] Integrado como pestaña **`🏘️ Sociedad y Barrios`** dentro de `[7]` (`/sociedad`, `/barrios`, `/gremio`) y persistido en `.hik` con higiene para partidas antiguas.
 - [x] **Suite de pruebas reproducible:** `player/tests/verify_society_fase3.mjs`.
 
-### Fase 4 · Multijugador Persistente (Servidor Autoritativo)
-Transición a MMO real bajo **autoridad de servidor**:
-- Perfiles e identidad persistente en servidor.
-- Inventarios, saldos, transacciones de mercado y propiedades validados autoritativamente por el servidor (nunca confiando en el cliente).
-- Eventos compartidos de mundo y Rally comunitario.
+### Fase 4 · Multijugador Persistente (Servidor Autoritativo) *(Completada — listo para pruebas en servidor)*
+- [x] **Backend autoritativo PHP** en `api/world_economy.php` con bloqueo atómico `flock(LOCK_EX)`, tokens de sesión firmados por jugador (`api/data/.htaccess` protege los archivos de estado) y ledger auditable de transacciones.
+- [x] **Mercado Global Compartido (AMM `0` exploits)**, forja autoritativa, rate-limit en extracciones, **Proyectos Cooperativos Globales multi-jugador** y **Mercado P2P con custodia (`escrow`) + tasa 5%** (prohíbe auto-compra, duplicación o inyección de precios/saldos desde cliente).
+- [x] **Cliente autoritativo con degradación limpia** en `player/engine/worldSync.js` integrado como pestaña **`🌐 Mundo Compartido`** dentro de `[7]` (`/mmo`, `/servidor`, `/p2p`), manteniendo el Modo Local `.hik` intacto cuando no hay servidor PHP activo.
+- [x] **Suite de pruebas autoritativa y anti-cheat reproducible:** `player/tests/verify_server_fase4.php`.
 
 ### Fase 5 · Mundo Vivo y Narrativa Integrada
 Integración profunda de Alma v2, Miztli, las 12 Casas-Memoria, constelaciones, misterios y progresión comunitaria a largo plazo dentro de la sociedad persistente (manteniendo vivo todo el contenido actual de Alma durante las fases anteriores).

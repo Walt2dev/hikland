@@ -138,9 +138,10 @@ import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './eng
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
-import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase3';
+import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase4';
 import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase2';
 import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
+import { WorldSyncClient } from './engine/worldSync.js?v=20261224fase4';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
@@ -459,6 +460,7 @@ let soulSystem = null;
 let coreEconomy = null;
 let livingTerritory = null;
 let societyNetwork = null;
+let worldSync = null;
 let communityMonuments = new Map();
 let workshopDeliveredCar = null;
 let goldenDirector = null;
@@ -1680,6 +1682,7 @@ async function buildWorld(opts = {}) {
   if (coreEconomy) { coreEconomy.dispose(); coreEconomy = null; }
   livingTerritory = null;
   societyNetwork = null;
+  worldSync = null;
   clearCommunityMonuments();
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
@@ -1755,6 +1758,13 @@ async function buildWorld(opts = {}) {
   });
   coreEconomy.setSocietyNetwork(societyNetwork);
   syncCommunityMonuments();
+  worldSync = new WorldSyncClient({
+    worldId: 'hikland_' + String(state.seedText || terrain.seedText || 'main').replace(/[^a-zA-Z0-9_-]/g, '_'),
+    onToast: (title, text) => showClueToast(title, text)
+  });
+  coreEconomy.setWorldSync(worldSync);
+  // Intento silencioso de enlace con el servidor autoritativo (si no hay backend PHP, queda en Modo Local .hik sin errores)
+  worldSync.connect().catch(() => {});
   vehicleWorkshop = new VehicleWorkshopSystem({
     scene,
     terrain,
@@ -6031,19 +6041,21 @@ function runChatCommand(text) {
     return;
   }
 
-  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico' || cmd === '/territorios' || cmd === '/regiones' || cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio') {
+  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico' || cmd === '/territorios' || cmd === '/regiones' || cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio' || cmd === '/mmo' || cmd === '/servidor' || cmd === '/p2p') {
     if (!coreEconomy) {
       appendChat('El Núcleo Económico aún no está listo.');
       return;
     }
     document.exitPointerLock();
-    const tab = (cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio')
-      ? 'sociedad'
-      : ((cmd === '/territorios' || cmd === '/regiones')
-        ? 'territorios'
-        : (cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero')));
+    const tab = (cmd === '/mmo' || cmd === '/servidor' || cmd === '/p2p')
+      ? 'mundo'
+      : ((cmd === '/sociedad' || cmd === '/barrios' || cmd === '/gremio')
+        ? 'sociedad'
+        : ((cmd === '/territorios' || cmd === '/regiones')
+          ? 'territorios'
+          : (cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero'))));
     coreEconomy.openModal(tab);
-    appendChat('Abriendo Núcleo Económico, Territorios y Sociedad (tecla 7).');
+    appendChat('Abriendo Núcleo Económico y Mundo Compartido (tecla 7).');
     return;
   }
 
@@ -14267,6 +14279,9 @@ function onMineralCollected(res) {
   }
   if (livingTerritory) {
     livingTerritory.onMineralExtractedAt(player.x, player.z, res);
+  }
+  if (worldSync && worldSync.online) {
+    worldSync.extract(res.id).catch(() => {});
   }
   const tag = res.isNew ? 'NUEVO MINERAL DESCUBIERTO' : 'MINERAL RECOLECTADO';
   showClueToast(
