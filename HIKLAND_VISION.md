@@ -92,44 +92,51 @@ DESCUBRIR NUEVAS POSIBILIDADES (vehículos especializados, regiones inaccesibles
 ### 4.4 Estado real de persistencia y guardado
 - **Snapshot unificado actual (`player/engine/saveGame.js`):** guarda `player`, `profile`, `time`, `waypoint`, `playerRoads`, `clues`, `exoskeleton`, `parallelLog`, `citizenMarket`, `minerals`, `wildAnimals`, `livingCommerce`, `circularEconomy` y `soul` (Alma v2 con fotos en base64 comprimidas).
 - **Huecos detectados a cerrar al iniciar Fase 1/Fase 3:**
-  - `realEstate.js`, `vehicleWorkshop.js`, `observatory.js` y `playerCustomizer.js` persisten en claves `localStorage` separadas y **todavía no se incluyen dentro del archivo `.hik` de `saveGame.js`**.
-  - `api/` ya dispone de `save.php`, `garage.php`, `avatars.php` y `quests.php` en PHP — base real para evolucionar hacia perfiles y persistencia compartida en Fase 3.
+- **Autoridad de transacciones (Regla arquitectónica obligatoria para MMO):**
+  - El guardado local `.hik` (`saveGame.js`) es válido para el modo individual y respaldos locales.
+  - Al llegar a **Fase 4 (Multijugador persistente)**, **todas las transacciones económicas** (compras, ventas, fabricación, consumo de insumos, inventarios, propiedades y recompensas de fletes) **deberán ejecutarse bajo autoridad del servidor** (`api/` o backend autoritativo dedicado); el cliente nunca será fuente de verdad para saldos, precios ni inventarios compartidos.
 
 ---
 
-## 5. Hoja de Ruta hacia *HIKLAND · Mundo Vivo 1.0*
+## 5. Hoja de Ruta Oficial (6 Fases hacia *HIKLAND · Mundo Vivo 1.0*)
+
+> **Métrica rectora de desarrollo:**
+> *¿Un jugador tiene motivos para volver mañana porque lo que hizo hoy produjo consecuencias en el mundo?*
 
 ### Fase 0 · Congelar y comprender *(Completada)*
 - [x] Alma v2 + cinemáticas de diálogo con NPCs verificadas y guardadas en GitHub.
 - [x] Documento rector `HIKLAND_VISION.md` creado con auditoría real de arquitectura, duplicidades y persistencia.
-- [ ] **Pendiente inmediato al cerrar Fase 0 / abrir Fase 1:** unificar `realEstate`, `vehicleWorkshop`, `observatory` y `playerCustomizer` dentro del snapshot `.hik` de `saveGame.js`.
+- [x] Unificados `realEstate`, `vehicleWorkshop`, `observatory`, `playerAppearance` y `coreEconomy` dentro del snapshot `.hik` de `saveGame.js`.
 
-### Fase 1 · Construir el Núcleo Económico Vertical *(Próxima prioridad máxima)*
-Probar el ciclo completo de principio a fin con **3 profesiones conectadas** antes de expandir al resto de las 12:
-1. **Minero** (`minerals.js` → extracción con procedencia territorial y stock real).
-2. **Herrero** (`livingCommerce.js` / nuevo `coreEconomy.js` → transforma minerales en lingotes, aleaciones y componentes con receta).
-3. **Mecánico** (`vehicleWorkshop.js` → fabrica mejoras/piezas y desbloquea vehículos especializados usando componentes reales + Draccoins).
+### Fase 1 · Núcleo Económico Vertical *(Completada)*
+- [x] **Minero → Herrero → Mecánico** implementado en `player/engine/coreEconomy.js` (tecla `7`, Taller Hikland, Pausa, `/forja` / `/mercado`).
+- [x] Recursos con procedencia territorial (`minerals.js` → inventario real + XP de Minero).
+- [x] Forja del Herrero (`lingote_ferropirita`, `placa_obsidiana`, `nucleo_solar`, `aleacion_hikland`) y Banco del Mecánico (`suspension_4x4`, `eje_carga`, `turbina_altura`, `kit_eficiencia`).
+- [x] Taller Hikland (`vehicleWorkshop.js`) y fletes circulares (`circularEconomy.js`) conectados al ciclo real.
 
-**Criterios de aceptación de Fase 1:**
-- Existe un inventario de recursos/componentes con procedencia regional y persistencia real en `saveGame.js`.
-- Los negocios y el mercado ajustan precios según oferta y demanda real (escasez/excedente).
-- Los contratos de camión (`circularEconomy.js`) transportan stock real entre comercios y mueven precios locales.
-- Al menos 3 vehículos/mejoras del taller requieren componentes producidos por la cadena Minero → Herrero → Mecánico.
+### Fase 1.1 · Balance y Validación (*HIKLAND · Economía 1.1*) *(Completada — pendiente aprobación en juego)*
+- [x] **Mercado con valoración unitaria simétrica:** compras (`Math.ceil`) y ventas (`Math.floor` sobre stock posterior) valuadas unidad por unidad; cero exploits en `buy→sell`, lotes, *pump & dump*, redondeos y bonos de profesión.
+- [x] **Bono del Herrero Niv. 2+ sin arbitraje gratuito:** forja en serie (probabilidad de `+1` unidad consumiendo obligatoriamente los materiales correspondientes + `+50%` XP).
+- [x] **Progresión equilibrada + beneficios reales del Mecánico:** curvas XP armonizadas (`~5–7` acciones a Niv. 2) y bonos funcionales del Mecánico Niv. 2+ (`-10%` a `-20%` extra de ensamblaje en Taller + mejora progresiva del `Kit de Eficiencia`).
+- [x] **Fletes vinculados a geografía real:** distancia mínima (`>= 220 m`), recurso regional según origen/destino y ajuste `±1` con piso `>= 1` (sin desabasto artificial).
+- [x] **Higiene de guardado `.hik`:** partidas antiguas sin subsistemas nuevos inicializan valores limpios sin contaminación entre sesiones.
+- [x] **UX guiada:** chip discreto `⛏️→⚒️→🔧 [7]` en HUD, botón **📍 Marcar zona** por región minera y aviso de recetas listas al recolectar minerales.
+- [x] **Suite de pruebas reproducible:** `player/tests/verify_economy_1_1.mjs`.
 
-### Fase 2 · Un Territorio con Identidad Profunda (*Mundo Vivo 1.0*)
-Concentrar densidad y consecuencias en un territorio acotado y memorable (Plaza Central → Cerros Áridos / Cascada → Costa de Ensenarua → Borde del Valle de la Muerte):
-- Cada subregión con recursos exclusivos, NPCs con nombre y memoria (ampliando el patrón de Sofía Almaraz a 4–5 figuras clave), rutas comerciales rentables y lugares ocultos.
-- La geografía tiene consecuencias económicas y narrativas reales (coste de combustible, tipo de vehículo necesario, demanda local).
+### Fase 2 · Territorio Vivo *(Siguiente tras aprobación de Fase 1.1)*
+Conectar regiones, recursos, asentamientos, NPCs con nombre/memoria (ampliando el patrón de Sofía Almaraz) y oportunidades comerciales reales donde la geografía tenga consecuencias económicas y narrativas.
 
-### Fase 3 · Persistencia Compartida y Comunidad (Transición a MMO)
-Solo cuando el ciclo económico y territorial merezca compartirse:
-- Perfiles e identidad persistente de jugador en servidor (`api/`).
-- Inventarios, propiedades y mercado entre jugadores sincronizados.
-- Eventos comunitarios (Rally estacional, ferias, metas cooperativas de barrio).
+### Fase 3 · Sociedad y Propiedades
+Consolidar negocios vivos, viviendas, especialización profesional, comercio entre comercios/jugadores y cooperación en barrios que evolucionan con tus decisiones.
 
-### Fase 4 · Progresión de Largo Plazo y Expansión de las 12 Profesiones
-- Escalar el modelo probado de las 3 profesiones al resto de las 12 profesiones y sus 4 eras.
-- Progresión multidimensional: maestría profesional, reputación regional, colecciones, propiedades vivas, constelaciones y el gran misterio de *«El tiempo que falta»* integrado al mundo persistente.
+### Fase 4 · Multijugador Persistente (Servidor Autoritativo)
+Transición a MMO real bajo **autoridad de servidor**:
+- Perfiles e identidad persistente en servidor.
+- Inventarios, saldos, transacciones de mercado y propiedades validados autoritativamente por el servidor (nunca confiando en el cliente).
+- Eventos compartidos de mundo y Rally comunitario.
+
+### Fase 5 · Mundo Vivo y Narrativa Integrada
+Integración profunda de Alma v2, Miztli, las 12 Casas-Memoria, constelaciones, misterios y progresión comunitaria a largo plazo dentro de la sociedad persistente (manteniendo vivo todo el contenido actual de Alma durante las fases anteriores).
 
 ---
 

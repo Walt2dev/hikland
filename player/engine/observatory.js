@@ -110,7 +110,25 @@ export class ObservatorySystem {
   }
 
   saveDiscovered() {
-    try { localStorage.setItem(DISCOVER_KEY, JSON.stringify([...this.discovered])); } catch (e) { /* noop */ }
+    try { localStorage.setItem(this.storageKey || DISCOVER_KEY, JSON.stringify([...this.discovered])); } catch (e) { /* noop */ }
+  }
+
+  serialize() {
+    return [...this.discovered];
+  }
+
+  resetToDefault() {
+    this.discovered = new Set();
+    this.saveDiscovered();
+  }
+
+  restore(list) {
+    if (!Array.isArray(list)) {
+      this.resetToDefault();
+      return;
+    }
+    this.discovered = new Set(list.filter((id) => typeof id === 'string'));
+    this.saveDiscovered();
   }
 
   resolveImage(name) {

@@ -342,6 +342,15 @@
     .hud-menu-btn:hover { border-color: rgba(255, 209, 102, .7); color: #ffe08a; }
     .hud-menu-btn:active { transform: scale(.94); }
     .hud-menu-btn svg { width: 22px; height: 22px; }
+    .hud-econ-pill {
+      pointer-events: auto; display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(94, 231, 255, .38); color: #cdeeff;
+      background: rgba(8, 15, 28, .78); backdrop-filter: blur(6px);
+      font: 800 .6rem monospace; letter-spacing: .04em;
+      transition: border-color .15s ease, color .15s ease, transform .12s ease;
+    }
+    .hud-econ-pill:hover { border-color: #ffd166; color: #fff; transform: translateY(-1px); }
     body.touch-mode .hud-menu-btn { display: grid; }
     body.touch-mode #top-right-stack { flex-direction: row; align-items: center; gap: 6px; }
     @keyframes moneyGain {
@@ -1566,6 +1575,7 @@
           <b id="coins-val">0</b>
         </div>
       </div>
+      <button type="button" id="hud-econ-pill" class="hud-econ-pill" title="Abrir Núcleo Económico: Minero → Herrero → Mecánico (Tecla 7)">⛏️→⚒️→🔧 [7]</button>
       <button type="button" id="hud-menu-btn" class="hud-menu-btn" aria-label="Menú / Pausa" title="Menú / Pausa">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
@@ -1778,6 +1788,7 @@
       <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
       <button class="btn ghost" id="pause-collections">Colecciones · Casas, Mascotas y Minerales</button>
       <button class="btn ghost" id="pause-workshop">Taller Hikland (Vehículos)</button>
+      <button class="btn ghost" id="pause-core-econ">⚒️ Núcleo Económico · Minero→Herrero→Mecánico (7)</button>
       <button class="btn ghost" id="pause-circular">Economía Circular · Decenio 10 Años (8)</button>
       <button class="btn ghost" id="pause-soul">📖 Crónica · El tiempo que falta (9)</button>
       <button class="btn ghost" id="pause-commerce">12 Profesiones y Comercio (4 Eras)</button>
@@ -1923,7 +1934,7 @@
   <input id="save-load-input" type="file" accept=".hik,application/json" />
   <div class="talk-letterbox top" aria-hidden="true"></div>
   <div class="talk-letterbox bot" aria-hidden="true"></div>
-  <script type="module" src="./sandbox.js?v=20261224almav2"></script>
+  <script type="module" src="./sandbox.js?v=20261224e11"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

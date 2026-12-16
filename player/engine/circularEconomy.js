@@ -351,6 +351,7 @@ export class CircularEconomySystem {
     this.onOpenWorkshop = options.onOpenWorkshop || (() => {});
     this.onAwardDraccoins = options.onAwardDraccoins || (() => {});
     this.onBoostDividends = options.onBoostDividends || (() => {});
+    this.onFreightDelivered = options.onFreightDelivered || null;
     this.onNavigate = options.onNavigate || (() => {});
     this.onToast = options.onToast || (() => {});
     this.onClose = options.onClose || (() => {});
@@ -1261,6 +1262,7 @@ export class CircularEconomySystem {
 
     this.onAwardDraccoins(pay);
     this.onBoostDividends(Math.round(pay * 0.25));
+    if (this.onFreightDelivered) this.onFreightDelivered(c, { pay, tons, circularGain });
     this.onToast(
       `♻️ ¡Entrega Circular Completada! +${pay} D`,
       `${good.icon} ${c.distance} m (${tons}t en ${spec.label}) · Valor Circular +${circularGain}${punctualityMult > 1 ? ' · ⚡ Bono puntualidad +20%' : ''}${c.isChained ? ' · ♻️ Cadena +25%' : ''}`

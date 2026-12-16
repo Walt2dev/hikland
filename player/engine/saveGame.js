@@ -61,6 +61,11 @@ export function buildSavePayload(input = {}) {
     livingCommerce: input.livingCommerce && typeof input.livingCommerce === 'object' ? input.livingCommerce : null,
     circularEconomy: input.circularEconomy && typeof input.circularEconomy === 'object' ? input.circularEconomy : null,
     soul: input.soul && typeof input.soul === 'object' ? input.soul : null,
+    coreEconomy: input.coreEconomy && typeof input.coreEconomy === 'object' ? input.coreEconomy : null,
+    realEstate: input.realEstate && typeof input.realEstate === 'object' ? input.realEstate : null,
+    vehicleWorkshop: input.vehicleWorkshop && typeof input.vehicleWorkshop === 'object' ? input.vehicleWorkshop : null,
+    observatory: Array.isArray(input.observatory) ? [...input.observatory] : null,
+    playerAppearance: input.playerAppearance && typeof input.playerAppearance === 'object' ? input.playerAppearance : null,
     quest: input.questMode ? { id: input.questId || null, slide: input.questSlide || 0 } : null
   };
 }

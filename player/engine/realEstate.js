@@ -84,6 +84,38 @@ export class RealEstateSystem {
     if (this.onChange) this.onChange();
   }
 
+  serialize() {
+    return JSON.parse(JSON.stringify(this.progress));
+  }
+
+  resetToDefault() {
+    this.progress = defaultProgress();
+    this.save();
+  }
+
+  restore(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      this.resetToDefault();
+      return;
+    }
+    const base = defaultProgress();
+    this.progress = {
+      ...base,
+      ...snapshot,
+      houses: snapshot.houses && typeof snapshot.houses === 'object' ? snapshot.houses : {},
+      npcs: snapshot.npcs && typeof snapshot.npcs === 'object' ? snapshot.npcs : {},
+      ghosts: snapshot.ghosts && typeof snapshot.ghosts === 'object' ? snapshot.ghosts : {},
+      houseOrder: Array.isArray(snapshot.houseOrder) ? snapshot.houseOrder : [],
+      npcOrder: Array.isArray(snapshot.npcOrder) ? snapshot.npcOrder : [],
+      ghostOrder: Array.isArray(snapshot.ghostOrder) ? snapshot.ghostOrder : [],
+      captured: Array.isArray(snapshot.captured) ? snapshot.captured : [],
+      sales: Number(snapshot.sales) || 0,
+      rallyUnlocked: !!snapshot.rallyUnlocked
+    };
+    if (this.progress.rallyUnlocked) this.setGlobalUnlock();
+    this.save();
+  }
+
   setGlobalUnlock() {
     try { localStorage.setItem(RALLY_UNLOCK_KEY, '1'); } catch (e) { /* noop */ }
   }

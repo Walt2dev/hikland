@@ -64,11 +64,11 @@ import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './eng
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261218katti';
 import { createViewmodel, createWeaponMesh } from './engine/viewmodel.js?v=20261211';
 import { RoofLootSystem } from './engine/roofLoot.js';
-import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261224almav2';
+import { RealEstateSystem, npcKey, MAX_HOUSES, SALE_PRICE } from './engine/realEstate.js?v=20261224e11';
 import { PetSystem } from './engine/pets.js?v=20261224petfix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
-import { ObservatorySystem } from './engine/observatory.js?v=20261224almav2';
+import { ObservatorySystem } from './engine/observatory.js?v=20261224e11';
 import { HouseAuraSystem } from './engine/houseAura.js?v=20261224almav2';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
 import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
@@ -120,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224circular';
+} from './engine/saveGame.js?v=20261224fase1';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -136,8 +136,9 @@ import { NahualGuide } from './engine/nahualGuide.js?v=20261224almav2';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
-import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224circular';
-import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224arch';
+import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
+import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
+import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224e11';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
@@ -452,6 +453,7 @@ let houseInterior = null;
 let clothingShops = null;
 let playerCustomizer = null;
 let soulSystem = null;
+let coreEconomy = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1664,8 +1666,59 @@ async function buildWorld(opts = {}) {
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
+  if (coreEconomy) { coreEconomy.dispose(); coreEconomy = null; }
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
+  coreEconomy = new CoreEconomySystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getDayIndex: () => state.dayIndex || 0,
+    getDraccoins: () => player.draccoins || 0,
+    awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    spendDraccoins: (amt) => { const ok = spendDraccoins(player, amt); if (ok) updateHUD(); return ok; },
+    getMiningZones: () => {
+      const zones = [];
+      if (mountainRanges && Array.isArray(mountainRanges.profiles)) {
+        for (const p of mountainRanges.profiles) {
+          if (!p || !p.def || !p.def.center) continue;
+          const tag = p.def.geologyZone === 'arido'
+            ? 'Pirita · Obsidiana · Ámbar'
+            : (p.def.geologyZone === 'nevado' ? 'Cuarzo · Agua-marina · Gruta' : 'Cuarzo · Rocío · Gruta');
+          zones.push({
+            label: `${p.def.name} (${tag})`,
+            x: p.def.center.x,
+            z: p.def.center.z
+          });
+        }
+      }
+      if (!zones.length) {
+        zones.push({ label: 'Riscos de la Cascada (Cuarzo · Rocío)', x: 260, z: -260 });
+        zones.push({ label: 'Cerros Áridos (Pirita · Obsidiana)', x: -340, z: 220 });
+      }
+      return zones;
+    },
+    onNavigateZone: (x, z, label) => {
+      setWaypoint(x, z, label || 'Zona Minera', false);
+      showClueToast('📍 Zona minera marcada', `${label} marcada en tu mapa. Recolecta cristales con F.`);
+    },
+    onCrafted: ({ recipe, item }) => {
+      if (soulSystem && item) {
+        soulSystem.recordAction('craft_component', `Fabricaste ${item.name} (${recipe.profession})`, { trustDelta: 4, silent: true });
+      }
+      updateHUD();
+    },
+    onOpenWorkshop: () => {
+      if (vehicleWorkshop) {
+        document.exitPointerLock();
+        vehicleWorkshop.openModal();
+      }
+    },
+    onToast: (title, text) => showClueToast(title, text),
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
+        requestLock();
+      }
+    }
+  });
   vehicleWorkshop = new VehicleWorkshopSystem({
     scene,
     terrain,
@@ -1673,7 +1726,14 @@ async function buildWorld(opts = {}) {
     spawn: { x: player.x, z: player.z },
     getPresets: () => vehiclePresets || [],
     getDraccoins: () => player.draccoins || 0,
-    spendDraccoins: (amt) => spendDraccoins(player, amt),
+    spendDraccoins: (amt) => { const ok = spendDraccoins(player, amt); if (ok) updateHUD(); return ok; },
+    coreEconomy,
+    onOpenCoreEconomy: (tab) => {
+      if (coreEconomy) {
+        document.exitPointerLock();
+        coreEconomy.openModal(tab || 'mecanico');
+      }
+    },
     onSpawnVehicle: (design, spot) => {
       if (!vehicles || !design) return null;
       if (workshopDeliveredCar && workshopDeliveredCar !== vehicles.active) {
@@ -1923,6 +1983,17 @@ async function buildWorld(opts = {}) {
       if (livingCommerce && amt > 0) {
         livingCommerce.state.pendingDividend = Math.min(4000, (livingCommerce.state.pendingDividend || 0) + amt);
         livingCommerce.save();
+      }
+    },
+    onFreightDelivered: (contract) => {
+      if (coreEconomy) {
+        const res = coreEconomy.recordFreightDelivery(contract);
+        if (res && !res.localOnly && res.rewardItem && res.demandItem) {
+          showClueToast(
+            `📊 Intercambio Regional · ${res.toRegion}`,
+            `Recibiste +1× ${res.rewardItem.icon} ${res.rewardItem.name} · Sube demanda de ${res.demandItem.name} [Tecla 7].`
+          );
+        }
       }
     },
     onNavigate: (x, z, name) => {
@@ -4730,7 +4801,7 @@ function setupMobileHud() {
 function updateTouchControls() {
   if (!touchControls) return;
   const hide = !state.touchControlsActive || !state.started || !!state.dialogueState
-    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
+    || state.realEstateOpen || state.collectionsOpen || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || (coreEconomy && coreEconomy.opened) || state.musicShopOpen || state.shopOpen || state.mapOpen
     || state.inventoryOpen || state.codexOpen || state.galleryOpen
     || state.controlsOpen || $('pause').classList.contains('show');
   touchControls.setVisible(!hide);
@@ -4749,6 +4820,14 @@ function bindEvents() {
   const hudMenuBtn = $('hud-menu-btn');
   if (hudMenuBtn) hudMenuBtn.addEventListener('click', () => {
     if ($('pause').classList.contains('show')) hidePause(); else showPause();
+  });
+  const hudEconPill = $('hud-econ-pill');
+  if (hudEconPill) hudEconPill.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (coreEconomy) {
+      document.exitPointerLock();
+      coreEconomy.openModal('minero');
+    }
   });
   const pauseMapBtn = $('pause-map');
   if (pauseMapBtn) pauseMapBtn.addEventListener('click', () => { hidePause(); toggleMap(true); });
@@ -4796,6 +4875,14 @@ function bindEvents() {
     if (livingCommerce) {
       document.exitPointerLock();
       livingCommerce.openCityCommerceModal();
+    }
+  });
+  const coreEconBtn = $('pause-core-econ');
+  if (coreEconBtn) coreEconBtn.addEventListener('click', () => {
+    hidePause();
+    if (coreEconomy) {
+      document.exitPointerLock();
+      coreEconomy.openModal('herrero');
     }
   });
   const circularBtn = $('pause-circular');
@@ -5051,8 +5138,9 @@ function bindEvents() {
     const ceOpen = !!(circularEconomy && circularEconomy.opened);
     const csOpen = !!(clothingShops && clothingShops.opened);
     const soulOpen = !!(soulSystem && soulSystem.opened);
+    const ecoOpen = !!(coreEconomy && coreEconomy.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !soulOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
+    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !soulOpen && !ecoOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
     else if (state.pointerLocked) hidePause();
   });
 
@@ -5089,7 +5177,7 @@ function bindEvents() {
     const anyModal = state.journalOpen || state.mapOpen || state.chatOpen || state.controlsOpen || state.inventoryOpen
       || state.codexOpen || state.galleryOpen || state.musicShopOpen || state.shopOpen || state.realEstateOpen || state.collectionsOpen
       || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened)
-      || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened)
+      || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || (coreEconomy && coreEconomy.opened)
       || (playerCustomizer && playerCustomizer.opened) || $('pause').classList.contains('show');
     if (anyModal) return;
     if (state.cameraMode === 'drone') {
@@ -5110,8 +5198,8 @@ function bindEvents() {
       return;
     }
     if (state.tutorialOpen || state.touchControlsActive) return;
-    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
-    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar,#hikland-clothshop-modal,#hikland-player-customizer,#hikland-soul-modal')) return;
+    if (state.journalOpen || (resilienceLoop && resilienceLoop.opened) || (livingCommerce && livingCommerce.opened) || (vehicleWorkshop && vehicleWorkshop.opened) || (circularEconomy && circularEconomy.opened) || (clothingShops && clothingShops.opened) || (soulSystem && soulSystem.opened) || (coreEconomy && coreEconomy.opened) || (goldenDirector && goldenDirector.panelOpen) || state.chatOpen || state.mapOpen || state.controlsOpen || state.musicShopOpen || state.shopOpen || $('pause').classList.contains('show')) return;
+    if (e.target && e.target.closest && e.target.closest('#journal,#pause,#dialogue,#chat,#waypoint-chip,#waypoint-peek-tab,#exo-hud,#exo-hud-peek,#parallel-log-modal,#resilience-modal,#golden-director-panel,#hikland-circular-hud,#hikland-circular-modal,#hikland-interior-bar,#hikland-clothshop-modal,#hikland-player-customizer,#hikland-soul-modal,#hikland-core-econ-modal,#hud-econ-pill')) return;
     if (state.buildMode && state.mode === 'foot') {
       if (e.button === 0) { e.preventDefault(); handleBuildClick(); return; }
       if (e.button === 2) {
@@ -5190,6 +5278,10 @@ function bindEvents() {
     }
     if (soulSystem && soulSystem.opened) {
       if (e.code === 'Escape' || e.code === 'Digit9') { e.preventDefault(); soulSystem.closeModal(); }
+      return;
+    }
+    if (coreEconomy && coreEconomy.opened) {
+      if (e.code === 'Escape' || e.code === 'Digit7') { e.preventDefault(); coreEconomy.closeModal(); }
       return;
     }
     if (playerCustomizer && playerCustomizer.opened) {
@@ -5340,6 +5432,12 @@ function bindEvents() {
     }
     if (e.code === 'Digit4' && state.mode === 'foot' && !state.buildMode) {
       useExoJetBoost();
+      return;
+    }
+    if (e.code === 'Digit7' && !e.repeat && coreEconomy) {
+      e.preventDefault();
+      document.exitPointerLock();
+      coreEconomy.openModal('herrero');
       return;
     }
     if (e.code === 'Digit8' && !e.repeat && circularEconomy) {
@@ -5780,6 +5878,18 @@ function runChatCommand(text) {
     document.exitPointerLock();
     soulSystem.openModal('miztli');
     appendChat('Abriendo Crónica de «El tiempo que falta» y memoria de Miztli (tecla 9).');
+    return;
+  }
+
+  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico') {
+    if (!coreEconomy) {
+      appendChat('El Núcleo Económico aún no está listo.');
+      return;
+    }
+    document.exitPointerLock();
+    const tab = cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero');
+    coreEconomy.openModal(tab);
+    appendChat('Abriendo Núcleo Económico: Minero → Herrero → Mecánico y Mercado Vivo (tecla 7).');
     return;
   }
 
@@ -6331,6 +6441,7 @@ function loop(external = false) {
     circularEconomy.setHudVisible(state.started && !state.photoMode && state.mode !== 'menu');
     if (!paused) circularEconomy.update(dt);
   }
+  if (coreEconomy && !paused) coreEconomy.update();
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (!paused) updateWildAnimalCapture(dt);
@@ -10891,6 +11002,11 @@ function currentSavePayload() {
     livingCommerce: livingCommerce ? livingCommerce.serialize() : null,
     circularEconomy: circularEconomy ? circularEconomy.serialize() : null,
     soul: soulSystem ? soulSystem.serialize() : null,
+    coreEconomy: coreEconomy ? coreEconomy.serialize() : null,
+    realEstate: realEstate && realEstate.serialize ? realEstate.serialize() : null,
+    vehicleWorkshop: vehicleWorkshop && vehicleWorkshop.serialize ? vehicleWorkshop.serialize() : null,
+    observatory: observatory && observatory.serialize ? observatory.serialize() : null,
+    playerAppearance: loadPlayerAppearance(),
     questMode: state.questMode,
     questId: state.questId
   });
@@ -10986,6 +11102,30 @@ function applySaveData(save) {
   if (soulSystem && save.soul) {
     soulSystem.restore(save.soul);
     if (houseAuras && houseAuras.syncSoulWorldMarks) houseAuras.syncSoulWorldMarks();
+  }
+  // Higiene de persistencia .hik: si la partida es antigua y omite un subsistema,
+  // lo inicializamos limpio a valores por defecto para evitar contaminación entre sesiones.
+  if (coreEconomy) {
+    if (save.coreEconomy) coreEconomy.restore(save.coreEconomy);
+    else if (coreEconomy.resetToDefault) coreEconomy.resetToDefault();
+  }
+  if (realEstate) {
+    if (save.realEstate && realEstate.restore) realEstate.restore(save.realEstate);
+    else if (realEstate.resetToDefault) realEstate.resetToDefault();
+    if (houseAuras) houseAuras.refresh();
+    refreshRallyPortal();
+  }
+  if (vehicleWorkshop) {
+    if (save.vehicleWorkshop && vehicleWorkshop.restore) vehicleWorkshop.restore(save.vehicleWorkshop);
+    else if (vehicleWorkshop.resetToDefault) vehicleWorkshop.resetToDefault();
+  }
+  if (observatory) {
+    if (save.observatory && observatory.restore) observatory.restore(save.observatory);
+    else if (observatory.resetToDefault) observatory.resetToDefault();
+  }
+  if (save.playerAppearance && typeof save.playerAppearance === 'object') {
+    savePlayerAppearance(save.playerAppearance);
+    if (typeof applyPlayerAppearanceLive === 'function') applyPlayerAppearanceLive(save.playerAppearance);
   }
   state.snapCamera = true;
   state.camFollowY = null;
@@ -13876,10 +14016,20 @@ function openDiscoveries() {
 
 function onMineralCollected(res) {
   if (!res) return;
+  let ecoNote = '';
+  if (coreEconomy) {
+    const ext = coreEconomy.recordMineralExtraction(res);
+    if (ext) {
+      const ready = Array.isArray(ext.readyRecipes) && ext.readyRecipes.length
+        ? ` · ✨ Listo para forjar: ${ext.readyRecipes[0].name}`
+        : '';
+      ecoNote = ` · +${ext.added} a Forja${ext.bonus > 0 ? ' (¡Veta Doble!)' : ''}${ready} [7]`;
+    }
+  }
   const tag = res.isNew ? 'NUEVO MINERAL DESCUBIERTO' : 'MINERAL RECOLECTADO';
   showClueToast(
     `${tag} · ${res.name} (${res.rarity})`,
-    `${res.placeName} · Registro: ${res.totalFound}/${res.totalCatalog}. ${res.desc}`
+    `${res.placeName} · Registro: ${res.totalFound}/${res.totalCatalog}${ecoNote}`
   );
   if (state.collectionsOpen) renderCollections('minerals');
 }

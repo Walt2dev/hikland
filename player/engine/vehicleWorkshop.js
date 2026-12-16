@@ -49,7 +49,8 @@ function defaultState() {
     version: 1,
     unlocked: ['grandi10'],
     selectedId: 'grandi10',
-    configs: {}
+    configs: {},
+    upgrades: {}
   };
 }
 
@@ -180,6 +181,8 @@ export class VehicleWorkshopSystem {
     this.spendDraccoins = options.spendDraccoins || (() => false);
     this.onSpawnVehicle = options.onSpawnVehicle || (() => null);
     this.onOpenCircularEconomy = options.onOpenCircularEconomy || null;
+    this.coreEconomy = options.coreEconomy || null;
+    this.onOpenCoreEconomy = options.onOpenCoreEconomy || null;
     this.onToast = options.onToast || (() => {});
     this.onClose = options.onClose || (() => {});
 
@@ -209,7 +212,8 @@ export class VehicleWorkshopSystem {
           version: 1,
           unlocked,
           selectedId: raw.selectedId || 'grandi10',
-          configs: raw.configs && typeof raw.configs === 'object' ? raw.configs : {}
+          configs: raw.configs && typeof raw.configs === 'object' ? raw.configs : {},
+          upgrades: raw.upgrades && typeof raw.upgrades === 'object' ? raw.upgrades : {}
         };
       }
     } catch (e) { /* noop */ }
@@ -218,6 +222,59 @@ export class VehicleWorkshopSystem {
 
   save() {
     try { localStorage.setItem(this.storageKey, JSON.stringify(this.state)); } catch (e) { /* noop */ }
+  }
+
+  serialize() {
+    return JSON.parse(JSON.stringify(this.state));
+  }
+
+  resetToDefault() {
+    this.state = defaultState();
+    this.save();
+    this.refreshPreviewModel(this.state.selectedId);
+  }
+
+  restore(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') {
+      this.resetToDefault();
+      return;
+    }
+    const unlocked = Array.isArray(snapshot.unlocked) && snapshot.unlocked.length
+      ? [...new Set(['grandi10', ...snapshot.unlocked])]
+      : ['grandi10'];
+    this.state = {
+      version: 1,
+      unlocked,
+      selectedId: snapshot.selectedId || 'grandi10',
+      configs: snapshot.configs && typeof snapshot.configs === 'object' ? snapshot.configs : {},
+      upgrades: snapshot.upgrades && typeof snapshot.upgrades === 'object' ? snapshot.upgrades : {}
+    };
+    this.save();
+    this.refreshPreviewModel(this.state.selectedId);
+  }
+
+  hasEfficiencyUpgrade(id) {
+    return !!(this.state.upgrades && this.state.upgrades[id] && this.state.upgrades[id].efficiency);
+  }
+
+  installEfficiencyKit(id) {
+    if (!this.isUnlocked(id)) return { ok: false, reason: 'Desbloquea primero este vehículo.' };
+    if (this.hasEfficiencyUpgrade(id)) return { ok: false, reason: 'Este vehículo ya tiene instalado el Kit de Eficiencia.' };
+    if (!this.coreEconomy || !this.coreEconomy.consumeItem('kit_eficiencia', 1)) {
+      return { ok: false, reason: 'Necesitas 1× Kit de Eficiencia y Turbo (fabrícalo en el Banco del Mecánico · tecla 7).' };
+    }
+    if (!this.state.upgrades) this.state.upgrades = {};
+    this.state.upgrades[id] = { ...(this.state.upgrades[id] || {}), efficiency: true };
+    this.coreEconomy.addProfessionXp('mecanico', 16);
+    this.save();
+    const item = this.getCatalogItem(id);
+    const b = this.coreEconomy.getMechanicEfficiencyBonuses
+      ? this.coreEconomy.getMechanicEfficiencyBonuses()
+      : { speedMult: 1.12, burnMult: 0.75 };
+    const spdPct = Math.round((b.speedMult - 1) * 100);
+    const gasPct = Math.round((1 - b.burnMult) * 100);
+    this.onToast('🔋 ¡Mejora Mecánica Instalada!', `${item.name} ahora tiene +${spdPct}% velocidad y -${gasPct}% consumo de combustible.`);
+    return { ok: true };
   }
 
   isUnlocked(id) {
@@ -258,15 +315,27 @@ export class VehicleWorkshopSystem {
     if (this.isUnlocked(id)) return { ok: true, already: true };
     const item = this.getCatalogItem(id);
     if (!item) return { ok: false, reason: 'Vehículo no encontrado.' };
-    if (item.price > 0 && !this.spendDraccoins(item.price)) {
-      return { ok: false, reason: `Necesitas ${item.price} Draccoins para desbloquear ${item.name}.` };
+    const req = this.coreEconomy && this.coreEconomy.getVehicleRequirement
+      ? this.coreEconomy.getVehicleRequirement(id)
+      : null;
+    if (req && !req.satisfied) {
+      return {
+        ok: false,
+        reason: `Requiere ${req.qty}× ${req.item.name} (fabrícalo en Minero → Herrero → Mecánico o cómpralo en el Mercado Vivo).`
+      };
     }
+    const discRatio = req ? (req.totalDiscountRatio != null ? req.totalDiscountRatio : (req.discountRatio || 0)) : 0;
+    const effectivePrice = req ? Math.round(item.price * (1 - discRatio)) : item.price;
+    if (effectivePrice > 0 && !this.spendDraccoins(effectivePrice)) {
+      return { ok: false, reason: `Necesitas ${effectivePrice} Draccoins para ensamblar ${item.name}.` };
+    }
+    if (req && this.coreEconomy) this.coreEconomy.consumeVehicleRequirement(id);
     this.state.unlocked.push(id);
     this.state.selectedId = id;
     this.save();
     this.refreshPreviewModel(id);
-    this.onToast('¡Vehículo desbloqueado!', `${item.name} ya es tuyo en el Taller Hikland.`);
-    return { ok: true, item };
+    this.onToast('¡Vehículo ensamblado!', `${item.name} ya es tuyo en el Taller Hikland${req ? ` (con ${req.item.name})` : ''}.`);
+    return { ok: true, item, effectivePrice, usedComponent: req ? req.item : null };
   }
 
   // Ubica el taller físico cerca del spawn evitando calles y agua
@@ -570,10 +639,42 @@ export class VehicleWorkshopSystem {
       </div>
     `;
 
+    const req = (!unlocked && this.coreEconomy && this.coreEconomy.getVehicleRequirement)
+      ? this.coreEconomy.getVehicleRequirement(selId)
+      : null;
+    const discRatio = req ? (req.totalDiscountRatio != null ? req.totalDiscountRatio : (req.discountRatio || 0)) : 0;
+    const discPct = Math.round(discRatio * 100);
+    const mechExtraPct = req && req.mechanicBonusDiscount ? Math.round(req.mechanicBonusDiscount * 100) : 0;
+    const effPrice = req ? Math.round(item.price * (1 - discRatio)) : item.price;
+    const reqBanner = req
+      ? `<div style="padding:8px 10px;border-radius:10px;border:1px solid ${req.satisfied ? 'rgba(125,255,174,.55)' : 'rgba(255,209,102,.45)'};background:${req.satisfied ? 'rgba(125,255,174,.10)' : 'rgba(255,209,102,.08)'};font-size:.72rem;color:#eef5ff;">
+          <b>🔧 Cadena Minero → Herrero → Mecánico:</b> Requiere <b>${req.qty}× ${esc(req.item.icon + ' ' + req.item.name)}</b> (tienes ${req.have}/${req.qty}) · <i>${discPct}% descuento de ensamblaje${mechExtraPct > 0 ? ` (incl. +${mechExtraPct}% bono Mecánico)` : ''} (${effPrice} D en vez de ${item.price} D)</i>
+        </div>`
+      : '';
+    const hasEff = this.hasEfficiencyUpgrade(selId);
+    const effBonuses = (hasEff && this.coreEconomy && this.coreEconomy.getMechanicEfficiencyBonuses)
+      ? this.coreEconomy.getMechanicEfficiencyBonuses()
+      : { speedMult: 1.12, burnMult: 0.75, capacityMult: 1.25 };
+    const effSpdPct = Math.round((effBonuses.speedMult - 1) * 100);
+    const effGasPct = Math.round((1 - effBonuses.burnMult) * 100);
+    const kitQty = this.coreEconomy ? this.coreEconomy.getQty('kit_eficiencia') : 0;
+    const upgradeBtn = unlocked
+      ? (hasEff
+        ? `<div style="padding:6px 10px;border-radius:9px;border:1px solid rgba(125,255,174,.45);background:rgba(125,255,174,.10);color:#b7ffd3;font:800 .66rem monospace;">🔋 KIT DE EFICIENCIA INSTALADO (+${effSpdPct}% velocidad · -${effGasPct}% gasolina)</div>`
+        : `<button type="button" class="hk-ws-btn" id="hk-ws-install-kit" ${kitQty > 0 ? '' : 'disabled'} style="border-color:rgba(94,231,255,.5);background:rgba(94,231,255,.12);color:#c8f7ff;">
+            🔋 ${kitQty > 0 ? `Instalar Kit de Eficiencia (${kitQty} disponible)` : 'Instalar Kit de Eficiencia (fabrícalo en Banco Mecánico · tecla 7)'}
+          </button>`)
+      : '';
+
+    const canBuy = coins >= effPrice && (!req || req.satisfied);
     const actionHtml = unlocked
-      ? `<button type="button" class="hk-ws-btn" id="hk-ws-spawn">🚗 Sacar ${esc(item.name)} del taller (tanque lleno)</button>`
-      : `<button type="button" class="hk-ws-btn buy" id="hk-ws-buy" ${coins < item.price ? 'disabled' : ''}>
-          ${coins < item.price ? `🔒 Necesitas ${item.price} D (tienes ${coins} D)` : `🔓 Comprar y desbloquear · ${item.price} D`}
+      ? `<button type="button" class="hk-ws-btn" id="hk-ws-spawn">🚗 Sacar ${esc(item.name)} del taller (tanque lleno)</button>${upgradeBtn}`
+      : `${reqBanner}<button type="button" class="hk-ws-btn buy" id="hk-ws-buy" ${canBuy ? '' : 'disabled'}>
+          ${req && !req.satisfied
+            ? `🔧 Falta ${req.item.name} (${req.have}/${req.qty})`
+            : (coins < effPrice
+              ? `🔒 Necesitas ${effPrice} D (tienes ${coins} D)`
+              : `🔓 Ensamblar y desbloquear · ${effPrice} D${req ? ` + 1× ${req.item.name}` : ''}`)}
         </button>`;
 
     const layout = this._modal.querySelector('#hk-ws-layout');
@@ -581,17 +682,18 @@ export class VehicleWorkshopSystem {
       <div class="hk-ws-list">${listHtml}</div>
       <div class="hk-ws-studio">
         <div>
-          <span style="font:800 .58rem monospace;color:#ffd166;">${esc(item.tag)} · ${unlocked ? 'DISPONIBLE' : `BLOQUEADO · ${item.price} D`}</span>
+          <span style="font:800 .58rem monospace;color:#ffd166;">${esc(item.tag)} · ${unlocked ? 'DISPONIBLE' : `BLOQUEADO · ${effPrice} D`}</span>
           <h3>${esc(item.name)}</h3>
           <p>${esc(item.desc)}</p>
         </div>
         <div class="hk-ws-stats">
-          <div class="hk-ws-stat">VELOCIDAD<b>${Math.round((preset.maxSpeed || 30) * 3.6)} km/h</b></div>
+          <div class="hk-ws-stat">VELOCIDAD<b>${Math.round((preset.maxSpeed || 30) * (hasEff ? effBonuses.speedMult : 1) * 3.6)} km/h</b></div>
           <div class="hk-ws-stat">ACELERACIÓN<b>${preset.accel || 14}</b></div>
-          <div class="hk-ws-stat">TURBO / TIPO<b>${preset.flight ? 'Vuelo' : (preset.water ? 'Agua' : (preset.turbo ? 'Turbo' : 'Estándar'))}</b></div>
+          <div class="hk-ws-stat">CONSUMO / TIPO<b>${hasEff ? `-${effGasPct}% Gas` : (preset.flight ? 'Vuelo' : (preset.water ? 'Agua' : (preset.turbo ? 'Turbo' : 'Estándar')))}</b></div>
         </div>
         ${customHtml}
         ${actionHtml}
+        ${this.onOpenCoreEconomy ? `<button type="button" class="hk-ws-btn" id="hk-ws-core-econ" style="margin-top:6px;border-color:rgba(255,209,102,.55);background:linear-gradient(135deg,rgba(255,209,102,.18),rgba(94,231,255,.10));color:#fff0bd;">⚒️ Abrir Forja del Herrero, Banco Mecánico y Mercado Vivo (Tecla 7)</button>` : ''}
         ${this.onOpenCircularEconomy ? `<button type="button" class="hk-ws-btn" id="hk-ws-circular" style="margin-top:6px;border-color:rgba(125,255,174,.55);background:linear-gradient(135deg,rgba(125,255,174,.18),rgba(94,231,255,.12));color:#d8ffe9;">♻️ Misiones de Carga y Economía Circular (Decenio 10 Años)</button>` : ''}
       </div>
     `;
@@ -639,14 +741,36 @@ export class VehicleWorkshopSystem {
       spawnBtn.addEventListener('click', () => {
         const latestCfg = this.getVehicleConfig(selId);
         const latestPreset = this.getPresetById(selId);
+        const effUp = this.hasEfficiencyUpgrade(selId);
+        const effB = (effUp && this.coreEconomy && this.coreEconomy.getMechanicEfficiencyBonuses)
+          ? this.coreEconomy.getMechanicEfficiencyBonuses()
+          : { speedMult: 1.12, burnMult: 0.75, capacityMult: 1.25 };
         this.onSpawnVehicle({
           ...latestPreset,
           ...latestCfg,
+          maxSpeed: (latestPreset.maxSpeed || 30) * (effUp ? effB.speedMult : 1),
+          burnRate: (latestPreset.burnRate || 0.85) * (effUp ? effB.burnMult : 1),
+          capacity: (latestPreset.capacity || 60) * (effUp ? effB.capacityMult : 1),
           id: selId,
           bodyStyle: latestPreset.bodyStyle || selId
         }, this.deliverySpot);
-        this.onToast('¡Vehículo listo!', `${item.name} te espera afuera del Taller Hikland con tanque lleno (pulsa F para subir).`);
+        this.onToast('¡Vehículo listo!', `${item.name} te espera afuera del Taller Hikland con tanque lleno${effUp ? ' (Kit de Eficiencia activo)' : ''} (pulsa F para subir).`);
         this.closeModal();
+      });
+    }
+    const kitBtn = layout.querySelector('#hk-ws-install-kit');
+    if (kitBtn) {
+      kitBtn.addEventListener('click', () => {
+        const res = this.installEfficiencyKit(selId);
+        if (!res.ok) this.onToast('Taller Hikland', res.reason);
+        this.renderModal();
+      });
+    }
+    const ecoBtn = layout.querySelector('#hk-ws-core-econ');
+    if (ecoBtn && this.onOpenCoreEconomy) {
+      ecoBtn.addEventListener('click', () => {
+        this.closeModal();
+        this.onOpenCoreEconomy('mecanico');
       });
     }
     const circBtn = layout.querySelector('#hk-ws-circular');
