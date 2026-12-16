@@ -355,6 +355,7 @@ export class CoreEconomySystem {
     this.onCrafted = options.onCrafted || (() => {});
     this.onOpenWorkshop = options.onOpenWorkshop || null;
     this.onClose = options.onClose || (() => {});
+    this.livingTerritory = options.livingTerritory || null;
     this.rng = options.rng || Math.random;
 
     this.state = this.load();
@@ -362,6 +363,10 @@ export class CoreEconomySystem {
     this._modal = null;
     this._tab = 'herrero';
     injectCoreEconomyStyles();
+  }
+
+  setLivingTerritory(lt) {
+    this.livingTerritory = lt || null;
   }
 
   load() {
@@ -841,11 +846,14 @@ export class CoreEconomySystem {
       <button type="button" class="hk-eco-tab ${this._tab === 'herrero' ? 'active' : ''}" data-eco-tab="herrero">⚒️ Forja del Herrero</button>
       <button type="button" class="hk-eco-tab ${this._tab === 'mecanico' ? 'active' : ''}" data-eco-tab="mecanico">🔧 Banco del Mecánico</button>
       <button type="button" class="hk-eco-tab ${this._tab === 'mercado' ? 'active' : ''}" data-eco-tab="mercado">📊 Mercado Vivo</button>
+      ${this.livingTerritory ? `<button type="button" class="hk-eco-tab ${this._tab === 'territorios' ? 'active' : ''}" data-eco-tab="territorios">🗺️ Territorios Vivos</button>` : ''}
       ${this.onOpenWorkshop ? '<button type="button" class="hk-eco-tab" id="hk-eco-go-workshop" style="margin-left:auto;border-color:#7dffae;color:#b7ffd3;">🚗 Ir al Taller Hikland</button>' : ''}
     </div>`;
 
     let content = '';
-    if (this._tab === 'minero') {
+    if (this._tab === 'territorios' && this.livingTerritory) {
+      content = this.livingTerritory.renderTerritoryTabHtml();
+    } else if (this._tab === 'minero') {
       const zones = this.getMiningZones ? this.getMiningZones() : [];
       const zonesBar = zones.length
         ? `<div class="hk-eco-zones">
@@ -966,6 +974,33 @@ export class CoreEconomySystem {
         this.renderModal();
       });
     });
+    if (this.livingTerritory) {
+      body.querySelectorAll('[data-terr-nav]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const t = this.livingTerritory.getTerritory(b.dataset.terrNav);
+          if (t && this.onNavigateZone) {
+            this.onNavigateZone(t.npcPos.x, t.npcPos.z, `${t.icon} ${t.npcName}`);
+            this.closeModal();
+          }
+        });
+      });
+      body.querySelectorAll('[data-terr-deliver]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.livingTerritory.fulfillDailyOrder(b.dataset.terrDeliver, true);
+          if (!res.ok) this.onToast('Territorio Vivo', res.reason);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-terr-secret]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const t = this.livingTerritory.getTerritory(b.dataset.terrSecret);
+          if (t && t.secretSpot && this.onNavigateZone) {
+            this.onNavigateZone(t.secretSpot.x, t.secretSpot.z, `✨ ${t.secretSpot.name}`);
+            this.closeModal();
+          }
+        });
+      });
+    }
   }
 
   dispose() {

@@ -123,8 +123,11 @@ DESCUBRIR NUEVAS POSIBILIDADES (vehículos especializados, regiones inaccesibles
 - [x] **UX guiada:** chip discreto `⛏️→⚒️→🔧 [7]` en HUD, botón **📍 Marcar zona** por región minera y aviso de recetas listas al recolectar minerales.
 - [x] **Suite de pruebas reproducible:** `player/tests/verify_economy_1_1.mjs`.
 
-### Fase 2 · Territorio Vivo *(Siguiente tras aprobación de Fase 1.1)*
-Conectar regiones, recursos, asentamientos, NPCs con nombre/memoria (ampliando el patrón de Sofía Almaraz) y oportunidades comerciales reales donde la geografía tenga consecuencias económicas y narrativas.
+### Fase 2 · Territorio Vivo *(Completada — pendiente prueba en juego)*
+- [x] **4 territorios con identidad geográfica y económica** en `player/engine/livingTerritory.js`: **Valle Central**, **Costa de Ensenarua**, **Sierra del Rocío** y **Cerros Áridos**.
+- [x] **4 NPCs físicos con nombre y memoria** en el mundo 3D: **Sofía Almaraz** (Valle Central), **Capitán Mateo Ibarra** (Muelle de Ensenarua), **Maestra Elena Quiroz** (Sierra del Rocío) y **Don Tomás Beltrán** (Cerros Áridos), todos conectados a las cinemáticas de diálogo de 3 planos y conscientes de tus profesiones, vehículos construidos y acciones de días anteriores.
+- [x] **Reputación regional (`Forastero → Conocido → Aliado → Ciudadano de Honor`)**, lugares secretos desbloqueables, reliquias territoriales, **Acontecimientos Regionales diarios** y **Encargos Regionales finitos (1/día/región)** integrados en la pestaña `🗺️ Territorios Vivos` (`[7]`) y persistidos en `.hik` sin alterar los `0` exploits del Mercado Vivo.
+- [x] **Suite de pruebas reproducible:** `player/tests/verify_territory_fase2.mjs`.
 
 ### Fase 3 · Sociedad y Propiedades
 Consolidar negocios vivos, viviendas, especialización profesional, comercio entre comercios/jugadores y cooperación en barrios que evolucionan con tus decisiones.

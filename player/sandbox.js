@@ -120,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224fase1';
+} from './engine/saveGame.js?v=20261224fase2';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -138,7 +138,8 @@ import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './eng
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
-import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224e11';
+import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase2';
+import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase2';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
@@ -417,6 +418,7 @@ let hemi, sun, moon, water, gasGroup;
 let terracedRidge = null;
 let kattiNpc = null;
 let luthierNpc = null;
+let regionalNpcs = [];
 let principadoExpansion = null;
 let wildlife = null;
 let sky = null;
@@ -454,6 +456,7 @@ let clothingShops = null;
 let playerCustomizer = null;
 let soulSystem = null;
 let coreEconomy = null;
+let livingTerritory = null;
 let workshopDeliveredCar = null;
 let goldenDirector = null;
 let ensenaruaCoast = null;
@@ -1114,6 +1117,10 @@ async function buildWorld(opts = {}) {
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (luthierNpc) { removeNpc(luthierNpc); luthierNpc = null; }
+  if (regionalNpcs.length) {
+    for (const rn of regionalNpcs) removeNpc(rn);
+    regionalNpcs = [];
+  }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
@@ -1130,6 +1137,7 @@ async function buildWorld(opts = {}) {
   }
   if (terracedRidge && terracedRidge.kattiSpot) kattiNpc = spawnKatti(terracedRidge.kattiSpot);
   luthierNpc = spawnLuthier();
+  regionalNpcs = spawnRegionalNpcs();
   if (terrain.isRegionWorld && params.get('principado') !== '0') {
     try {
       principadoExpansion = createPrincipadoExpansion({ scene, terrain, world, camera, seed: state.seedText, progress: adventureHaloProgress() });
@@ -1667,6 +1675,7 @@ async function buildWorld(opts = {}) {
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
   if (vehicleWorkshop) { vehicleWorkshop.dispose(); vehicleWorkshop = null; }
   if (coreEconomy) { coreEconomy.dispose(); coreEconomy = null; }
+  livingTerritory = null;
   workshopDeliveredCar = null;
   if (goldenDirector) { goldenDirector.dispose(); goldenDirector = null; }
   coreEconomy = new CoreEconomySystem({
@@ -1719,6 +1728,16 @@ async function buildWorld(opts = {}) {
       }
     }
   });
+  livingTerritory = new LivingTerritorySystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    coreEconomy,
+    getDayIndex: () => state.dayIndex || 0,
+    getPlayerPos: () => ({ x: player.x, z: player.z }),
+    awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    onToast: (title, text) => showClueToast(title, text),
+    onNavigate: (x, z, label) => setWaypoint(x, z, label || 'Territorio Vivo', false)
+  });
+  coreEconomy.setLivingTerritory(livingTerritory);
   vehicleWorkshop = new VehicleWorkshopSystem({
     scene,
     terrain,
@@ -1985,7 +2004,7 @@ async function buildWorld(opts = {}) {
         livingCommerce.save();
       }
     },
-    onFreightDelivered: (contract) => {
+    onFreightDelivered: (contract, meta) => {
       if (coreEconomy) {
         const res = coreEconomy.recordFreightDelivery(contract);
         if (res && !res.localOnly && res.rewardItem && res.demandItem) {
@@ -1993,6 +2012,17 @@ async function buildWorld(opts = {}) {
             `📊 Intercambio Regional · ${res.toRegion}`,
             `Recibiste +1× ${res.rewardItem.icon} ${res.rewardItem.name} · Sube demanda de ${res.demandItem.name} [Tecla 7].`
           );
+        }
+      }
+      if (livingTerritory) {
+        const ltRes = livingTerritory.onFreightCompleted(contract);
+        if (ltRes && ltRes.extraPayRatio > 0 && meta && meta.pay > 0) {
+          const bonus = Math.round(meta.pay * ltRes.extraPayRatio);
+          if (bonus > 0) {
+            awardDraccoins(player, bonus);
+            updateHUD();
+            showClueToast(`${ltRes.territory.icon} Bono Territorial +${bonus} D`, `Tu reputación y el evento en ${ltRes.territory.shortName} premiaron este flete.`);
+          }
         }
       }
     },
@@ -2531,6 +2561,10 @@ async function buildSectorWorld(slide) {
   if (mountainRanges) { mountainRanges.dispose(); mountainRanges = null; }
   if (kattiNpc) { removeNpc(kattiNpc); kattiNpc = null; }
   if (luthierNpc) { removeNpc(luthierNpc); luthierNpc = null; }
+  if (regionalNpcs.length) {
+    for (const rn of regionalNpcs) removeNpc(rn);
+    regionalNpcs = [];
+  }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
@@ -4219,6 +4253,42 @@ function spawnLuthier() {
   return npc;
 }
 
+// Fase 2 · Territorio Vivo: 3 NPCs regionales nombrados con memoria y encargos propios
+// (Capitán Mateo Ibarra en Ensenarua, Maestra Elena Quiroz en Sierra del Rocío, Don Tomás Beltrán en Cerros Áridos)
+function spawnRegionalNpcs() {
+  if (!terrain) return [];
+  const spawned = [];
+  for (const t of TERRITORIES) {
+    if (t.id === 'valle_central') continue; // Sofía Almaraz ya cubre Valle Central
+    const x = t.npcPos.x;
+    const z = t.npcPos.z;
+    const y = world && world.getGround ? world.getGround(x, z, 20) : (terrain.heightAt ? terrain.heightAt(x, z) : 0);
+    const npc = createNpc({
+      x,
+      y,
+      z,
+      name: t.npcName,
+      role: t.npcRole,
+      color: t.npcColor,
+      isKey: true,
+      faceCategory: 'city'
+    });
+    if (!npc) continue;
+    npc.territoryId = t.id;
+    npc.baseYaw = Math.PI * 0.15;
+    npc.group.rotation.y = npc.baseYaw;
+    // Farol / emblema artesanal en su puesto para reconocerlos a distancia
+    const lantern = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshBasicMaterial({ color: t.color })
+    );
+    lantern.position.set(0.36, 1.35, 0.12);
+    npc.group.add(lantern);
+    spawned.push(npc);
+  }
+  return spawned;
+}
+
 function decorateKatti(npc) {
   const group = npc.group;
   const skirt = new THREE.Mesh(
@@ -5881,15 +5951,17 @@ function runChatCommand(text) {
     return;
   }
 
-  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico') {
+  if (cmd === '/forja' || cmd === '/economia' || cmd === '/mercado' || cmd === '/herrero' || cmd === '/mecanico' || cmd === '/territorios' || cmd === '/regiones') {
     if (!coreEconomy) {
       appendChat('El Núcleo Económico aún no está listo.');
       return;
     }
     document.exitPointerLock();
-    const tab = cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero');
+    const tab = (cmd === '/territorios' || cmd === '/regiones')
+      ? 'territorios'
+      : (cmd === '/mercado' ? 'mercado' : (cmd === '/mecanico' ? 'mecanico' : 'herrero'));
     coreEconomy.openModal(tab);
-    appendChat('Abriendo Núcleo Económico: Minero → Herrero → Mecánico y Mercado Vivo (tecla 7).');
+    appendChat('Abriendo Núcleo Económico y Territorios Vivos (tecla 7).');
     return;
   }
 
@@ -6442,6 +6514,7 @@ function loop(external = false) {
     if (!paused) circularEconomy.update(dt);
   }
   if (coreEconomy && !paused) coreEconomy.update();
+  if (livingTerritory && !paused) livingTerritory.update();
   if (petSystem) petSystem.update(dt, performance.now(), { photoMode: state.photoMode, cameraPos: camera.position });
   if (nahualGhosts) nahualGhosts.update(dt, performance.now());
   if (!paused) updateWildAnimalCapture(dt);
@@ -9573,14 +9646,61 @@ function startLuthierDialogue(npc) {
     };
   }
 
+  const luthierChoices = [];
+  if (livingTerritory) {
+    const vOrder = livingTerritory.getDailyOrder('valle_central');
+    if (vOrder && !vOrder.completedToday) {
+      turns.push(`Por cierto, encargo del Valle Central hoy: necesito ${vOrder.qty}× ${vOrder.item.name} (${vOrder.reason}) por ${vOrder.pay} D y +${vOrder.rep} Reputación.`);
+      if (vOrder.canFulfillNow) {
+        luthierChoices.push({
+          text: `📦 Entregar ${vOrder.qty}× ${vOrder.item.name} (+${vOrder.pay} D · +${vOrder.rep} Rep)`,
+          action: 'fulfillRegionalOrder',
+          territoryId: 'valle_central'
+        });
+      } else {
+        luthierChoices.push({
+          text: `🗺️ Ver Territorios y Forja (${vOrder.have}/${vOrder.qty} ${vOrder.item.name})`,
+          action: 'openCoreEconomy',
+          tab: 'territorios'
+        });
+      }
+    }
+  }
+
   state.dialogueState = {
     turns,
     index: 0,
     node: null,
     npc,
     locked: false,
-    choices: [],
+    choices: luthierChoices,
     onComplete
+  };
+  state.dialogueTarget = npc;
+  state.mode = 'talk';
+  state.aiming = false;
+  state.mouseAiming = false;
+  beginTalkCinema(npc);
+  $('crosshair').classList.add('hidden');
+  $('dialogue').classList.add('show');
+  document.exitPointerLock();
+  renderDialogueTurn();
+}
+
+function startRegionalNpcDialogue(npc) {
+  if (!npc || !npc.territoryId || !livingTerritory) return;
+  const unlockedVehs = vehicleWorkshop && vehicleWorkshop.state && Array.isArray(vehicleWorkshop.state.unlocked)
+    ? vehicleWorkshop.state.unlocked
+    : [];
+  const data = livingTerritory.buildRegionalNpcDialogue(npc.territoryId, { unlockedVehicles: unlockedVehs });
+  state.dialogueState = {
+    turns: data.turns,
+    index: 0,
+    node: null,
+    npc,
+    locked: false,
+    choices: data.choices || [],
+    onComplete: null
   };
   state.dialogueTarget = npc;
   state.mode = 'talk';
@@ -9653,6 +9773,10 @@ function startDialogue(npc) {
   }
   if (npc && npc.luthier) {
     startLuthierDialogue(npc);
+    return;
+  }
+  if (npc && npc.territoryId && livingTerritory) {
+    startRegionalNpcDialogue(npc);
     return;
   }
   if (npc && npc.cafeId) {
@@ -9758,6 +9882,28 @@ function applyChoices(choice) {
     const sid = choice.settlementId || 'all';
     closeDialogue(true);
     citizenMarket.openDirectory(sid);
+    return;
+  }
+  if (choice.action === 'fulfillRegionalOrder' && livingTerritory && choice.territoryId) {
+    const res = livingTerritory.fulfillDailyOrder(choice.territoryId, false);
+    if (!res.ok) showClueToast('Territorio Vivo', res.reason);
+    closeDialogue(true);
+    return;
+  }
+  if (choice.action === 'openCoreEconomy' && coreEconomy) {
+    const tab = choice.tab || 'herrero';
+    closeDialogue(true);
+    document.exitPointerLock();
+    coreEconomy.openModal(tab);
+    return;
+  }
+  if (choice.action === 'markTerritorySecret' && livingTerritory && choice.territoryId) {
+    const t = livingTerritory.getTerritory(choice.territoryId);
+    if (t && t.secretSpot) {
+      setWaypoint(t.secretSpot.x, t.secretSpot.z, `✨ ${t.secretSpot.name}`, false);
+      showClueToast('📍 Lugar secreto marcado', t.secretSpot.name);
+    }
+    closeDialogue(true);
     return;
   }
   if (choice.effects) {
@@ -11003,6 +11149,7 @@ function currentSavePayload() {
     circularEconomy: circularEconomy ? circularEconomy.serialize() : null,
     soul: soulSystem ? soulSystem.serialize() : null,
     coreEconomy: coreEconomy ? coreEconomy.serialize() : null,
+    livingTerritory: livingTerritory ? livingTerritory.serialize() : null,
     realEstate: realEstate && realEstate.serialize ? realEstate.serialize() : null,
     vehicleWorkshop: vehicleWorkshop && vehicleWorkshop.serialize ? vehicleWorkshop.serialize() : null,
     observatory: observatory && observatory.serialize ? observatory.serialize() : null,
@@ -11108,6 +11255,10 @@ function applySaveData(save) {
   if (coreEconomy) {
     if (save.coreEconomy) coreEconomy.restore(save.coreEconomy);
     else if (coreEconomy.resetToDefault) coreEconomy.resetToDefault();
+  }
+  if (livingTerritory) {
+    if (save.livingTerritory) livingTerritory.restore(save.livingTerritory);
+    else if (livingTerritory.resetToDefault) livingTerritory.resetToDefault();
   }
   if (realEstate) {
     if (save.realEstate && realEstate.restore) realEstate.restore(save.realEstate);
@@ -14025,6 +14176,9 @@ function onMineralCollected(res) {
         : '';
       ecoNote = ` · +${ext.added} a Forja${ext.bonus > 0 ? ' (¡Veta Doble!)' : ''}${ready} [7]`;
     }
+  }
+  if (livingTerritory) {
+    livingTerritory.onMineralExtractedAt(player.x, player.z, res);
   }
   const tag = res.isNew ? 'NUEVO MINERAL DESCUBIERTO' : 'MINERAL RECOLECTADO';
   showClueToast(
