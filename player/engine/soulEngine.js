@@ -14,6 +14,40 @@ export const FROZEN_CLOCK_TIME = '06:55';
 export const PROLOGUE_FREEZE_SECONDS = 180; // 3 minutos reales con el sol detenido al despertar
 export const MEMORY_HOUSES_TARGET = 12;
 
+// Fase 5 · Pulso del Tiempo: cada gran hito comunitario/narrativo devuelve 1 minuto real a Hikland (06:55 -> 07:00)
+export const WORLD_PULSE_MILESTONES = [
+  {
+    minute: 1, clock: '06:56', id: 'pulse_craft',
+    title: '06:56 · Despertar del Oficio',
+    requirement: 'Alcanza Nivel 2 en Minero, Herrero o Mecánico, o ensambla un vehículo especializado.',
+    miztliLine: '¿Escuchaste ese tictac en la plaza? Al dominar un oficio real, las manecillas avanzaron a las 06:56.'
+  },
+  {
+    minute: 2, clock: '06:57', id: 'pulse_territory',
+    title: '06:57 · Pulso de los Territorios',
+    requirement: 'Alcanza rango Conocido en 2 Territorios Vivos o consigue 1 Reliquia Territorial.',
+    miztliLine: 'Los caminos entre la costa, la sierra y las dunas vuelven a hablarse. El reloj marca las 06:57.'
+  },
+  {
+    minute: 3, clock: '06:58', id: 'pulse_community',
+    title: '06:58 · Obra de la Comunidad',
+    requirement: 'Completa al menos 1 Proyecto Cooperativo de Barrio o lleva un barrio a Barrio Próspero.',
+    miztliLine: 'Cuando la gente construye junta algo que permanece, el Guardián pierde fuerza: ya son las 06:58.'
+  },
+  {
+    minute: 4, clock: '06:59', id: 'pulse_memory',
+    title: '06:59 · Archivo del Cielo y la Memoria',
+    requirement: 'Escucha 4 Casas-Memoria y calibra 3 Constelaciones (o revela el secreto de Miztli).',
+    miztliLine: 'Falta un solo minuto… las estrellas y las casas por fin cantan la misma hora: 06:59.'
+  },
+  {
+    minute: 5, clock: '07:00', id: 'pulse_dawn',
+    title: '07:00 · El Nuevo Amanecer (Tiempo Devuelto)',
+    requirement: 'Reúne los 4 minutos previos + 2 Obras Comunitarias y 6+ Casas-Memoria (o las 12 Casas-Memoria).',
+    miztliLine: '¡07:00! El tiempo volvió a Hikland… no porque vencieras a nadie, sino porque devolviste la vida a las casas, los oficios y la comunidad.'
+  }
+];
+
 // ---------------- 12 CASAS-MEMORIA (La casa como archivo emocional) ----------------
 export const MEMORY_HOUSES_12 = [
   {
@@ -263,6 +297,9 @@ function defaultState() {
     luthierMet: false,
     luthierTalkCount: 0,
     plazaMusicDays: [],
+    pulseMinutes: 0,          // 0..5 -> 06:55 .. 07:00 (Pulso del Tiempo de Fase 5)
+    pulseMilestones: [],      // ids de WORLD_PULSE_MILESTONES desbloqueados
+    dawnRestored: false,      // true al alcanzar las 07:00
     pendingConsequences: [],   // [{ id, dueDay, kind, title, message, rewardKind, rewardData, houseId, x, z, familyName }]
     resolvedConsequences: [],
     lastMorningDay: -1,
@@ -382,11 +419,13 @@ export class HiklandSoulSystem {
     this.getSeason = options.getSeason || (() => 'spring');
     this.getPlayerPos = options.getPlayerPos || (() => ({ x: 0, y: 0, z: 0 }));
     this.getConstellationsCount = options.getConstellationsCount || (() => 0);
+    this.getWorldSnapshot = options.getWorldSnapshot || (() => ({}));
     this.onToast = options.onToast || (() => {});
     this.onMiztliSpeak = options.onMiztliSpeak || ((msg) => this.onToast('🐱 Miztli', msg));
     this.onMiztliSkyCue = options.onMiztliSkyCue || (() => {});
     this.onWorldMarkAdded = options.onWorldMarkAdded || (() => {});
     this.onVillaMemoryUnlock = options.onVillaMemoryUnlock || (() => {});
+    this.onDawnRestored = options.onDawnRestored || (() => {});
     this.onNavigate = options.onNavigate || (() => {});
     this.onClose = options.onClose || (() => {});
 
@@ -413,6 +452,9 @@ export class HiklandSoulSystem {
           learnedSongs: Array.isArray(raw.learnedSongs) ? raw.learnedSongs : [],
           unlockedKeys: Array.isArray(raw.unlockedKeys) ? raw.unlockedKeys : [],
           plazaMusicDays: Array.isArray(raw.plazaMusicDays) ? raw.plazaMusicDays : [],
+          pulseMinutes: Math.max(0, Math.min(5, Number(raw.pulseMinutes) || 0)),
+          pulseMilestones: Array.isArray(raw.pulseMilestones) ? [...new Set(raw.pulseMilestones)] : [],
+          dawnRestored: !!raw.dawnRestored,
           pendingConsequences: Array.isArray(raw.pendingConsequences) ? raw.pendingConsequences : [],
           resolvedConsequences: Array.isArray(raw.resolvedConsequences) ? raw.resolvedConsequences.slice(-24) : []
         };
@@ -444,6 +486,9 @@ export class HiklandSoulSystem {
       worldMarks: snapshot.worldMarks && typeof snapshot.worldMarks === 'object' ? snapshot.worldMarks : {},
       learnedSongs: Array.isArray(snapshot.learnedSongs) ? snapshot.learnedSongs : [],
       unlockedKeys: Array.isArray(snapshot.unlockedKeys) ? snapshot.unlockedKeys : [],
+      pulseMinutes: Math.max(0, Math.min(5, Number(snapshot.pulseMinutes) || 0)),
+      pulseMilestones: Array.isArray(snapshot.pulseMilestones) ? [...new Set(snapshot.pulseMilestones)] : [],
+      dawnRestored: !!snapshot.dawnRestored,
       pendingConsequences: Array.isArray(snapshot.pendingConsequences) ? snapshot.pendingConsequences : [],
       resolvedConsequences: Array.isArray(snapshot.resolvedConsequences) ? snapshot.resolvedConsequences.slice(-24) : []
     };
@@ -579,6 +624,74 @@ export class HiklandSoulSystem {
     return true;
   }
 
+  // ---------------- Fase 5 · Pulso del Tiempo (06:55 -> 07:00) ----------------
+  getWorldClockTime() {
+    const mins = Math.max(0, Math.min(5, Number(this.state.pulseMinutes) || 0));
+    if (mins >= 5 || this.state.dawnRestored) return '07:00';
+    return '06:' + String(55 + mins);
+  }
+
+  evaluateWorldPulse(snapshot = null) {
+    const snap = snapshot || (this.getWorldSnapshot ? this.getWorldSnapshot() : {}) || {};
+    const maxProfLvl = Math.max(
+      Number(snap.mineroLevel) || 1,
+      Number(snap.herreroLevel) || 1,
+      Number(snap.mecanicoLevel) || 1
+    );
+    const specializedVehicles = Number(snap.specializedVehicles) || 0;
+    const knownTerritories = Number(snap.knownTerritories) || 0;
+    const relicsCount = Number(snap.relicsCount) || 0;
+    const completedProjects = Number(snap.completedProjects) || 0;
+    const prosperousNeighborhoods = Number(snap.prosperousNeighborhoods) || 0;
+    const visitedHouses = this.state.visitedHouseMemories.length;
+    const constellations = Number(snap.constellationsCount != null ? snap.constellationsCount : this.getConstellationsCount()) || 0;
+
+    const checks = {
+      pulse_craft: maxProfLvl >= 2 || specializedVehicles >= 1,
+      pulse_territory: knownTerritories >= 2 || relicsCount >= 1,
+      pulse_community: completedProjects >= 1 || prosperousNeighborhoods >= 1,
+      pulse_memory: (visitedHouses >= 4 && constellations >= 3) || !!this.state.miztliSecretRevealed
+    };
+    const fourReady = checks.pulse_craft && checks.pulse_territory && checks.pulse_community && checks.pulse_memory;
+    checks.pulse_dawn = (fourReady && completedProjects >= 2 && visitedHouses >= 6) || visitedHouses >= MEMORY_HOUSES_TARGET;
+
+    const unlockedNow = [];
+    for (const m of WORLD_PULSE_MILESTONES) {
+      if (checks[m.id] && !this.state.pulseMilestones.includes(m.id)) {
+        this.state.pulseMilestones.push(m.id);
+        unlockedNow.push(m);
+        this.unlockMemoryFragment('pulse_' + m.id, `${m.title}: ${m.miztliLine}`, false);
+      }
+    }
+    const prevMins = this.state.pulseMinutes || 0;
+    this.state.pulseMinutes = Math.min(5, this.state.pulseMilestones.length);
+    if (checks.pulse_dawn || this.state.pulseMinutes >= 5) {
+      this.state.pulseMinutes = 5;
+      if (!this.state.dawnRestored) {
+        this.state.dawnRestored = true;
+        this.onDawnRestored();
+      }
+    }
+    if (unlockedNow.length > 0 || this.state.pulseMinutes !== prevMins) {
+      this.save();
+      const latest = unlockedNow[unlockedNow.length - 1];
+      if (latest) {
+        this.onToast(`🕰️ Pulso del Tiempo · ${latest.title}`, latest.miztliLine);
+        this.onMiztliSpeak(latest.miztliLine);
+      }
+    }
+    return {
+      clock: this.getWorldClockTime(),
+      minutes: this.state.pulseMinutes,
+      dawnRestored: this.state.dawnRestored,
+      milestones: WORLD_PULSE_MILESTONES.map((m) => ({
+        ...m,
+        done: this.state.pulseMilestones.includes(m.id)
+      })),
+      unlockedNow
+    };
+  }
+
   // ---------------- Memoria de Miztli (últimas 5 acciones + 3 estados de ánimo) ----------------
   _recomputeMood() {
     const t = this.state.miztliTrust || 0;
@@ -611,6 +724,15 @@ export class HiklandSoulSystem {
     if (type === 'nahual_shift') {
       return 'Miztli parpadea despacio. "Cuidado con cambiar de piel frente a la gente; no todos olvidaron el miedo antiguo."';
     }
+    if (type === 'territory_order') {
+      return 'Miztli agita la cola mirando el camino. "Cuando una región ayuda a otra, el tiempo vuelve a correr por las carreteras."';
+    }
+    if (type === 'project_completed') {
+      return 'Miztli salta sobre una piedra cerca de la obra. "Eso que levantaron juntos no puede encerrarlo ninguna torre."';
+    }
+    if (type === 'business_harvest') {
+      return 'Miztli ronronea al oír el ritmo del taller. "Otro amanecer donde el barrio despertó trabajando por su cuenta."';
+    }
     if (count >= 5) {
       return `Miztli te observa con atención (${mood}). "Ya sé cómo caminas por este mundo: ${label}."`;
     }
@@ -628,6 +750,10 @@ export class HiklandSoulSystem {
       spirit_freed: 9,
       photo_hung: 6,
       freight_delivered: 5,
+      territory_order: 8,
+      project_completed: 14,
+      business_harvest: 6,
+      relic_earned: 12,
       nahual_shift: 2,
       combat_harm: -18
     };
@@ -676,6 +802,16 @@ export class HiklandSoulSystem {
           song: nextSong
         });
       }
+    } else if (type === 'project_completed') {
+      this.scheduleDeferredConsequence({
+        delayDays: 2,
+        kind: 'community_celebration',
+        title: '🏛️ Eco Comunitario (2 días después)',
+        message: `Los vecinos de ${opts.territoryName || 'la región'} se reunieron junto a "${opts.projectName || 'la obra comunitaria'}" para celebrar que el tiempo vuelve a avanzar.`,
+        rewardKind: 'memory',
+        memoryId: 'eco_obra_' + (opts.projectId || day),
+        memoryText: `Celebración comunitaria en ${opts.territoryName || 'Hikland'} junto a ${opts.projectName || 'la nueva obra'}.`
+      });
     } else if (type === 'nahual_public') {
       this.scheduleDeferredConsequence({
         delayDays: 2,
@@ -1000,6 +1136,7 @@ export class HiklandSoulSystem {
     // Nodo principal: Miztli + Prólogo + Últimas 5 acciones
     const actions = this.state.recentActions;
     const frags = this.state.discoveredMemories;
+    const pulse = this.evaluateWorldPulse();
     const layerText = layer >= 3
       ? 'Capa 3/3 · Revelado: Miztli nació a las 06:55 como fragmento vivo del tiempo que falta.'
       : (layer === 2
@@ -1007,8 +1144,8 @@ export class HiklandSoulSystem {
         : 'Capa 1/3 · Prólogo: Miztli observa el cielo y no explica su pasado.');
     return `
       <div class="hk-soul-detail-head">
-        <h3>🐱 Miztli y tu Memoria</h3>
-        <span class="hk-soul-badge">${layerText.split('·')[0].trim()}</span>
+        <h3>🐱 Miztli y Pulso del Tiempo (${pulse.clock})</h3>
+        <span class="hk-soul-badge ${pulse.dawnRestored ? 'ok' : ''}">${pulse.dawnRestored ? '07:00 · Nuevo Amanecer ✓' : `${pulse.minutes}/5 min devueltos`}</span>
       </div>
       <div class="hk-soul-quote">
         <b>${esc(sunStatus)}</b><br>
@@ -1018,6 +1155,10 @@ export class HiklandSoulSystem {
         <button type="button" class="hk-soul-action-btn" id="hk-soul-mark-miztli">🔦 Zona de Miztli en el Valle (usa linterna L + oído)</button>
       ` : ''}
       <div class="hk-soul-mini-list">
+        <div class="hk-soul-item ${pulse.dawnRestored ? 'found' : ''}">
+          <small>🕰️ PULSO DEL TIEMPO (06:55 → 07:00 · INTEGRA ECONOMÍA, TERRITORIOS, SOCIEDAD Y ALMA)</small>
+          ${pulse.milestones.map((m) => `${m.done ? '✅' : '⬜'} <b>${esc(m.title)}</b> — <span style="opacity:.82;">${esc(m.requirement)}</span>`).join('<br>')}
+        </div>
         <div class="hk-soul-item">
           <small>ÚLTIMAS 5 ACCIONES QUE MIZTLI RECUERDA (${mood.toUpperCase()})</small>
           ${actions.length ? actions.slice().reverse().map((a) => `• ${esc(a.label)} <span style="opacity:.6;">(Día ${a.day + 1})</span>`).join('<br>') : 'Miztli observa en silencio esperando tu primer paso.'}
@@ -1090,9 +1231,9 @@ export class HiklandSoulSystem {
           <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,209,102,0.14)" stroke-width="0.6" stroke-dasharray="2 2"/>
           ${svgLines}
         </svg>
-        <div class="hk-soul-core">
-          <b>${FROZEN_CLOCK_TIME}</b>
-          <small>HOVER / CLIC</small>
+        <div class="hk-soul-core" style="${this.state.dawnRestored ? 'border-color:#7dffae;box-shadow:0 0 32px rgba(125,255,174,.45);' : ''}">
+          <b style="${this.state.dawnRestored ? 'color:#7dffae;' : ''}">${this.getWorldClockTime()}</b>
+          <small>${this.state.dawnRestored ? 'AMANECER' : 'HOVER / CLIC'}</small>
         </div>
         ${nodesHtml}
       </div>

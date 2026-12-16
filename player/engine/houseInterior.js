@@ -57,16 +57,16 @@ function makeRugTexture(accentHex = '#3a7c80') {
   return tex;
 }
 
-function makeStoppedClockTexture() {
+function makeStoppedClockTexture(isRestoredDawn = false) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext('2d');
   if (!ctx) return null;
-  ctx.fillStyle = '#f6efe2';
+  ctx.fillStyle = isRestoredDawn ? '#fff8e1' : '#f6efe2';
   ctx.beginPath(); ctx.arc(64, 64, 58, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#4a3524'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.strokeStyle = isRestoredDawn ? '#d9a441' : '#4a3524'; ctx.lineWidth = 7; ctx.stroke();
   ctx.strokeStyle = '#2b241d'; ctx.lineWidth = 3;
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
@@ -75,14 +75,14 @@ function makeStoppedClockTexture() {
     ctx.lineTo(64 + Math.sin(a) * 52, 64 - Math.cos(a) * 52);
     ctx.stroke();
   }
-  // Manecillas detenidas a las 06:55 (en todas las casas de Hikland!)
-  const hourAng = ((6 + 55 / 60) / 12) * Math.PI * 2;
-  const minAng = (55 / 60) * Math.PI * 2;
+  // 06:55 detenido vs 07:00 Nuevo Amanecer (Fase 5)
+  const hourAng = (isRestoredDawn ? (7 / 12) : ((6 + 55 / 60) / 12)) * Math.PI * 2;
+  const minAng = (isRestoredDawn ? 0 : (55 / 60)) * Math.PI * 2;
   ctx.strokeStyle = '#1b1815'; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.sin(hourAng) * 29, 64 - Math.cos(hourAng) * 29); ctx.stroke();
-  ctx.strokeStyle = '#8f2424'; ctx.lineWidth = 3.5;
+  ctx.strokeStyle = isRestoredDawn ? '#2e9e66' : '#8f2424'; ctx.lineWidth = 3.5;
   ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64 + Math.sin(minAng) * 42, 64 - Math.cos(minAng) * 42); ctx.stroke();
-  ctx.fillStyle = '#8f2424';
+  ctx.fillStyle = isRestoredDawn ? '#2e9e66' : '#8f2424';
   ctx.beginPath(); ctx.arc(64, 64, 4.5, 0, Math.PI * 2); ctx.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -155,6 +155,8 @@ export class HouseInteriorSystem {
     this._anchorMesh = null;
     this._photoPlane = null;
     this._photoMat = null;
+    this._clockMat = null;
+    this._dawnRestored = false;
     this._wallMat = null;
     this._rugMat = null;
     this._light = null;
@@ -292,11 +294,13 @@ export class HouseInteriorSystem {
     bush.position.set(3.5, 0.62, -3.3);
     this.group.add(bush);
 
-    // Reloj de pared detenido a las 06:55 (pista en todas las casas de «El tiempo que falta»)
-    const clockTex = makeStoppedClockTexture();
+    // Reloj de pared detenido a las 06:55 (avanza a 07:00 al restaurar el tiempo en Fase 5!)
+    const clockTex = makeStoppedClockTexture(false);
+    const clockMat = new THREE.MeshBasicMaterial({ map: clockTex, color: clockTex ? 0xffffff : 0xf4ead8 });
+    this._clockMat = clockMat;
     const clockFace = new THREE.Mesh(
       new THREE.CircleGeometry(0.42, 20),
-      new THREE.MeshBasicMaterial({ map: clockTex, color: clockTex ? 0xffffff : 0xf4ead8 })
+      clockMat
     );
     clockFace.position.set(2.8, 2.35, -ROOM_D * 0.5 + 0.08);
     this.group.add(clockFace);
@@ -341,6 +345,18 @@ export class HouseInteriorSystem {
     }
     this._petMesh = null;
     this._anchorMesh = null;
+  }
+
+  setDawnRestored(restored) {
+    const next = !!restored;
+    if (next === this._dawnRestored) return;
+    this._dawnRestored = next;
+    if (this._clockMat) {
+      if (this._clockMat.map) this._clockMat.map.dispose();
+      this._clockMat.map = makeStoppedClockTexture(next);
+      this._clockMat.needsUpdate = true;
+    }
+    if (this.active) this._renderBar();
   }
 
   _applyWallPhoto(photoObj) {
@@ -455,9 +471,10 @@ export class HouseInteriorSystem {
     actions += `<button type="button" class="hk-int-btn exit" id="hk-int-exit">🚪 Salir a la calle [E]</button>`;
 
     const mem = c.memory;
+    const clockLabel = this._dawnRestored ? '🌅 07:00 · Tiempo Devuelto' : '🕰️ 06:55';
     const memHtml = mem
       ? `<div style="width:100%;font-size:.72rem;color:#ffe6b5;border-top:1px solid rgba(255,209,102,.22);padding-top:6px;margin-top:2px;line-height:1.4;">
-          <b>🕰️ 06:55 · ${mem.name} (${mem.family})</b> — <i>"${mem.oneLine}"</i><br>
+          <b>${clockLabel} · ${mem.name} (${mem.family})</b> — <i>"${mem.oneLine}"</i><br>
           <span style="color:#9eeeff;">✦ Objeto-ancla (${mem.anchorName}): ${mem.fragment}</span>
         </div>`
       : '';

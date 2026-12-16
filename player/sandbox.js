@@ -139,14 +139,14 @@ import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './en
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
 import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase4';
-import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase2';
+import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase5';
 import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
 import { WorldSyncClient } from './engine/worldSync.js?v=20261224fase4';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
-import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224soul';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224fase5';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
-import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261224almav2';
+import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261224fase5';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -1465,11 +1465,13 @@ async function buildWorld(opts = {}) {
     getSeason: () => state.season || 'spring',
     getPlayerPos: () => ({ x: player.x, y: player.y, z: player.z }),
     getConstellationsCount: () => (observatory && observatory.discoveredCount ? observatory.discoveredCount() : 0),
+    getWorldSnapshot: () => buildWorldPulseSnapshot(),
     onToast: (title, text) => showClueToast(title, text),
     onMiztliSpeak: (msg) => showClueToast('🐱 Miztli', msg),
     onMiztliSkyCue: () => { if (nahualGuide && nahualGuide.triggerSkyStareCue) nahualGuide.triggerSkyStareCue(); },
     onWorldMarkAdded: () => { if (houseAuras && houseAuras.syncSoulWorldMarks) houseAuras.syncSoulWorldMarks(); },
     onVillaMemoryUnlock: () => { if (realEstate && realEstate.unlockVillaByMemoryHouses) realEstate.unlockVillaByMemoryHouses(); },
+    onDawnRestored: () => { if (houseInterior && houseInterior.setDawnRestored) houseInterior.setDawnRestored(true); },
     onNavigate: (x, z, name) => setWaypoint(x, z, name || 'Memoria', false),
     onClose: () => {
       if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen && !state.inventoryOpen && !$('pause').classList.contains('show')) {
@@ -1720,6 +1722,7 @@ async function buildWorld(opts = {}) {
     onCrafted: ({ recipe, item }) => {
       if (soulSystem && item) {
         soulSystem.recordAction('craft_component', `Fabricaste ${item.name} (${recipe.profession})`, { trustDelta: 4, silent: true });
+        soulSystem.evaluateWorldPulse();
       }
       updateHUD();
     },
@@ -1754,10 +1757,24 @@ async function buildWorld(opts = {}) {
     getDayIndex: () => state.dayIndex || 0,
     awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
     onToast: (title, text) => showClueToast(title, text),
-    onProjectCompleted: () => syncCommunityMonuments()
+    onProjectCompleted: (proj) => {
+      syncCommunityMonuments();
+      if (soulSystem && proj) {
+        const t = livingTerritory ? livingTerritory.getTerritory(proj.territoryId) : null;
+        soulSystem.recordAction('project_completed', `Completaste la obra comunitaria: ${proj.name}`, {
+          projectId: proj.id,
+          projectName: proj.name,
+          territoryName: t ? t.shortName : 'Hikland'
+        });
+        soulSystem.evaluateWorldPulse();
+      }
+    }
   });
   coreEconomy.setSocietyNetwork(societyNetwork);
   syncCommunityMonuments();
+  if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
+    houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
+  }
   worldSync = new WorldSyncClient({
     worldId: 'hikland_' + String(state.seedText || terrain.seedText || 'main').replace(/[^a-zA-Z0-9_-]/g, '_'),
     onToast: (title, text) => showClueToast(title, text)
@@ -4379,6 +4396,48 @@ function syncCommunityMonuments() {
   }
 }
 
+// Fase 5 · Snapshot unificado de Economía, Territorios, Sociedad y Observatorio para el Pulso del Tiempo (06:55 -> 07:00)
+function buildWorldPulseSnapshot() {
+  const mineroLevel = coreEconomy ? coreEconomy.getProfessionLevel('minero') : 1;
+  const herreroLevel = coreEconomy ? coreEconomy.getProfessionLevel('herrero') : 1;
+  const mecanicoLevel = coreEconomy ? coreEconomy.getProfessionLevel('mecanico') : 1;
+  const unlockedVehs = vehicleWorkshop && vehicleWorkshop.state && Array.isArray(vehicleWorkshop.state.unlocked)
+    ? vehicleWorkshop.state.unlocked
+    : [];
+  const specializedVehicles = ['atv4x4', 'pickup', 'truck', 'avioneta'].filter((id) => unlockedVehs.includes(id)).length;
+  let knownTerritories = 0;
+  let relicsCount = 0;
+  if (livingTerritory) {
+    for (const t of TERRITORIES) {
+      if (livingTerritory.getRank(t.id).level >= 2) knownTerritories++;
+    }
+    relicsCount = Array.isArray(livingTerritory.state.relics) ? livingTerritory.state.relics.length : 0;
+  }
+  let completedProjects = 0;
+  let prosperousNeighborhoods = 0;
+  if (societyNetwork) {
+    for (const p of NEIGHBORHOOD_PROJECTS) {
+      const pr = societyNetwork.state.projectProgress && societyNetwork.state.projectProgress[p.id];
+      if (pr && pr.completed) completedProjects++;
+    }
+    for (const t of TERRITORIES) {
+      if (societyNetwork.getNeighborhoodStage(t.id).level >= 2) prosperousNeighborhoods++;
+    }
+  }
+  const constellationsCount = observatory && observatory.discoveredCount ? observatory.discoveredCount() : 0;
+  return {
+    mineroLevel,
+    herreroLevel,
+    mecanicoLevel,
+    specializedVehicles,
+    knownTerritories,
+    relicsCount,
+    completedProjects,
+    prosperousNeighborhoods,
+    constellationsCount
+  };
+}
+
 function decorateKatti(npc) {
   const group = npc.group;
   const skirt = new THREE.Mesh(
@@ -6741,6 +6800,11 @@ function loop(external = false) {
   }
   if (soulSystem && !paused) {
     soulSystem.update(dt, { valleyPoint: { x: -420, z: 360 } });
+    state._pulseCheckT = (state._pulseCheckT || 0) + dt;
+    if (state._pulseCheckT >= 4.0) {
+      state._pulseCheckT = 0;
+      soulSystem.evaluateWorldPulse();
+    }
     // Detección orgánica del prólogo: si el jugador mira al cielo/sol mientras está detenido en las 06:55
     if (soulSystem.isSunFrozenByPrologue() && state.started && state.mode === 'foot') {
       if (cam.pitch < -0.34) {
@@ -9741,6 +9805,17 @@ function startLuthierDialogue(npc) {
   }
 
   const luthierChoices = [];
+  if (soulSystem) {
+    const pulse = soulSystem.evaluateWorldPulse();
+    if (pulse.dawnRestored) {
+      turns.push('¡Lo lograste! Mira el reloj de la plaza: por fin marca las 07:00. El Guardián no pudo contra una comunidad que recuerda y construye.');
+    } else if (pulse.clock !== '06:55') {
+      turns.push(`¿Notas el pulso de la ciudad? El tiempo ya avanzó hasta las ${pulse.clock} gracias a tus oficios y a los barrios vivos.`);
+    }
+  }
+  if (societyNetwork && societyNetwork.isProjectCompletedForTerritory('valle_central')) {
+    turns.push('La Forja Comunitaria y la Plaza Iluminada transformaron este lugar. Ahora afinamos instrumentos incluso al anochecer.');
+  }
   if (livingTerritory) {
     const vOrder = livingTerritory.getDailyOrder('valle_central');
     if (vOrder && !vOrder.completedToday) {
@@ -9786,7 +9861,13 @@ function startRegionalNpcDialogue(npc) {
   const unlockedVehs = vehicleWorkshop && vehicleWorkshop.state && Array.isArray(vehicleWorkshop.state.unlocked)
     ? vehicleWorkshop.state.unlocked
     : [];
-  const data = livingTerritory.buildRegionalNpcDialogue(npc.territoryId, { unlockedVehicles: unlockedVehs });
+  const data = livingTerritory.buildRegionalNpcDialogue(npc.territoryId, {
+    unlockedVehicles: unlockedVehs,
+    worldClock: soulSystem ? soulSystem.getWorldClockTime() : '06:55',
+    dawnRestored: !!(soulSystem && soulSystem.state && soulSystem.state.dawnRestored),
+    constellationsCount: observatory && observatory.discoveredCount ? observatory.discoveredCount() : 0,
+    projectCompleted: !!(societyNetwork && societyNetwork.isProjectCompletedForTerritory(npc.territoryId))
+  });
   state.dialogueState = {
     turns: data.turns,
     index: 0,
@@ -9981,6 +10062,10 @@ function applyChoices(choice) {
   if (choice.action === 'fulfillRegionalOrder' && livingTerritory && choice.territoryId) {
     const res = livingTerritory.fulfillDailyOrder(choice.territoryId, false);
     if (!res.ok) showClueToast('Territorio Vivo', res.reason);
+    else if (soulSystem) {
+      soulSystem.recordAction('territory_order', `Entregaste un encargo en ${res.order.territoryName}`);
+      soulSystem.evaluateWorldPulse();
+    }
     closeDialogue(true);
     return;
   }
@@ -11344,6 +11429,7 @@ function applySaveData(save) {
   if (soulSystem && save.soul) {
     soulSystem.restore(save.soul);
     if (houseAuras && houseAuras.syncSoulWorldMarks) houseAuras.syncSoulWorldMarks();
+    if (houseInterior && houseInterior.setDawnRestored) houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
   }
   // Higiene de persistencia .hik: si la partida es antigua y omite un subsistema,
   // lo inicializamos limpio a valores por defecto para evitar contaminación entre sesiones.

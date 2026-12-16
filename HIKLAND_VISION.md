@@ -143,8 +143,10 @@ DESCUBRIR NUEVAS POSIBILIDADES (vehículos especializados, regiones inaccesibles
 - [x] **Cliente autoritativo con degradación limpia** en `player/engine/worldSync.js` integrado como pestaña **`🌐 Mundo Compartido`** dentro de `[7]` (`/mmo`, `/servidor`, `/p2p`), manteniendo el Modo Local `.hik` intacto cuando no hay servidor PHP activo.
 - [x] **Suite de pruebas autoritativa y anti-cheat reproducible:** `player/tests/verify_server_fase4.php`.
 
-### Fase 5 · Mundo Vivo y Narrativa Integrada
-Integración profunda de Alma v2, Miztli, las 12 Casas-Memoria, constelaciones, misterios y progresión comunitaria a largo plazo dentro de la sociedad persistente (manteniendo vivo todo el contenido actual de Alma durante las fases anteriores).
+### Fase 5 · Mundo Vivo y Narrativa Integrada *(Completada — HIKLAND · Mundo Vivo 1.0 cerrado)*
+- [x] **Pulso del Tiempo (`06:55 → 06:56 → 06:57 → 06:58 → 06:59 → 07:00 · Nuevo Amanecer`)** en `player/engine/soulEngine.js`: cada avance real en Economía 1.1 (oficios/vehículos), Territorio Vivo (reputación/reliquias), Sociedad (proyectos cooperativos) y Alma v2 (Casas-Memoria/constelaciones/Miztli) devuelve 1 minuto real al reloj del mundo.
+- [x] **Consecuencia ambiental y narrativa compartida:** al alcanzar las `07:00`, el reloj de pared de `houseInterior.js` y el núcleo central de la Crónica Viva (`[9]`) pasan de `06:55` a `07:00` en dorado; Miztli reacciona a encargos regionales, obras comunitarias (con Eco Diferido a 2 días) y negocios; y los 4 NPCs nombrados (Sofía, Mateo, Elena y Don Tomás) comentan tus obras, tus constelaciones y el avance del reloj.
+- [x] **Suite de integración total reproducible:** `player/tests/verify_world_fase5.mjs` (validada junto a las suites de Fase 1.1, Fase 2, Fase 3 y Fase 4).
 
 ---
 

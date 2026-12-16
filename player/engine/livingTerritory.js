@@ -426,7 +426,27 @@ export class LivingTerritorySystem {
       turns.push(`Se nota que ya dominas tu oficio (Minero Niv.${minLvl} · Herrero Niv.${smithLvl} · Mecánico Niv.${mechLvl}). La gente aquí valora el trabajo real.`);
     }
 
-    // 4. Acontecimiento activo hoy + lugar secreto si ya eres Conocido (Rango 2+)
+    // 4. Acontecimiento activo hoy + lugar secreto + conciencia narrativa de Fase 5 (06:55, obras y constelaciones)
+    if (ctx.projectCompleted) {
+      if (t.id === 'ensenarua') {
+        turns.push('¡Mira esa Grúa Portuaria que levantamos juntos en el muelle! Desde que empezó a girar, hasta la marea de las 06:55 volvió a romper a tiempo.');
+      } else if (t.id === 'sierra_rocio') {
+        turns.push('El Refugio de Cartógrafos ya protege la sierra. Anoche, desde su techo, las estrellas de hace mil años se veían más claras que nunca.');
+      } else {
+        turns.push('La Estación de Dunas está viva gracias a tus aportes. Mi hermano Don Aurelio, el relojero de la Casa III, siempre dijo que solo el trabajo compartido rompe la pausa del Guardián.');
+      }
+    } else if (t.id === 'cerros_aridos' && rank.level >= 2) {
+      turns.push('Te cuento algo entre nosotros: mi hermano Don Aurelio Beltrán reparaba los relojes del valle hasta que todos se clavaron en las 06:55. Si encuentras su taller, escucharás su historia.');
+    } else if (t.id === 'sierra_rocio' && (Number(ctx.constellationsCount) || 0) >= 2) {
+      turns.push(`Supe que ya leíste ${ctx.constellationsCount} constelaciones en el Observatorio. El cielo guarda el mapa que el Guardián intentó borrar de la tierra.`);
+    }
+
+    if (ctx.dawnRestored) {
+      turns.push('¡Los relojes por fin marcaron las 07:00! Toda la región sabe que tú, Miztli y la comunidad devolvieron el tiempo que faltaba a Hikland.');
+    } else if (ctx.worldClock && ctx.worldClock !== '06:55') {
+      turns.push(`¿Sentiste el pulso? En el puesto el reloj ya marca las ${ctx.worldClock}… falta poco para que el amanecer sea completamente nuestro.`);
+    }
+
     if (todayEv && todayEv.territoryId === t.id) {
       turns.push(`${todayEv.icon} Hoy ocurre algo especial aquí: ${todayEv.title}. ${todayEv.desc}`);
     }
