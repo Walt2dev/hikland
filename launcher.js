@@ -587,11 +587,38 @@ function shell(kicker, title, bodyHtml) {
 
 // ---------- Inicio ----------
 const COVER_SLIDES = [
-  { tag: 'HISTORIA', title: 'Aventura', desc: 'Campaña, misiones y secretos de Hikland.', page: 'campana', icon: 'quest', grad: 'linear-gradient(135deg,#a855f7,#6d28d9)' },
-  { tag: 'MUNDO LIBRE', title: 'Sandbox', desc: 'Ciudad procedural, vehículos y libertad total.', page: 'sandbox', icon: 'sandbox', grad: 'linear-gradient(135deg,#168CFF,#0b5dc2)' },
-  { tag: '2 JUGADORES', title: 'Multijugador', desc: 'Combate de globos y pantalla dividida con mando local.', page: 'multijugador', icon: 'mp', grad: 'linear-gradient(135deg,#2ec4b6,#1a8f86)' },
-  { tag: 'COMPETIR', title: 'Rally Extremo', desc: 'Circuitos, coches y pilotos. Tu aventura, tus reglas.', page: 'rally', icon: 'rally', grad: 'linear-gradient(135deg,#FF7028,#e05a16)' }
+  { tag: 'MUNDO VIVO 1.0', title: 'El Tiempo que Falta (06:55)', desc: 'Miztli, 12 Casas-Memoria, 4 Territorios Vivos y el Pulso hacia las 07:00.', page: 'sandbox', icon: 'sandbox', grad: 'linear-gradient(135deg,#a855f7,#4c1d95)' },
+  { tag: 'ECONOMÍA 1.1', title: 'Minero → Herrero → Mecánico', desc: 'Extrae por región, forja aleaciones, ensambla 4×4, Tráiler y Avioneta.', page: 'sandbox', icon: 'garage', grad: 'linear-gradient(135deg,#168CFF,#0b5dc2)' },
+  { tag: 'SOCIEDAD & MMO', title: 'Barrios, Obras y Mercado P2P', desc: 'Gremios, negocios con producción diaria, monumentos y servidor autoritativo.', page: 'sandbox', icon: 'mp', grad: 'linear-gradient(135deg,#2ec4b6,#146c66)' },
+  { tag: 'COMPETIR', title: 'Rally Extremo & Villa Hikland', desc: 'Circuitos, 12 vehículos del taller y pista especial por las 12 Casas-Memoria.', page: 'rally', icon: 'rally', grad: 'linear-gradient(135deg,#FF7028,#e05a16)' }
 ];
+
+// Lee el resumen vivo real de Mundo Vivo 1.0 (Alma v2, Economía 1.1, Territorios y Sociedad)
+function readLivingWorldSummary(seed) {
+  const sKey = String(seed || 'marcopolo');
+  const parse = (k) => { try { return JSON.parse(LS.get(k) || 'null'); } catch (e) { return null; } };
+  const soul = parse('hikland_soul_v1_' + sKey) || {};
+  const eco = parse('hikland_core_economy_v1_' + sKey) || {};
+  const terr = parse('hikland_living_territory_v1_' + sKey) || {};
+  const soc = parse('hikland_society_network_v1_' + sKey) || {};
+  const mins = Math.max(0, Math.min(5, Number(soul.pulseMinutes) || 0));
+  const worldClock = (mins >= 5 || soul.dawnRestored) ? '07:00' : ('06:' + String(55 + mins));
+  const houses = Array.isArray(soul.visitedHouseMemories) ? soul.visitedHouseMemories.length : 0;
+  const profs = eco.professions || {};
+  const maxProf = Math.max(
+    (profs.minero && profs.minero.level) || 1,
+    (profs.herrero && profs.herrero.level) || 1,
+    (profs.mecanico && profs.mecanico.level) || 1
+  );
+  const relics = Array.isArray(terr.relics) ? terr.relics.length : 0;
+  let projectsDone = 0;
+  if (soc.projectProgress && typeof soc.projectProgress === 'object') {
+    for (const pr of Object.values(soc.projectProgress)) {
+      if (pr && pr.completed) projectsDone++;
+    }
+  }
+  return { worldClock, dawnRestored: !!soul.dawnRestored, houses, maxProf, relics, projectsDone, crafts: Number(eco.craftsCount) || 0 };
+}
 
 function coverAvatar(a) {
   if (a && (a.url || a.path)) return `<img src="${esc(a.url || a.path)}" alt="${esc(a.name || 'Avatar')}">`;
@@ -633,17 +660,17 @@ function updateCoverContinue(root) {
   const avatarId = saved && saved.avatarId != null ? saved.avatarId : state.sandbox.avatarId;
   const a = (state.avatars || []).find(x => x.id === avatarId);
   const seed = (saved && saved.seed) || state.sandbox.seed || 'marcopolo';
+  const live = readLivingWorldSummary(seed);
+  const clockChip = $('chip-clock');
+  if (clockChip) {
+    clockChip.classList.toggle('online', live.dawnRestored);
+    clockChip.lastChild.textContent = ` ${live.worldClock}${live.dawnRestored ? ' ✓' : ''}`;
+  }
+  const titleEl = btn.querySelector('.cp-copy b');
+  if (titleEl) titleEl.textContent = 'Continuar Mundo Vivo';
   const meta = btn.querySelector('.cp-copy small');
   if (meta) {
-    let clock = '';
-    const t = saved && saved.time ? Number(saved.time.dayTime) : NaN;
-    if (Number.isFinite(t)) {
-      const total = Math.round(((t % 1) + 1) % 1 * 1440) % 1440;
-      const hh = String(Math.floor(total / 60)).padStart(2, '0');
-      const mm = String(total % 60).padStart(2, '0');
-      clock = ' · ' + hh + ':' + mm;
-    }
-    meta.textContent = `Semilla ${seed} · ${a ? a.name : 'Sin avatar'}${clock} · Continúa donde lo dejaste`;
+    meta.textContent = `Semilla ${seed} · Reloj ${live.worldClock} · Casas ${live.houses}/12 · Oficios Niv.${live.maxProf}${live.projectsDone ? ` · Obras ${live.projectsDone}/4` : ''}`;
   }
   const thumb = btn.querySelector('.cp-thumb');
   if (thumb) thumb.style.background = a && (a.url || a.path)
@@ -687,7 +714,7 @@ Views.inicio = () => {
         <span class="hint"><kbd>F1</kbd> Ayuda</span>
         <span class="hint-sep"></span>
         <span class="hint"><kbd>A</kbd><kbd>B</kbd> Mando</span>
-        <span class="hint-right">HIKLAND / NEURAL GAME EXPERIENCE</span>
+        <span class="hint-right">HIKLAND / MUNDO VIVO 1.0 · HIKLAND.XYZ</span>
       </div>
     </section>`);
 
@@ -785,10 +812,10 @@ Views.inicio = () => {
 // ---------- Nuevo Juego · selector de modos ----------
 Views.modos = () => {
   const modes = [
-    { page: 'campana', icon: 'quest', title: 'Aventura', desc: 'Campaña, misiones e historia.', color: '#be6eff' },
-    { page: 'sandbox', icon: 'sandbox', title: 'Sandbox', desc: 'Mundo procedural y libertad total.', color: '#48e0ff' },
-    { page: 'multijugador', icon: 'mp', title: 'Multijugador', desc: 'Combate de 3 globos y pantalla dividida.', color: '#2ec4b6' },
-    { page: 'rally', icon: 'rally', title: 'Rally Extremo', desc: 'Circuitos, coches y pilotos.', color: '#ffaa3c' }
+    { page: 'sandbox', icon: 'sandbox', title: 'Mundo Vivo 1.0', desc: 'Economía Minero→Herrero→Mecánico, 4 Territorios, Sociedad y 06:55.', color: '#48e0ff' },
+    { page: 'campana', icon: 'quest', title: 'Aventura', desc: 'Campaña guiada, 12 mitos y capítulos junto a Miztli.', color: '#be6eff' },
+    { page: 'rally', icon: 'rally', title: 'Rally Extremo', desc: 'Circuitos, 12 vehículos personalizables y Villa Hikland.', color: '#ffaa3c' },
+    { page: 'multijugador', icon: 'mp', title: 'Multijugador Local', desc: 'Combate de 3 globos y pantalla dividida con mando.', color: '#2ec4b6' }
   ];
   const root = el(`
     <section class="view modes-view">
@@ -1616,13 +1643,14 @@ Views.logros = () => {
       const garage = (state.garage || []).length;
       const worlds = (state.worlds || []).length;
       const seen = seenList(LS_SEEN_TRACKS).size;
+      const live = readLivingWorldSummary(state.sandbox.seed || 'marcopolo');
       const stats = [
+        { label: 'Pulso del Tiempo', value: live.worldClock + (live.dawnRestored ? ' ✓' : ''), color: live.dawnRestored ? '#7dffae' : '#ffd45f' },
+        { label: 'Casas-Memoria', value: live.houses + ' / 12', color: '#be6eff' },
+        { label: 'Obras de Barrio', value: live.projectsDone + ' / 4', color: '#48e0ff' },
         { label: 'Draccoins', value: coins, color: '#ffd45f' },
-        { label: 'Avatares', value: avatars, color: '#48e0ff' },
-        { label: 'Vehículos', value: garage, color: '#ffaa3c' },
-        { label: 'Mundos', value: worlds, color: '#be6eff' },
-        { label: 'Circuitos vistos', value: seen + ' / ' + tracks.length, color: '#ff9f4a' },
-        { label: 'Clase rally', value: CLASS_LABELS[state.rally.classId] || '150cc', color: '#7cf5ff' }
+        { label: 'Oficios (Máx. Niv.)', value: 'Niv. ' + live.maxProf, color: '#7dffae' },
+        { label: 'Reliquias / Circuitos', value: `${live.relics} rel. · ${seen}/${tracks.length}`, color: '#ffaa3c' }
       ];
       statsBox.innerHTML = stats.map(s => `
         <div class="lk-card">
@@ -1630,12 +1658,12 @@ Views.logros = () => {
           <b style="display:block;font-size:1.5rem;margin-top:6px;color:${s.color}">${esc(String(s.value))}</b>
         </div>`).join('');
       const achievements = [
-        { ok: avatars > 0, title: 'Primer avatar', desc: 'Crea o elige tu identidad.' },
-        { ok: garage > 0, title: 'Flota propia', desc: 'Diseña un vehículo en el taller.' },
-        { ok: worlds > 0, title: 'Explorador', desc: 'Abre un mundo diseñado.' },
-        { ok: seen > 0, title: 'Corredor', desc: 'Completa o visita un circuito de rally.' },
-        { ok: coins >= 1000, title: 'Coleccionista', desc: 'Reúne 1,000 Draccoins.' },
-        { ok: state.sandbox.avatarId && state.sandbox.seed, title: 'Aventurero', desc: 'Configura tu partida de aventura.' }
+        { ok: live.maxProf >= 2, title: '06:56 · Maestro de Oficio', desc: 'Alcanza Nivel 2 en Minero, Herrero o Mecánico.' },
+        { ok: live.houses >= 1, title: 'Escucha de Casas', desc: 'Descubre tu primera Casa-Memoria y su objeto-ancla.' },
+        { ok: live.projectsDone >= 1, title: 'Constructor Comunitario', desc: 'Completa un Proyecto Cooperativo de Barrio.' },
+        { ok: live.dawnRestored, title: '07:00 · Nuevo Amanecer', desc: 'Devuelve el tiempo completo a Hikland.' },
+        { ok: garage > 0 || live.crafts > 0, title: 'Forja y Taller', desc: 'Forja una aleación o personaliza un vehículo.' },
+        { ok: seen > 0, title: 'Corredor de Rally', desc: 'Completa o visita un circuito de rally.' }
       ];
       root.querySelector('#lg-achievements').innerHTML = achievements.map(a => `
         <div class="lk-card ${a.ok ? 'selected' : ''}">
@@ -1877,6 +1905,9 @@ Views.estado = () => {
         <div class="lk-sys-row"><span>Servir con</span><b>http://localhost (XAMPP/PHP)</b></div>
         <div class="lk-sys-row"><span>Three.js</span><b>vendorizado en libs/three</b></div>
         <div class="lk-sys-row"><span>Mandos</span><b>Gamepad API · 2 jugadores</b></div>
+        <div class="lk-sys-row"><span>Núcleo Económico</span><b>Tecla 7 (Forja · Territorios · Sociedad · MMO)</b></div>
+        <div class="lk-sys-row"><span>Crónica Viva</span><b>Tecla 9 (Miztli · 12 Casas-Memoria · 06:55)</b></div>
+        <div class="lk-sys-row"><span>Cámaras</span><b>Tecla H (3.ª · 1.ª · Modo Dron) + Scroll Zoom</b></div>
         <div class="lk-sys-row"><span>Semillas</span><b>marcopolo / torre-roja (ciudad)</b></div>
         <div class="lk-sys-row"><span>Menús</span><b>Mando + teclado</b></div>
         <p style="color:var(--gray-tech);font-size:.68rem;margin-top:10px;line-height:1.6">DRACXGAMES · HIKLAND. Todo se ejecuta localmente: mundos, garaje, avatares y misiones viven en tu disco.</p>
@@ -2039,6 +2070,32 @@ async function refreshTopbar() {
   const prof = loadProfile();
   const coins = $('chip-coins');
   if (coins) coins.lastChild.textContent = ' ⛁ ' + (prof.draccoins || 0);
+  const live = readLivingWorldSummary(state.sandbox.seed || 'marcopolo');
+  const clockChip = $('chip-clock');
+  if (clockChip) {
+    clockChip.classList.toggle('online', live.dawnRestored);
+    clockChip.lastChild.textContent = ` ${live.worldClock}${live.dawnRestored ? ' ✓' : ''}`;
+  }
+  const wsrv = $('chip-world-srv');
+  if (wsrv) {
+    try {
+      const ctrl2 = new AbortController();
+      const t2 = setTimeout(() => ctrl2.abort(), 3000);
+      const wid = 'hikland_' + String(state.sandbox.seed || 'marcopolo').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const r2 = await fetch('api/world_economy.php?worldId=' + encodeURIComponent(wid), { cache: 'no-store', signal: ctrl2.signal });
+      clearTimeout(t2);
+      const d2 = r2.ok ? await r2.json().catch(() => null) : null;
+      const isSrvOk = !!(d2 && d2.ok && d2.world);
+      wsrv.classList.toggle('online', isSrvOk);
+      wsrv.classList.toggle('offline', !isSrvOk);
+      wsrv.lastChild.textContent = isSrvOk
+        ? ` MUNDO ONLINE · ${d2.world.playerCount || 0}`
+        : ' MODO LOCAL .HIK';
+    } catch (e) {
+      wsrv.classList.remove('online');
+      wsrv.lastChild.textContent = ' MODO LOCAL .HIK';
+    }
+  }
   try { state.avatars = await listAvatars(); } catch (e) { /* noop */ }
   refreshProfileChip();
 }
