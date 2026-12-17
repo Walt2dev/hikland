@@ -273,6 +273,35 @@ function injectInteriorStyles() {
       border-color: #f6b84c; background: rgba(246,184,76,.26); color: #fff4cf;
       box-shadow: 0 0 12px rgba(246,184,76,.28);
     }
+    .hk-int-bar.collapsed .hk-int-floors,
+    .hk-int-bar.collapsed .hk-int-mem,
+    .hk-int-bar.collapsed .hk-int-tag.empty,
+    .hk-int-bar.collapsed .hk-int-tag.green,
+    .hk-int-bar.collapsed .hk-int-tag.purple { display: none; }
+    @media (max-width: 820px), (pointer: coarse) {
+      .hk-int-bar {
+        top: calc(env(safe-area-inset-top, 0px) + 54px);
+        bottom: auto;
+        left: 50%;
+        transform: translateX(-50%);
+        width: calc(100vw - 16px);
+        max-width: 520px;
+        max-height: 30vh;
+        overflow-y: auto;
+        padding: 7px 10px;
+        gap: 5px;
+        border-radius: 13px;
+        font-size: .68rem;
+        box-shadow: 0 10px 28px rgba(0,0,0,.55);
+      }
+      .hk-int-tag { padding: 2px 7px; font-size: .54rem; }
+      .hk-int-btn { padding: 5px 8px; font-size: .6rem; border-radius: 8px; }
+      .hk-int-floors { padding-top: 4px; gap: 4px; }
+      .hk-fl-btn { min-width: 28px; height: 24px; padding: 0 6px; font-size: .58rem; }
+      body.hk-in-house #minimap-wrap,
+      body.hk-in-house #zone-info,
+      body.hk-in-house #waypoint-chip { opacity: 0 !important; pointer-events: none !important; }
+    }
   `;
   document.head.appendChild(style);
 }
@@ -327,6 +356,7 @@ export class HouseInteriorSystem {
     this._dawnRestored = false;
     this._lights = [];
     this._barEl = null;
+    this._barCollapsed = false;
     this._clock = 0;
 
     // Elevador (> 5 plantas)
@@ -1245,6 +1275,7 @@ export class HouseInteriorSystem {
     if (this.onHangPhoto && this.currentFloor === 0) {
       actions += `<button type="button" class="hk-int-btn" id="hk-int-hang-photo">🖼️ ${c.housePhoto ? 'Cambiar foto' : 'Colgar foto'}</button>`;
     }
+    actions += `<button type="button" class="hk-int-btn" id="hk-int-toggle-bar" title="Contraer o expandir barra">${this._barCollapsed ? '▼' : '▲'}</button>`;
     actions += `<button type="button" class="hk-int-btn exit" id="hk-int-exit">🚪 Salir [Esc]</button>`;
 
     // Botonera de pisos (elevador para >5 pisos, o acceso rápido/indicador en escaleras 2..5)
@@ -1261,11 +1292,13 @@ export class HouseInteriorSystem {
     const mem = c.memory;
     const clockLabel = this._dawnRestored ? '🌅 07:00' : '🕰️ 06:55';
     const memHtml = mem && this.currentFloor === 0
-      ? `<div style="width:100%;font-size:.7rem;color:#ffe6b5;border-top:1px solid rgba(246,184,76,.2);padding-top:5px;margin-top:2px;line-height:1.38;">
+      ? `<div class="hk-int-mem" style="width:100%;font-size:.7rem;color:#ffe6b5;border-top:1px solid rgba(246,184,76,.2);padding-top:5px;margin-top:2px;line-height:1.38;">
           <b>${clockLabel} · ${mem.name} (${mem.family})</b> — <i>"${mem.oneLine}"</i>
           <span style="color:#9eeeff;"> · ✦ ${mem.anchorName}</span>
         </div>`
       : '';
+
+    this._barEl.classList.toggle('collapsed', !!this._barCollapsed);
 
     this._barEl.innerHTML = `
       <span class="hk-int-tag ${tagCls}">${tagText}</span>
@@ -1307,6 +1340,14 @@ export class HouseInteriorSystem {
       exitBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.exit();
+      });
+    }
+    const toggleBtn = this._barEl.querySelector('#hk-int-toggle-bar');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this._barCollapsed = !this._barCollapsed;
+        this._renderBar();
       });
     }
     const photoBtn = this._barEl.querySelector('#hk-int-hang-photo');
@@ -1365,6 +1406,9 @@ export class HouseInteriorSystem {
     if (this._barEl) {
       this._barEl.classList.remove('hidden');
       this._renderBar();
+    }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('hk-in-house');
     }
 
     return {
@@ -1521,6 +1565,9 @@ export class HouseInteriorSystem {
     this._windowPlanes = [];
     this._lights = [];
     if (this._barEl) this._barEl.classList.add('hidden');
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('hk-in-house');
+    }
     if (this.onExit) this.onExit(ret);
     return ret;
   }
