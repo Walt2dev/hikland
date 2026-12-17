@@ -339,7 +339,7 @@ function setColorControl(kind, color) {
 }
 
 function setType(id, loadOfficialDefaults = false) {
-  if (!state.params) return;
+  if (!state.params && !loadOfficialDefaults) state.params = makeParams(id, true);
   const p = presetFor(id);
   state.activeOfficialId = id;
   if (loadOfficialDefaults) {
