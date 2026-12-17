@@ -106,10 +106,17 @@ button { font: inherit; color: inherit; }
 }
 
 .brand-text { display: flex; flex-direction: column; line-height: 1; }
+.brand-logo {
+  height: 30px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
+}
 .brand-text strong { font-size: 1.05rem; letter-spacing: 0.26em; color: #fffaf0; }
 .brand-text small {
-  margin-top: 6px;
-  font: 700 0.56rem var(--mono);
+  margin-top: 4px;
+  font: 700 0.54rem var(--mono);
   letter-spacing: 0.2em;
   color: var(--amber);
 }
@@ -310,6 +317,24 @@ button { font: inherit; color: inherit; }
   font: 700 0.78rem var(--mono);
   letter-spacing: 0.28em;
   color: var(--teal);
+}
+
+.hero-logo {
+  width: min(100%, 490px);
+  height: auto;
+  margin-top: 6px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 24px rgba(246, 184, 76, 0.24));
+}
+
+.footer-logo {
+  height: 32px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
 }
 
 .h1-main {
