@@ -41,28 +41,36 @@ function hexCss(hex, alpha = 1) {
 
 const DEFS = {
   // Casas residenciales (alta variedad arquitectónica limpia)
+  house_baja_1p: {
+    kind: 'house', style: 'mediterranean', floors: 1, wall: 0xf4e4cb, trim: 0xd9b086, accent: 0xc66b47,
+    plinth: 0xa6947c, door: 0x69422a, shutter: 0x386a8f, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
+  },
+  house_cabana_1p: {
+    kind: 'house', style: 'timber', floors: 1, wall: 0xc29260, trim: 0xf3eee4, accent: 0x7c5434,
+    plinth: 0x7a7165, door: 0x4e321e, shutter: 0x3d5c46, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
+  },
   house_artdeco: {
-    kind: 'house', style: 'artdeco', wall: 0xefe6d5, trim: 0xd8c39e, accent: 0x3a7c80,
+    kind: 'house', style: 'artdeco', floors: 2, wall: 0xefe6d5, trim: 0xd8c39e, accent: 0x3a7c80,
     plinth: 0x9b9284, door: 0x5c3c28, shutter: 0x2f6b70, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
   house_moderna: {
-    kind: 'house', style: 'modern', wall: 0xf0ede6, trim: 0x3b424c, accent: 0xb87a4b,
+    kind: 'house', style: 'modern', floors: 2, wall: 0xf0ede6, trim: 0x3b424c, accent: 0xb87a4b,
     plinth: 0x6f7378, door: 0x4b382c, shutter: 0x3b424c, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
   house_piedra: {
-    kind: 'house', style: 'stone', wall: 0xcab89d, trim: 0x8e7c64, accent: 0x6c4c34,
+    kind: 'house', style: 'stone', floors: 2, wall: 0xcab89d, trim: 0x8e7c64, accent: 0x6c4c34,
     plinth: 0x80725f, door: 0x563924, shutter: 0x4c6b53, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
   house_mediterranea: {
-    kind: 'house', style: 'mediterranean', wall: 0xf2dcc0, trim: 0xd9a87e, accent: 0xc66b47,
+    kind: 'house', style: 'mediterranean', floors: 2, wall: 0xf2dcc0, trim: 0xd9a87e, accent: 0xc66b47,
     plinth: 0xa6947c, door: 0x69422a, shutter: 0x386a8f, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
   house_madera: {
-    kind: 'house', style: 'timber', wall: 0xc89a6a, trim: 0xf3eee4, accent: 0x7c5434,
+    kind: 'house', style: 'timber', floors: 2, wall: 0xc89a6a, trim: 0xf3eee4, accent: 0x7c5434,
     plinth: 0x7f786d, door: 0x4e321e, shutter: 0x3d5c46, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
   house_costera: {
-    kind: 'house', style: 'coastal', wall: 0xf5f4ef, trim: 0xd9e8ec, accent: 0x3b8ea5,
+    kind: 'house', style: 'coastal', floors: 2, wall: 0xf5f4ef, trim: 0xd9e8ec, accent: 0x3b8ea5,
     plinth: 0xb7afa0, door: 0x2f6f85, shutter: 0x4ca3b8, repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping
   },
 
@@ -98,6 +106,10 @@ const DEFS = {
   urban_moderno: {
     kind: 'urban', style: 'modern_tower', wall: 0xd8dce0, trim: 0x86929e, glass: 0x5288ad,
     floors: 6, cols: 5, repeat: [1, 1], wrap: THREE.RepeatWrapping
+  },
+  urban_torre_10: {
+    kind: 'urban', style: 'modern_tower', wall: 0xcbd4de, trim: 0x657587, glass: 0x4a7fa6,
+    floors: 10, cols: 5, repeat: [1, 1], wrap: THREE.RepeatWrapping
   },
 
   // Torres, castillos y concreto
@@ -373,14 +385,50 @@ function drawHouseFacade(ctx, W, H, def, rng) {
     ctx.fillRect(W - 12, 14, 12, H - plinthH - 14);
   }
 
-  // Banda intermedia entre pisos
+  const frameCol = def.style === 'modern' ? '#2e343d' : '#f4efe6';
+  const shutterCol = (def.style === 'mediterranean' || def.style === 'stone' || def.style === 'coastal') ? hexCss(def.shutter) : null;
+  const arched = def.style === 'mediterranean' || def.style === 'artdeco';
+
+  // Casa de 1 sola planta (Planta Baja): puerta amplia + 2 ventanales altos, sin segundo piso
+  if (def.floors === 1) {
+    const doorW = W * 0.22;
+    const doorH = H * 0.56;
+    const doorX = (W - doorW) * 0.5;
+    const doorY = H - doorH - 4;
+    ctx.fillStyle = frameCol;
+    ctx.fillRect(doorX - 7, doorY - 7, doorW + 14, doorH + 7);
+    ctx.fillStyle = hexCss(def.door);
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(doorX + 8, doorY + doorH * 0.48, doorW - 16, doorH * 0.20);
+    ctx.fillRect(doorX + 8, doorY + doorH * 0.74, doorW - 16, doorH * 0.18);
+    ctx.fillStyle = '#ffe5aa';
+    ctx.fillRect(doorX + 8, doorY + 10, doorW - 16, doorH * 0.28);
+    ctx.fillStyle = '#e8c45e';
+    ctx.beginPath();
+    ctx.arc(doorX + doorW - 11, doorY + doorH * 0.56, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawArchitecturalWindow(ctx, W * 0.09, H * 0.30, W * 0.24, H * 0.42, {
+      frame: frameCol,
+      shutter: shutterCol,
+      arched,
+      warmLit: rng() < 0.45
+    });
+    drawArchitecturalWindow(ctx, W * 0.67, H * 0.30, W * 0.24, H * 0.42, {
+      frame: frameCol,
+      shutter: shutterCol,
+      arched,
+      warmLit: rng() < 0.40
+    });
+    return;
+  }
+
+  // Banda intermedia entre pisos (Planta Baja + Primer Piso)
   ctx.fillStyle = hexCss(def.trim);
   ctx.fillRect(0, H * 0.49, W, 7);
 
   // Ventanas planta alta (2 ventanas amplias bien proporcionadas)
-  const frameCol = def.style === 'modern' ? '#2e343d' : '#f4efe6';
-  const shutterCol = (def.style === 'mediterranean' || def.style === 'stone' || def.style === 'coastal') ? hexCss(def.shutter) : null;
-  const arched = def.style === 'mediterranean' || def.style === 'artdeco';
   drawArchitecturalWindow(ctx, W * 0.14, H * 0.14, W * 0.26, H * 0.26, {
     frame: frameCol,
     shutter: shutterCol,
@@ -592,7 +640,13 @@ export function getBuildingMaterial(key) {
   return material;
 }
 
-export function pickHouseVariant(biome, rng) {
+export function pickHouseVariant(biome, rng, singleStory = false) {
+  if (singleStory) {
+    if (biome === 'highland' || biome === 'cold_plateau' || biome === 'sacred' || biome === 'countryside') {
+      return pick(['house_cabana_1p', 'house_baja_1p'], rng);
+    }
+    return 'house_baja_1p';
+  }
   if (biome === 'desert' || biome === 'wasteland') {
     return pick(['house_piedra', 'house_mediterranea', 'house_moderna'], rng);
   }
@@ -605,17 +659,57 @@ export function pickHouseVariant(biome, rng) {
   return pick(HOUSE_VARIANTS, rng);
 }
 
-export function pickUrbanVariant(rng, tall = true) {
+export function pickUrbanVariant(rng, tall = true, height = 14) {
   const value = typeof rng === 'function' ? rng() : Math.random();
+  if (tall && height >= 24) {
+    if (value < 0.42) return 'urban_torre_10';
+    if (value < 0.62) return 'torre_cristal';
+    if (value < 0.80) return 'torre_roja';
+    if (value < 0.92) return 'futurista';
+  }
   if (tall && value < 0.025) return 'futurista';
   if (tall && value < 0.055) return 'torre_roja';
   if (tall && value < 0.085) return 'torre_cristal';
   return pick(URBAN_VARIANTS, rng);
 }
 
-export function pickBuildingVariant(biome, rng, tall = false) {
-  if (biome === 'urban_coast' || tall) return pickUrbanVariant(rng, tall);
-  return pickHouseVariant(biome, rng);
+export function pickBuildingVariant(biome, rng, tall = false, height = 6) {
+  if (biome === 'urban_coast' || tall) return pickUrbanVariant(rng, tall, height);
+  return pickHouseVariant(biome, rng, height > 0 && height < 4.5);
+}
+
+export function getFacadeFloorCount(materialKey, height = 6, kind = 'building') {
+  const def = materialKey ? DEFS[materialKey] : null;
+  if (def) {
+    if (def.kind === 'house') {
+      return Math.max(1, Math.min(3, def.floors || 2));
+    }
+    if (def.kind === 'urban' || def.kind === 'tower') {
+      const repY = Array.isArray(def.repeat) ? Math.max(1, Math.round(def.repeat[1] || 1)) : 1;
+      const skinFloors = (def.floors || 5) * repY;
+      return Math.max(2, Math.min(12, skinFloors));
+    }
+    if (def.kind === 'castle') {
+      return Math.max(2, Math.min(6, Math.round((Number(height) || 10) / 3.5)));
+    }
+  }
+  const h = Number(height) || 5;
+  if (kind === 'cabin' && h < 4.5) return 1;
+  if (h < 4.5) return 1;
+  if (h < 8.6) return 2;
+  return Math.max(2, Math.min(12, Math.round(h / 3.4)));
+}
+
+export function getBuildingStyleInfo(materialKey) {
+  const def = materialKey ? DEFS[materialKey] : null;
+  if (!def) return { kind: 'house', style: 'classic', wall: 0xf2eadc, accent: 0x3a7c80, floors: 2 };
+  return {
+    kind: def.kind || 'house',
+    style: def.style || 'classic',
+    wall: def.wall || 0xf2eadc,
+    accent: def.accent || def.trim || 0x3a7c80,
+    floors: getFacadeFloorCount(materialKey)
+  };
 }
 
 export function getCastleMaterial(kind = 'wall') {

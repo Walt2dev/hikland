@@ -2,14 +2,14 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224workshop';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261224floors';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
 import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
-import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224arch';
+import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
 import { VehicleManager } from './engine/vehicles.js?v=20261224workshop';
 import { loadGarageDesign } from './engine/garageStore.js?v=20261224mv2';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -144,7 +144,7 @@ import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?
 import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
 import { WorldSyncClient } from './engine/worldSync.js?v=20261224fase4';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
-import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224fase5';
+import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224floors';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
 import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261224fase5';
@@ -1531,6 +1531,9 @@ async function buildWorld(opts = {}) {
     }
   });
   houseInterior = new HouseInteriorSystem(scene, {
+    renderer,
+    getPlayerGroup: () => player.group,
+    getDayTime: () => state.dayTime,
     onDeliverPet: (ctx) => {
       if (!ctx || !realEstate || realEstate.getCapturedCount() <= 0) return null;
       const delivered = deliverPetToHouse({
@@ -1613,6 +1616,19 @@ async function buildWorld(opts = {}) {
         return null;
       }
     },
+    onFloorChanged: (_floor, spawn) => {
+      if (spawn) {
+        player.x = spawn.x;
+        player.y = spawn.y;
+        player.z = spawn.z;
+        player.yaw = spawn.yaw != null ? spawn.yaw : player.yaw;
+        if (player.group) {
+          player.group.position.set(player.x, player.y, player.z);
+          player.group.rotation.y = player.yaw;
+        }
+        state.snapCamera = true;
+      }
+    },
     onExit: (ret) => {
       if (ret) {
         player.x = ret.x;
@@ -1626,7 +1642,7 @@ async function buildWorld(opts = {}) {
       }
       state.snapCamera = true;
     },
-    onToast: (title, text) => showClueToast(title, text)
+    onToast: (title, text) => showClueToast(text ? title : 'Interior', text || title)
   });
   if (citizenMarket) { citizenMarket.dispose(); citizenMarket = null; }
   if (terrain && terrain.settlementPlan) {
@@ -5686,6 +5702,14 @@ function bindEvents() {
       else if (exoskeleton && exoskeleton.isEquipped && Math.hypot(player.x - state.gasPos.x, player.z - state.gasPos.z) <= state.gasRadius) tryRefuel();
       else inspectNearestBuilding();
     }
+    else if ((e.code === 'PageUp' || e.code === 'BracketRight') && houseInterior && houseInterior.active && houseInterior.totalFloors > 1) {
+      e.preventDefault();
+      houseInterior.stepFloor(1, player);
+    }
+    else if ((e.code === 'PageDown' || e.code === 'BracketLeft') && houseInterior && houseInterior.active && houseInterior.totalFloors > 1) {
+      e.preventDefault();
+      houseInterior.stepFloor(-1, player);
+    }
     else if (e.code === 'Escape') {
       if (houseInterior && houseInterior.active) {
         houseInterior.exit();
@@ -6651,7 +6675,7 @@ function loop(external = false) {
   if (ammoSystem) ammoSystem.update(dt, { x: focusX, y: focusY, z: focusZ });
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
-  if (houseInterior && houseInterior.active) houseInterior.update(dt);
+  if (houseInterior && houseInterior.active) houseInterior.update(dt, player);
   if (petFollowers) {
     const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
     petFollowers.update(dt, player, player.yaw, showPets);
@@ -7901,9 +7925,10 @@ function updateCamera(dt) {
   let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, inHouse ? 0.15 : rightOffset);
   if (inHouse) {
     const b = houseInterior.bounds;
+    const cy = houseInterior.getCameraClampY ? houseInterior.getCameraClampY(player.y) : { minY: houseInterior.floorY + 0.65, maxY: houseInterior.floorY + 3.35 };
     desired.x = clamp(desired.x, b.minX + 0.15, b.maxX - 0.15);
     desired.z = clamp(desired.z, b.minZ + 0.15, b.maxZ - 0.15);
-    desired.y = clamp(desired.y, houseInterior.floorY + 0.65, houseInterior.floorY + 3.35);
+    desired.y = clamp(desired.y, cy.minY, cy.maxY);
   } else {
     desired = avoidCameraCollision(target, desired);
     const camGround = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
@@ -8094,18 +8119,26 @@ function interact() {
   }
 
   if (houseInterior && houseInterior.active) {
+    if (houseInterior.isNearElevator && houseInterior.isNearElevator(player.x, player.z)) {
+      houseInterior.stepFloor(1, player);
+      return;
+    }
     if (houseInterior.isNearExitDoor(player.x, player.z)) {
       houseInterior.exit();
       return;
     }
     const ch = houseInterior.currentHouse;
-    if (ch && ch.status === 'empty' && realEstate && realEstate.getCapturedCount() > 0) {
+    if (ch && houseInterior.currentFloor === 0 && ch.status === 'empty' && realEstate && realEstate.getCapturedCount() > 0) {
       const updated = houseInterior.onDeliverPet ? houseInterior.onDeliverPet(ch) : null;
       if (updated) {
         houseInterior.currentHouse = { ...ch, ...updated };
         houseInterior._populateOccupants(houseInterior.currentHouse);
         houseInterior._renderBar();
       }
+      return;
+    }
+    if (houseInterior.currentFloor > 0) {
+      showClueToast('Interior', 'Usa las escaleras o la botonera para bajar a Planta Baja, o pulsa Esc para salir a la calle.');
       return;
     }
     houseInterior.exit();
@@ -10570,10 +10603,22 @@ function updatePrompt() {
         ? petQuests.nearestOwnerHouse(player.x, player.z, 9)
         : null;
       if (houseInterior && houseInterior.active) {
-        text = houseInterior.isNearExitDoor(player.x, player.z)
-          ? 'E: salir de la casa a la calle'
-          : 'Dentro de la casa · Camina a la puerta (E) o pulsa Esc para salir';
-        ctx = { label: 'Salir', icon: 'interact', ready: true };
+        if (houseInterior.isNearElevator && houseInterior.isNearElevator(player.x, player.z)) {
+          text = `E: subir piso en elevador (${houseInterior.currentFloor + 1}/${houseInterior.totalFloors}) · Botonera o RePág/AvPág`;
+          ctx = { label: 'Elevador', icon: 'interact', ready: true };
+        } else if (houseInterior.isNearExitDoor(player.x, player.z)) {
+          text = 'E: salir a la calle';
+          ctx = { label: 'Salir', icon: 'interact', ready: true };
+        } else if (houseInterior.transportMode === 'stairs') {
+          text = `Planta ${houseInterior.currentFloor + 1}/${houseInterior.totalFloors} · Sube por las escaleras 3D o mira por las ventanas · Esc: salir`;
+          ctx = { label: 'Escaleras', icon: 'interact', ready: true };
+        } else if (houseInterior.transportMode === 'elevator') {
+          text = `Planta ${houseInterior.currentFloor + 1}/${houseInterior.totalFloors} · Usa el elevador (E / botonera) o mira por las ventanas · Esc: salir`;
+          ctx = { label: 'Elevador', icon: 'interact', ready: true };
+        } else {
+          text = 'Dentro de la casa · Mira por las ventanas o sal por la puerta (E / Esc)';
+          ctx = { label: 'Salir', icon: 'interact', ready: true };
+        }
       } else if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'
@@ -13947,22 +13992,34 @@ function showPetInterior(res) {
 
 function collectCandidateHousesForDelivery() {
   const out = [];
-  const seen = new Set();
-  const pushHouse = (key, x, z, w = 8, d = 8, h = 4, kind = 'building') => {
-    if (!key || seen.has(key) || !Number.isFinite(x) || !Number.isFinite(z)) return;
-    seen.add(key);
-    out.push({ key, x, z, w, d, h, kind });
+  const seen = new Map();
+  const pushHouse = (key, x, z, w = 8, d = 8, h = 4, kind = 'building', extra = null) => {
+    if (!key || !Number.isFinite(x) || !Number.isFinite(z)) return;
+    if (seen.has(key)) {
+      const prev = seen.get(key);
+      if (extra) {
+        if (extra.materialKey && !prev.materialKey) prev.materialKey = extra.materialKey;
+        if (extra.floors && !prev.floors) prev.floors = extra.floors;
+        if (Number.isFinite(extra.ry) && !Number.isFinite(prev.ry)) prev.ry = extra.ry;
+        if (Number.isFinite(extra.baseY) && !Number.isFinite(prev.baseY)) prev.baseY = extra.baseY;
+        if (Number.isFinite(h) && h > (prev.h || 0)) prev.h = h;
+      }
+      return;
+    }
+    const rec = { key, x, z, w, d, h, kind, ...(extra || {}) };
+    seen.set(key, rec);
+    out.push(rec);
   };
   if (playerRoads && playerRoads.houseList) {
     for (const h of playerRoads.houseList()) {
-      if (h) pushHouse(h.key, h.x, h.z, h.w || 6, h.d || 6, h.h || 4, h.kind || 'building');
+      if (h) pushHouse(h.key, h.x, h.z, h.w || 6, h.d || 6, h.h || 4, h.kind || 'building', { ry: h.ry || 0 });
     }
   }
   if (terrain && terrain.settlementPlan && Array.isArray(terrain.settlementPlan.lots)) {
     for (const lot of terrain.settlementPlan.lots) {
       if (!lot || !lot.id) continue;
       if (lot.category === 'park' || lot.category === 'plaza' || lot.category === 'court') continue;
-      pushHouse(lot.id, lot.x, lot.z, lot.w || 10, lot.d || 10, lot.h || 6, lot.category || 'building');
+      pushHouse(lot.id, lot.x, lot.z, lot.w || 10, lot.d || 10, lot.h || 6, lot.category || 'building', { ry: lot.ry || 0 });
     }
   }
   if (world && world.getLoadedChunks) {
@@ -13970,8 +14027,13 @@ function collectCandidateHousesForDelivery() {
       for (const f of chunk.features || []) {
         if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.z)) continue;
         if (f.kind !== 'building' && f.kind !== 'house' && f.kind !== 'cabin') continue;
-        const key = f.key || ('bld_' + Math.round(f.x) + '_' + Math.round(f.z));
-        pushHouse(key, f.x, f.z, f.w || 8, f.d || 8, f.h || 5, f.kind);
+        const key = f.lotId || f.key || ('bld_' + Math.round(f.x) + '_' + Math.round(f.z));
+        pushHouse(key, f.x, f.z, f.w || 8, f.d || 8, f.h || 5, f.kind, {
+          materialKey: f.materialKey || null,
+          floors: f.floors || null,
+          ry: Number.isFinite(f.ry) ? f.ry : 0,
+          baseY: Number.isFinite(f.baseY) ? f.baseY : undefined
+        });
       }
     }
   }
@@ -14007,13 +14069,22 @@ function enterHouse3D(house) {
 
   const memory = soulSystem ? soulSystem.recordHouseMemoryVisit(houseId) : null;
   const housePhoto = soulSystem ? soulSystem.getHousePhoto(houseId) : null;
+  const baseGroundY = Number.isFinite(house.baseY)
+    ? house.baseY
+    : (world && world.terrain ? world.terrain.heightAt(house.x, house.z) : player.y);
   const spawnIn = houseInterior.enter({
     houseId,
-    name: (reg && reg.name) || (biz && biz.customName) || (memory && memory.name) || 'Casa de Hikland',
+    name: (reg && reg.name) || (biz && biz.customName) || (memory && memory.name) || (house.floors >= 6 ? 'Edificio de Hikland' : 'Casa de Hikland'),
     x: house.x,
     z: house.z,
+    baseY: baseGroundY,
     w: house.w || 8,
     d: house.d || 8,
+    h: house.h || 6,
+    ry: house.ry || 0,
+    kind: house.kind || 'building',
+    materialKey: house.materialKey || null,
+    floors: house.floors || null,
     status: isSold ? 'sold' : (hasPet ? 'pet' : 'empty'),
     canLeavePet: !reg && !!(realEstate && realEstate.getCapturedCount() > 0),
     ownerName: (biz && biz.ownerName) || (npcRec && npcRec.name) || (isSold ? 'Dueño adoptivo' : ''),

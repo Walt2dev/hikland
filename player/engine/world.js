@@ -8,8 +8,9 @@ import {
   pickUrbanVariant,
   getBuildingMaterial,
   getConcreteMaterial,
-  getCastleMaterial
-} from './buildingTextures.js?v=20261224arch';
+  getCastleMaterial,
+  getFacadeFloorCount
+} from './buildingTextures.js?v=20261224floors';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
 import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224trees';
@@ -1249,9 +1250,11 @@ export class World {
           colliders.push(col);
           this.addBuildingLadder(col, lot.x, baseY, lot.z, fp.w, fp.d, h);
           if (features) {
+            const packKind = lot.category === 'house' && lot.settlementScale === 'villa' ? 'cabin' : 'building';
             features.push({
-              kind: lot.category === 'house' && lot.settlementScale === 'villa' ? 'cabin' : 'building',
-              x: lot.x, z: lot.z, w: fp.w, d: fp.d, h, color: lot.color || '#8a8f96', templateId: template.id,
+              kind: packKind,
+              x: lot.x, z: lot.z, baseY, w: fp.w, d: fp.d, h, color: lot.color || '#8a8f96', templateId: template.id,
+              floors: getFacadeFloorCount(null, h, packKind),
               ...metaFields
             });
           }
@@ -1263,7 +1266,8 @@ export class World {
       const d = lot.d;
       const h = lot.h;
       const y = baseY + h / 2;
-      const materialKey = pickBuildingVariant(lot.biome || region.biome, lotRng, h >= 10);
+      const materialKey = pickBuildingVariant(lot.biome || region.biome, lotRng, h >= 10, h);
+      const floors = getFacadeFloorCount(materialKey, h, lot.category || 'building');
       buildings.push({ x: lot.x, y, z: lot.z, ry, sx: w, sy: h, sz: d, color: lot.color, materialKey });
       if (this._lightingBuildings) {
         this._lightingBuildings.push({ x: lot.x, z: lot.z, w, d, h, baseY, ry, metro: lot.metro });
@@ -1277,7 +1281,8 @@ export class World {
       if (features) {
         features.push({
           kind: lot.category === 'house' && lot.settlementScale === 'villa' ? 'cabin' : 'building',
-          x: lot.x, z: lot.z, w: colW, d: colD, h, color: lot.color,
+          x: lot.x, z: lot.z, baseY, w: colW, d: colD, h, color: lot.color,
+          materialKey, floors,
           ...metaFields
         });
       }
@@ -1522,14 +1527,15 @@ export class World {
           const baseY = this.terrain.heightAt(sl.x, sl.z);
           const y = baseY + h / 2;
           const palette = [0x8a8f96, 0x9a8a7a, 0x6f7d8c, 0xa08f80, 0x7f8f7a];
-          const materialKey = pickUrbanVariant(lotRng, true);
+          const materialKey = pickUrbanVariant(lotRng, true, h);
+          const floors = getFacadeFloorCount(materialKey, h, 'building');
           buildings.push({ x: sl.x, y, z: sl.z, sx: w, sy: h, sz: d, ry: sl.ry, color: palette[Math.floor(lotRng() * palette.length)], materialKey });
           if (this._lightingBuildings) this._lightingBuildings.push({ x: sl.x, z: sl.z, w, d, h, baseY, ry: sl.ry, metro: true });
           plinths.push({ x: sl.x, y: baseY + 0.2, z: sl.z, ry: sl.ry, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
           const col = boxCollider(sl.x, y, sl.z, w / 2, h / 2, d / 2);
           colliders.push(col);
           this.addBuildingLadder(col, sl.x, baseY, sl.z, w, d, h);
-          if (features) features.push({ kind: 'building', x: sl.x, z: sl.z, w, d, h, color: '#8a8f96' });
+          if (features) features.push({ kind: 'building', x: sl.x, z: sl.z, baseY, ry: sl.ry, w, d, h, materialKey, floors, color: '#8a8f96' });
         }
       }
     }
@@ -2100,7 +2106,8 @@ export class World {
           const ry = Math.atan2(village.x - x, village.z - z);
           const baseY = this.terrain.heightAt(x, z);
           const y = baseY + h / 2;
-          const materialKey = pickHouseVariant('countryside', lotRng);
+          const materialKey = pickHouseVariant('countryside', lotRng, h < 4.5);
+          const floors = getFacadeFloorCount(materialKey, h, 'cabin');
           cabins.push({ x, y, z, sx: w, sy: h, sz: d, ry, color: [0x7a5230, 0x8a6a4a, 0x6a4a30][Math.floor(lotRng() * 3)], materialKey });
           if (this._lightingBuildings) this._lightingBuildings.push({ x, z, w, d, h, baseY, ry, metro: false });
           plinths.push({ x, y: baseY + 0.2, z, ry, sx: w * 1.06, sy: 0.4, sz: d * 1.06 });
@@ -2108,7 +2115,7 @@ export class World {
           const col = boxCollider(x, y, z, w / 2, h / 2, d / 2);
           colliders.push(col);
           this.addBuildingLadder(col, x, baseY, z, w, d, h);
-          if (features) features.push({ kind: 'cabin', x, z, w, d, h, color: '#7a5230' });
+          if (features) features.push({ kind: 'cabin', x, z, baseY, ry, w, d, h, materialKey, floors, color: '#7a5230' });
         }
       }
     }
