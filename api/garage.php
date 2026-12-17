@@ -23,12 +23,16 @@ function garage_design_path(string $id): string {
 
 function sanitize_design_params($input): array {
     $p = is_array($input) ? $input : [];
-    $styles = ['sedan', 'pickup', 'sports', 'truck', 'bocho', 'tractor', 'moto', 'nimfuzz', 'avioneta', 'jetski'];
+    $styles = ['grandi10', 'bocho', 'sedan', 'moto', 'atv4x4', 'pickup', 'tractor', 'jetski', 'mustang', 'sports', 'truck', 'avioneta', 'nimfuzz'];
     $rims = ['steel', 'sport', 'offroad', 'retro', 'racing', 'gold'];
+    $tailShapes = ['classic', 'round', 'bar', 'tribar', 'diamond'];
     $bodyStyle = isset($p['bodyStyle']) && in_array($p['bodyStyle'], $styles, true) ? (string)$p['bodyStyle'] : 'sedan';
     $rimId = isset($p['rimId']) && in_array($p['rimId'], $rims, true) ? (string)$p['rimId'] : 'sport';
+    $tailShape = isset($p['taillightShape']) && in_array($p['taillightShape'], $tailShapes, true) ? (string)$p['taillightShape'] : 'classic';
     $color = isset($p['color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$p['color']) ? strtolower((string)$p['color']) : '#d8d8d8';
     $accent = isset($p['accentColor']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$p['accentColor']) ? strtolower((string)$p['accentColor']) : '#222222';
+    $rimColor = isset($p['rimColor']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$p['rimColor']) ? strtolower((string)$p['rimColor']) : '#c8d0d8';
+    $tailColor = isset($p['taillightColor']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string)$p['taillightColor']) ? strtolower((string)$p['taillightColor']) : '#ff2424';
     $num = function (string $key, float $default, float $min, float $max) use ($p): float {
         if (!isset($p[$key]) || !is_numeric($p[$key])) return $default;
         return max($min, min($max, (float)$p[$key]));
@@ -43,6 +47,9 @@ function sanitize_design_params($input): array {
         'color' => $color,
         'accentColor' => $accent,
         'rimId' => $rimId,
+        'rimColor' => $rimColor,
+        'taillightShape' => $tailShape,
+        'taillightColor' => $tailColor,
         'turbo' => !empty($p['turbo']),
         'turboLevel' => 1,
         'condition' => round($num('condition', 1, 0, 1), 2)
@@ -78,16 +85,19 @@ function garage_entry(string $id, array $design): array {
 function refresh_garage_index(): array {
     ensure_dir(garage_dir());
     $list = [];
-    foreach (scandir(garage_dir()) as $entry) {
-        if ($entry === '.' || $entry === '..') continue;
-        $dir = garage_dir() . DIRECTORY_SEPARATOR . $entry;
-        if (!is_dir($dir)) continue;
-        $design = read_json_file($dir . DIRECTORY_SEPARATOR . 'vehicle.json');
-        if (!$design) continue;
-        $list[] = garage_entry($entry, $design);
+    $entries = @scandir(garage_dir());
+    if (is_array($entries)) {
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') continue;
+            $dir = garage_dir() . DIRECTORY_SEPARATOR . $entry;
+            if (!is_dir($dir)) continue;
+            $design = read_json_file($dir . DIRECTORY_SEPARATOR . 'vehicle.json');
+            if (!$design) continue;
+            $list[] = garage_entry($entry, $design);
+        }
     }
     usort($list, fn($a, $b) => strcmp((string)$b['updated'], (string)$a['updated']));
-    write_json_file(garage_dir() . DIRECTORY_SEPARATOR . 'index.json', $list);
+    @write_json_file(garage_dir() . DIRECTORY_SEPARATOR . 'index.json', $list);
     return $list;
 }
 

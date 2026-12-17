@@ -954,3 +954,388 @@ body.select-mode #main { flex: 1; min-height: 0; padding: 0; overflow-y: auto; }
 .quest-card b { -webkit-text-stroke: .25px rgba(255, 255, 255, .22); }
 .quest-card:hover b, .quest-card.focused b { transform: rotate(-1deg); }
 .quest-card .quest-index { text-shadow: 2px 2px 0 rgba(0, 0, 0, .35); }
+
+
+/* =========================================================================
+   HIKLAND · MUNDO VIVO 1.0 — REDISEÑO VISUAL AMANECER 06:55 → 07:00
+   ========================================================================= */
+:root {
+  --bg-space: #06070d;
+  --bg-deep: #0c0f1b;
+  --blue-elec: #3ae3d8;
+  --orange-ener: #f6b84c;
+  --white-cold: #f7f2e8;
+  --gray-tech: #9ca7be;
+  --line: rgba(246, 184, 76, 0.18);
+  --line-soft: rgba(255, 255, 255, 0.08);
+  --glass: rgba(12, 15, 26, 0.78);
+  --glass-strong: rgba(9, 11, 20, 0.92);
+}
+
+#bg-fx::before {
+  background-image:
+    radial-gradient(62% 55% at 75% 18%, rgba(246, 184, 76, 0.24), transparent 62%),
+    radial-gradient(50% 48% at 15% 84%, rgba(58, 227, 216, 0.16), transparent 62%),
+    linear-gradient(120deg, rgba(6, 7, 13, 0.92) 0%, rgba(6, 7, 13, 0.72) 52%, rgba(6, 7, 13, 0.84) 100%),
+    url('portada/hero.jpg');
+  background-position: center 34%;
+  filter: saturate(1.12);
+  opacity: 1;
+}
+
+.lk-logo .mark {
+  background: linear-gradient(135deg, #ffe09a, #f6b84c 58%, #ff7b3b);
+  box-shadow: 0 0 22px rgba(246, 184, 76, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+.lk-logo .mark::after { border-color: rgba(28, 16, 2, 0.78); }
+.lk-logo b { color: #fffaf0; }
+.lk-logo small { color: #f6b84c; }
+
+/* ---------- PORTADA REDISEÑADA (MUNDO VIVO COMMAND HUB) ---------- */
+.cover-view {
+  padding: clamp(20px, 3vw, 38px) clamp(20px, 3.6vw, 48px);
+  grid-template-columns: minmax(340px, 1.08fr) minmax(320px, 0.92fr);
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(16px, 2vw, 24px);
+}
+
+.cover-view::before {
+  background:
+    radial-gradient(52% 45% at 22% 16%, rgba(246, 184, 76, 0.16), transparent 70%),
+    radial-gradient(50% 50% at 86% 82%, rgba(58, 227, 216, 0.13), transparent 70%);
+}
+
+.cv-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 10, 18, 0.74);
+  backdrop-filter: blur(10px);
+  font: 700 0.58rem var(--font-mono);
+  letter-spacing: 0.12em;
+  color: #cdd6e8;
+}
+
+.cv-pill .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f6b84c;
+  box-shadow: 0 0 10px #f6b84c;
+}
+
+.cv-pill.amber {
+  border-color: rgba(246, 184, 76, 0.45);
+  background: rgba(246, 184, 76, 0.12);
+  color: #ffe09a;
+}
+
+.cv-pill.teal {
+  border-color: rgba(58, 227, 216, 0.42);
+  background: rgba(58, 227, 216, 0.1);
+  color: #9bf7f0;
+}
+
+.cover-brand h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.8rem, 5.2vw, 4.5rem);
+  letter-spacing: 0.08em;
+  line-height: 0.94;
+  background: linear-gradient(180deg, #fffdf8 20%, #ffe09a 74%, #f6b84c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 10px 28px rgba(246, 184, 76, 0.2));
+}
+
+.cover-brand p {
+  margin-top: 8px;
+  color: #3ae3d8;
+  font: 700 0.62rem var(--font-mono);
+  letter-spacing: 0.28em;
+}
+
+.cover-profile {
+  border-color: rgba(246, 184, 76, 0.32);
+  background: linear-gradient(145deg, rgba(16, 19, 32, 0.88), rgba(8, 10, 18, 0.84));
+}
+
+.cover-profile:hover, .cover-profile.focused {
+  border-color: #f6b84c;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 28px rgba(246, 184, 76, 0.2);
+}
+
+.cover-profile .pf-bar i {
+  background: linear-gradient(90deg, #f6b84c, #3ae3d8);
+  box-shadow: 0 0 12px rgba(246, 184, 76, 0.55);
+}
+
+/* Columna izquierda: Continuar + Grid 2x4 de accesos directos */
+.cover-nav {
+  align-self: end;
+  width: min(560px, 100%);
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.cover-primary {
+  clip-path: none;
+  border-radius: 18px;
+  min-height: 88px;
+  padding: 16px 18px;
+  border: 1px solid rgba(246, 184, 76, 0.72);
+  background:
+    radial-gradient(circle at 12% 20%, rgba(246, 184, 76, 0.28), transparent 55%),
+    linear-gradient(135deg, rgba(36, 25, 11, 0.86), rgba(10, 13, 24, 0.92));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.52), 0 0 34px rgba(246, 184, 76, 0.16);
+}
+
+.cover-primary .cp-play {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffe09a, #f6b84c 58%, #ff7b3b);
+  color: #1c1002;
+}
+
+.cover-primary .cp-copy b {
+  font-size: 1.08rem;
+  color: #fff9ec;
+}
+
+.cover-primary .cp-copy small {
+  color: #e2cfa8;
+  font: 600 0.64rem var(--font-mono);
+}
+
+.cover-primary .cp-thumb::after {
+  content: '06:55';
+  color: #ffe09a;
+}
+
+.cover-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cover-secondary button {
+  clip-path: none;
+  height: auto;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 14, 24, 0.78);
+  backdrop-filter: blur(12px);
+}
+
+.cover-secondary button:hover,
+.cover-secondary button.focused {
+  transform: translateY(-2px);
+  border-color: rgba(246, 184, 76, 0.65);
+  background: rgba(26, 23, 18, 0.9);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
+}
+
+.cover-secondary .cs-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  background: rgba(246, 184, 76, 0.12);
+  color: #ffe09a;
+}
+
+.cover-secondary .cs-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cover-secondary .cs-copy b {
+  font-size: 0.78rem;
+  color: #fff8ea;
+}
+
+.cover-secondary .cs-copy small {
+  display: block;
+  margin-top: 2px;
+  color: #9ca7be;
+  font-size: 0.58rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Columna derecha: Pulso del Mundo + Carrusel */
+.cover-right-col {
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  justify-self: end;
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cover-pulse-card {
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(246, 184, 76, 0.34);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(246, 184, 76, 0.18), transparent 58%),
+    linear-gradient(155deg, rgba(16, 19, 32, 0.9), rgba(8, 10, 18, 0.88));
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+}
+
+.cpc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cpc-kicker {
+  display: block;
+  font: 700 0.55rem var(--font-mono);
+  letter-spacing: 0.18em;
+  color: #f6b84c;
+}
+
+.cpc-clock {
+  display: block;
+  margin-top: 2px;
+  font: 800 1.85rem var(--font-mono);
+  color: #fff8e8;
+  letter-spacing: 0.04em;
+}
+
+.cpc-btn {
+  padding: 9px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(58, 227, 216, 0.45);
+  background: rgba(58, 227, 216, 0.14);
+  color: #9bf7f0;
+  font: 700 0.66rem var(--font-mono);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.cpc-btn:hover,
+.cpc-btn.focused {
+  background: #3ae3d8;
+  color: #03191b;
+  transform: translateY(-1px);
+}
+
+.cpc-bar {
+  height: 6px;
+  margin: 12px 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cpc-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff7b3b, #f6b84c, #3ae3d8);
+  transition: width 0.35s ease;
+}
+
+.cpc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cpc-stats > div {
+  padding: 8px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(6, 8, 15, 0.66);
+}
+
+.cpc-stats small {
+  display: block;
+  font: 700 0.46rem var(--font-mono);
+  letter-spacing: 0.1em;
+  color: #9ca7be;
+}
+
+.cpc-stats b {
+  display: block;
+  margin-top: 3px;
+  font: 700 0.78rem var(--font-mono);
+  color: #ffe09a;
+}
+
+.cover-promo {
+  width: 100%;
+  align-self: stretch;
+  justify-self: stretch;
+}
+
+.cover-promo-card {
+  border-color: rgba(246, 184, 76, 0.34);
+  background: linear-gradient(140deg, rgba(22, 20, 26, 0.9), rgba(8, 10, 18, 0.88));
+}
+
+.cover-promo-card .promo-tag {
+  background: #f6b84c;
+  color: #1c1002;
+}
+
+/* Ajustes para vistas de selección y garaje */
+.lk-ticket.selected {
+  border-color: #f6b84c;
+  background: rgba(246, 184, 76, 0.14);
+  box-shadow: 0 0 18px rgba(246, 184, 76, 0.18);
+}
+
+.lk-btn.primary {
+  background: linear-gradient(135deg, #ffe09a, #f6b84c 58%, #ff7b3b);
+  color: #1c1002;
+  box-shadow: 0 8px 22px rgba(246, 184, 76, 0.28);
+}
+
+.lk-btn.accent {
+  background: linear-gradient(135deg, #98faf1, #3ae3d8);
+  color: #03191b;
+  box-shadow: 0 8px 22px rgba(58, 227, 216, 0.24);
+}
+
+@media (max-width: 1050px) {
+  .cover-view {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+  }
+  body.cover-mode #main { overflow-y: auto; }
+  .cover-profile, .cover-right-col { justify-self: stretch; width: 100%; }
+  .cover-nav { width: 100%; }
+}
+
+@media (max-width: 600px) {
+  .cover-secondary { grid-template-columns: 1fr; }
+  .cpc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

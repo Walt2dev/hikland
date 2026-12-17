@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hikland Taller de Vehículos · DracxGames</title>
-  <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="./taller.css" />
+  <meta name="theme-color" content="#07080f" />
+  <title>TALLER HIKLAND · Showroom 3D de 12 Vehículos</title>
+  <link rel="icon" href="../favicon.png" type="image/png" />
+  <link rel="stylesheet" href="./taller.css?v=20261224mv2" />
   <script type="importmap">
     {
       "imports": {
@@ -18,68 +19,90 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">H</div>
+      <a class="brand-mark" href="../index.html" title="Ir a hikland.xyz">H</a>
       <div>
-        <strong>TALLER HIKLAND</strong>
-        <small>DracxGames · Diseño procedural de vehículos</small>
+        <strong>TALLER HIKLAND 3D</strong>
+        <small>MUNDO VIVO 1.0 · 12 VEHÍCULOS · RINES · CALAVERAS</small>
       </div>
+      <span id="garage-mode-pill" class="mode-pill">
+        <i class="dot"></i>
+        <span>Conectando...</span>
+      </span>
     </div>
+
     <div class="top-actions">
-      <button id="new-btn" class="btn ghost">Nuevo</button>
-      <button id="save-btn" class="btn primary">Guardar</button>
-      <button id="test-btn" class="btn accent">Probar en juego</button>
+      <button id="new-btn" class="btn ghost" type="button">Nuevo</button>
+      <button id="save-btn" class="btn secondary" type="button">Guardar en Garaje</button>
+      <button id="rally-btn" class="btn teal" type="button">Correr en Rally</button>
+      <button id="test-btn" class="btn primary" type="button">Jugar en Mundo Vivo</button>
       <a class="btn ghost" href="../launcher.html">Launcher</a>
     </div>
   </header>
 
   <main class="layout">
+    <!-- PANEL IZQUIERDO: PERSONALIZACIÓN -->
     <aside class="panel controls">
       <div class="panel-head">
-        <h2>Diseño</h2>
-        <span id="design-status" class="status">Nuevo</span>
+        <h2>Personalización</h2>
+        <span id="design-status" class="status">Listo</span>
       </div>
 
       <label class="field">
-        <span>Nombre del vehículo</span>
-        <input id="vehicle-name" maxlength="40" placeholder="Ej: Relámpago Rojo" autocomplete="off" />
+        <span>Nombre del diseño</span>
+        <input id="vehicle-name" maxlength="40" placeholder="Ej: Mustang Amanecer 06:55" autocomplete="off" />
       </label>
 
       <section class="group">
-        <h3>Tipo</h3>
+        <h3>Chasis (12 modelos)</h3>
         <div id="type-grid" class="chips type-grid"></div>
       </section>
 
       <section class="group">
-        <h3>Pintura</h3>
+        <h3>Pintura &amp; Franjas</h3>
         <div class="color-row">
-          <span>Principal</span>
+          <span>Carrocería principal</span>
           <input type="color" id="paint-primary" title="Color principal" />
         </div>
         <div id="primary-swatches" class="swatches"></div>
         <div class="color-row">
-          <span>Secundario</span>
+          <span>Secundario / detalles</span>
           <input type="color" id="paint-secondary" title="Color secundario" />
         </div>
         <div id="secondary-swatches" class="swatches"></div>
       </section>
 
-      <section class="group">
-        <h3>Rines</h3>
+      <section class="group" id="rim-group">
+        <h3>Rines &amp; Acabado</h3>
         <div id="rim-grid" class="chips rim-grid"></div>
+        <div class="color-row" style="margin-top:12px">
+          <span>Color de rines</span>
+          <span id="rim-color-label" class="mini-label">Plata</span>
+        </div>
+        <div id="rim-color-swatches" class="swatches swatches-sm"></div>
+      </section>
+
+      <section class="group" id="taillight-group">
+        <h3>Calaveras &amp; Luz</h3>
+        <div id="taillight-shape-grid" class="chips rim-grid"></div>
+        <div class="color-row" style="margin-top:12px">
+          <span>Color de luz</span>
+          <span id="taillight-color-label" class="mini-label">Rojo Clásico</span>
+        </div>
+        <div id="taillight-color-swatches" class="swatches swatches-sm"></div>
       </section>
 
       <section class="group">
-        <h3>Turbo</h3>
+        <h3>Motor &amp; Turbo</h3>
         <label class="toggle">
           <input type="checkbox" id="turbo-toggle" />
           <span class="track"></span>
-          <span class="toggle-text">Instalar turbo</span>
+          <span class="toggle-text">Instalar Turbo (Shift / Sprint)</span>
         </label>
-        <p class="hint">Boost con Shift o el boton sprint del mando. Consume combustible y se recarga solo.</p>
+        <p class="hint">Boost inmediato al conducir en Mundo Vivo y en pistas de Rally.</p>
       </section>
 
       <section class="group">
-        <h3>Medidas</h3>
+        <h3>Proporciones</h3>
         <label class="slider">
           <span>Largo <output id="length-out"></output></span>
           <input type="range" id="length" min="2" max="7.5" step="0.1" />
@@ -102,42 +125,82 @@
         </label>
       </section>
 
-      <button id="repair-current" class="btn wide" style="border-color:rgba(102,217,255,.4);color:#9fefff;background:rgba(94,231,255,.08);">Reparar vehículo</button>
-      <button id="delete-current" class="btn danger wide" disabled>Eliminar del garaje</button>
+      <div class="bottom-actions">
+        <button id="repair-current" class="btn wide teal-ghost" type="button">Restaurar al 100%</button>
+        <button id="delete-current" class="btn danger wide" type="button" disabled>Eliminar del garaje</button>
+      </div>
     </aside>
 
+    <!-- CENTRO: SHOWROOM 3D -->
     <section class="stage">
       <div id="viewport">
         <div class="viewport-hud">
-          <span id="hud-name">Nuevo vehículo</span>
-          <span id="hud-type">Deportivo</span>
+          <div class="hud-title-block">
+            <span class="hud-kicker" id="hud-category">SHOWROOM 3D · 06:55</span>
+            <strong id="hud-name">Mustang GT</strong>
+            <span class="hud-type-tag" id="hud-type">Deportivo</span>
+          </div>
         </div>
-        <div class="viewport-hint">Arrastra para rotar / rueda para zoom</div>
+
+        <div class="viewport-tools">
+          <button id="toggle-lights-btn" class="tool-pill" type="button" title="Encender faros y calaveras en modo noche">☀ Modo Día</button>
+          <button id="toggle-rotate-btn" class="tool-pill active" type="button" title="Activar o pausar rotación">↻ Girar</button>
+          <button id="reset-cam-btn" class="tool-pill" type="button" title="Centrar cámara">◎ Centrar</button>
+        </div>
+
+        <div class="viewport-specs" id="viewport-specs">
+          <div><small>VELOCIDAD</small><b id="spec-speed">—</b></div>
+          <div><small>ACELERACIÓN</small><b id="spec-accel">—</b></div>
+          <div><small>COMBUSTIBLE</small><b id="spec-fuel">—</b></div>
+          <div><small>TURBO</small><b id="spec-turbo">—</b></div>
+        </div>
+
+        <div class="viewport-hint">Arrastra para rotar · Rueda para zoom</div>
       </div>
+
       <div class="stage-bar">
         <span id="stats-tris">0 triángulos</span>
-        <span id="stats-dims">0 x 0 x 0</span>
+        <span id="stats-dims">0 × 0 × 0 m</span>
         <span id="stats-wheels">4 ruedas</span>
+        <span id="stats-calavera">Calaveras: Clásicas</span>
       </div>
     </section>
 
+    <!-- PANEL DERECHO: FLOTA OFICIAL (12) + MI GARAJE -->
     <aside class="panel garage">
       <div class="panel-head">
-        <h2>Garaje</h2>
-        <button id="refresh-btn" class="mini">Actualizar</button>
+        <h2>Flota &amp; Garaje</h2>
+        <button id="refresh-btn" class="mini" type="button">Sincronizar</button>
       </div>
-      <div id="garage-list" class="garage-list"></div>
-      <div id="garage-empty" class="empty">
-        <strong>Garaje vacío</strong>
-        <span>Guarda tu primer vehículo para verlo aquí.</span>
+
+      <div class="garage-tabs" role="tablist">
+        <button id="tab-official" class="gtab active" type="button" role="tab" aria-selected="true">
+          Flota Oficial <em id="count-official">12</em>
+        </button>
+        <button id="tab-garage" class="gtab" type="button" role="tab" aria-selected="false">
+          Mi Garaje <em id="count-garage">0</em>
+        </button>
       </div>
-      <div class="garage-footer">Guardado en el servidor local de Hikland</div>
+
+      <div id="official-list" class="garage-list"></div>
+
+      <div id="garage-pane" class="garage-pane hidden">
+        <div id="garage-list" class="garage-list"></div>
+        <div id="garage-empty" class="empty">
+          <strong>Aún no guardas diseños propios</strong>
+          <span>Personaliza cualquiera de los 12 vehículos y pulsa «Guardar en Garaje».</span>
+        </div>
+      </div>
+
+      <div class="garage-footer" id="garage-footer">
+        Todos los vehículos están listos para conducir en Mundo Vivo y Rally.
+      </div>
     </aside>
   </main>
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script type="module" src="./taller.js"></script>
+  <script type="module" src="./taller.js?v=20261224mv2"></script>
   <script type="module">
     import { trackGameSession } from '../player/engine/accountTracker.js';
     trackGameSession('hikland.taller');

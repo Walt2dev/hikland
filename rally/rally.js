@@ -1,19 +1,16 @@
 import { RallyGame } from './engine/rallyGame.js?v=20261217gauges';
 import { createRallyTouchControls } from './engine/rallyTouch.js?v=20261215touch';
+import {
+  listGarageDesigns,
+  loadGarageDesign,
+  listOfficialVehicles,
+  VEHICLE_TYPE_LABELS
+} from '../player/engine/garageStore.js?v=20261224mv2';
 
 const $ = id => document.getElementById(id);
-const GARAGE_API = '../api/garage.php';
 const BEST_PREFIX = 'hikland_rally_best_';
 const TYPE_LABELS = {
-  sports: 'Deportivo',
-  sedan: 'Sedán',
-  pickup: 'Pickup',
-  bocho: 'Bocho',
-  truck: 'Camión',
-  tractor: 'Tractor',
-  moto: 'Moto',
-  avioneta: 'Avioneta',
-  jetski: 'Moto Acuática',
+  ...VEHICLE_TYPE_LABELS,
   nimfuzz: 'Avioneta'
 };
 
@@ -129,8 +126,8 @@ async function loadData() {
       if (!res.ok) throw new Error('Índice de pistas');
       return res.json();
     }),
-    fetch('../player/content/vehicles.json', { cache: 'no-store' }).then(res => res.ok ? res.json() : []),
-    fetch(GARAGE_API + '?action=list', { cache: 'no-store' }).then(res => res.ok ? res.json() : { vehicles: [] }),
+    listOfficialVehicles('..'),
+    listGarageDesigns('..'),
     fetch('./content/rally-config.json', { cache: 'no-store' }).then(res => res.ok ? res.json() : null)
   ]);
   if (results[0].status !== 'fulfilled') throw new Error('No se pudo cargar el índice de pistas');
@@ -321,10 +318,8 @@ async function resolveVehicle(value) {
   if (value && value.startsWith('garage:')) {
     const id = value.slice(7);
     if (state.garageCache.has(id)) return state.garageCache.get(id);
-    const res = await fetch(GARAGE_API + '?action=load&id=' + encodeURIComponent(id), { cache: 'no-store' });
-    const data = await res.json();
-    if (!res.ok || !data.ok || !data.design) throw new Error(data.error || 'No se pudo cargar el vehículo del garaje');
-    const design = data.design;
+    const design = await loadGarageDesign(id, '..');
+    if (!design || !design.params) throw new Error('No se pudo cargar el vehículo del garaje');
     const resolved = {
       presetId: design.params?.bodyStyle || 'sedan',
       design,
@@ -483,17 +478,27 @@ async function init() {
     renderVehicleOptions(0);
     renderVehicleOptions(1);
     updateStartState();
-    // Deep-link del launcher: rally/index.html?track=id&class=100
+    // Deep-link del launcher o taller: rally/index.html?track=id&class=100&vehicle=garage:id
     const qp = new URLSearchParams(location.search);
     const qTrack = qp.get('track');
+    const qClass = qp.get('class');
+    const qVeh = qp.get('vehicle');
     if (qTrack && state.configs.has(qTrack)) {
       selectTrack(qTrack);
-      const qClass = qp.get('class');
-      if (qClass && state.classes[qClass]) {
-        state.classId = qClass;
-        $('rally-class').value = qClass;
-        updateStartState();
+    } else if (state.tracks.length && !state.selected) {
+      selectTrack(state.tracks[0].id);
+    }
+    if (qClass && state.classes[qClass]) {
+      state.classId = qClass;
+      $('rally-class').value = qClass;
+      updateStartState();
+    }
+    if (qVeh) {
+      let val = qVeh;
+      if (!val.startsWith('garage:') && !val.startsWith('preset:')) {
+        val = garageById(val) ? ('garage:' + val) : ('preset:' + val);
       }
+      renderVehicleOptions(0, val);
     }
   } catch (error) {
     const box = $('rally-cards');

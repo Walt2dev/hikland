@@ -1,6 +1,13 @@
 // launcher.js - HIKLAND Neural Game Launcher (v3 · pestañas + navegación con mando)
 import * as THREE from 'three';
-import { createVehicle } from './player/engine/vehicleFactory.js';
+import { createVehicle } from './player/engine/vehicleFactory.js?v=20261224workshop';
+import {
+  listOfficialVehicles,
+  listGarageDesigns,
+  loadGarageDesign,
+  setActiveGarageVehicle,
+  VEHICLE_TYPE_LABELS
+} from './player/engine/garageStore.js?v=20261224mv2';
 import { RallyTrack, themeFor } from './rally/engine/rallyTrack.js';
 import { loadGlbGroup, loadCharacterManifest } from './player/engine/characters.js';
 import { createTerrain } from './player/engine/terrain.js';
@@ -217,11 +224,11 @@ const Data = {
     const configs = await Promise.all(index.map(it => this.json('rally/content/tracks/' + it.file)));
     return configs;
   },
-  presets() { return this.json('player/content/vehicles.json'); },
+  presets() { return listOfficialVehicles('.'); },
   characters() { return loadCharacterManifest('./player/content/characters.json'); },
-  garageList() { return this.json('api/garage.php?action=list').then(d => d.vehicles || []); },
+  garageList() { return listGarageDesigns('.').then(r => r.vehicles || []); },
   garageDesign(id) {
-    return this.json('api/garage.php?action=load&id=' + encodeURIComponent(id)).then(d => (d.design && d.design.params) || null);
+    return loadGarageDesign(id, '.').then(d => (d && d.params) || null);
   },
   worlds() { return this.json('worlds/index.json').then(d => (Array.isArray(d) ? d : (d.worlds || []))); },
   async quests() {
@@ -587,10 +594,10 @@ function shell(kicker, title, bodyHtml) {
 
 // ---------- Inicio ----------
 const COVER_SLIDES = [
-  { tag: 'MUNDO VIVO 1.0', title: 'El Tiempo que Falta (06:55)', desc: 'Miztli, 12 Casas-Memoria, 4 Territorios Vivos y el Pulso hacia las 07:00.', page: 'sandbox', icon: 'sandbox', grad: 'linear-gradient(135deg,#a855f7,#4c1d95)' },
-  { tag: 'ECONOMÍA 1.1', title: 'Minero → Herrero → Mecánico', desc: 'Extrae por región, forja aleaciones, ensambla 4×4, Tráiler y Avioneta.', page: 'sandbox', icon: 'garage', grad: 'linear-gradient(135deg,#168CFF,#0b5dc2)' },
-  { tag: 'SOCIEDAD & MMO', title: 'Barrios, Obras y Mercado P2P', desc: 'Gremios, negocios con producción diaria, monumentos y servidor autoritativo.', page: 'sandbox', icon: 'mp', grad: 'linear-gradient(135deg,#2ec4b6,#146c66)' },
-  { tag: 'COMPETIR', title: 'Rally Extremo & Villa Hikland', desc: 'Circuitos, 12 vehículos del taller y pista especial por las 12 Casas-Memoria.', page: 'rally', icon: 'rally', grad: 'linear-gradient(135deg,#FF7028,#e05a16)' }
+  { tag: 'MUNDO VIVO 1.0', title: 'El Tiempo que Falta (06:55)', desc: 'Miztli, 12 Casas-Memoria, 4 Territorios Vivos y el Pulso hacia las 07:00.', page: 'sandbox', icon: 'sandbox', grad: 'linear-gradient(135deg,#f6b84c,#b85d19)' },
+  { tag: 'TALLER 3D', title: 'Showroom de 12 Vehículos', desc: 'Mustang GT, Moto 4×4, Tráiler, Avioneta, rines y calaveras listas para conducir.', href: 'taller/index.html', icon: 'garage', grad: 'linear-gradient(135deg,#3ae3d8,#0d6f7c)' },
+  { tag: 'ECONOMÍA 1.1', title: 'Minero → Herrero → Mecánico', desc: 'Extrae por región, forja aleaciones y abastece fletes y Mercado P2P.', page: 'sandbox', icon: 'mp', grad: 'linear-gradient(135deg,#b67bff,#4c1d95)' },
+  { tag: 'COMPETIR', title: 'Rally Extremo & Villa Hikland', desc: 'Circuitos, 12 vehículos del taller y pista especial por las 12 Casas-Memoria.', page: 'rally', icon: 'rally', grad: 'linear-gradient(135deg,#ff7b3b,#a83216)' }
 ];
 
 // Lee el resumen vivo real de Mundo Vivo 1.0 (Alma v2, Economía 1.1, Territorios y Sociedad)
@@ -676,15 +683,35 @@ function updateCoverContinue(root) {
   if (thumb) thumb.style.background = a && (a.url || a.path)
     ? `linear-gradient(0deg, rgba(6,10,18,.55), rgba(6,10,18,.55)), url('${esc(a.url || a.path)}') center/cover`
     : 'linear-gradient(150deg,#6a3b12,#142235 60%,#0a1322)';
+
+  const pulseVal = root.querySelector('#cv-pulse-clock');
+  const pulseFill = root.querySelector('#cv-pulse-fill');
+  const pulseStats = root.querySelector('#cv-pulse-stats');
+  const pulsePill = root.querySelector('#cv-pill-clock');
+  const pct = live.dawnRestored ? 100 : Math.max(16, Math.round(((Number(live.worldClock.slice(3)) - 55) / 5) * 100) || 16);
+  if (pulseVal) pulseVal.textContent = live.worldClock;
+  if (pulseFill) pulseFill.style.width = pct + '%';
+  if (pulsePill) pulsePill.textContent = `RELOJ ${live.worldClock}${live.dawnRestored ? ' · AMANECER' : ' · DETENIDO'}`;
+  if (pulseStats) {
+    pulseStats.innerHTML = `
+      <div><small>CASAS-MEMORIA</small><b>${live.houses} / 12</b></div>
+      <div><small>OFICIOS</small><b>Niv. ${live.maxProf}</b></div>
+      <div><small>OBRAS BARRIO</small><b>${live.projectsDone} / 4</b></div>
+      <div><small>RELIQUIAS</small><b>${live.relics}</b></div>`;
+  }
 }
 
 Views.inicio = () => {
   const root = el(`
     <section class="view cover-view">
       <div class="cover-brand">
-        <span class="cv-arc"></span>
-        <h1>&nbsp;</h1>
-        <p>&nbsp;</p>
+        <div class="cv-pills">
+          <span class="cv-pill amber"><i class="dot"></i>MUNDO VIVO 1.0</span>
+          <span class="cv-pill teal" id="cv-pill-clock">RELOJ 06:55 · DETENIDO</span>
+          <span class="cv-pill" id="cv-pill-srv">MODO LOCAL .HIK</span>
+        </div>
+        <h1>HIKLAND</h1>
+        <p>EL TIEMPO QUE FALTA · 06:55 → 07:00</p>
       </div>
 
       <button class="cover-profile" id="cover-profile" type="button" title="Perfiles y avatares"></button>
@@ -693,7 +720,7 @@ Views.inicio = () => {
         <button class="cover-primary" id="cv-continue" type="button">
           <span class="cp-play">${ICONS.play}</span>
           <span class="cp-copy">
-            <b>Continuar Aventura</b>
+            <b>Continuar Mundo Vivo</b>
             <small>Cargando última partida...</small>
           </span>
           <span class="cp-thumb"></span>
@@ -701,13 +728,32 @@ Views.inicio = () => {
         <div class="cover-secondary" id="cv-secondary"></div>
       </div>
 
-      <div class="cover-promo">
-        <div class="cover-promo-card" id="cv-promo" tabindex="0" role="button"></div>
-        <div class="cover-dots" id="cv-dots"></div>
+      <div class="cover-right-col">
+        <div class="cover-pulse-card" id="cv-pulse-card">
+          <div class="cpc-top">
+            <div>
+              <span class="cpc-kicker">PULSO DEL MUNDO · ALMA V2</span>
+              <strong class="cpc-clock" id="cv-pulse-clock">06:55</strong>
+            </div>
+            <button type="button" class="cpc-btn" id="cv-open-taller">Taller 3D · 12 Vehículos ›</button>
+          </div>
+          <div class="cpc-bar"><i id="cv-pulse-fill" style="width:16%"></i></div>
+          <div class="cpc-stats" id="cv-pulse-stats">
+            <div><small>CASAS-MEMORIA</small><b>0 / 12</b></div>
+            <div><small>OFICIOS</small><b>Niv. 1</b></div>
+            <div><small>OBRAS BARRIO</small><b>0 / 4</b></div>
+            <div><small>RELIQUIAS</small><b>0</b></div>
+          </div>
+        </div>
+
+        <div class="cover-promo">
+          <div class="cover-promo-card" id="cv-promo" tabindex="0" role="button"></div>
+          <div class="cover-dots" id="cv-dots"></div>
+        </div>
       </div>
 
       <div class="cover-hints">
-        <span class="hint"><kbd>Enter</kbd><kbd>Espacio</kbd> Seleccionar</span>
+        <span class="hint"><kbd>Enter</kbd> Seleccionar</span>
         <span class="hint-sep"></span>
         <span class="hint"><kbd>Esc</kbd> Volver</span>
         <span class="hint-sep"></span>
@@ -719,6 +765,7 @@ Views.inicio = () => {
     </section>`);
 
   root.querySelector('#cover-profile').addEventListener('click', () => navigate('perfiles'));
+  root.querySelector('#cv-open-taller').addEventListener('click', () => { location.href = 'taller/index.html'; });
   root.querySelector('#cv-continue').addEventListener('click', () => {
     const saved = loadAutoSave();
     const extra = { vehicle: state.sandbox.vehicleId || '', continue: true };
@@ -732,26 +779,24 @@ Views.inicio = () => {
   });
 
   const secondary = [
-    { page: 'modos', icon: 'play', title: 'Nuevo Juego' },
-    { page: 'mundos', icon: 'classic', title: 'Mundos' },
-    { page: 'estado', icon: 'system', title: 'Opciones' },
-    { page: 'logros', icon: 'profile', title: 'Logros' },
-    { page: 'garaje', icon: 'garage', title: 'Tienda' },
-    { action: 'exit', icon: 'system', title: 'Salir' }
+    { page: 'modos', icon: 'play', title: 'Nuevo Juego', sub: 'Mundo Vivo · Rally · Historia' },
+    { href: 'taller/index.html', icon: 'garage', title: 'Taller 3D', sub: '12 vehículos · Rines · Calaveras' },
+    { page: 'garaje', icon: 'garage', title: 'Garaje 3D', sub: 'Flota oficial y guardados' },
+    { page: 'rally', icon: 'rally', title: 'Rally Extremo', sub: 'Circuitos y Villa Hikland' },
+    { page: 'mundos', icon: 'classic', title: 'Mundos', sub: 'Escenarios y modos clásicos' },
+    { page: 'logros', icon: 'profile', title: 'Crónica y Logros', sub: '06:55 · Casas · Oficios' },
+    { page: 'estado', icon: 'system', title: 'Opciones', sub: 'Gráficos, atajos y estado' },
+    { href: 'index.html', icon: 'sandbox', title: 'Portada Web', sub: 'Volver a hikland.xyz' }
   ];
   const secondaryBox = root.querySelector('#cv-secondary');
   for (const item of secondary) {
     const btn = el(`
       <button type="button">
         <span class="cs-icon">${ICONS[item.icon] || ''}</span>
-        <span class="cs-copy"><b>${item.title}</b></span>
+        <span class="cs-copy"><b>${item.title}</b><small>${item.sub || ''}</small></span>
       </button>`);
     btn.addEventListener('click', () => {
-      if (item.action === 'exit') {
-        try { window.close(); } catch (e) { /* noop */ }
-        setTimeout(() => toast('Cierra la pestaña para salir de Hikland'), 180);
-        return;
-      }
+      if (item.href) { location.href = item.href; return; }
       navigate(item.page);
     });
     secondaryBox.appendChild(btn);
@@ -791,9 +836,14 @@ Views.inicio = () => {
     clearInterval(timer);
     timer = setInterval(nextPromo, 6500);
   };
-  promo.addEventListener('click', () => navigate(COVER_SLIDES[slide].page));
+  const openPromoSlide = () => {
+    const s = COVER_SLIDES[slide];
+    if (s.href) location.href = s.href;
+    else navigate(s.page);
+  };
+  promo.addEventListener('click', openPromoSlide);
   promo.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(COVER_SLIDES[slide].page); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPromoSlide(); }
   });
 
   return {
@@ -1058,7 +1108,11 @@ Views.sandbox = () => {
   modeSel.value = state.sandbox.mode || 'clasico';
 
   const avatarIndex = () => Math.max(0, (state.avatars || []).findIndex(a => a.id === state.sandbox.avatarId));
-  const vehicleItems = () => [{ id: '', name: 'A pie', color: '' }].concat((state.garage || []).map(g => ({ id: g.id, name: g.name || g.id, color: g.color || '#168CFF' })));
+  const vehicleItems = () => {
+    const custom = (state.garage || []).map(g => ({ id: g.id, name: g.name || g.id, color: g.color || '#f6b84c', kind: 'Garaje' }));
+    const official = (state.presets || []).map(p => ({ id: 'preset:' + p.id, name: p.name || p.id, color: p.color || '#3ae3d8', kind: 'Oficial' }));
+    return [{ id: '', name: 'A pie', color: '', kind: 'Libre' }].concat(custom, official);
+  };
   const vehicleIndex = () => Math.max(0, vehicleItems().findIndex(v => v.id === (state.sandbox.vehicleId || '')));
 
   const updateWorldLabel = () => {
@@ -1247,7 +1301,8 @@ Views.sandbox = () => {
       }
       worldSel.value = state.sandbox.worldId || '';
       if (!state.garage) { try { state.garage = await Data.garageList(); } catch (e) { state.garage = []; } }
-      if (state.sandbox.vehicleId && !(state.garage || []).some(g => g.id === state.sandbox.vehicleId)) state.sandbox.vehicleId = '';
+      if (!state.presets) { try { state.presets = await Data.presets(); } catch (e) { state.presets = []; } }
+      if (state.sandbox.vehicleId && !vehicleItems().some(v => v.id === state.sandbox.vehicleId)) state.sandbox.vehicleId = '';
       updateWorldLabel();
       renderSkinPreview();
       renderAvatars();
@@ -1472,7 +1527,9 @@ Views.rally = () => {
     btn.addEventListener('click', () => {
       btn.classList.add('charging');
       setTimeout(() => {
-        location.href = 'rally/index.html?track=' + encodeURIComponent(state.rally.trackId) + '&class=' + state.rally.classId;
+        location.href = 'rally/index.html?track=' + encodeURIComponent(state.rally.trackId)
+          + '&class=' + encodeURIComponent(state.rally.classId)
+          + '&vehicle=' + encodeURIComponent(state.rally.vehicleKey || '');
       }, 350);
     });
     prep.append(summary, btn);
@@ -1684,66 +1741,102 @@ Views.logros = () => {
 
 // ---------- Garaje ----------
 Views.garaje = () => {
-  const root = shell('TALLER · Tu flota', 'Garaje de Vehículos', `
-    <div class="lk-split" style="grid-template-columns: 280px 1fr;">
+  const root = shell('TALLER · Tu flota', 'Garaje & 12 Vehículos Oficiales', `
+    <div class="lk-split" style="grid-template-columns: 310px 1fr;">
       <div class="lk-pane">
         <div class="lk-card">
-          <span class="lk-cat-head">Tu garaje</span>
+          <span class="lk-cat-head">Mi Garaje (personalizados)</span>
           <div class="lk-cat" id="gr-list" style="margin-top:6px"></div>
+        </div>
+        <div class="lk-card">
+          <span class="lk-cat-head">Flota Oficial (12 modelos)</span>
+          <div class="lk-cat" id="gr-official" style="margin-top:6px"></div>
         </div>
       </div>
       <div class="lk-pane">
-        <div class="lk-stage" id="gr-stage"><div class="stage-hint">Vista previa 3D</div><div class="stage-loading" id="gr-loading">Cargando garaje...</div></div>
+        <div class="lk-stage" id="gr-stage"><div class="stage-hint">Showroom 3D interactivo · Arrastra en el Taller para personalizar</div><div class="stage-loading" id="gr-loading">Cargando vehículos...</div></div>
         <div class="lk-card lk-info" id="gr-info"></div>
       </div>
     </div>
     <div class="lk-prep" id="gr-prep"></div>`);
   let garage = [];
+  let official = [];
   const designCache = new Map();
-  const selected = () => (garage.find(g => g.id === state.garageSel) || garage[0]);
+  const allItems = () => [
+    ...garage.map(g => ({ ...g, key: g.id, isOfficial: false })),
+    ...official.map(p => ({ id: p.id, key: 'preset:' + p.id, name: p.name || p.id, bodyStyle: p.bodyStyle || p.id, color: p.color || '#f6b84c', turbo: !!p.turbo, maxSpeed: p.maxSpeed, capacity: p.capacity, isOfficial: true }))
+  ];
+  const selected = () => {
+    const list = allItems();
+    return list.find(g => g.key === state.garageSel) || list[0] || null;
+  };
 
   const renderList = () => {
+    const cur = selected();
+    const curKey = cur ? cur.key : '';
     const box = root.querySelector('#gr-list');
     box.innerHTML = '';
     if (!garage.length) {
-      box.innerHTML = '<p style="color:var(--gray-tech);font-size:.72rem">Tu garaje está vacío. Diseña un vehículo en el taller.</p>';
-      return;
+      box.innerHTML = '<p style="color:var(--gray-tech);font-size:.7rem">Aún no guardas diseños propios. Personaliza cualquier vehículo en el Taller 3D.</p>';
+    } else {
+      for (const g of garage) {
+        const item = el(`<div class="lk-ticket ${g.id === curKey ? 'selected' : ''}" data-id="${esc(g.id)}">
+          <div class="tt-thumb" style="background:${esc(g.color || '#f6b84c')}"></div>
+          <div class="tt-body"><b>${esc(g.name || g.id)}</b><small>${esc(VEHICLE_TYPE_LABELS[g.bodyStyle] || g.bodyStyle || 'Personalizado')}</small></div>
+        </div>`);
+        item.addEventListener('click', () => {
+          state.garageSel = g.id;
+          persist();
+          renderList();
+          renderInfo();
+          renderScene();
+          renderPrep();
+        });
+        box.appendChild(item);
+      }
     }
-    for (const g of garage) {
-      const item = el(`<div class="lk-ticket ${g.id === (state.garageSel || (garage[0] && garage[0].id)) ? 'selected' : ''}" data-id="${g.id}">
-        <div class="tt-thumb" style="background:${g.color || '#168CFF'}"></div>
-        <div class="tt-body"><b>${esc(g.name || g.id)}</b><small>${esc(g.bodyStyle || 'personalizado')}</small></div>
+
+    const offBox = root.querySelector('#gr-official');
+    offBox.innerHTML = '';
+    for (const p of official) {
+      const k = 'preset:' + p.id;
+      const kmh = Math.round((Number(p.maxSpeed) || 34) * 3.6);
+      const item = el(`<div class="lk-ticket ${k === curKey ? 'selected' : ''}" data-id="${esc(k)}">
+        <div class="tt-thumb" style="background:${esc(p.color || '#3ae3d8')}"></div>
+        <div class="tt-body"><b>${esc(p.name || p.id)}</b><small>${kmh} km/h · ${p.turbo ? 'Turbo' : 'Estándar'}</small></div>
       </div>`);
       item.addEventListener('click', () => {
-        state.garageSel = g.id;
+        state.garageSel = k;
         persist();
         renderList();
         renderInfo();
         renderScene();
+        renderPrep();
       });
-      box.appendChild(item);
+      offBox.appendChild(item);
     }
   };
   const renderInfo = () => {
     const g = selected();
     const info = root.querySelector('#gr-info');
     if (!g) { info.innerHTML = '<p style="color:var(--gray-tech);font-size:.72rem">Sin vehículos.</p>'; return; }
+    const kmh = g.maxSpeed ? Math.round(Number(g.maxSpeed) * 3.6) + ' km/h' : 'Personalizado';
     info.innerHTML = `
-      <p class="lk-kicker">Vehículo</p>
-      <b style="font-size:1rem;display:block;margin:4px 0">${esc(g.name || g.id)}</b>
-      <div class="stat-row"><span>Tipo</span><b>${esc(g.bodyStyle || '—')}</b></div>
-      <div class="stat-row"><span>Color</span><b style="color:${esc(g.color || '#fff')}">●</b></div>
-      <div class="stat-row"><span>Actualizado</span><b>${esc((g.updated || '').slice(0, 10))}</b></div>`;
+      <p class="lk-kicker">${g.isOfficial ? 'Flota Oficial Hikland' : 'Diseño de tu Garaje'}</p>
+      <b style="font-size:1.05rem;display:block;margin:4px 0">${esc(g.name || g.id)}</b>
+      <div class="stat-row"><span>Tipo</span><b>${esc(VEHICLE_TYPE_LABELS[g.bodyStyle] || g.bodyStyle || '—')}</b></div>
+      <div class="stat-row"><span>Color</span><b style="color:${esc(g.color || '#fff')}">● ${esc(g.color || '—')}</b></div>
+      <div class="stat-row"><span>Velocidad / Turbo</span><b>${kmh} · ${g.turbo ? 'Turbo ON' : 'Estándar'}</b></div>`;
   };
   const renderScene = async () => {
     const stage = root.querySelector('#gr-stage');
     const g = selected();
     if (!g) return;
-    if (!designCache.has(g.id)) designCache.set(g.id, await Data.garageDesign(g.id).catch(() => null));
-    const params = designCache.get(g.id);
+    if (!designCache.has(g.key)) designCache.set(g.key, await Data.garageDesign(g.key).catch(() => null));
+    const params = designCache.get(g.key);
     if (params) {
       Preview3D.attach(stage);
-      Preview3D.setScene('vehicle', { params }, 'garage:' + g.id);
+      Preview3D.setScene('vehicle', { params }, 'garage:' + g.key);
     }
   };
   const renderPrep = () => {
@@ -1752,23 +1845,38 @@ Views.garaje = () => {
     const g = selected();
     const summary = el('<div class="summary"></div>');
     summary.appendChild(el(`<span class="lk-sum-chip">VEHÍCULO <b>${esc(g ? (g.name || g.id) : '—')}</b></span>`));
-    summary.appendChild(el(`<span class="lk-sum-chip">MODO <b>SANDBOX</b></span>`));
-    const openTaller = el('<button class="lk-btn accent">Abrir en el taller</button>');
-    openTaller.addEventListener('click', () => { location.href = 'taller/index.html'; });
-    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR</button>');
-    btn.addEventListener('click', () => {
-      if (!g) { toast('Diseña un vehículo primero', true); return; }
-      btn.classList.add('charging');
-      setTimeout(() => {
-        location.href = sandboxLaunchUrl({ vehicle: g.id });
-      }, 350);
+    summary.appendChild(el(`<span class="lk-sum-chip">FLOTA <b>${official.length} oficiales · ${garage.length} guardados</b></span>`));
+    const openTaller = el('<button class="lk-btn">Personalizar en Taller 3D</button>');
+    openTaller.addEventListener('click', () => {
+      if (!g) { location.href = 'taller/index.html'; return; }
+      location.href = g.isOfficial
+        ? ('taller/index.html?preset=' + encodeURIComponent(g.id))
+        : ('taller/index.html?vehicle=' + encodeURIComponent(g.id));
     });
-    prep.append(summary, openTaller, btn);
+    const runRally = el('<button class="lk-btn accent">Correr en Rally</button>');
+    runRally.addEventListener('click', () => {
+      if (!g) return;
+      const rv = g.isOfficial ? g.key : ('garage:' + g.id);
+      location.href = 'rally/index.html?vehicle=' + encodeURIComponent(rv);
+    });
+    const btn = el('<button class="lk-energy-btn" style="margin-left:auto">JUGAR EN MUNDO VIVO</button>');
+    btn.addEventListener('click', () => {
+      if (!g) { toast('Selecciona un vehículo primero', true); return; }
+      btn.classList.add('charging');
+      setActiveGarageVehicle(g.key);
+      setTimeout(() => {
+        location.href = sandboxLaunchUrl({ vehicle: g.key });
+      }, 280);
+    });
+    prep.append(summary, openTaller, runRally, btn);
   };
   return {
     el: root,
     activate: async () => {
       try { garage = await Data.garageList(); } catch (e) { garage = []; }
+      try { official = await Data.presets(); } catch (e) { official = []; }
+      state.garage = garage;
+      state.presets = official;
       const loading = root.querySelector('#gr-loading');
       if (loading) loading.style.display = 'none';
       renderList();
@@ -2088,9 +2196,15 @@ async function refreshTopbar() {
       const isSrvOk = !!(d2 && d2.ok && d2.world);
       wsrv.classList.toggle('online', isSrvOk);
       wsrv.classList.toggle('offline', !isSrvOk);
-      wsrv.lastChild.textContent = isSrvOk
-        ? ` MUNDO ONLINE · ${d2.world.playerCount || 0}`
-        : ' MODO LOCAL .HIK';
+      const srvLabel = isSrvOk
+        ? `MUNDO ONLINE · ${d2.world.playerCount || 0}`
+        : 'MODO LOCAL .HIK';
+      wsrv.lastChild.textContent = ' ' + srvLabel;
+      const cvSrv = document.querySelector('#cv-pill-srv');
+      if (cvSrv) {
+        cvSrv.textContent = srvLabel;
+        cvSrv.classList.toggle('teal', isSrvOk);
+      }
     } catch (e) {
       wsrv.classList.remove('online');
       wsrv.lastChild.textContent = ' MODO LOCAL .HIK';

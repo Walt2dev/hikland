@@ -11,6 +11,7 @@ import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=202
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224arch';
 import { VehicleManager } from './engine/vehicles.js?v=20261224workshop';
+import { loadGarageDesign } from './engine/garageStore.js?v=20261224mv2';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
@@ -970,11 +971,8 @@ async function spawnGarageVehicle() {
   const id = queryId || localStorage.getItem('hikland_active_vehicle');
   if (!id) return null;
   try {
-    const res = await fetch('../api/garage.php?action=load&id=' + encodeURIComponent(id), { cache: 'no-store' });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const design = data && data.design;
-    if (!data.ok || !design || !design.params) return null;
+    const design = await loadGarageDesign(id, '..');
+    if (!design || !design.params) return null;
     const x = player.x + 5.5;
     const z = player.z + 4.5;
     const y = world.getGround ? world.getGround(x, z, 0) : terrain.heightAt(x, z);
