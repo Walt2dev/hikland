@@ -34,7 +34,7 @@ export const DEFAULT_GRAPHICS = {
   vignette: 0.35,
   fpsLimit: 0,
   showFps: false,
-  autoQuality: true
+  autoQuality: false
 };
 
 export const PROFILES = {

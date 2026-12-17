@@ -64,6 +64,7 @@ export function buildSavePayload(input = {}) {
     coreEconomy: input.coreEconomy && typeof input.coreEconomy === 'object' ? input.coreEconomy : null,
     livingTerritory: input.livingTerritory && typeof input.livingTerritory === 'object' ? input.livingTerritory : null,
     societyNetwork: input.societyNetwork && typeof input.societyNetwork === 'object' ? input.societyNetwork : null,
+    enterpriseMarket: input.enterpriseMarket && typeof input.enterpriseMarket === 'object' ? input.enterpriseMarket : null,
     realEstate: input.realEstate && typeof input.realEstate === 'object' ? input.realEstate : null,
     vehicleWorkshop: input.vehicleWorkshop && typeof input.vehicleWorkshop === 'object' ? input.vehicleWorkshop : null,
     observatory: Array.isArray(input.observatory) ? [...input.observatory] : null,

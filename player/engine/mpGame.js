@@ -27,7 +27,6 @@ import {
 import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216lowgfx';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
-import { AntSystem } from './ants.js';
 import { createSky } from './sky.js';
 import { dampAngle } from './cameraFollow.js';
 import { SeasonClock, seasonFromDayTime } from './seasons.js';
@@ -182,12 +181,7 @@ export class MultiplayerGame {
     for (const player of this.players) {
       player.parachute.update(0, { x: player.foot.x, y: player.foot.y, z: player.foot.z }, player.foot.yaw);
     }
-    this.ants = new AntSystem(this.scene, this.world, this.terrain, {
-      isNight: () => this.dayTime < 0.2 || this.dayTime >= 0.8,
-      onAttack: (ant, target, damage) => {
-        if (target && target.onAttack) target.onAttack(damage);
-      }
-    });
+    this.ants = null;
     this.sacredGarden = new SacredGarden(this.scene, this.world, this.terrain, {
       onRescue: (orb, collector) => this.rescueOrb(orb, collector)
     });
@@ -903,16 +897,6 @@ export class MultiplayerGame {
         }
       }
     }
-    if (this.ants) {
-      const targets = this.players
-        .filter(p => p.mode === 'foot' && !p.downed && !p.eliminated && p.foot)
-        .map(p => ({
-          x: p.foot.x,
-          z: p.foot.z,
-          onAttack: (damage) => this.damagePlayer(p, damage, null, performance.now())
-        }));
-      this.ants.update(dt, targets);
-    }
     if (this.sacredGarden) {
       this.sacredGarden.update(dt);
       for (const player of this.players) {
@@ -1262,14 +1246,6 @@ export class MultiplayerGame {
       }
     }
 
-    if (this.ants) {
-      for (const ant of this.ants.aliveAnts()) {
-        if (!isMeleeTargetInRange(origin, yaw, ant, MELEE_INFO.range, MELEE_INFO.arc)) continue;
-        this.ants.damage(ant, MELEE_INFO.damage);
-        hit = true;
-      }
-    }
-
     for (const other of this.players) {
       if (other === player || !other.car || other.car.destroyed) continue;
       if (!isMeleeTargetInRange(origin, yaw, other.car, MELEE_INFO.range + 1.0, MELEE_INFO.arc)) continue;
@@ -1477,12 +1453,10 @@ export class MultiplayerGame {
       }
     }
     if (this.destructibles) targets.push(...this.destructibles.hitMeshes);
-    if (this.ants) targets.push(...this.ants.getHitMeshes());
     const carHits = new Map();
     const propHits = new Map();
     const playerHits = new Map();
     const balloonHits = new Set();
-    const antHits = new Map();
     for (let i = 0; i < (weapon.pellets || 1); i++) {
       const dir = aim.clone();
       if (weapon.spread) {
@@ -1510,8 +1484,6 @@ export class MultiplayerGame {
           if (owner && owner !== player) carHits.set(owner, (carHits.get(owner) || 0) + weapon.damage);
         } else if (data && data.kind === 'destructible' && data.entity) {
           propHits.set(data.entity, (propHits.get(data.entity) || 0) + weapon.damage);
-        } else if (data && data.kind === 'ant' && data.entity) {
-          antHits.set(data.entity, (antHits.get(data.entity) || 0) + weapon.damage);
         }
       }
       this.spawnTracer(muzzle, end);
@@ -1530,9 +1502,6 @@ export class MultiplayerGame {
       for (const [entity, damage] of propHits) {
         this.destructibles.damage(entity, damage, player.slot);
       }
-    }
-    if (this.ants) {
-      for (const [entity, damage] of antHits) this.ants.damage(entity, damage);
     }
     this.updateHud();
   }
@@ -2529,10 +2498,6 @@ export class MultiplayerGame {
     if (this.destructibles) {
       this.destructibles.dispose();
       this.destructibles = null;
-    }
-    if (this.ants) {
-      this.ants.dispose();
-      this.ants = null;
     }
     if (this.sacredGarden) {
       this.sacredGarden.dispose();

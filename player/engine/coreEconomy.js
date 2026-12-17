@@ -358,6 +358,7 @@ export class CoreEconomySystem {
     this.livingTerritory = options.livingTerritory || null;
     this.societyNetwork = options.societyNetwork || null;
     this.worldSync = options.worldSync || null;
+    this.enterpriseMarket = options.enterpriseMarket || null;
     this.rng = options.rng || Math.random;
 
     this.state = this.load();
@@ -377,6 +378,10 @@ export class CoreEconomySystem {
 
   setWorldSync(ws) {
     this.worldSync = ws || null;
+  }
+
+  setEnterpriseMarket(em) {
+    this.enterpriseMarket = em || null;
   }
 
   load() {
@@ -859,12 +864,18 @@ export class CoreEconomySystem {
       <button type="button" class="hk-eco-tab ${this._tab === 'mercado' ? 'active' : ''}" data-eco-tab="mercado">📊 Mercado Vivo</button>
       ${this.livingTerritory ? `<button type="button" class="hk-eco-tab ${this._tab === 'territorios' ? 'active' : ''}" data-eco-tab="territorios">🗺️ Territorios Vivos</button>` : ''}
       ${this.societyNetwork ? `<button type="button" class="hk-eco-tab ${this._tab === 'sociedad' ? 'active' : ''}" data-eco-tab="sociedad">🏘️ Sociedad y Barrios</button>` : ''}
+      ${this.enterpriseMarket ? `<button type="button" class="hk-eco-tab ${this._tab === 'delegacion' ? 'active' : ''}" data-eco-tab="delegacion">☕ Café y NPCs</button>` : ''}
+      ${this.enterpriseMarket ? `<button type="button" class="hk-eco-tab ${this._tab === 'bolsa' ? 'active' : ''}" data-eco-tab="bolsa">📈 Bolsa de Valores</button>` : ''}
       ${this.worldSync ? `<button type="button" class="hk-eco-tab ${this._tab === 'mundo' ? 'active' : ''}" data-eco-tab="mundo">🌐 Mundo Compartido</button>` : ''}
       ${this.onOpenWorkshop ? '<button type="button" class="hk-eco-tab" id="hk-eco-go-workshop" style="margin-left:auto;border-color:#7dffae;color:#b7ffd3;">🚗 Ir al Taller Hikland</button>' : ''}
     </div>`;
 
     let content = '';
-    if (this._tab === 'mundo' && this.worldSync) {
+    if (this._tab === 'delegacion' && this.enterpriseMarket) {
+      content = this.enterpriseMarket.renderDelegationTabHtml();
+    } else if (this._tab === 'bolsa' && this.enterpriseMarket) {
+      content = this.enterpriseMarket.renderStockMarketTabHtml();
+    } else if (this._tab === 'mundo' && this.worldSync) {
       content = this.worldSync.renderWorldTabHtml();
     } else if (this._tab === 'sociedad' && this.societyNetwork) {
       content = this.societyNetwork.renderSocietyTabHtml();
@@ -1055,6 +1066,72 @@ export class CoreEconomySystem {
           this.renderModal();
         });
       });
+    }
+    if (this.enterpriseMarket && (this._tab === 'delegacion' || this._tab === 'bolsa')) {
+      body.querySelectorAll('[data-ent-action]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const act = b.dataset.entAction;
+          let res = null;
+          if (act === 'harvest') res = this.enterpriseMarket.harvestCoffeeManual();
+          else if (act === 'roast') res = this.enterpriseMarket.roastCoffeeManual();
+          else if (act === 'sell') res = this.enterpriseMarket.sellCoffeeManual();
+          if (res && !res.ok) this.onToast('Cafetal Alba', res.error || 'No se pudo completar.');
+          else if (act === 'harvest') this.onToast('🌱 Cosecha manual', '+2 Grano Verde recolectados.');
+          else if (act === 'roast') this.onToast('🔥 Horno tostador', '2× Grano Verde → +1 Café Tostado.');
+          else if (act === 'sell' && res) this.onToast('☕ Venta de café', `+${res.earned} D por tu lote de bebidas.`);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-ent-hire]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.enterpriseMarket.hireWorker(b.dataset.entHire);
+          if (!res.ok) this.onToast('Contratación NPC', res.error || 'No se pudo contratar.');
+          else this.onToast('🤝 Nuevo trabajador NPC', `${res.workerName} ya trabaja físicamente en tu Cafetal Alba (-${res.cost} D).`);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-ent-dismiss]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const res = this.enterpriseMarket.dismissWorker(b.dataset.entDismiss);
+          if (res.ok) this.onToast('📋 Nómina ajustada', 'Redujiste 1 trabajador para equilibrar costos.');
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-stk-buy]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [ticker, qtyStr] = String(b.dataset.stkBuy || '').split('|');
+          const res = this.enterpriseMarket.buyStock(ticker, Number(qtyStr) || 1);
+          if (!res.ok) this.onToast('Bolsa de Hikland', res.error || 'Compra rechazada.');
+          else this.onToast(`📈 Compra ${res.ticker}`, `Compraste ${res.qty}× ${res.ticker} a ${res.unitPrice} D (-${res.totalCost} D).`);
+          this.renderModal();
+        });
+      });
+      body.querySelectorAll('[data-stk-sell]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [ticker, qtyStr] = String(b.dataset.stkSell || '').split('|');
+          const res = this.enterpriseMarket.sellStock(ticker, Number(qtyStr) || 1);
+          if (!res.ok) this.onToast('Bolsa de Hikland', res.error || 'Venta rechazada.');
+          else this.onToast(`💵 Venta ${res.ticker}`, `Vendiste ${res.qty}× ${res.ticker} por +${res.totalProceeds} D.`);
+          this.renderModal();
+        });
+      });
+      const claimBtn = body.querySelector('[data-stk-claim]');
+      if (claimBtn) {
+        claimBtn.addEventListener('click', () => {
+          const res = this.enterpriseMarket.claimDividends();
+          if (!res.ok) this.onToast('Dividendos', res.error || 'Sin dividendos.');
+          else this.onToast('💰 Dividendos cobrados', `+${res.amount} D acreditados por tus acciones.`);
+          this.renderModal();
+        });
+      }
+      const tickBtn = body.querySelector('[data-stk-tick]');
+      if (tickBtn) {
+        tickBtn.addEventListener('click', () => {
+          const res = this.enterpriseMarket.tickMarketCycle();
+          if (res && res.headline) this.onToast('📰 Bolsa de Hikland', res.headline);
+          this.renderModal();
+        });
+      }
     }
     if (this.worldSync && this._tab === 'mundo') {
       const connBtn = body.querySelector('#hk-wsync-connect');

@@ -59,7 +59,6 @@ import { PerformanceMonitor } from './engine/performance.js';
 import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261224perf';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
-import { AntSystem } from './engine/ants.js';
 import { SacredGarden } from './engine/sacredGarden.js';
 import { MELEE_INFO, KICK_INFO, isMeleeTargetInRange, spawnMeleeFx } from './engine/melee.js';
 import { renderQuickSlots, renderInventory } from './engine/inventoryUI.js?v=20261218katti';
@@ -121,7 +120,7 @@ import {
   storeAutoSave,
   loadAutoSave,
   clearAutoSave
-} from './engine/saveGame.js?v=20261224fase3';
+} from './engine/saveGame.js?v=20261224bolsa';
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
@@ -139,9 +138,10 @@ import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './eng
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261224e11';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
-import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224fase4';
+import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224bolsa';
 import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase5';
 import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
+import { EnterpriseMarketSystem } from './engine/enterpriseMarket.js?v=20261224bolsa';
 import { WorldSyncClient } from './engine/worldSync.js?v=20261224fase4';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224floors';
@@ -461,6 +461,7 @@ let soulSystem = null;
 let coreEconomy = null;
 let livingTerritory = null;
 let societyNetwork = null;
+let enterpriseMarket = null;
 let worldSync = null;
 let communityMonuments = new Map();
 let workshopDeliveredCar = null;
@@ -506,7 +507,6 @@ let photoOverlay = null;
 let ammoSystem = null;
 let draccoinSystem = null;
 let destructibles = null;
-let ants = null;
 let sacredGarden = null;
 let graphics = null;
 let perf = null;
@@ -1698,6 +1698,7 @@ async function buildWorld(opts = {}) {
   if (coreEconomy) { coreEconomy.dispose(); coreEconomy = null; }
   livingTerritory = null;
   societyNetwork = null;
+  if (enterpriseMarket) { enterpriseMarket.dispose(); enterpriseMarket = null; }
   worldSync = null;
   clearCommunityMonuments();
   workshopDeliveredCar = null;
@@ -1785,6 +1786,20 @@ async function buildWorld(opts = {}) {
     }
   });
   coreEconomy.setSocietyNetwork(societyNetwork);
+  enterpriseMarket = new EnterpriseMarketSystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    scene,
+    terrain,
+    spawn: { x: player.x, z: player.z },
+    getDraccoins: () => player.draccoins || 0,
+    awardDraccoins: (amt) => { awardDraccoins(player, amt); updateHUD(); },
+    spendDraccoins: (amt) => { const ok = spendDraccoins(player, amt); if (ok) updateHUD(); return ok; },
+    getDayIndex: () => state.dayIndex || 0,
+    getCoreEconomy: () => coreEconomy,
+    getSocietyNetwork: () => societyNetwork,
+    onToast: (title, text) => showClueToast(title, text)
+  });
+  coreEconomy.setEnterpriseMarket(enterpriseMarket);
   syncCommunityMonuments();
   if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
     houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
@@ -2210,14 +2225,7 @@ async function buildWorld(opts = {}) {
       }
     }
   });
-  if (ants) ants.dispose();
   if (sacredGarden) sacredGarden.dispose();
-  ants = new AntSystem(scene, world, terrain, {
-    isNight: () => state.dayTime < 0.2 || state.dayTime >= 0.8,
-    onAttack: (ant, target, damage) => {
-      if (target && target.onAttack) target.onAttack(damage);
-    }
-  });
   sacredGarden = new SacredGarden(scene, world, terrain, {
     onRescue: (orb) => rescueSacredOrb(orb)
   });
@@ -6676,6 +6684,7 @@ function loop(external = false) {
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
   if (houseInterior && houseInterior.active) houseInterior.update(dt, player);
+  if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
   if (petFollowers) {
     const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
     petFollowers.update(dt, player, player.yaw, showPets);
@@ -6734,12 +6743,6 @@ function loop(external = false) {
     }
   }
   if (destructibles) destructibles.update(dt);
-  if (ants) {
-    const targets = state.mode === 'foot'
-      ? [{ x: player.x, z: player.z, onAttack: (damage) => damagePlayer(damage) }]
-      : [];
-    ants.update(dt, targets);
-  }
   if (sacredGarden) {
     sacredGarden.setPlayerPosition({ x: focusX, z: focusZ });
     sacredGarden.update(dt);
@@ -6905,15 +6908,22 @@ function loop(external = false) {
 function maybeAutoQuality() {
   if (!state.graphics.autoQuality || !state.started) return;
   const now = performance.now();
-  if (now - state.autoQualityAt < 8000) return;
+  if (now - state.autoQualityAt < 14000) return;
   if ($('pause').classList.contains('show') || state.controlsOpen) return;
   const profile = profileOf(state.graphics);
-  if (perf.avgFps > 0 && perf.avgFps < 34 && profile !== 'low') {
-    const next = profile === 'high' ? 'medium' : 'low';
-    applyGraphicsSettings({ ...settingsForProfile(next), showFps: state.graphics.showFps, autoQuality: true, fpsLimit: state.graphics.fpsLimit });
+  if (perf.shouldLowerQuality && perf.shouldLowerQuality(24, 8) && profile !== 'low') {
+    const next = profile === 'high' || profile === 'ultra' ? 'medium' : 'low';
+    const nextSettings = {
+      ...settingsForProfile(next),
+      resolution: Math.max(0.88, settingsForProfile(next).resolution),
+      showFps: state.graphics.showFps,
+      autoQuality: true,
+      fpsLimit: state.graphics.fpsLimit
+    };
+    applyGraphicsSettings(nextSettings);
     state.autoQualityAt = now;
     perf.resetStability();
-    showClueToast('Calidad automática', 'Bajando a ' + PROFILE_LABELS[next]);
+    showClueToast('Calidad automática', 'Ajustando a ' + PROFILE_LABELS[next]);
   } else if (perf.avgFps > 58 && profile === 'low') {
     applyGraphicsSettings({ ...settingsForProfile('medium'), showFps: state.graphics.showFps, autoQuality: true, fpsLimit: state.graphics.fpsLimit });
     state.autoQualityAt = now;
@@ -7869,14 +7879,14 @@ function updateCamera(dt) {
       lookAtPos = new THREE.Vector3(midX, Math.max(player.y, ny) + 1.38, midZ);
       targetFov = 46;
     } else {
-      // Primer plano íntimo del NPC reaccionando
+      // Primer plano íntimo del rostro Dixar3D del NPC gesticulando
       desired = new THREE.Vector3(
-        nx - fwdX * 1.85 + perpX * (0.72 + drift * 0.5),
-        ny + 1.58 + breathY,
-        nz - fwdZ * 1.85 + perpZ * (0.72 + drift * 0.5)
+        nx - fwdX * 1.48 + perpX * (0.52 + drift * 0.4),
+        ny + 1.64 + breathY,
+        nz - fwdZ * 1.48 + perpZ * (0.52 + drift * 0.4)
       );
-      lookAtPos = new THREE.Vector3(nx, ny + 1.54, nz);
-      targetFov = 38;
+      lookAtPos = new THREE.Vector3(nx, ny + 1.60, nz);
+      targetFov = 36;
     }
 
     desired = avoidCameraCollision(lookAtPos, desired);
@@ -8193,6 +8203,12 @@ function interact() {
   if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
     document.exitPointerLock();
     vehicleWorkshop.openModal();
+    return;
+  }
+
+  if (enterpriseMarket && enterpriseMarket.isNearCafetal(player.x, player.z, 9.0) && coreEconomy) {
+    document.exitPointerLock();
+    coreEconomy.openModal('delegacion');
     return;
   }
 
@@ -8548,8 +8564,7 @@ function fireWeapon() {
   const muzzle = new THREE.Vector3(player.x, player.y + 1.25, player.z).addScaledVector(horizontal, 0.55);
   const vehicleMeshes = vehicles ? vehicles.cars.flatMap(c => c.hitMeshes || []) : [];
   const destructibleMeshes = destructibles ? destructibles.hitMeshes : [];
-  const antMeshes = ants ? ants.getHitMeshes() : [];
-  const targetMeshes = state.enemyHitMeshes.concat(vehicleMeshes, state.explosiveHitMeshes, destructibleMeshes, antMeshes);
+  const targetMeshes = state.enemyHitMeshes.concat(vehicleMeshes, state.explosiveHitMeshes, destructibleMeshes);
   let hitSomething = false;
 
   for (let pellet = 0; pellet < (weapon.pellets || 1); pellet++) {
@@ -8588,9 +8603,6 @@ function fireWeapon() {
       } else if (data && data.kind === 'destructible' && data.entity && destructibles) {
         destructibles.damage(data.entity, weapon.damage, null);
         showFloatingText('-' + Math.round(weapon.damage), hit.point, data.entity.type.material === 'glass' ? '#8de7ff' : '#ffd166');
-      } else if (data && data.kind === 'ant' && data.entity && ants) {
-        ants.damage(data.entity, weapon.damage);
-        showFloatingText('-' + Math.round(weapon.damage), hit.point, '#7dffae');
       }
     }
     addTracer(muzzle, end);
@@ -8694,15 +8706,6 @@ function meleeStrike(info, fxColor) {
       removePolice(cop);
       registerCrime(1);
       showFloatingText('¡Policía caído!', diePos.add(new THREE.Vector3(0, 1.9, 0)), '#ff5a5a');
-    }
-  }
-
-  if (ants) {
-    for (const ant of ants.aliveAnts()) {
-      if (!isMeleeTargetInRange(origin, yaw, ant, info.range, info.arc)) continue;
-      ants.damage(ant, info.damage);
-      showFloatingText('-' + info.damage, ant.group.position.clone().add(new THREE.Vector3(0, 1.3, 0)), '#7dffae');
-      hitSomething = true;
     }
   }
 
@@ -9961,10 +9964,17 @@ function updateTalkActors(dt) {
   state.playerMotion = 'idle';
   state.playerMotionSpeed = 0;
   const api = npc.modelApi || npc.api;
-  if (api && typeof api.setExpression === 'function') {
-    const t = state.talkCamClock || 0;
-    const pulse = (Math.sin(t * 9.5) * 0.5 + 0.5) * 0.65;
-    api.setExpression('hablar', pulse);
+  if (api) {
+    const isCrowdNpc = !!(crowd && Array.isArray(crowd.items) && crowd.items.includes(npc));
+    if (!isCrowdNpc && typeof api.update === 'function') {
+      api.update(dt, { state: 'idle', speed: 0, talking: true });
+    }
+    // Si es un modelo legacy sin motor de visemas startSpeech, mantener pulso suave de boca
+    if (typeof api.startSpeech !== 'function' && typeof api.setExpression === 'function') {
+      const t = state.talkCamClock || 0;
+      const pulse = (Math.sin(t * 9.5) * 0.5 + 0.5) * 0.65;
+      api.setExpression('hablar', pulse);
+    }
   }
 }
 
@@ -10057,8 +10067,17 @@ function renderDialogueTurn() {
     box.style.setProperty('--comic-tilt', comicTilt());
   }
   const npc = d.npc;
+  const turnText = d.turns[d.index] || '...';
   $('dialogue-name').textContent = npc ? npc.name : 'Voz';
-  $('dialogue-text').textContent = d.turns[d.index] || '...';
+  $('dialogue-text').textContent = turnText;
+  // Gesticulación bucal (visemas Dixar3D) sincronizada con la línea hablada en la cinemática
+  const npcApi = npc ? (npc.modelApi || npc.api) : null;
+  if (npcApi && typeof npcApi.startSpeech === 'function') {
+    npcApi.startSpeech(turnText);
+  }
+  if (player.characterApi && typeof player.characterApi.setExpression === 'function') {
+    player.characterApi.setExpression('sonrisa', 0.28);
+  }
   const choices = $('dialogue-choices');
   choices.innerHTML = '';
   const last = d.index >= d.turns.length - 1;
@@ -10140,7 +10159,12 @@ function closeDialogue(completed) {
   if (prevNpc) {
     prevNpc.talking = false;
     const api = prevNpc.modelApi || prevNpc.api;
+    if (api && typeof api.stopSpeech === 'function') api.stopSpeech();
     if (api && typeof api.resetExpression === 'function') api.resetExpression();
+  }
+  if (player.characterApi) {
+    if (typeof player.characterApi.stopSpeech === 'function') player.characterApi.stopSpeech();
+    if (typeof player.characterApi.resetExpression === 'function') player.characterApi.resetExpression();
   }
   document.body.classList.remove('talk-cinema');
   state._talkLookVec = null;
@@ -10585,6 +10609,7 @@ function updatePrompt() {
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
       const nearWorkshop = !!(vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5));
+      const nearCafetal = !!(enterpriseMarket && enterpriseMarket.isNearCafetal(player.x, player.z, 9.0));
       const nearClothingShop = clothingShops ? clothingShops.getNearestShop(player.x, player.z, 9.5) : null;
       const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
       const musicShop = nearestMusicShop(7.2);
@@ -10661,6 +10686,9 @@ function updatePrompt() {
       } else if (nearWorkshop) {
         text = 'E: entrar al Taller Hikland (elegir vehículo, color, rines y calaveras)';
         ctx = { label: 'Taller', icon: 'car', ready: true };
+      } else if (nearCafetal) {
+        text = 'E: Cafetal & Tostaduría Alba (cosechar, tostar, contratar NPCs y Bolsa)';
+        ctx = { label: 'Cafetal', icon: 'shop', ready: true };
       } else if (nearClothingShop) {
         text = `E: entrar a ${nearClothingShop.name} (cambiar atuendo y probador)`;
         ctx = { label: 'Ropa', icon: 'shop', ready: true };
@@ -11373,6 +11401,7 @@ function currentSavePayload() {
     coreEconomy: coreEconomy ? coreEconomy.serialize() : null,
     livingTerritory: livingTerritory ? livingTerritory.serialize() : null,
     societyNetwork: societyNetwork ? societyNetwork.serialize() : null,
+    enterpriseMarket: enterpriseMarket ? enterpriseMarket.serialize() : null,
     realEstate: realEstate && realEstate.serialize ? realEstate.serialize() : null,
     vehicleWorkshop: vehicleWorkshop && vehicleWorkshop.serialize ? vehicleWorkshop.serialize() : null,
     observatory: observatory && observatory.serialize ? observatory.serialize() : null,
@@ -11488,6 +11517,10 @@ function applySaveData(save) {
     if (save.societyNetwork) societyNetwork.restore(save.societyNetwork);
     else if (societyNetwork.resetToDefault) societyNetwork.resetToDefault();
     syncCommunityMonuments();
+  }
+  if (enterpriseMarket) {
+    if (save.enterpriseMarket) enterpriseMarket.restore(save.enterpriseMarket);
+    else if (enterpriseMarket.resetToDefault) enterpriseMarket.resetToDefault();
   }
   if (realEstate) {
     if (save.realEstate && realEstate.restore) realEstate.restore(save.realEstate);
@@ -15196,7 +15229,7 @@ window.__hiklandSandbox = {
   get ammoSystem() { return ammoSystem; },
   get draccoinSystem() { return draccoinSystem; },
   get destructibles() { return destructibles; },
-  get ants() { return ants; },
+  get ants() { return null; },
   get sacredGarden() { return sacredGarden; },
   get grapple() { return grapple; },
   get parachute() { return parachute; },

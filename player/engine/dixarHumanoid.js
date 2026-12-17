@@ -1,6 +1,7 @@
 // dixarHumanoid.js - Humanoide 3D realista esculpido inspirado en Dixar3D
-// Reemplaza bloques rigidos por anatomia proporcionada, rostro 3D expresivo con parpadeo,
-// articulaciones de codo/rodilla, cabello 3D fluido (hairSystem.js) y ropa fluida GPU.
+// Optimizado para alto rendimiento: geometrías y materiales compartidos para NPCs (0 imágenes PNG),
+// patrones textiles ligeros sincronizados con el Armario CSS, y rostro 3D realista de Dixar3D
+// con mandíbula/labios articulados y gesticulación bucal (visemas) para cinemáticas de diálogo.
 
 import * as THREE from 'three';
 import {
@@ -14,6 +15,7 @@ import {
   createFlowUniforms,
   updateFlowUniforms,
   makeDixarSkinMaterial,
+  getSharedNpcLambert,
   DIXAR_HAIR_PRESETS
 } from './dixarHairCloth.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
@@ -64,7 +66,7 @@ function mixHex(a, b, t) {
   return new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 }
 
-// Paletas realistas portadas de Dixar3D (generate_assets.py)
+// Paletas agradables portadas de Dixar3D (colores armónicos, 0 PNGs pesados)
 const DIXAR_SKINS = [0xf2d3b3, 0xe8b98f, 0xd9a066, 0xc98f63, 0xb97a4a, 0x8d6242, 0x6e4832];
 const DIXAR_HAIRS = [0x1c1410, 0x3a2418, 0x5a3a22, 0x8a6436, 0x9c3926, 0x2a1d15, 0xb8b2a8];
 const DIXAR_EYES = [0x3b2a1c, 0x2b5578, 0x3b6642, 0x5c3c22, 0x4b5868];
@@ -81,91 +83,242 @@ const TOP_F = ['blusa', 'chamarra', 'playera', 'tunic'];
 const BOTTOM_M = ['pants_recto', 'pants_slim', 'pants_cargo'];
 const BOTTOM_F = ['pants_slim', 'pants_recto', 'skirt_corta', 'skirt_mediana', 'skirt_larga'];
 
-// Textura procedural sutil de cuadros / tela tejida (cacheadas para 0 coste por NPC)
+// =========================================================================
+// VISEMAS DIXAR3D (portados de dixar3d/src/character/visemes.js + modelLipSync.js)
+// =========================================================================
+export const DIXAR_VISEMES = {
+  sil: { jaw: 0.00, width: 0.00, pucker: 0.00, upper: 0.00, teeth: 0.00 },
+  PP:  { jaw: 0.02, width: -0.18, pucker: 0.25, upper: -0.05, teeth: 0.00 },
+  FF:  { jaw: 0.16, width: 0.12, pucker: 0.05, upper: 0.22, teeth: 0.65 },
+  TH:  { jaw: 0.22, width: 0.08, pucker: 0.00, upper: 0.14, teeth: 0.55 },
+  DD:  { jaw: 0.28, width: 0.06, pucker: 0.00, upper: 0.12, teeth: 0.45 },
+  kk:  { jaw: 0.36, width: 0.00, pucker: 0.00, upper: 0.10, teeth: 0.30 },
+  CH:  { jaw: 0.30, width: -0.10, pucker: 0.36, upper: 0.18, teeth: 0.40 },
+  SS:  { jaw: 0.18, width: 0.24, pucker: 0.00, upper: 0.18, teeth: 0.80 },
+  nn:  { jaw: 0.24, width: 0.05, pucker: 0.00, upper: 0.10, teeth: 0.35 },
+  RR:  { jaw: 0.32, width: -0.06, pucker: 0.22, upper: 0.12, teeth: 0.35 },
+  aa:  { jaw: 0.88, width: 0.14, pucker: 0.00, upper: 0.24, teeth: 0.75 },
+  E:   { jaw: 0.50, width: 0.34, pucker: 0.00, upper: 0.22, teeth: 0.85 },
+  I:   { jaw: 0.28, width: 0.44, pucker: 0.00, upper: 0.20, teeth: 0.90 },
+  O:   { jaw: 0.68, width: -0.34, pucker: 0.72, upper: 0.14, teeth: 0.20 },
+  U:   { jaw: 0.42, width: -0.44, pucker: 0.92, upper: 0.10, teeth: 0.10 }
+};
+
+// Convierte una línea de diálogo en español a una secuencia cronometrada de visemas Dixar3D
+export function textToVisemeTrack(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return [];
+  const norm = raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const seq = [];
+  for (let i = 0; i < norm.length; i++) {
+    const ch = norm[i];
+    const next = norm[i + 1] || '';
+    if (ch === ' ' || ch === '\t' || ch === '\n') {
+      seq.push({ v: 'sil', dur: 0.045, stress: 0 });
+      continue;
+    }
+    if (ch === ',' || ch === ';' || ch === ':') {
+      seq.push({ v: 'sil', dur: 0.14, stress: 0 });
+      continue;
+    }
+    if (ch === '.' || ch === '!' || ch === '?' || ch === '…') {
+      seq.push({ v: 'sil', dur: 0.20, stress: ch === '!' || ch === '?' ? 0.5 : 0 });
+      continue;
+    }
+    if (ch === 'c' && next === 'h') { seq.push({ v: 'CH', dur: 0.08, stress: 0.3 }); i++; continue; }
+    if (ch === 'r' && next === 'r') { seq.push({ v: 'RR', dur: 0.085, stress: 0.35 }); i++; continue; }
+    if (ch === 'l' && next === 'l') { seq.push({ v: 'I', dur: 0.075, stress: 0.2 }); i++; continue; }
+    if (ch === 'q' && next === 'u') { seq.push({ v: 'kk', dur: 0.07, stress: 0.2 }); i++; continue; }
+    if (ch === 'a') seq.push({ v: 'aa', dur: 0.105, stress: 0.7 });
+    else if (ch === 'e') seq.push({ v: 'E', dur: 0.095, stress: 0.55 });
+    else if (ch === 'i' || ch === 'y') seq.push({ v: 'I', dur: 0.085, stress: 0.45 });
+    else if (ch === 'o') seq.push({ v: 'O', dur: 0.105, stress: 0.7 });
+    else if (ch === 'u') seq.push({ v: 'U', dur: 0.095, stress: 0.6 });
+    else if (ch === 'p' || ch === 'b' || ch === 'm') seq.push({ v: 'PP', dur: 0.07, stress: 0.15 });
+    else if (ch === 'f' || ch === 'v') seq.push({ v: 'FF', dur: 0.075, stress: 0.2 });
+    else if (ch === 's' || ch === 'z' || ch === 'x') seq.push({ v: 'SS', dur: 0.075, stress: 0.2 });
+    else if (ch === 't' || ch === 'd') seq.push({ v: 'DD', dur: 0.068, stress: 0.2 });
+    else if (ch === 'n' || ch === 'l') seq.push({ v: 'nn', dur: 0.065, stress: 0.15 });
+    else if (ch === 'r') seq.push({ v: 'RR', dur: 0.07, stress: 0.25 });
+    else if (ch === 'c' || ch === 'k' || ch === 'g' || ch === 'j') seq.push({ v: 'kk', dur: 0.07, stress: 0.2 });
+  }
+  seq.push({ v: 'sil', dur: 0.16, stress: 0 });
+  return seq;
+}
+
+// =========================================================================
+// TEXTURAS TEXTILES ULTRA-LIGERAS (32x32 cacheadas, 0 PNGs externos)
+// Solo se genera una textura diminuta si el patrón NO es 'liso' (en 'liso' = 0 texturas).
+// =========================================================================
 const FABRIC_TEX_CACHE = new Map();
-function getPlaidTexture(baseHex, accentHex) {
-  const key = `${baseHex}:${accentHex}`;
+
+export function getPatternTexture(patternId, baseHex, accentHex = 0xf2e4cc) {
+  const pat = String(patternId || 'liso');
+  if (pat === 'liso' || typeof document === 'undefined') return null;
+  const key = `${pat}:${baseHex & 0xffffff}:${accentHex & 0xffffff}`;
   if (FABRIC_TEX_CACHE.has(key)) return FABRIC_TEX_CACHE.get(key);
-  if (typeof document === 'undefined') return null;
+
+  const S = 32;
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d');
   if (!ctx) return null;
+
   const base = '#' + (baseHex & 0xffffff).toString(16).padStart(6, '0');
-  const dark = '#' + mixHex(baseHex, 0x10141c, 0.45).toString(16).padStart(6, '0');
+  const dark = '#' + mixHex(baseHex, 0x0e141f, 0.38).toString(16).padStart(6, '0');
+  const light = '#' + mixHex(baseHex, 0xffffff, 0.24).toString(16).padStart(6, '0');
   const acc = '#' + (accentHex & 0xffffff).toString(16).padStart(6, '0');
+
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = dark;
-  ctx.globalAlpha = 0.45;
-  for (let i = 0; i < 64; i += 16) {
-    ctx.fillRect(i, 0, 5, 64);
-    ctx.fillRect(0, i, 64, 5);
+  ctx.fillRect(0, 0, S, S);
+
+  if (pat === 'rayas_h') {
+    ctx.fillStyle = acc;
+    for (let y = 0; y < S; y += 8) ctx.fillRect(0, y, S, 3);
+  } else if (pat === 'rayas_v') {
+    ctx.fillStyle = acc;
+    for (let x = 0; x < S; x += 8) ctx.fillRect(x, 0, 2, S);
+  } else if (pat === 'cuadros') {
+    ctx.fillStyle = dark;
+    ctx.globalAlpha = 0.45;
+    for (let i = 0; i < S; i += 16) {
+      ctx.fillRect(i, 0, 4, S);
+      ctx.fillRect(0, i, S, 4);
+    }
+    ctx.fillStyle = acc;
+    ctx.globalAlpha = 0.42;
+    for (let i = 8; i < S; i += 16) {
+      ctx.fillRect(i, 0, 2, S);
+      ctx.fillRect(0, i, S, 2);
+    }
+    ctx.globalAlpha = 1;
+  } else if (pat === 'vichy') {
+    ctx.fillStyle = light;
+    ctx.globalAlpha = 0.42;
+    for (let i = 0; i < S; i += 16) {
+      ctx.fillRect(i, 0, 8, S);
+      ctx.fillRect(0, i, S, 8);
+    }
+    ctx.globalAlpha = 1;
+  } else if (pat === 'espiga') {
+    ctx.strokeStyle = light;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.32;
+    for (let i = -S; i < S * 2; i += 8) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + S, S); ctx.stroke();
+    }
+    ctx.strokeStyle = dark;
+    for (let i = -S; i < S * 2; i += 8) {
+      ctx.beginPath(); ctx.moveTo(i + 4, S); ctx.lineTo(i + S + 4, 0); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  } else if (pat === 'rombos') {
+    ctx.fillStyle = acc;
+    ctx.globalAlpha = 0.55;
+    for (let gy = 0; gy < S; gy += 16) {
+      for (let gx = 0; gx < S; gx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(gx + 8, gy + 1);
+        ctx.lineTo(gx + 15, gy + 8);
+        ctx.lineTo(gx + 8, gy + 15);
+        ctx.lineTo(gx + 1, gy + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (pat === 'costero') {
+    ctx.fillStyle = acc;
+    ctx.fillRect(0, 12, S, 5);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 18, S, 2);
+  } else if (pat === 'denim') {
+    ctx.fillStyle = light;
+    ctx.globalAlpha = 0.16;
+    for (let y = 0; y < S; y += 2) {
+      for (let x = (y % 4); x < S; x += 4) ctx.fillRect(x, y, 2, 1);
+    }
+    ctx.fillStyle = dark;
+    for (let y = 1; y < S; y += 2) {
+      for (let x = ((y + 1) % 4); x < S; x += 4) ctx.fillRect(x, y, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  } else if (pat === 'gala_borde') {
+    ctx.fillStyle = acc;
+    ctx.fillRect(12, 0, 3, S);
+    ctx.fillRect(17, 0, 3, S);
   }
-  ctx.fillStyle = acc;
-  ctx.globalAlpha = 0.35;
-  for (let i = 8; i < 64; i += 16) {
-    ctx.fillRect(i, 0, 2, 64);
-    ctx.fillRect(0, i, 64, 2);
-  }
-  ctx.globalAlpha = 1;
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(3, 3);
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.userData.shared = true;
   FABRIC_TEX_CACHE.set(key, tex);
   return tex;
 }
 
-// Extrae paleta aproximada si el usuario cargo un PNG personalizado (64x64)
-export function extractPaletteFromSkinTexture(texture) {
-  if (!texture || !texture.image || typeof document === 'undefined') return null;
-  try {
-    const img = texture.image;
-    const w = img.width || 0;
-    const h = img.height || 0;
-    if (w < 16 || h < 16) return null;
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 64;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, 64, 64);
-    const data = ctx.getImageData(0, 0, 64, 64).data;
-    const sample = (x0, y0, x1, y1) => {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const i = (y * 64 + x) * 4;
-          if (data[i + 3] < 32) continue;
-          r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
-        }
-      }
-      if (!n) return null;
-      return ((Math.round(r / n) << 16) | (Math.round(g / n) << 8) | Math.round(b / n));
-    };
-    return {
-      hairColor: sample(9, 2, 15, 7),
-      skinColor: sample(9, 10, 15, 15),
-      topColor: sample(21, 21, 27, 29),
-      bottomColor: sample(5, 22, 10, 30)
-    };
-  } catch (e) {
-    return null;
+// =========================================================================
+// CACHES DE GEOMETRÍAS Y MATERIALES COMPARTIDOS (alto rendimiento en multitudes)
+// =========================================================================
+const HEAD_GEO_CACHE = new Map();
+const SHARED_GEO_CACHE = new Map();
+const SHARED_EYE_MATS = new Map();
+
+function cachedGeo(key, builder) {
+  let g = SHARED_GEO_CACHE.get(key);
+  if (!g) {
+    g = builder();
+    SHARED_GEO_CACHE.set(key, g);
   }
+  return g;
 }
 
-// Cache de geometria craneal esculpida (masculino y femenino, jugador y NPC)
-const HEAD_GEO_CACHE = new Map();
+function sharedMesh(geo, mat, opts = {}) {
+  const m = new THREE.Mesh(geo, mat);
+  m.userData.sharedGeometry = true;
+  if (opts.name) m.name = opts.name;
+  m.castShadow = !!opts.castShadow;
+  m.receiveShadow = !!opts.receiveShadow;
+  return m;
+}
+
+function getSharedEyeMat(kind, colorHex) {
+  const key = `${kind}:${colorHex & 0xffffff}`;
+  if (SHARED_EYE_MATS.has(key)) return SHARED_EYE_MATS.get(key);
+  let mat;
+  if (kind === 'catch' || kind === 'cavity' || kind === 'teeth') {
+    mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  } else if (kind === 'iris' || kind === 'sclera' || kind === 'lip') {
+    mat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: kind === 'iris' ? 0.14 : (kind === 'sclera' ? 0.24 : 0.42),
+      metalness: 0.02
+    });
+  } else {
+    mat = new THREE.MeshLambertMaterial({ color: colorHex });
+  }
+  mat.userData.flat = true;
+  mat.userData.sharedMaterial = true;
+  SHARED_EYE_MATS.set(key, mat);
+  return mat;
+}
+
+// Geometría craneal realista inspirada en Dixar3D (faceStructure.js: pómulos, mandíbula, cuencas y zona bucal)
 function getSculptedHeadGeometry(isFemale, detail) {
   const key = `${isFemale ? 'f' : 'm'}|${detail}`;
   if (HEAD_GEO_CACHE.has(key)) return HEAD_GEO_CACHE.get(key);
 
-  const segW = detail === 'player' ? 22 : 14;
-  const segH = detail === 'player' ? 16 : 11;
+  const segW = detail === 'player' ? 22 : 16;
+  const segH = detail === 'player' ? 16 : 12;
   const r = 0.145;
   const geo = new THREE.SphereGeometry(r, segW, segH);
   const pos = geo.attributes.position;
@@ -178,44 +331,52 @@ function getSculptedHeadGeometry(isFemale, detail) {
     const ny = y / r;
     const nz = z / r;
 
-    // Proporcion craneal realista (ligeramente ovalada)
-    x *= isFemale ? 0.87 : 0.91;
-    y *= 1.07;
-    z *= 0.98;
+    // Proporción craneal Dixar3D (óvalo natural con sien suavizada)
+    x *= isFemale ? 0.865 : 0.905;
+    y *= 1.075;
+    z *= 0.985;
 
-    // Mandibula y menton esculpidos
-    if (ny < -0.10) {
-      const t = clamp((-ny - 0.10) / 0.90, 0, 1);
-      const jawTaper = isFemale ? 0.34 : 0.24;
+    // Mandíbula y mentón esculpidos (Dixar3D jawWidth / jawLength / chin)
+    if (ny < -0.08) {
+      const t = clamp((-ny - 0.08) / 0.92, 0, 1);
+      const jawTaper = isFemale ? 0.35 : 0.23;
       x *= (1 - jawTaper * t * t);
-      // Menton ligeramente adelantado
-      if (nz > 0.15) {
-        z += r * (isFemale ? 0.08 : 0.11) * t * clamp(nz, 0, 1) * Math.exp(-nx * nx * 5.0);
+      if (nz > 0.12) {
+        // Mentón suave y definido
+        const chinShape = Math.exp(-nx * nx * 5.2) * Math.exp(-Math.pow((ny + 0.72) / 0.28, 2));
+        z += r * (isFemale ? 0.095 : 0.13) * chinShape * clamp(nz, 0, 1);
+        // Plano frontal mandibular
+        z += r * (isFemale ? 0.04 : 0.06) * t * clamp(nz, 0, 1) * Math.exp(-nx * nx * 2.5);
       }
-      // Base de nuca recogida
-      if (nz < -0.20) {
-        z += r * 0.12 * t * clamp(-nz, 0, 1);
+      if (nz < -0.18) {
+        z += r * 0.13 * t * clamp(-nz, 0, 1);
       }
     }
 
-    // Pomulos sutiles
-    if (nz > 0.10 && Math.abs(nx) > 0.30 && ny > -0.32 && ny < 0.14) {
-      const ck = Math.exp(-Math.pow((ny + 0.08) / 0.18, 2)) * Math.exp(-Math.pow((Math.abs(nx) - 0.56) / 0.24, 2));
-      z += r * (isFemale ? 0.065 : 0.05) * ck;
-      x += Math.sign(x || 1) * r * 0.03 * ck;
+    // Pómulos definidos (Dixar3D cheek)
+    if (nz > 0.08 && Math.abs(nx) > 0.26 && ny > -0.34 && ny < 0.16) {
+      const ck = Math.exp(-Math.pow((ny + 0.08) / 0.17, 2)) * Math.exp(-Math.pow((Math.abs(nx) - 0.54) / 0.23, 2));
+      z += r * (isFemale ? 0.072 : 0.056) * ck;
+      x += Math.sign(x || 1) * r * 0.032 * ck;
     }
 
-    // Cuencas oculares sutiles para que los ojos 3D se integren sin flotar
-    if (nz > 0.45 && ny > -0.06 && ny < 0.24) {
-      const eyeL = Math.exp(-Math.pow((nx + 0.34) / 0.20, 2) - Math.pow((ny - 0.08) / 0.14, 2));
-      const eyeR = Math.exp(-Math.pow((nx - 0.34) / 0.20, 2) - Math.pow((ny - 0.08) / 0.14, 2));
-      z -= r * 0.085 * (eyeL + eyeR);
+    // Cuencas oculares orgánicas
+    if (nz > 0.42 && ny > -0.08 && ny < 0.25) {
+      const eyeL = Math.exp(-Math.pow((nx + 0.33) / 0.19, 2) - Math.pow((ny - 0.085) / 0.13, 2));
+      const eyeR = Math.exp(-Math.pow((nx - 0.33) / 0.19, 2) - Math.pow((ny - 0.085) / 0.13, 2));
+      z -= r * 0.095 * (eyeL + eyeR);
     }
 
-    // Arco superciliar leve (mas marcado en masculino)
+    // Arco superciliar (Dixar3D browHeight)
     if (nz > 0.45 && ny > 0.18 && ny < 0.36 && Math.abs(nx) < 0.65) {
-      const br = Math.exp(-Math.pow((ny - 0.26) / 0.09, 2)) * (1 - Math.abs(nx) * 0.8);
-      z += r * (isFemale ? 0.025 : 0.05) * br;
+      const br = Math.exp(-Math.pow((ny - 0.26) / 0.09, 2)) * (1 - Math.abs(nx) * 0.78);
+      z += r * (isFemale ? 0.028 : 0.055) * br;
+    }
+
+    // Leve hundimiento bucal / surco nasolabial para integrar los labios articulados 3D sin flotar
+    if (nz > 0.58 && ny > -0.58 && ny < -0.26 && Math.abs(nx) < 0.38) {
+      const mRecess = Math.exp(-Math.pow(nx / 0.24, 2) - Math.pow((ny + 0.41) / 0.11, 2));
+      z -= r * 0.055 * mRecess;
     }
 
     pos.setXYZ(i, x, y, z);
@@ -226,27 +387,16 @@ function getSculptedHeadGeometry(isFemale, detail) {
   return geo;
 }
 
-// Construye un miembro anatomico (muslo, pantorrilla, brazo, antebrazo) con lofted rings
-function buildLimbMesh(rings, mat, radialSegs = 12) {
-  const geo = buildLoftedTubeGeometry(rings, {
-    radialSegs,
-    ripple: 0.002,
-    rippleFreq: 4,
-    capTop: true,
-    capBottom: true
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-function makeFabricMat(color, opts = {}) {
+function makeFabricMat(color, opts = {}, detail = 'player') {
+  const map = opts.map || null;
+  if (detail !== 'player' && !map && !opts.forceStandard) {
+    return getSharedNpcLambert(color, { doubleSide: !!opts.doubleSide });
+  }
   const mat = new THREE.MeshStandardMaterial({
-    color,
+    color: map ? 0xffffff : color,
     roughness: opts.roughness != null ? opts.roughness : 0.84,
     metalness: opts.metalness != null ? opts.metalness : 0.03,
-    map: opts.map || null,
+    map,
     side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide
   });
   mat.userData.flat = true;
@@ -260,15 +410,19 @@ function disposeNode(obj) {
   if (obj.material) {
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const m of mats) {
-      if (!m) continue;
+      if (!m || m.userData?.sharedMaterial) continue;
       if (m.map && !m.map.userData?.shared) m.map.dispose();
       m.dispose();
     }
   }
 }
 
-// Resuelve configuracion completa y determinista de apariencia (jugador o NPC)
-export function resolveDixarAppearance(opts = {}, texture = null) {
+export function extractPaletteFromSkinTexture() {
+  return null;
+}
+
+// Resuelve configuración completa y determinista de apariencia (jugador o NPC)
+export function resolveDixarAppearance(opts = {}) {
   const isPlayer = !!opts.isPlayer;
   const seed = Number.isFinite(opts.seedNum) ? (opts.seedNum >>> 0) : hashStr(opts.seed || (isPlayer ? 'hikland_hero_v1' : 'npc'));
   const rng = mulberry32(seed);
@@ -284,14 +438,13 @@ export function resolveDixarAppearance(opts = {}, texture = null) {
   }
   const isFemale = gender === 'female';
 
-  // Paleta base
-  let skinColor = opts.skinColor || (isPlayer ? 0xe5b892 : DIXAR_SKINS[Math.floor(rng() * DIXAR_SKINS.length)]);
-  let hairColor = opts.hairColor || (isPlayer ? 0x2b1d14 : DIXAR_HAIRS[Math.floor(rng() * DIXAR_HAIRS.length)]);
+  const skinColor = opts.skinColor || (isPlayer ? 0xe5b892 : DIXAR_SKINS[Math.floor(rng() * DIXAR_SKINS.length)]);
+  const hairColor = opts.hairColor || (isPlayer ? 0x2b1d14 : DIXAR_HAIRS[Math.floor(rng() * DIXAR_HAIRS.length)]);
   const eyeColor = opts.eyeColor || (isPlayer ? 0x2b5a7c : DIXAR_EYES[Math.floor(rng() * DIXAR_EYES.length)]);
   let topColor = opts.topColor || (isPlayer
     ? 0x224b6e
     : (isFemale ? DIXAR_TOPS_F : DIXAR_TOPS_M)[Math.floor(rng() * (isFemale ? DIXAR_TOPS_F.length : DIXAR_TOPS_M.length))]);
-  let bottomColor = opts.bottomColor || (isPlayer
+  const bottomColor = opts.bottomColor || (isPlayer
     ? 0x252d3a
     : (isFemale ? DIXAR_BOTTOMS_F : DIXAR_BOTTOMS_M)[Math.floor(rng() * (isFemale ? DIXAR_BOTTOMS_F.length : DIXAR_BOTTOMS_M.length))]);
   const shoeColor = opts.shoeColor || (isPlayer ? 0x2b1f18 : DIXAR_SHOES[Math.floor(rng() * DIXAR_SHOES.length)]);
@@ -300,18 +453,6 @@ export function resolveDixarAppearance(opts = {}, texture = null) {
     try { topColor = new THREE.Color(opts.color).getHex(); } catch (e) { /* noop */ }
   }
 
-  // Si se paso una textura PNG personalizada subida por el usuario, heredar sus tonos
-  if (opts.useTexturePalette && texture) {
-    const pal = extractPaletteFromSkinTexture(texture);
-    if (pal) {
-      if (pal.skinColor) skinColor = pal.skinColor;
-      if (pal.hairColor) hairColor = pal.hairColor;
-      if (pal.topColor) topColor = pal.topColor;
-      if (pal.bottomColor) bottomColor = pal.bottomColor;
-    }
-  }
-
-  // Prendas y peinado segun rol/categoria
   let hairStyle = opts.hairStyle;
   if (!hairStyle) {
     if (isPlayer) hairStyle = 'clasico';
@@ -350,10 +491,13 @@ export function resolveDixarAppearance(opts = {}, texture = null) {
       : (isPlayer ? 0xd99b42 : mixHex(topColor, 0xf2e4cc, 0.35))
   );
 
-  // Bufanda ocasional en exploradores, nieve o ciudad
+  // Patrones ligeros CSS: el jugador aplica el elegido; NPCs usan colores lisos agradables (0 texturas extra)
+  const topPattern = opts.topPattern || (isPlayer && topStyle === 'cuadros' ? 'cuadros' : 'liso');
+  const bottomPattern = opts.bottomPattern || 'liso';
+
   const hasScarf = opts.hasScarf !== undefined
     ? !!opts.hasScarf
-    : (isPlayer || (category === 'country' && rng() < 0.25) || (category === 'city' && rng() < 0.18));
+    : (isPlayer || (category === 'country' && rng() < 0.22) || (category === 'city' && rng() < 0.14));
 
   const hasCape = opts.hasCape !== undefined
     ? !!opts.hasCape
@@ -371,7 +515,9 @@ export function resolveDixarAppearance(opts = {}, texture = null) {
     hairColor,
     eyeColor,
     topColor,
+    topPattern,
     bottomColor,
+    bottomPattern,
     shoeColor,
     accentColor,
     hairStyle,
@@ -382,13 +528,14 @@ export function resolveDixarAppearance(opts = {}, texture = null) {
   };
 }
 
-export function createDixarHumanoid(opts = {}, texture = null) {
-  const cfg = resolveDixarAppearance(opts, texture);
+export function createDixarHumanoid(opts = {}) {
+  const cfg = resolveDixarAppearance(opts);
   const isF = cfg.isFemale;
   const detail = cfg.detail;
   const isPlayer = cfg.isPlayer;
-  const limbSegs = isPlayer ? 12 : 8;
-  const torsoSegs = isPlayer ? 18 : 12;
+  const gTag = `${isF ? 'f' : 'm'}|${isPlayer ? 'p' : 'n'}`;
+  const limbSegs = isPlayer ? 11 : 7;
+  const torsoSegs = isPlayer ? 16 : 10;
 
   const group = new THREE.Group();
   group.name = isPlayer ? 'dixar_player' : 'dixar_npc';
@@ -396,119 +543,119 @@ export function createDixarHumanoid(opts = {}, texture = null) {
   motionRoot.name = 'motion_root';
   group.add(motionRoot);
 
-  const flowUniforms = createFlowUniforms(cfg.seed);
+  const flowUniforms = isPlayer ? createFlowUniforms(cfg.seed) : null;
 
-  // Materiales principales (con SSS calido para piel y tejidos mates realistas)
-  const skinMat = makeDixarSkinMaterial(cfg.skinColor);
-  const plaidTex = cfg.topStyle === 'cuadros' ? getPlaidTexture(cfg.topColor, cfg.accentColor) : null;
-  const topMat = makeFabricMat(plaidTex ? 0xffffff : cfg.topColor, { map: plaidTex, roughness: 0.84 });
-  const innerShirtMat = makeFabricMat(mixHex(cfg.topColor, 0xf5f2eb, 0.72), { roughness: 0.86 });
-  const bottomMat = makeFabricMat(cfg.bottomColor, { roughness: 0.88 });
-  const shoeMat = makeFabricMat(cfg.shoeColor, { roughness: 0.62, metalness: 0.08 });
-  const soleMat = makeFabricMat(0xd6d2c9, { roughness: 0.9 });
-  const beltMat = makeFabricMat(0x281e17, { roughness: 0.55, metalness: 0.12 });
-  const buckleMat = makeFabricMat(cfg.accentColor, { roughness: 0.32, metalness: 0.65 });
+  // Materiales principales (jugador con SSS cálido + patrones CSS ligeros; NPCs con Lambert compartido = 0 recompiles)
+  const skinMat = makeDixarSkinMaterial(cfg.skinColor, detail);
+  const topTex = isPlayer ? getPatternTexture(cfg.topPattern, cfg.topColor, cfg.accentColor) : null;
+  const botTex = isPlayer ? getPatternTexture(cfg.bottomPattern, cfg.bottomColor, cfg.accentColor) : null;
+  const topMat = makeFabricMat(cfg.topColor, { map: topTex, roughness: 0.84, forceStandard: isPlayer }, detail);
+  const innerShirtMat = makeFabricMat(mixHex(cfg.topColor, 0xf5f2eb, 0.72), { roughness: 0.86 }, detail);
+  const bottomMat = makeFabricMat(cfg.bottomColor, { map: botTex, roughness: 0.88, forceStandard: isPlayer }, detail);
+  const shoeMat = makeFabricMat(cfg.shoeColor, { roughness: 0.62, metalness: 0.08 }, detail);
+  const soleMat = makeFabricMat(0xd6d2c9, { roughness: 0.9 }, detail);
+  const beltMat = makeFabricMat(0x281e17, { roughness: 0.55, metalness: 0.12 }, detail);
+  const buckleMat = makeFabricMat(cfg.accentColor, { roughness: 0.32, metalness: 0.65 }, detail);
 
   // =========================================================================
-  // 1. TORSO ANATOMICO ESCULPIDO + ROPA FLUIDA (parts.body en y = 1.06)
+  // 1. TORSO ANATÓMICO ESCULPIDO + ROPA (geometrías en caché compartida)
   // =========================================================================
-  // Perfiles inspirados directamente en Dixar3D generate_assets.py top_rings()
-  const torsoRings = isF
-    ? [
-        { y: 0.39, rx: 0.145, rz: 0.098 },
-        { y: 0.32, rx: 0.188, rz: 0.132 },
-        { y: 0.24, rx: 0.200, rz: 0.156, offsetZ: 0.014 },
-        { y: 0.13, rx: 0.168, rz: 0.130, offsetZ: 0.005 },
-        { y: 0.02, rx: 0.152, rz: 0.112 },
-        { y: -0.09, rx: 0.175, rz: 0.124 },
-        { y: -0.21, rx: 0.205, rz: 0.140 }
-      ]
-    : [
-        { y: 0.40, rx: 0.185, rz: 0.114 },
-        { y: 0.32, rx: 0.228, rz: 0.148 },
-        { y: 0.22, rx: 0.232, rz: 0.156, offsetZ: 0.008 },
-        { y: 0.10, rx: 0.202, rz: 0.138 },
-        { y: -0.04, rx: 0.186, rz: 0.128 },
-        { y: -0.14, rx: 0.194, rz: 0.132 },
-        { y: -0.22, rx: 0.204, rz: 0.136 }
-      ];
-
-  const bodyGeo = buildLoftedTubeGeometry(torsoRings, {
-    radialSegs: torsoSegs,
-    ripple: 0.006,
-    rippleFreq: 6,
-    capTop: true,
-    capBottom: true
+  const bodyGeo = cachedGeo(`torso|${gTag}`, () => {
+    const torsoRings = isF
+      ? [
+          { y: 0.39, rx: 0.145, rz: 0.098 },
+          { y: 0.32, rx: 0.188, rz: 0.132 },
+          { y: 0.24, rx: 0.200, rz: 0.156, offsetZ: 0.014 },
+          { y: 0.13, rx: 0.168, rz: 0.130, offsetZ: 0.005 },
+          { y: 0.02, rx: 0.152, rz: 0.112 },
+          { y: -0.09, rx: 0.175, rz: 0.124 },
+          { y: -0.21, rx: 0.205, rz: 0.140 }
+        ]
+      : [
+          { y: 0.40, rx: 0.185, rz: 0.114 },
+          { y: 0.32, rx: 0.228, rz: 0.148 },
+          { y: 0.22, rx: 0.232, rz: 0.156, offsetZ: 0.008 },
+          { y: 0.10, rx: 0.202, rz: 0.138 },
+          { y: -0.04, rx: 0.186, rz: 0.128 },
+          { y: -0.14, rx: 0.194, rz: 0.132 },
+          { y: -0.22, rx: 0.204, rz: 0.136 }
+        ];
+    return buildLoftedTubeGeometry(torsoRings, {
+      radialSegs: torsoSegs,
+      ripple: 0.006,
+      rippleFreq: 6,
+      capTop: true,
+      capBottom: true
+    });
   });
-  const body = new THREE.Mesh(bodyGeo, topMat);
-  body.name = 'body';
+
+  const body = sharedMesh(bodyGeo, topMat, { name: 'body', castShadow: isPlayer, receiveShadow: true });
   body.position.set(0, 1.06, 0);
-  body.castShadow = true;
-  body.receiveShadow = true;
   motionRoot.add(body);
 
-  // Grupo de detalles de vestimenta sobre el torso (se puede intercambiar en Boutique)
   const defaultOutfitGroup = new THREE.Group();
   defaultOutfitGroup.name = 'default_outfit_layers';
   body.add(defaultOutfitGroup);
 
-  // Pelvis / cadera en color de prenda inferior para union limpia con las piernas
-  const hipRx = isF ? 0.198 : 0.196;
-  const hipRz = isF ? 0.138 : 0.134;
-  const pelvisGeo = buildLoftedTubeGeometry([
-    { y: -0.16, rx: hipRx * 0.96, rz: hipRz * 0.96 },
-    { y: -0.24, rx: hipRx * 1.01, rz: hipRz * 1.02 },
-    { y: -0.31, rx: hipRx * 0.82, rz: hipRz * 0.82 }
-  ], { radialSegs: limbSegs + 2, capTop: true, capBottom: true });
-  const pelvisMesh = new THREE.Mesh(pelvisGeo, bottomMat);
-  pelvisMesh.name = 'pelvis';
-  body.add(pelvisMesh);
+  const pelvisGeo = cachedGeo(`pelvis|${gTag}`, () => {
+    const hipRx = isF ? 0.198 : 0.196;
+    const hipRz = isF ? 0.138 : 0.134;
+    return buildLoftedTubeGeometry([
+      { y: -0.16, rx: hipRx * 0.96, rz: hipRz * 0.96 },
+      { y: -0.24, rx: hipRx * 1.01, rz: hipRz * 1.02 },
+      { y: -0.31, rx: hipRx * 0.82, rz: hipRz * 0.82 }
+    ], { radialSegs: limbSegs + 2, capTop: true, capBottom: true });
+  });
+  body.add(sharedMesh(pelvisGeo, bottomMat, { name: 'pelvis' }));
 
-  // Cuello de prenda / ribete superior
-  const collarGeo = new THREE.TorusGeometry(isF ? 0.112 : 0.128, 0.018, 7, 16);
-  collarGeo.scale(1.0, 0.78, 0.85);
-  const collarMesh = new THREE.Mesh(collarGeo, cfg.topStyle === 'chamarra' ? topMat : innerShirtMat);
+  const collarGeo = cachedGeo(`collar|${isF ? 'f' : 'm'}`, () => {
+    const g = new THREE.TorusGeometry(isF ? 0.112 : 0.128, 0.018, 6, 12);
+    g.scale(1.0, 0.78, 0.85);
+    return g;
+  });
+  const collarMesh = sharedMesh(collarGeo, cfg.topStyle === 'chamarra' ? topMat : innerShirtMat);
   collarMesh.rotation.x = Math.PI * 0.5;
   collarMesh.position.set(0, 0.39, 0.005);
   defaultOutfitGroup.add(collarMesh);
 
-  // Cinturon esculpido con hebilla (si no lleva tunica larga)
-  const beltGeo = new THREE.TorusGeometry(isF ? 0.184 : 0.198, 0.020, 6, 18);
-  beltGeo.scale(1.0, 0.72, (isF ? 0.130 : 0.136) / (isF ? 0.184 : 0.198));
-  const beltMesh = new THREE.Mesh(beltGeo, beltMat);
+  const beltGeo = cachedGeo(`belt|${isF ? 'f' : 'm'}`, () => {
+    const g = new THREE.TorusGeometry(isF ? 0.184 : 0.198, 0.020, 5, 14);
+    g.scale(1.0, 0.72, (isF ? 0.130 : 0.136) / (isF ? 0.184 : 0.198));
+    return g;
+  });
+  const beltMesh = sharedMesh(beltGeo, beltMat);
   beltMesh.rotation.x = Math.PI * 0.5;
   beltMesh.position.set(0, -0.15, 0);
   defaultOutfitGroup.add(beltMesh);
 
-  const buckleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.046, 0.022), buckleMat);
+  const buckleGeo = cachedGeo('buckle', () => new THREE.BoxGeometry(0.068, 0.046, 0.022));
+  const buckleMesh = sharedMesh(buckleGeo, buckleMat);
   buckleMesh.position.set(0, -0.15, (isF ? 0.132 : 0.138) + 0.014);
   defaultOutfitGroup.add(buckleMesh);
 
-  // Capas especificas por tipo de prenda (chaqueta abierta, blusa fluida, guayabera, capa real)
   if (cfg.topStyle === 'chamarra' || cfg.topStyle === 'royal_coat') {
-    // Camiseta interior visible en el pecho + solapas
-    const innerChest = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.085, 0.075, 0.48, 10, 1, false, -0.58, 1.16),
-      innerShirtMat
-    );
+    const innerChestGeo = cachedGeo('innerChest', () => new THREE.CylinderGeometry(0.085, 0.075, 0.48, 8, 1, false, -0.58, 1.16));
+    const innerChest = sharedMesh(innerChestGeo, innerShirtMat);
     innerChest.position.set(0, 0.12, isF ? 0.082 : 0.088);
     defaultOutfitGroup.add(innerChest);
 
+    const lapelGeo = cachedGeo('lapel', () => new THREE.BoxGeometry(0.055, 0.30, 0.026));
+    const lapelMat = makeFabricMat(mixHex(cfg.topColor, 0x101824, 0.22), {}, detail);
     for (const s of [-1, 1]) {
-      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.30, 0.026), makeFabricMat(mixHex(cfg.topColor, 0x101824, 0.22)));
-      lapel.position.set(s * 0.088, 0.22, (isF ? 0.145 : 0.152));
+      const lapel = sharedMesh(lapelGeo, lapelMat);
+      lapel.position.set(s * 0.088, 0.22, isF ? 0.145 : 0.152);
       lapel.rotation.z = s * -0.14;
       lapel.rotation.y = s * 0.24;
       defaultOutfitGroup.add(lapel);
     }
 
-    // Faldones inferiores fluidos de la chaqueta / abrigo
     const coatTail = buildFluidHemOrCoatTail({
       drop: cfg.topStyle === 'royal_coat' ? 0.36 : 0.21,
       waistRx: isF ? 0.205 : 0.214,
       waistRz: isF ? 0.144 : 0.148,
       flare: cfg.topStyle === 'royal_coat' ? 1.38 : 1.20,
       color: cfg.topColor,
+      map: topTex,
       openFront: true,
       flowUniforms,
       detail
@@ -516,13 +663,13 @@ export function createDixarHumanoid(opts = {}, texture = null) {
     coatTail.position.set(0, -0.17, 0);
     defaultOutfitGroup.add(coatTail);
   } else if (cfg.topStyle === 'tunic' || cfg.topStyle === 'blusa') {
-    // Peplum / dobladillo fluido suave
     const tunicHem = buildFluidHemOrCoatTail({
       drop: cfg.topStyle === 'tunic' ? 0.28 : 0.17,
       waistRx: isF ? 0.202 : 0.206,
       waistRz: isF ? 0.142 : 0.142,
       flare: cfg.topStyle === 'tunic' ? 1.32 : 1.18,
       color: cfg.topColor,
+      map: topTex,
       openFront: false,
       flowUniforms,
       detail
@@ -530,13 +677,13 @@ export function createDixarHumanoid(opts = {}, texture = null) {
     tunicHem.position.set(0, -0.17, 0);
     defaultOutfitGroup.add(tunicHem);
   } else {
-    // Dobladillo inferior sutil y fluido de camisa / playera / cuadros
     const shirtHem = buildFluidHemOrCoatTail({
       drop: 0.11,
       waistRx: isF ? 0.200 : 0.208,
       waistRz: isF ? 0.140 : 0.142,
       flare: 1.09,
       color: cfg.topColor,
+      map: topTex,
       openFront: false,
       flowUniforms,
       detail
@@ -545,13 +692,13 @@ export function createDixarHumanoid(opts = {}, texture = null) {
     defaultOutfitGroup.add(shirtHem);
   }
 
-  // Falda fluida (con despeje automatico de piernas en shader!)
   const isSkirt = String(cfg.bottomStyle || '').startsWith('skirt_');
   if (isSkirt) {
     const skirtLen = cfg.bottomStyle.replace('skirt_', '');
     const skirt = buildFluidSkirt({
       lengthStyle: skirtLen,
       color: cfg.bottomColor,
+      map: botTex,
       waistRx: isF ? 0.202 : 0.204,
       waistRz: isF ? 0.144 : 0.142,
       flowUniforms,
@@ -561,153 +708,212 @@ export function createDixarHumanoid(opts = {}, texture = null) {
     defaultOutfitGroup.add(skirt);
   }
 
-  // Capa fluida (realeza / mentores / guardianes)
   if (cfg.hasCape) {
     const cape = buildFluidCape({
       widthTop: isF ? 0.34 : 0.40,
       widthBottom: 0.68,
       length: 0.94,
       color: cfg.category === 'royal' ? 0x8b1e3f : mixHex(cfg.topColor, 0x1c2538, 0.35),
-      flowUniforms
+      flowUniforms,
+      detail
     });
     cape.position.set(0, 0.36, -0.09);
     defaultOutfitGroup.add(cape);
   }
 
-  // Bufanda fluida opcional
   if (cfg.hasScarf && !cfg.hasCape) {
     const scarf = buildFluidScarf({
       color: cfg.accentColor,
       neckRx: isF ? 0.125 : 0.140,
       neckRz: isF ? 0.110 : 0.122,
-      flowUniforms
+      flowUniforms,
+      detail
     });
     scarf.position.set(0, 0.40, 0);
     defaultOutfitGroup.add(scarf);
   }
 
   // =========================================================================
-  // 2. CUELLO Y CABEZA REALISTA ESCULPIDA + ROSTRO 3D + CABELLO FLUIDO DIXAR3D
+  // 2. CUELLO Y ROSTRO REALISTA DIXAR3D CON BOCA/MANDÍBULA ARTICULADA (VISEMAS)
   // =========================================================================
-  const neckGeo = new THREE.CylinderGeometry(0.062, 0.084, 0.16, 12);
-  const neck = new THREE.Mesh(neckGeo, skinMat);
-  neck.name = 'neck';
+  const neckGeo = cachedGeo('neck', () => new THREE.CylinderGeometry(0.062, 0.084, 0.16, 10));
+  const neck = sharedMesh(neckGeo, skinMat, { name: 'neck' });
   neck.position.set(0, 1.49, 0.005);
-  neck.castShadow = true;
   motionRoot.add(neck);
 
   const headRadius = 0.145;
   const headGeo = getSculptedHeadGeometry(isF, detail);
-  const head = new THREE.Mesh(headGeo, skinMat);
-  head.name = 'head';
+  const head = sharedMesh(headGeo, skinMat, { name: 'head', castShadow: isPlayer, receiveShadow: true });
   head.position.set(0, 1.67, 0.012);
-  head.castShadow = true;
-  head.receiveShadow = true;
-  head.userData.sharedGeometry = true;
   motionRoot.add(head);
 
-  // Nariz esculpida (puente + punta)
-  const noseBridge = new THREE.Mesh(
-    new THREE.ConeGeometry(isF ? 0.018 : 0.022, 0.055, 7),
-    skinMat
-  );
-  noseBridge.position.set(0, -0.008, headRadius * 0.99);
+  // Nariz esculpida Dixar3D (puente + punta + aletas nasales suaves)
+  const noseBridgeGeo = cachedGeo(`noseB|${isF ? 'f' : 'm'}`, () => new THREE.ConeGeometry(isF ? 0.016 : 0.020, 0.056, 6));
+  const noseBridge = sharedMesh(noseBridgeGeo, skinMat);
+  noseBridge.position.set(0, -0.006, headRadius * 0.985);
   noseBridge.rotation.x = 0.24;
   head.add(noseBridge);
 
-  const noseTip = new THREE.Mesh(
-    new THREE.SphereGeometry(isF ? 0.015 : 0.018, 7, 6),
-    skinMat
-  );
-  noseTip.scale.set(1.1, 0.85, 0.9);
-  noseTip.position.set(0, -0.026, headRadius * 1.03);
+  const noseTipGeo = cachedGeo(`noseT|${isF ? 'f' : 'm'}`, () => {
+    const g = new THREE.SphereGeometry(isF ? 0.014 : 0.017, 7, 5);
+    g.scale(1.12, 0.82, 0.92);
+    return g;
+  });
+  const noseTip = sharedMesh(noseTipGeo, skinMat);
+  noseTip.position.set(0, -0.026, headRadius * 1.028);
   head.add(noseTip);
 
-  // Orejas esculpidas
-  const miniSeg = isPlayer ? 8 : 6;
+  const alarGeo = cachedGeo('noseAlar', () => new THREE.SphereGeometry(0.0085, 5, 4));
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.026, miniSeg, 5), skinMat);
-    ear.scale.set(0.42, 1.25, 0.72);
+    const alar = sharedMesh(alarGeo, skinMat);
+    alar.position.set(s * (isF ? 0.011 : 0.013), -0.030, headRadius * 0.99);
+    head.add(alar);
+  }
+
+  // Orejas esculpidas (geometría compartida)
+  const earGeo = cachedGeo('ear', () => {
+    const g = new THREE.SphereGeometry(0.026, 6, 5);
+    g.scale(0.42, 1.25, 0.72);
+    return g;
+  });
+  for (const s of [-1, 1]) {
+    const ear = sharedMesh(earGeo, skinMat);
     ear.position.set(s * headRadius * 0.89, -0.005, -0.008);
     ear.rotation.y = s * -0.22;
     head.add(ear);
   }
 
-  // Ojos doble capa (esclera calida + iris brillante + pupila + catchlight + parpados animados)
-  const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf4ece2, roughness: 0.24, metalness: 0.0 });
-  scleraMat.userData.flat = true;
-  const irisMat = new THREE.MeshStandardMaterial({ color: cfg.eyeColor, roughness: 0.08, metalness: 0.05 });
-  irisMat.userData.flat = true;
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.05, metalness: 0.05 });
-  pupilMat.userData.flat = true;
-  const catchMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const lashMat = new THREE.MeshStandardMaterial({ color: 0x1a1412, roughness: 0.65 });
-  lashMat.userData.flat = true;
+  // Ojos realistas Dixar3D (materiales y geometrías compartidos)
+  const scleraMat = getSharedEyeMat('sclera', 0xf6efe6);
+  const irisMat = getSharedEyeMat('iris', cfg.eyeColor);
+  const limbalMat = getSharedEyeMat('limbal', mixHex(cfg.eyeColor, 0x0b0e14, 0.62));
+  const pupilMat = getSharedEyeMat('pupil', 0x090c11);
+  const catchMat = getSharedEyeMat('catch', 0xffffff);
+  const lashMat = getSharedEyeMat('lash', 0x1a1412);
+
+  const scleraGeo = cachedGeo('eyeSclera', () => { const g = new THREE.SphereGeometry(0.023, 8, 6); g.scale(1.08, 0.90, 0.78); return g; });
+  const limbalGeo = cachedGeo('eyeLimbal', () => new THREE.CircleGeometry(0.0138, 10));
+  const irisGeo = cachedGeo('eyeIris', () => new THREE.CircleGeometry(0.0118, 10));
+  const pupilGeo = cachedGeo('eyePupil', () => new THREE.CircleGeometry(0.0058, 8));
+  const catchGeo = cachedGeo('eyeCatch', () => new THREE.CircleGeometry(0.0030, 5));
+  const lashGeo = cachedGeo('eyeLash', () => new THREE.TorusGeometry(0.0236, 0.0029, 4, 8, Math.PI));
+  const lidGeo = cachedGeo('eyeLid', () => {
+    const g = new THREE.SphereGeometry(0.0252, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    g.scale(1.10, 0.95, 0.84);
+    return g;
+  });
 
   const eyelids = [];
   for (const s of [-1, 1]) {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(s * 0.048, 0.014, headRadius * 0.84);
+    eyeGroup.position.set(s * 0.047, 0.014, headRadius * 0.845);
+    eyeGroup.add(sharedMesh(scleraGeo, scleraMat));
 
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.023, miniSeg, 6), scleraMat);
-    sclera.scale.set(1.06, 0.92, 0.78);
-    eyeGroup.add(sclera);
+    const limbal = sharedMesh(limbalGeo, limbalMat);
+    limbal.position.set(0, 0, 0.0178);
+    eyeGroup.add(limbal);
 
-    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.0125, miniSeg), irisMat);
-    iris.position.set(0, 0, 0.0182);
+    const iris = sharedMesh(irisGeo, irisMat);
+    iris.position.set(0, 0, 0.0184);
     eyeGroup.add(iris);
 
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.0062, 6), pupilMat);
-    pupil.position.set(0, 0, 0.0190);
+    const pupil = sharedMesh(pupilGeo, pupilMat);
+    pupil.position.set(0, 0, 0.0191);
     eyeGroup.add(pupil);
 
-    const catchlight = new THREE.Mesh(new THREE.CircleGeometry(0.0032, 5), catchMat);
-    catchlight.position.set(0.0042, 0.0042, 0.0196);
+    const catchlight = sharedMesh(catchGeo, catchMat);
+    catchlight.position.set(0.0040, 0.0042, 0.0197);
     eyeGroup.add(catchlight);
 
-    // Linea de pestanas superior
-    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.0235, 0.0028, 4, 8, Math.PI), lashMat);
+    const lash = sharedMesh(lashGeo, lashMat);
     lash.position.set(0, 0.003, 0.005);
-    lash.rotation.z = 0;
     eyeGroup.add(lash);
 
-    // Parpado superior articulado (cierra al parpadear)
     const lidPivot = new THREE.Group();
-    const lidGeo = new THREE.SphereGeometry(0.025, miniSeg, 5, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    lidGeo.scale(1.08, 0.96, 0.84);
-    const lidMesh = new THREE.Mesh(lidGeo, skinMat);
-    lidPivot.add(lidMesh);
-    lidPivot.rotation.x = -0.68; // abierto por defecto
+    lidPivot.add(sharedMesh(lidGeo, skinMat));
+    lidPivot.rotation.x = -0.68;
     eyeGroup.add(lidPivot);
     eyelids.push(lidPivot);
 
     head.add(eyeGroup);
   }
 
-  // Cejas 3D Dixar3D
+  // Cejas 3D Dixar3D articulables (se elevan o fruncen al hablar/gesticular)
   const brows = buildDixarEyebrows({ color: cfg.hairColor, arched: isF, radius: headRadius });
+  const browL = brows.userData.browL || null;
+  const browR = brows.userData.browR || null;
   head.add(brows);
 
-  // Labios esculpidos (superior e inferior con tono natural calido)
+  // =========================================================================
+  // BOCA Y MANDÍBULA ARTICULADA DIXAR3D (cavidad oral + dientes + labio sup/inf + mentón)
+  // =========================================================================
   const lipColor = isF ? mixHex(cfg.skinColor, 0xb84c58, 0.48) : mixHex(cfg.skinColor, 0x995348, 0.34);
-  const lipMat = new THREE.MeshStandardMaterial({ color: lipColor, roughness: 0.42, metalness: 0.0 });
-  lipMat.userData.flat = true;
+  const lipMat = getSharedEyeMat('lip', lipColor);
+  const cavityMat = getSharedEyeMat('cavity', 0x381016);
+  const teethMat = getSharedEyeMat('teeth', 0xf3ede1);
 
   const mouthGroup = new THREE.Group();
-  mouthGroup.position.set(0, -0.062, headRadius * 0.89);
-  const upperLip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), lipMat);
-  upperLip.scale.set(1.22, 0.32, 0.55);
-  upperLip.position.set(0, 0.004, 0.002);
-  mouthGroup.add(upperLip);
+  mouthGroup.name = 'dixar_mouth_rig';
+  mouthGroup.position.set(0, -0.059, headRadius * 0.875);
 
-  const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), lipMat);
-  lowerLip.scale.set(1.12, 0.36, 0.58);
-  lowerLip.position.set(0, -0.005, 0.001);
-  mouthGroup.add(lowerLip);
+  const cavityGeo = cachedGeo('mouthCavity', () => {
+    const g = new THREE.SphereGeometry(0.022, 8, 6);
+    g.scale(1.12, 0.86, 0.42);
+    return g;
+  });
+  const oralCavity = sharedMesh(cavityGeo, cavityMat, { name: 'oral_cavity' });
+  oralCavity.position.set(0, -0.004, -0.005);
+  oralCavity.scale.set(0.85, 0.05, 0.7);
+  oralCavity.visible = false;
+  mouthGroup.add(oralCavity);
+
+  const teethGeo = cachedGeo('mouthTeeth', () => {
+    const g = new THREE.BoxGeometry(0.032, 0.0075, 0.009);
+    return g;
+  });
+  const upperTeeth = sharedMesh(teethGeo, teethMat, { name: 'upper_teeth' });
+  upperTeeth.position.set(0, 0.0005, -0.0015);
+  upperTeeth.visible = false;
+  mouthGroup.add(upperTeeth);
+
+  const upperLipGroup = new THREE.Group();
+  upperLipGroup.name = 'upper_lip_group';
+  const upperLipGeo = cachedGeo('upperLip', () => {
+    const g = new THREE.SphereGeometry(0.0235, 9, 6);
+    g.scale(1.26, 0.27, 0.56);
+    return g;
+  });
+  const upperLip = sharedMesh(upperLipGeo, lipMat);
+  upperLip.position.set(0, 0.0042, 0.003);
+  upperLipGroup.add(upperLip);
+  mouthGroup.add(upperLipGroup);
+
+  const jawPivot = new THREE.Group();
+  jawPivot.name = 'jaw_pivot';
+  jawPivot.position.set(0, -0.002, -0.012);
+  const lowerLipGeo = cachedGeo('lowerLip', () => {
+    const g = new THREE.SphereGeometry(0.0215, 9, 6);
+    g.scale(1.16, 0.34, 0.60);
+    return g;
+  });
+  const lowerLip = sharedMesh(lowerLipGeo, lipMat);
+  lowerLip.position.set(0, -0.0035, 0.0145);
+  jawPivot.add(lowerLip);
+
+  const chinCapGeo = cachedGeo('chinCap', () => {
+    const g = new THREE.SphereGeometry(0.022, 7, 5);
+    g.scale(1.18, 0.72, 0.65);
+    return g;
+  });
+  const chinCap = sharedMesh(chinCapGeo, skinMat);
+  chinCap.position.set(0, -0.021, 0.010);
+  jawPivot.add(chinCap);
+
+  mouthGroup.add(jawPivot);
   head.add(mouthGroup);
 
-  // Cabello 3D fluido de Dixar3D
-  let hairHolder = new THREE.Group();
+  // Cabello 3D Dixar3D
+  const hairHolder = new THREE.Group();
   hairHolder.name = 'dixar_hair_holder';
   head.add(hairHolder);
 
@@ -733,7 +939,7 @@ export function createDixarHumanoid(opts = {}, texture = null) {
   setHair(cfg.hairStyle, cfg.hairColor);
 
   // =========================================================================
-  // 3. BRAZOS ARTICULADOS (hombro -> brazo -> codo -> antebrazo -> mano)
+  // 3. BRAZOS ARTICULADOS (geometrías cacheadas compartidas)
   // =========================================================================
   const longSleeve = cfg.topStyle === 'chamarra' || cfg.topStyle === 'cuadros' || cfg.topStyle === 'royal_coat';
   const sleeveless = cfg.topStyle === 'tunic';
@@ -748,76 +954,89 @@ export function createDixarHumanoid(opts = {}, texture = null) {
   armR.position.set(shoulderX, 1.38, 0);
   motionRoot.add(armL, armR);
 
+  const deltoidGeo = cachedGeo(`deltoid|${gTag}`, () => {
+    const g = new THREE.SphereGeometry(armRBase * 1.18, isPlayer ? 9 : 7, 6);
+    g.scale(1.0, 1.05, 1.0);
+    return g;
+  });
+  const upperArmGeo = cachedGeo(`uArm|${gTag}`, () => buildLoftedTubeGeometry([
+    { y: 0.0, rx: armRBase * 1.08, rz: armRBase * 1.04 },
+    { y: -0.14, rx: armRBase * 0.96, rz: armRBase * 0.94 },
+    { y: -0.29, rx: armRBase * 0.84, rz: armRBase * 0.84 }
+  ], { radialSegs: limbSegs, capTop: true, capBottom: true }));
+  const lowerArmGeo = cachedGeo(`lArm|${gTag}`, () => buildLoftedTubeGeometry([
+    { y: 0.01, rx: armRBase * 0.85, rz: armRBase * 0.85 },
+    { y: -0.14, rx: armRBase * 0.74, rz: armRBase * 0.74 },
+    { y: -0.29, rx: armRBase * 0.58, rz: armRBase * 0.56 }
+  ], { radialSegs: limbSegs, capTop: true, capBottom: true }));
+  const cuffGeo = cachedGeo(`cuff|${isF ? 'f' : 'm'}`, () => new THREE.TorusGeometry(armRBase * 0.62, 0.011, 5, 10));
+  const palmGeo = cachedGeo(`palm|${isF ? 'f' : 'm'}`, () => {
+    const g = new THREE.SphereGeometry(armRBase * 0.62, 7, 6);
+    g.scale(0.72, 1.38, 0.92);
+    return g;
+  });
+  const thumbGeo = cachedGeo('thumb', () => new THREE.SphereGeometry(0.013, 5, 4));
+
   const forearms = [];
   const hands = {};
-  const armSleeveMeshes = [];
-
   for (const [side, armGroup, key] of [[-1, armL, 'L'], [1, armR, 'R']]) {
-    // Casquete deltoideo para union suave con torso
-    const deltoid = new THREE.Mesh(
-      new THREE.SphereGeometry(armRBase * 1.18, 10, 8),
-      sleeveless ? skinMat : topMat
-    );
-    deltoid.scale.set(1.0, 1.05, 1.0);
+    const deltoid = sharedMesh(deltoidGeo, sleeveless ? skinMat : topMat, { castShadow: isPlayer });
     deltoid.position.set(-side * 0.015, -0.01, 0);
     armGroup.add(deltoid);
-    if (!sleeveless) armSleeveMeshes.push(deltoid);
 
-    // Brazo superior (manga corta o larga o piel)
-    const upperMat = sleeveless ? skinMat : topMat;
-    const upperArm = buildLimbMesh([
-      { y: 0.0, rx: armRBase * 1.08, rz: armRBase * 1.04 },
-      { y: -0.14, rx: armRBase * 0.96, rz: armRBase * 0.94 },
-      { y: -0.29, rx: armRBase * 0.84, rz: armRBase * 0.84 }
-    ], upperMat, limbSegs);
-    armGroup.add(upperArm);
-    if (!sleeveless) armSleeveMeshes.push(upperArm);
+    armGroup.add(sharedMesh(upperArmGeo, sleeveless ? skinMat : topMat, { castShadow: isPlayer }));
 
-    // Articulacion de codo
     const forearm = new THREE.Group();
     forearm.name = 'forearm' + key;
     forearm.position.set(0, -0.29, 0);
     armGroup.add(forearm);
     forearms.push(forearm);
 
-    const foreMat = longSleeve ? topMat : skinMat;
-    const lowerArm = buildLimbMesh([
-      { y: 0.01, rx: armRBase * 0.85, rz: armRBase * 0.85 },
-      { y: -0.14, rx: armRBase * 0.74, rz: armRBase * 0.74 },
-      { y: -0.29, rx: armRBase * 0.58, rz: armRBase * 0.56 }
-    ], foreMat, limbSegs);
-    forearm.add(lowerArm);
-    if (longSleeve) armSleeveMeshes.push(lowerArm);
+    forearm.add(sharedMesh(lowerArmGeo, longSleeve ? topMat : skinMat, { castShadow: isPlayer }));
 
-    // Puno de manga si es manga larga
     if (longSleeve) {
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(armRBase * 0.62, 0.011, 6, 12), innerShirtMat);
+      const cuff = sharedMesh(cuffGeo, innerShirtMat);
       cuff.rotation.x = Math.PI * 0.5;
       cuff.position.set(0, -0.285, 0);
       forearm.add(cuff);
     }
 
-    // Mano esculpida (palma + pulgar)
     const hand = new THREE.Group();
     hand.name = 'hand' + key;
     hand.position.set(0, -0.33, 0.008);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(armRBase * 0.62, 8, 7), skinMat);
-    palm.scale.set(0.72, 1.38, 0.92);
-    hand.add(palm);
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.011, 0.022, 4, 6) : new THREE.SphereGeometry(0.014, 6, 5), skinMat);
+    hand.add(sharedMesh(palmGeo, skinMat));
+    const thumb = sharedMesh(thumbGeo, skinMat);
     thumb.position.set(-side * 0.022, 0.008, 0.028);
-    thumb.rotation.x = 0.45;
     hand.add(thumb);
     forearm.add(hand);
     hands[key] = hand;
   }
 
   // =========================================================================
-  // 4. PIERNAS ARTICULADAS (cadera -> muslo -> rodilla -> pantorrilla -> calzado)
+  // 4. PIERNAS ARTICULADAS (geometrías cacheadas compartidas)
   // =========================================================================
   const hipX = isF ? 0.105 : 0.112;
   const thighR = isF ? 0.092 : 0.095;
   const slimFactor = cfg.bottomStyle === 'pants_slim' ? 0.88 : (cfg.bottomStyle === 'pants_cargo' ? 1.12 : 1.0);
+  const tScale = isSkirt ? 0.90 : slimFactor;
+  const legKey = `${gTag}|${tScale.toFixed(2)}`;
+
+  const thighGeo = cachedGeo(`thigh|${legKey}`, () => buildLoftedTubeGeometry([
+    { y: 0.02, rx: thighR * tScale, rz: thighR * 0.96 * tScale },
+    { y: -0.18, rx: thighR * 0.86 * tScale, rz: thighR * 0.86 * tScale },
+    { y: -0.40, rx: thighR * 0.72 * tScale, rz: thighR * 0.74 * tScale }
+  ], { radialSegs: limbSegs, capTop: true, capBottom: true }));
+  const calfGeo = cachedGeo(`calf|${legKey}`, () => buildLoftedTubeGeometry([
+    { y: 0.01, rx: thighR * 0.72 * tScale, rz: thighR * 0.74 * tScale },
+    { y: -0.14, rx: thighR * 0.76 * tScale, rz: thighR * 0.78 * tScale, offsetZ: -0.008 },
+    { y: -0.35, rx: thighR * 0.56 * tScale, rz: thighR * 0.58 * tScale }
+  ], { radialSegs: limbSegs, capTop: true, capBottom: true }));
+  const shoeUpperGeo = cachedGeo('shoeUpper', () => {
+    const g = new THREE.SphereGeometry(0.064, 8, 6);
+    g.scale(0.95, 0.76, 1.88);
+    return g;
+  });
+  const soleGeo = cachedGeo('shoeSole', () => new THREE.BoxGeometry(0.118, 0.024, 0.236));
 
   const legL = new THREE.Group();
   const legR = new THREE.Group();
@@ -829,66 +1048,210 @@ export function createDixarHumanoid(opts = {}, texture = null) {
 
   const shins = [];
   const feet = {};
-  const legClothMeshes = [];
-
-  for (const [side, legGroup, key] of [[-1, legL, 'L'], [1, legR, 'R']]) {
-    const thighMat = isSkirt ? skinMat : bottomMat;
-    const tScale = isSkirt ? 0.90 : slimFactor;
-    const thigh = buildLimbMesh([
-      { y: 0.02, rx: thighR * tScale, rz: thighR * 0.96 * tScale },
-      { y: -0.18, rx: thighR * 0.86 * tScale, rz: thighR * 0.86 * tScale },
-      { y: -0.40, rx: thighR * 0.72 * tScale, rz: thighR * 0.74 * tScale }
-    ], thighMat, limbSegs);
-    legGroup.add(thigh);
-    if (!isSkirt) legClothMeshes.push(thigh);
-
-    // Articulacion de rodilla
+  for (const [, legGroup, key] of [[-1, legL, 'L'], [1, legR, 'R']]) {
+    legGroup.add(sharedMesh(thighGeo, isSkirt ? skinMat : bottomMat, { castShadow: isPlayer }));
     const shin = new THREE.Group();
     shin.name = 'shin' + key;
     shin.position.set(0, -0.40, 0);
     legGroup.add(shin);
     shins.push(shin);
 
-    const shinMat = isSkirt ? skinMat : bottomMat;
-    const calf = buildLimbMesh([
-      { y: 0.01, rx: thighR * 0.72 * tScale, rz: thighR * 0.74 * tScale },
-      { y: -0.14, rx: thighR * 0.76 * tScale, rz: thighR * 0.78 * tScale, offsetZ: -0.008 },
-      { y: -0.35, rx: thighR * 0.56 * tScale, rz: thighR * 0.58 * tScale }
-    ], shinMat, limbSegs);
-    shin.add(calf);
-    if (!isSkirt) legClothMeshes.push(calf);
+    shin.add(sharedMesh(calfGeo, isSkirt ? skinMat : bottomMat, { castShadow: isPlayer }));
 
-    // Calzado esculpido (suela tocando exactamente y = 0.00: 0.84 - 0.40 - 0.38 - 0.06 = 0.00)
     const foot = new THREE.Group();
     foot.name = 'foot' + key;
     foot.position.set(0, -0.39, 0.042);
-
-    const shoeUpper = new THREE.Mesh(new THREE.SphereGeometry(0.064, 10, 8), shoeMat);
-    shoeUpper.scale.set(0.95, 0.76, 1.88);
+    const shoeUpper = sharedMesh(shoeUpperGeo, shoeMat);
     shoeUpper.position.set(0, 0.005, 0.012);
     foot.add(shoeUpper);
-
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.024, 0.236), soleMat);
+    const sole = sharedMesh(soleGeo, soleMat);
     sole.position.set(0, -0.036, 0.012);
     foot.add(sole);
-
     shin.add(foot);
     feet[key] = foot;
   }
 
   // =========================================================================
-  // 5. COMPATIBILIDAD CON EXPRESIONES, PARPADEO Y BOUTIQUE / BARBERIA
+  // 5. MOTOR DE LIP-SYNC / GESTICULACIÓN FACIAL DIXAR3D EN TIEMPO REAL
   // =========================================================================
   const faceRig = opts.faceRig ? attachFaceRig(group, opts.faceRig) : null;
   let blinkManual = null;
   let blinkTimer = 1.6 + ((cfg.seed % 300) / 100);
   let blinkProgress = 0;
 
+  const speech = {
+    active: false,
+    track: [],
+    index: 0,
+    cursor: 0,
+    tone: 'neutral', // 'neutral' | 'warm' | 'question' | 'exclaim' | 'serious'
+    activeViseme: 'sil',
+    manualViseme: null,
+    manualWeight: 0,
+    fallbackPulse: 0,
+    exprSmile: 0,
+    exprBrow: 0,
+    // Estado suavizado actual de boca y rostro
+    jawOpen: 0,
+    mouthWidth: 0,
+    lipPucker: 0,
+    upperRaise: 0,
+    teethVis: 0,
+    browLift: 0,
+    headNod: 0,
+    headTilt: 0
+  };
+
+  function startSpeech(text, options = {}) {
+    const line = String(text || '').trim();
+    speech.track = textToVisemeTrack(line);
+    speech.index = 0;
+    speech.cursor = 0;
+    speech.active = speech.track.length > 0;
+    speech.manualViseme = null;
+    speech.fallbackPulse = 0;
+    if (options.tone) {
+      speech.tone = options.tone;
+    } else if (line.includes('?')) {
+      speech.tone = 'question';
+    } else if (line.includes('!')) {
+      speech.tone = 'exclaim';
+    } else if (/gracias|hola|bienvenid|alegra|hermos|bonit|amigo/i.test(line)) {
+      speech.tone = 'warm';
+    } else {
+      speech.tone = 'neutral';
+    }
+    return speech.active;
+  }
+
+  function stopSpeech() {
+    speech.active = false;
+    speech.track = [];
+    speech.index = 0;
+    speech.cursor = 0;
+    speech.activeViseme = 'sil';
+    speech.manualViseme = null;
+    speech.fallbackPulse = 0;
+  }
+
+  function setViseme(visemeKey, weight = 1) {
+    const key = DIXAR_VISEMES[visemeKey] ? visemeKey : 'sil';
+    speech.manualViseme = key;
+    speech.manualWeight = clamp(Number(weight) || 0, 0, 1);
+    speech.activeViseme = key;
+    return key;
+  }
+
+  function applyMouthPose(safeDt, timeVal) {
+    let targetJaw = 0;
+    let targetWidth = speech.exprSmile * 0.28;
+    let targetPucker = 0;
+    let targetUpper = speech.exprSmile * 0.14;
+    let targetTeeth = speech.exprSmile * 0.55;
+    let targetBrow = speech.exprBrow;
+    let targetNod = 0;
+    let targetTilt = 0;
+
+    if (speech.manualViseme && speech.manualWeight > 0.01) {
+      const shape = DIXAR_VISEMES[speech.manualViseme] || DIXAR_VISEMES.sil;
+      const w = speech.manualWeight;
+      targetJaw = shape.jaw * w;
+      targetWidth += shape.width * w;
+      targetPucker = shape.pucker * w;
+      targetUpper = Math.max(targetUpper, shape.upper * w);
+      targetTeeth = Math.max(targetTeeth, shape.teeth * w);
+    } else if (speech.active && speech.track.length > 0) {
+      speech.cursor += safeDt;
+      while (speech.index < speech.track.length && speech.cursor >= speech.track[speech.index].dur) {
+        speech.cursor -= speech.track[speech.index].dur;
+        speech.index++;
+      }
+      if (speech.index >= speech.track.length) {
+        speech.active = false;
+        speech.activeViseme = 'sil';
+      } else {
+        const seg = speech.track[speech.index];
+        speech.activeViseme = seg.v;
+        const shape = DIXAR_VISEMES[seg.v] || DIXAR_VISEMES.sil;
+        // Envolvente natural dentro de la sílaba (sube y baja suavemente sin vibrar)
+        const u = clamp(speech.cursor / Math.max(0.02, seg.dur), 0, 1);
+        const env = 0.55 + 0.45 * Math.sin(u * Math.PI);
+        targetJaw = shape.jaw * env;
+        targetWidth += shape.width * env;
+        targetPucker = shape.pucker * env;
+        targetUpper = Math.max(targetUpper, shape.upper * env);
+        targetTeeth = Math.max(targetTeeth, shape.teeth * env);
+
+        const toneBoost = speech.tone === 'exclaim' ? 0.35 : (speech.tone === 'question' ? 0.45 : (speech.tone === 'warm' ? 0.18 : 0.1));
+        targetBrow += (seg.stress || 0) * 0.48 + toneBoost;
+        if (speech.tone === 'warm') targetWidth += 0.14;
+        targetNod = Math.sin(timeVal * 3.8 + cfg.seed) * 0.055 * (0.4 + shape.jaw * 0.8);
+        targetTilt = Math.sin(timeVal * 1.9 + cfg.seed * 0.5) * 0.045;
+      }
+    } else if (speech.fallbackPulse > 0.01) {
+      const p = speech.fallbackPulse;
+      speech.activeViseme = p > 0.45 ? 'aa' : (p > 0.2 ? 'E' : 'sil');
+      targetJaw = p * 0.72;
+      targetWidth += Math.sin(timeVal * 7.2) * 0.18 * p;
+      targetPucker = Math.max(0, -Math.sin(timeVal * 5.4)) * 0.42 * p;
+      targetUpper = p * 0.18;
+      targetTeeth = p * 0.55;
+      targetBrow += p * 0.24;
+      targetNod = Math.sin(timeVal * 3.2) * 0.04 * p;
+    } else {
+      speech.activeViseme = 'sil';
+    }
+
+    const rate = Math.min(1, safeDt * 22);
+    speech.jawOpen = lerp(speech.jawOpen, clamp(targetJaw, 0, 1), rate);
+    speech.mouthWidth = lerp(speech.mouthWidth, clamp(targetWidth, -0.5, 0.55), rate);
+    speech.lipPucker = lerp(speech.lipPucker, clamp(targetPucker, 0, 1), rate);
+    speech.upperRaise = lerp(speech.upperRaise, clamp(targetUpper, -0.1, 0.5), rate);
+    speech.teethVis = lerp(speech.teethVis, clamp(targetTeeth, 0, 1), rate);
+    speech.browLift = lerp(speech.browLift, clamp(targetBrow, -0.4, 0.85), Math.min(1, safeDt * 12));
+    speech.headNod = lerp(speech.headNod, targetNod, Math.min(1, safeDt * 9));
+    speech.headTilt = lerp(speech.headTilt, targetTilt, Math.min(1, safeDt * 7));
+
+    // Aplicar a los labios 3D, mandíbula, cavidad oral y dientes
+    const widthScale = 1.0 + speech.mouthWidth * 0.45 - speech.lipPucker * 0.34;
+    const protrudeZ = speech.lipPucker * 0.0085;
+    mouthGroup.scale.set(widthScale, 1.0, 1.0);
+
+    upperLipGroup.position.set(0, speech.upperRaise * 0.0065, protrudeZ);
+    upperLipGroup.rotation.x = -speech.lipPucker * 0.18;
+
+    jawPivot.position.y = -0.002 - speech.jawOpen * 0.0175;
+    jawPivot.position.z = -0.012 + protrudeZ * 0.85;
+    jawPivot.rotation.x = speech.jawOpen * 0.34;
+
+    const openVis = speech.jawOpen > 0.055;
+    oralCavity.visible = openVis;
+    if (openVis) {
+      oralCavity.scale.set(0.84 - speech.lipPucker * 0.25, 0.14 + speech.jawOpen * 0.92, 0.65);
+      oralCavity.position.y = -0.0025 - speech.jawOpen * 0.0065;
+    }
+
+    const teethOn = speech.jawOpen > 0.11 && speech.teethVis > 0.22;
+    upperTeeth.visible = teethOn;
+    if (teethOn) {
+      upperTeeth.scale.set(0.90 + speech.mouthWidth * 0.22, 0.72 + speech.teethVis * 0.35, 1.0);
+    }
+
+    // Cejas expresivas Dixar3D
+    if (browL && browR) {
+      const by = speech.browLift * 0.0105;
+      browL.position.y = by;
+      browR.position.y = by;
+      const tilt = speech.browLift < 0 ? -speech.browLift * 0.14 : -speech.browLift * 0.04;
+      browL.rotation.z = tilt;
+      browR.rotation.z = -tilt;
+    }
+  }
+
   let phase = 0;
   let time = (cfg.seed % 1000) * 0.01;
   const baseY = 0;
 
-  // Permite a LivingCommerce (Boutique) aplicar trajes esculpidos y fluidos sobre el modelo
   function applyCommerceOutfit(outfit) {
     for (let i = body.children.length - 1; i >= 0; i--) {
       const ch = body.children[i];
@@ -898,21 +1261,19 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       }
     }
     if (!outfit || outfit.id === 'default') {
-      topMat.color.setHex(plaidTex ? 0xffffff : cfg.topColor);
-      bottomMat.color.setHex(cfg.bottomColor);
+      topMat.color.setHex(topTex ? 0xffffff : cfg.topColor);
+      bottomMat.color.setHex(botTex ? 0xffffff : cfg.bottomColor);
       defaultOutfitGroup.visible = true;
       return;
     }
 
-    // Re-tinta prendas base y agrega accesorios 3D esculpidos y fluidos
     topMat.color.setHex(outfit.torso);
     bottomMat.color.setHex(outfit.legs);
     defaultOutfitGroup.visible = true;
 
-    const accentMat = makeFabricMat(outfit.accent, { roughness: 0.45, metalness: 0.12 });
+    const accentMat = makeFabricMat(outfit.accent, { roughness: 0.45, metalness: 0.12 }, detail);
     const tag = (obj) => { obj.userData.commerceStyle = true; return obj; };
 
-    // Sobrecapa fluida de chaqueta/abrigo del traje elegido
     const tail = tag(buildFluidHemOrCoatTail({
       drop: outfit.accessory === 'cape' ? 0.28 : 0.20,
       waistRx: isF ? 0.208 : 0.218,
@@ -931,12 +1292,13 @@ export function createDixarHumanoid(opts = {}, texture = null) {
         color: outfit.accent,
         neckRx: isF ? 0.130 : 0.145,
         neckRz: isF ? 0.115 : 0.126,
-        flowUniforms
+        flowUniforms,
+        detail
       }));
       sc.position.set(0, 0.40, 0);
       body.add(sc);
     } else if (outfit.accessory === 'collar') {
-      const col = tag(new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.135 : 0.150, 0.028, 7, 16), accentMat));
+      const col = tag(new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.135 : 0.150, 0.028, 6, 14), accentMat));
       col.rotation.x = Math.PI * 0.5;
       col.position.set(0, 0.39, 0);
       body.add(col);
@@ -944,10 +1306,10 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       const tie = tag(new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.36, 4), accentMat));
       tie.rotation.x = Math.PI;
       tie.scale.set(1.0, 1.0, 0.32);
-      tie.position.set(0, 0.18, (isF ? 0.158 : 0.162));
+      tie.position.set(0, 0.18, isF ? 0.158 : 0.162);
       body.add(tie);
     } else if (outfit.accessory === 'belt') {
-      const sash = tag(new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.192 : 0.204, 0.026, 7, 18), accentMat));
+      const sash = tag(new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.192 : 0.204, 0.026, 6, 14), accentMat));
       sash.rotation.x = Math.PI * 0.5;
       sash.scale.set(1.0, 0.72, 0.72);
       sash.position.set(0, -0.15, 0);
@@ -960,14 +1322,14 @@ export function createDixarHumanoid(opts = {}, texture = null) {
         color: outfit.accent,
         emissive: outfit.accent,
         emissiveIntensity: 0.14,
-        flowUniforms
+        flowUniforms,
+        detail
       }));
       cape.position.set(0, 0.37, -0.09);
       body.add(cape);
     }
   }
 
-  // Permite a la Barberia aplicar estilos reales de Dixar3D + accesorios (gorra, sombrero, gafas/barba)
   function applyCommerceHair(styleId, colorHex) {
     for (let i = head.children.length - 1; i >= 0; i--) {
       const ch = head.children[i];
@@ -998,25 +1360,24 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       return;
     }
 
-    // Accesorios de barberia sobre cabello corto ajustado
     setHair('short', col);
-    const hatMat = makeFabricMat(col, { roughness: 0.72 });
-    const darkMat = makeFabricMat(0x141a24, { roughness: 0.22, metalness: 0.55 });
+    const hatMat = makeFabricMat(col, { roughness: 0.72 }, detail);
+    const darkMat = makeFabricMat(0x141a24, { roughness: 0.22, metalness: 0.55 }, detail);
 
     if (styleId === 'gorra') {
-      const dome = tag(new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.09, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hatMat));
+      const dome = tag(new THREE.Mesh(new THREE.SphereGeometry(headRadius * 1.09, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), hatMat));
       dome.scale.set(0.95, 1.0, 1.04);
       dome.position.set(0, 0.032, -0.005);
       head.add(dome);
-      const brim = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.016, 12, 1, false, -0.9, 1.8), darkMat));
+      const brim = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.016, 10, 1, false, -0.9, 1.8), darkMat));
       brim.position.set(0, 0.068, 0.105);
       brim.rotation.x = 0.14;
       head.add(brim);
     } else if (styleId === 'sombrero') {
-      const brim = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.022, 18), hatMat));
+      const brim = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.022, 14), hatMat));
       brim.position.set(0, 0.095, 0);
       head.add(brim);
-      const crown = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.156, 0.135, 16), hatMat));
+      const crown = tag(new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.156, 0.135, 12), hatMat));
       crown.position.set(0, 0.165, 0);
       head.add(crown);
     } else if (styleId === 'gafas_barba') {
@@ -1031,8 +1392,8 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       frame.add(bridge);
       head.add(frame);
 
-      const beardMat = makeFabricMat(col, { roughness: 0.78 });
-      const beard = tag(new THREE.Mesh(new THREE.SphereGeometry(headRadius * 0.86, 12, 8, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), beardMat));
+      const beardMat = makeFabricMat(col, { roughness: 0.78 }, detail);
+      const beard = tag(new THREE.Mesh(new THREE.SphereGeometry(headRadius * 0.86, 10, 7, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44), beardMat));
       beard.scale.set(0.92, 0.96, 1.02);
       beard.position.set(0, -0.028, 0.022);
       head.add(beard);
@@ -1042,6 +1403,7 @@ export function createDixarHumanoid(opts = {}, texture = null) {
   return {
     group,
     isRealistic: true,
+    hasDixarFace: true,
     appearance: cfg,
     flowUniforms,
     parts: {
@@ -1055,7 +1417,14 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       forearmR: forearms[1],
       shinL: shins[0],
       shinR: shins[1],
-      face: null,
+      face: mouthGroup,
+      mouthGroup,
+      jawPivot,
+      upperLip: upperLipGroup,
+      oralCavity,
+      upperTeeth,
+      browL,
+      browR,
       neck,
       handL: hands.L,
       handR: hands.R,
@@ -1066,17 +1435,45 @@ export function createDixarHumanoid(opts = {}, texture = null) {
     setHair,
     applyCommerceOutfit,
     applyCommerceHair,
+    startSpeech,
+    stopSpeech,
+    setViseme,
+    getMouthState: () => ({
+      speaking: speech.active || speech.fallbackPulse > 0.02 || !!speech.manualViseme,
+      activeViseme: speech.activeViseme,
+      jawOpen: speech.jawOpen,
+      mouthWidth: speech.mouthWidth,
+      lipPucker: speech.lipPucker,
+      browLift: speech.browLift
+    }),
     setExpression: (name, weight, options) => {
-      const ok = faceRig ? faceRig.setExpression(name, weight, options) : false;
+      const ok = faceRig ? faceRig.setExpression(name, weight, options) : true;
       const w = clamp(Number(weight) || 0, 0, 1);
-      if (name === 'sonrisa') mouthGroup.scale.set(1 + 0.16 * w, 1 - 0.12 * w, 1);
-      else if (name === 'boca_abierta' || name === 'hablar') mouthGroup.scale.set(1, 1 + 0.9 * w, 1);
-      else if (name === 'neutral') mouthGroup.scale.set(1, 1, 1);
+      if (name === 'sonrisa') {
+        speech.exprSmile = w;
+        speech.exprBrow = w * 0.16;
+      } else if (name === 'sorpresa') {
+        speech.exprBrow = w * 0.65;
+        speech.fallbackPulse = Math.max(speech.fallbackPulse, w * 0.45);
+      } else if (name === 'enojado') {
+        speech.exprBrow = -w * 0.35;
+        speech.exprSmile = 0;
+      } else if (name === 'boca_abierta' || name === 'hablar') {
+        if (!speech.active) speech.fallbackPulse = w;
+      } else if (name === 'neutral') {
+        speech.exprSmile = 0;
+        speech.exprBrow = 0;
+        speech.fallbackPulse = 0;
+        speech.manualViseme = null;
+      }
       return ok;
     },
     blendExpressions: (map, options) => (faceRig ? faceRig.blendExpressions(map, options) : false),
     resetExpression: (fade) => {
-      mouthGroup.scale.set(1, 1, 1);
+      stopSpeech();
+      speech.exprSmile = 0;
+      speech.exprBrow = 0;
+      applyMouthPose(0.05, time);
       if (faceRig) faceRig.reset(fade);
       return faceRig;
     },
@@ -1090,14 +1487,14 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       time += safeDt;
       if (faceRig) faceRig.update(safeDt);
 
-      // Parpadeo organico automatico
+      // Parpadeo orgánico automático
       let blinkAmt = 0;
       if (blinkManual !== null) {
         blinkAmt = blinkManual;
       } else {
         blinkTimer -= safeDt;
         if (blinkTimer <= 0) {
-          blinkProgress += safeDt / 0.15;
+          blinkProgress += safeDt / 0.14;
           if (blinkProgress >= 1) {
             blinkProgress = 0;
             blinkTimer = 2.6 + ((Math.sin(time * 7.3 + cfg.seed) * 0.5 + 0.5) * 3.2);
@@ -1106,12 +1503,16 @@ export function createDixarHumanoid(opts = {}, texture = null) {
           }
         }
       }
-      const lidRot = -0.68 + blinkAmt * 0.84;
+      const lidRot = -0.68 + blinkAmt * 0.84 + speech.exprSmile * 0.08;
       for (let i = 0; i < eyelids.length; i++) eyelids[i].rotation.x = lidRot;
+
+      // Gesticulación bucal y facial Dixar3D (visemas + cejas + asentimiento)
+      applyMouthPose(safeDt, time);
 
       const state = motion.state || 'idle';
       const speed = Number.isFinite(motion.speed) ? motion.speed : 0;
       const aiming = !!motion.aiming;
+      const isTalking = !!(motion.talking || speech.active || speech.fallbackPulse > 0.05);
       phase += speed * safeDt * (state === 'run' ? 2.45 : 2.0);
 
       let bob = 0;
@@ -1136,7 +1537,6 @@ export function createDixarHumanoid(opts = {}, texture = null) {
         bob = Math.abs(s) * 0.032;
         lean = -0.045;
         torsoTwist = s * 0.085;
-        // Flexion natural de rodilla al levantar el pie atras
         kneeL = Math.max(0.04, (s * 0.42 + Math.max(0, c) * 0.25));
         kneeR = Math.max(0.04, (-s * 0.42 + Math.max(0, -c) * 0.25));
         elbowL = -0.22 - Math.max(0, -armSwing) * 0.35;
@@ -1218,13 +1618,20 @@ export function createDixarHumanoid(opts = {}, texture = null) {
         lean = -0.14;
         legTuck = 0.12;
       } else {
-        // Respiracion organica en reposo
         const breath = Math.sin(time * 1.9);
         bob = breath * 0.008;
         armZ = 0.065 + breath * 0.022;
         elbowL = -0.12 + breath * 0.03;
         elbowR = -0.12 + breath * 0.03;
         body.scale.z = 1.0 + breath * 0.018;
+        // Ademanes suaves al conversar en cinemática
+        if (isTalking) {
+          const gest = Math.sin(time * 2.6 + cfg.seed);
+          armX = -0.16 - Math.max(0, gest) * 0.14;
+          elbowR = -0.42 - Math.max(0, gest) * 0.28;
+          elbowL = -0.26 - Math.max(0, -gest) * 0.18;
+          torsoTwist = Math.sin(time * 1.4) * 0.05;
+        }
       }
 
       const k = Math.min(1, safeDt * 12);
@@ -1277,17 +1684,19 @@ export function createDixarHumanoid(opts = {}, texture = null) {
       motionRoot.rotation.x = lerp(motionRoot.rotation.x, lean, safeDt * 8);
       motionRoot.rotation.z = lerp(motionRoot.rotation.z, roll, safeDt * 8);
       body.rotation.y = lerp(body.rotation.y, torsoTwist, safeDt * 10);
-      head.rotation.x = lerp(head.rotation.x, lean * -0.45, safeDt * 8);
+      head.rotation.x = lerp(head.rotation.x, lean * -0.45 + speech.headNod, safeDt * 9);
       head.rotation.y = lerp(head.rotation.y, -torsoTwist * 0.6 + (state === 'idle' ? Math.sin(time * 0.72) * 0.06 : 0), safeDt * 6);
+      head.rotation.z = lerp(head.rotation.z, speech.headTilt, safeDt * 7);
 
-      // Actualizacion de simulacion GPU fluida para cabello y ropa (viento, inercia, giro y piernas)
-      updateFlowUniforms(flowUniforms, safeDt, {
-        state,
-        speed,
-        yaw: group.rotation.y,
-        legLRotX: legL.rotation.x,
-        legRRotX: legR.rotation.x
-      });
+      if (flowUniforms) {
+        updateFlowUniforms(flowUniforms, safeDt, {
+          state,
+          speed,
+          yaw: group.rotation.y,
+          legLRotX: legL.rotation.x,
+          legRRotX: legR.rotation.x
+        });
+      }
     },
     dispose: () => {
       if (faceRig) faceRig.dispose();

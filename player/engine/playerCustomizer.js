@@ -57,7 +57,8 @@ export const TOP_STYLE_OPTIONS = [
   { id: 'guayabera', name: 'Guayabera' },
   { id: 'cuadros', name: 'Camisa a cuadros' },
   { id: 'blusa', name: 'Blusa fluida' },
-  { id: 'tunic', name: 'Túnica ligera' }
+  { id: 'tunic', name: 'Túnica ligera' },
+  { id: 'royal_coat', name: 'Casaca larga' }
 ];
 
 export const BOTTOM_STYLE_OPTIONS = [
@@ -69,14 +70,64 @@ export const BOTTOM_STYLE_OPTIONS = [
   { id: 'skirt_larga', name: 'Falda larga fluida' }
 ];
 
+export const CSS_PATTERN_OPTIONS = [
+  { id: 'liso', name: 'Liso' },
+  { id: 'rayas_h', name: 'Rayas horizontales' },
+  { id: 'rayas_v', name: 'Rayas verticales' },
+  { id: 'cuadros', name: 'Cuadros' },
+  { id: 'vichy', name: 'Vichy suave' },
+  { id: 'espiga', name: 'Espiga diagonal' },
+  { id: 'rombos', name: 'Rombos' },
+  { id: 'costero', name: 'Franja costera' },
+  { id: 'denim', name: 'Trama denim' },
+  { id: 'gala_borde', name: 'Ribete gala' }
+];
+
+// Paleta armoniosa y agradable (sin saturaciones estridentes, 0 imágenes PNG)
 export const CLOTH_SWATCHES = [
   0x224b6e, 0x2f6e52, 0x8c3434, 0x6b4594, 0xd48535,
-  0x282e3b, 0x4b5563, 0xe8e4db, 0x2d8b94, 0xb84a72
+  0x282e3b, 0x4b5563, 0xebe6db, 0x2d8b94, 0xb84a72,
+  0x4b749f, 0x5c8a66, 0xc2674a, 0x876fa8, 0xd9b36c,
+  0x354d59, 0x6b5344, 0xd8c8b0, 0x1d5c4c, 0x3b2a4a
 ];
+
+export function cssPatternStyle(patternId, baseHex, accentHex = 0xf2e4cc) {
+  const b = hexToCss(baseHex != null ? baseHex : 0x224b6e);
+  const a = hexToCss(accentHex != null ? accentHex : 0xf2e4cc);
+  const p = String(patternId || 'liso');
+  if (p === 'rayas_h') {
+    return `background-color:${b};background-image:repeating-linear-gradient(0deg,${b} 0 8px,${a} 8px 12px);`;
+  }
+  if (p === 'rayas_v') {
+    return `background-color:${b};background-image:repeating-linear-gradient(90deg,${b} 0 8px,${a} 8px 11px);`;
+  }
+  if (p === 'cuadros') {
+    return `background-color:${b};background-image:repeating-linear-gradient(90deg,rgba(12,18,28,.34) 0 4px,transparent 4px 16px),repeating-linear-gradient(0deg,rgba(12,18,28,.34) 0 4px,transparent 4px 16px),repeating-linear-gradient(90deg,transparent 0 7px,${a} 7px 9px,transparent 9px 16px);`;
+  }
+  if (p === 'vichy') {
+    return `background-color:${b};background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.26) 0 7px,transparent 7px 14px),repeating-linear-gradient(0deg,rgba(255,255,255,.26) 0 7px,transparent 7px 14px);`;
+  }
+  if (p === 'espiga') {
+    return `background-color:${b};background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.18) 0 4px,transparent 4px 10px),repeating-linear-gradient(-45deg,rgba(10,16,26,.22) 0 4px,transparent 4px 10px);`;
+  }
+  if (p === 'rombos') {
+    return `background-color:${b};background-image:linear-gradient(135deg,${a} 25%,transparent 25%),linear-gradient(225deg,${a} 25%,transparent 25%),linear-gradient(45deg,${a} 25%,transparent 25%),linear-gradient(315deg,${a} 25%,${b} 25%);background-size:14px 14px;background-position:7px 0,7px 0,0 0,0 0;`;
+  }
+  if (p === 'costero') {
+    return `background-color:${b};background-image:linear-gradient(180deg,${b} 0 48%,${a} 48% 60%,rgba(255,255,255,.35) 60% 66%,${b} 66% 100%);`;
+  }
+  if (p === 'denim') {
+    return `background-color:${b};background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.11) 0 2px,transparent 2px 6px),repeating-linear-gradient(45deg,rgba(10,16,28,.16) 0 2px,transparent 2px 6px);`;
+  }
+  if (p === 'gala_borde') {
+    return `background-color:${b};background-image:linear-gradient(90deg,${b} 0 40%,${a} 40% 46%,${b} 46% 54%,${a} 54% 60%,${b} 60% 100%);`;
+  }
+  return `background-color:${b};background-image:linear-gradient(155deg,rgba(255,255,255,.14),rgba(0,0,0,.14));`;
+}
 
 export function defaultPlayerAppearance() {
   return {
-    version: 1,
+    version: 2,
     name: 'Explorador',
     gender: 'male',
     skinColor: 0xe5b892,
@@ -85,8 +136,10 @@ export function defaultPlayerAppearance() {
     eyeColor: 0x2b5a7c,
     topStyle: 'chamarra',
     topColor: 0x224b6e,
+    topPattern: 'liso',
     bottomStyle: 'pants_recto',
     bottomColor: 0x252d3a,
+    bottomPattern: 'liso',
     shoeColor: 0x2b1f18,
     accentColor: 0xd99b42,
     hasScarf: true,
@@ -364,8 +417,10 @@ export class PlayerCustomizerModal {
       eyeColor: pick(EYE_COLOR_SWATCHES).hex,
       topStyle: pick(TOP_STYLE_OPTIONS).id,
       topColor: pick(CLOTH_SWATCHES),
+      topPattern: pick(CSS_PATTERN_OPTIONS).id,
       bottomStyle: pick(isF ? BOTTOM_STYLE_OPTIONS : BOTTOM_STYLE_OPTIONS.slice(0, 3)).id,
       bottomColor: pick(CLOTH_SWATCHES),
+      bottomPattern: Math.random() < 0.7 ? 'liso' : pick(['denim', 'rayas_v', 'cuadros', 'espiga']),
       shoeColor: pick([0x21242b, 0x3a2618, 0x4b515c, 0x1e2b3c]),
       accentColor: pick([0xd99b42, 0x5ee7ff, 0xe05d6e, 0x7dffae, 0xc98eff]),
       hasScarf: Math.random() < 0.55,
@@ -435,13 +490,19 @@ export class PlayerCustomizerModal {
         ${swatchRow('eyeColor', EYE_COLOR_SWATCHES)}
       </div>
       <div class="hk-cust-row">
-        <label>Prenda superior inicial y color</label>
+        <label>Prenda superior, estampado CSS y color</label>
         ${chipRow('topStyle', TOP_STYLE_OPTIONS)}
+        <div class="hk-cust-chips" style="margin-top:7px;">
+          ${CSS_PATTERN_OPTIONS.map((pat) => `<button type="button" class="hk-cust-chip ${(p.topPattern || 'liso') === pat.id ? 'active' : ''}" data-c-chip="topPattern" data-val="${esc(pat.id)}" style="display:inline-flex;align-items:center;gap:6px;"><span style="width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.35);display:inline-block;${cssPatternStyle(pat.id, p.topColor, p.accentColor)}"></span>${esc(pat.name)}</button>`).join('')}
+        </div>
         <div style="margin-top:8px;">${swatchRow('topColor', CLOTH_SWATCHES)}</div>
       </div>
       <div class="hk-cust-row">
-        <label>Prenda inferior inicial y color</label>
+        <label>Prenda inferior, textura CSS y color</label>
         ${chipRow('bottomStyle', BOTTOM_STYLE_OPTIONS)}
+        <div class="hk-cust-chips" style="margin-top:7px;">
+          ${CSS_PATTERN_OPTIONS.slice(0, 6).map((pat) => `<button type="button" class="hk-cust-chip ${(p.bottomPattern || 'liso') === pat.id ? 'active' : ''}" data-c-chip="bottomPattern" data-val="${esc(pat.id)}" style="display:inline-flex;align-items:center;gap:6px;"><span style="width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.35);display:inline-block;${cssPatternStyle(pat.id, p.bottomColor, p.accentColor)}"></span>${esc(pat.name)}</button>`).join('')}
+        </div>
         <div style="margin-top:8px;">${swatchRow('bottomColor', CLOTH_SWATCHES)}</div>
       </div>
       <div class="hk-cust-row">

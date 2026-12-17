@@ -335,10 +335,10 @@ export class HouseInteriorSystem {
     this._elevSignMat = null;
     this._elevAnim = null;
 
-    // Ventanas con vista real al exterior (renderizado acotado a un entorno cercano)
-    this._windowPlanes = []; // { dir: 'back'|'front'|'side', floor: number, mat, localPos: {x,y,z} }
+    // Ventanas con vista real al exterior + profundidad 3D y paralaje sin costo extra de render
+    this._windowPlanes = []; // { dir: 'back'|'front'|'side', floor: number, mat, viewPlane, rotY, localPos: {x,y,z} }
     this._winRT = {};
-    this._winCam = new THREE.PerspectiveCamera(68, 384 / 224, 0.5, 138);
+    this._winCam = new THREE.PerspectiveCamera(74, 320 / 200, 0.5, 142);
     this._winRefreshTimer = 0;
     this._winRefreshCursor = 0;
 
@@ -372,8 +372,11 @@ export class HouseInteriorSystem {
       rug: new THREE.MeshLambertMaterial({ map: rugTex, color: 0xffffff }),
       door: new THREE.MeshLambertMaterial({ color: 0x5c3b24 }),
       exitMat: new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.78 }),
-      glassPane: new THREE.MeshBasicMaterial({ color: 0xdcf0ff, transparent: true, opacity: 0.13, depthWrite: false }),
+      glassPane: new THREE.MeshBasicMaterial({ color: 0xdcf0ff, transparent: true, opacity: 0.11, depthWrite: false }),
       recessWall: new THREE.MeshLambertMaterial({ color: 0x2b2c32, side: THREE.DoubleSide }),
+      embrasure: new THREE.MeshLambertMaterial({ color: 0xe6ded0, emissive: 0x3b352c, emissiveIntensity: 0.34, side: THREE.DoubleSide }),
+      extTrim: new THREE.MeshLambertMaterial({ color: 0x5c5046, emissive: 0x221d18, emissiveIntensity: 0.28 }),
+      extSkyBox: new THREE.MeshBasicMaterial({ color: 0x5d7288, side: THREE.DoubleSide }),
       bedSheet: new THREE.MeshLambertMaterial({ color: 0x4d738a }),
       pillow: new THREE.MeshLambertMaterial({ color: 0xf7f2e8 }),
       elevFrame: new THREE.MeshLambertMaterial({ color: 0x2c3340, emissive: 0x10141c, emissiveIntensity: 0.3 }),
@@ -416,7 +419,7 @@ export class HouseInteriorSystem {
   _ensureWindowRT(dir) {
     if (!this.renderer) return null;
     if (!this._winRT[dir]) {
-      const rt = new THREE.WebGLRenderTarget(384, 224, {
+      const rt = new THREE.WebGLRenderTarget(320, 200, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         depthBuffer: true
@@ -520,6 +523,12 @@ export class HouseInteriorSystem {
   }
 
   _captureAllWindowsForFloor(floorIndex = this.currentFloor) {
+    if (this._sharedMats && this._sharedMats.extSkyBox) {
+      const dt0 = Number(this.getDayTime ? this.getDayTime() : 0.34) || 0.34;
+      const isNight = dt0 < 0.2 || dt0 > 0.8;
+      const isDawn = (dt0 >= 0.2 && dt0 < 0.32) || (dt0 > 0.7 && dt0 <= 0.8);
+      this._sharedMats.extSkyBox.color.setHex(isNight ? 0x162238 : (isDawn ? 0xb88662 : 0x6f94b8));
+    }
     const dirs = new Set();
     for (const wp of this._windowPlanes) {
       if (this.transportMode === 'elevator' || wp.floor === floorIndex) {
@@ -529,7 +538,8 @@ export class HouseInteriorSystem {
     for (const d of dirs) this._captureWindowView(d, floorIndex);
   }
 
-  // Ventana 3D con hueco real y paralaje: vista exterior 0.36m atrás del vidrio y marco
+  // Ventana 3D con profundidad arquitectónica real (3 planos de paralaje: jamba interior -> repisa/barandal exterior -> vista del mapa a 1.02m)
+  // Cero shaders extra y cero pases de render por frame: la profundidad surge de geometría real + micro-paralaje O(1).
   _addRecessedWindow(parent, { dir, floor, x, y, z, width, height, rotY }) {
     const m = this._sharedMats;
     const holder = new THREE.Group();
@@ -537,59 +547,117 @@ export class HouseInteriorSystem {
     holder.rotation.y = rotY;
     parent.add(holder);
 
-    const depth = 0.36;
-    // Marco perimetral 3D
+    const revealDepth = 0.24; // Grosor arquitectónico de muro interior
+    const totalDepth = 1.04;  // Profundidad óptica detrás del vidrio
+
+    // 1) Marco perimetral interior + alféizar cálido
     const frameThick = 0.11;
     const topF = new THREE.Mesh(new THREE.BoxGeometry(width + 0.22, frameThick, 0.16), m.trim);
-    topF.position.set(0, height * 0.5 + frameThick * 0.4, 0.05);
+    topF.position.set(0, height * 0.5 + frameThick * 0.4, 0.04);
     holder.add(topF);
-    const botF = new THREE.Mesh(new THREE.BoxGeometry(width + 0.30, frameThick * 1.2, 0.24), m.trim);
+    const botF = new THREE.Mesh(new THREE.BoxGeometry(width + 0.32, frameThick * 1.25, 0.28), m.trim);
     botF.position.set(0, -height * 0.5 - frameThick * 0.4, 0.08);
     holder.add(botF);
     for (const sx of [-1, 1]) {
       const sideF = new THREE.Mesh(new THREE.BoxGeometry(frameThick, height + 0.14, 0.16), m.trim);
-      sideF.position.set(sx * (width * 0.5 + frameThick * 0.4), 0, 0.05);
+      sideF.position.set(sx * (width * 0.5 + frameThick * 0.4), 0, 0.04);
       holder.add(sideF);
     }
 
-    // Caja de profundidad para paralaje al caminar frente a la ventana
-    const boxTop = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), m.recessWall);
-    boxTop.rotation.x = Math.PI * 0.5;
-    boxTop.position.set(0, height * 0.5, -depth * 0.5);
-    holder.add(boxTop);
-    const boxBot = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), m.recessWall);
-    boxBot.rotation.x = -Math.PI * 0.5;
-    boxBot.position.set(0, -height * 0.5, -depth * 0.5);
-    holder.add(boxBot);
+    // Jambas interiores claras que dan grosor real a la pared (0 .. -0.24m)
+    const revTop = new THREE.Mesh(new THREE.PlaneGeometry(width, revealDepth), m.embrasure);
+    revTop.rotation.x = Math.PI * 0.5;
+    revTop.position.set(0, height * 0.5, -revealDepth * 0.5);
+    holder.add(revTop);
+    const revBot = new THREE.Mesh(new THREE.PlaneGeometry(width, revealDepth), m.embrasure);
+    revBot.rotation.x = -Math.PI * 0.5;
+    revBot.position.set(0, -height * 0.5, -revealDepth * 0.5);
+    holder.add(revBot);
     for (const sx of [-1, 1]) {
-      const boxSide = new THREE.Mesh(new THREE.PlaneGeometry(depth, height), m.recessWall);
-      boxSide.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      boxSide.position.set(sx * width * 0.5, 0, -depth * 0.5);
-      holder.add(boxSide);
+      const revSide = new THREE.Mesh(new THREE.PlaneGeometry(revealDepth, height), m.embrasure);
+      revSide.rotation.y = sx > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+      revSide.position.set(sx * width * 0.5, 0, -revealDepth * 0.5);
+      holder.add(revSide);
     }
 
-    // Plano con la vista exterior real capturada desde el mapa
-    const viewMat = new THREE.MeshBasicMaterial({ color: 0xbcdcf7 });
-    const viewPlane = new THREE.Mesh(new THREE.PlaneGeometry(width + 0.18, height + 0.14), viewMat);
-    viewPlane.position.set(0, 0, -depth + 0.02);
-    holder.add(viewPlane);
-
-    // Cristal translúcido + parteluces delante para ilusión de vidrio real
+    // 2) Cristal y parteluces remetidos dentro de la jamba (z = -0.14m)
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(width, height), m.glassPane);
-    glass.position.set(0, 0, 0.02);
+    glass.position.set(0, 0, -0.14);
     holder.add(glass);
 
-    const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.05, height, 0.05), m.trim);
-    mullV.position.set(0, 0, 0.04);
+    const mullV = new THREE.Mesh(new THREE.BoxGeometry(0.045, height, 0.045), m.trim);
+    mullV.position.set(0, 0, -0.12);
     holder.add(mullV);
-    const mullH = new THREE.Mesh(new THREE.BoxGeometry(width, 0.05, 0.05), m.trim);
-    mullH.position.set(0, height * 0.08, 0.04);
+    const mullH = new THREE.Mesh(new THREE.BoxGeometry(width, 0.045, 0.045), m.trim);
+    mullH.position.set(0, height * 0.10, -0.12);
     holder.add(mullH);
+
+    // 3) Plano intermedio exterior fuera del vidrio (alero + repisa + barandal/jardinera) para paralaje intermedio real
+    const extEave = new THREE.Mesh(new THREE.BoxGeometry(width + 0.42, 0.08, 0.34), m.extTrim);
+    extEave.position.set(0, height * 0.5 + 0.05, -0.38);
+    holder.add(extEave);
+
+    const extSill = new THREE.Mesh(new THREE.BoxGeometry(width + 0.36, 0.09, 0.34), m.extTrim);
+    extSill.position.set(0, -height * 0.5 - 0.05, -0.38);
+    holder.add(extSill);
+
+    if (floor >= 1) {
+      // Barandal exterior en plantas altas (profundidad clara al asomarse)
+      const railH = Math.min(0.42, height * 0.28);
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(width + 0.24, 0.045, 0.045), m.railMetal);
+      topRail.position.set(0, -height * 0.5 + railH, -0.46);
+      holder.add(topRail);
+      for (const rx of [-0.36, 0, 0.36]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.032, railH, 0.032), m.railMetal);
+        post.position.set(rx * width, -height * 0.5 + railH * 0.5, -0.46);
+        holder.add(post);
+      }
+    } else {
+      // Jardinera exterior en planta baja (toque hogareño con paralaje real)
+      const boxW = Math.min(1.2, width * 0.44);
+      const planter = new THREE.Mesh(new THREE.BoxGeometry(boxW, 0.16, 0.18), m.plantPot);
+      planter.position.set(0, -height * 0.5 + 0.06, -0.40);
+      holder.add(planter);
+      for (const lx of [-0.26, 0.26]) {
+        const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), m.plantLeaf);
+        tuft.position.set(lx * boxW, -height * 0.5 + 0.18, -0.41);
+        holder.add(tuft);
+      }
+    }
+
+    // 4) Cámara profunda exterior ligeramente abocinada (-0.24 .. -1.04m) + vista real del mapa al fondo
+    const extDepth = totalDepth - revealDepth;
+    const extMidZ = -revealDepth - extDepth * 0.5;
+    const splayW = width * 1.48;
+    const splayH = height * 1.42;
+
+    const farTop = new THREE.Mesh(new THREE.PlaneGeometry(splayW, extDepth), m.extSkyBox);
+    farTop.rotation.x = Math.PI * 0.5 + 0.24;
+    farTop.position.set(0, height * 0.5 + 0.16, extMidZ);
+    holder.add(farTop);
+    const farBot = new THREE.Mesh(new THREE.PlaneGeometry(splayW, extDepth), m.extSkyBox);
+    farBot.rotation.x = -Math.PI * 0.5 - 0.22;
+    farBot.position.set(0, -height * 0.5 - 0.15, extMidZ);
+    holder.add(farBot);
+    for (const sx of [-1, 1]) {
+      const farSide = new THREE.Mesh(new THREE.PlaneGeometry(extDepth, splayH), m.extSkyBox);
+      farSide.rotation.y = sx > 0 ? (-Math.PI * 0.5 - 0.28) : (Math.PI * 0.5 + 0.28);
+      farSide.position.set(sx * (width * 0.5 + 0.22), 0, extMidZ);
+      holder.add(farSide);
+    }
+
+    // Plano con la vista exterior real capturada desde el mapa (más amplio que el vano para paralaje sin bordes)
+    const viewMat = new THREE.MeshBasicMaterial({ color: 0xbcdcf7 });
+    const viewPlane = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.62, height * 1.54), viewMat);
+    viewPlane.position.set(0, 0, -totalDepth + 0.02);
+    holder.add(viewPlane);
 
     this._windowPlanes.push({
       dir,
       floor,
       mat: viewMat,
+      viewPlane,
+      rotY,
       localPos: { x, y: (this.transportMode === 'stairs' ? floor * ROOM_H : 0) + y, z }
     });
   }
@@ -1493,23 +1561,41 @@ export class HouseInteriorSystem {
       }
     }
 
-    // Refresco ultra ligero (2 Hz, 1 sola ventana cada 0.55s) SOLO cuando el jugador mira cerca de una ventana
-    if (this.renderer && playerRef && this._windowPlanes.length) {
-      this._winRefreshTimer += safeDt;
-      if (this._winRefreshTimer >= 0.55) {
-        this._winRefreshTimer = 0;
-        const lx = playerRef.x - INTERIOR_ORIGIN.x;
-        const ly = playerRef.y - INTERIOR_ORIGIN.y;
-        const lz = playerRef.z - INTERIOR_ORIGIN.z;
-        const activeWindows = this._windowPlanes.filter(wp =>
-          (this.transportMode === 'elevator' || wp.floor === this.currentFloor)
-          && Math.hypot(lx - wp.localPos.x, lz - wp.localPos.z) < 4.4
-          && Math.abs(ly - (wp.localPos.y - 1.8)) < 2.4
-        );
-        if (activeWindows.length) {
-          const pick = activeWindows[this._winRefreshCursor % activeWindows.length];
-          this._winRefreshCursor++;
-          this._captureWindowView(pick.dir, this.currentFloor);
+    // Micro-paralaje óptico en tiempo real (O(1), 0 renders extra) + refresco ligero 1.5 Hz cerca de ventanas
+    if (playerRef && this._windowPlanes.length) {
+      const lx = playerRef.x - INTERIOR_ORIGIN.x;
+      const ly = (playerRef.y - INTERIOR_ORIGIN.y) + 1.55;
+      const lz = playerRef.z - INTERIOR_ORIGIN.z;
+      for (const wp of this._windowPlanes) {
+        if (!wp.viewPlane) continue;
+        if (this.transportMode !== 'elevator' && wp.floor !== this.currentFloor) continue;
+        const dx = lx - wp.localPos.x;
+        const dz = lz - wp.localPos.z;
+        const cosR = Math.cos(-(wp.rotY || 0));
+        const sinR = Math.sin(-(wp.rotY || 0));
+        // Desplazamiento lateral relativo al plano de la ventana
+        const localSide = dx * cosR - dz * sinR;
+        const localElev = ly - wp.localPos.y;
+        const shiftX = Math.max(-0.26, Math.min(0.26, localSide * 0.075));
+        const shiftY = Math.max(-0.12, Math.min(0.12, localElev * 0.055));
+        wp.viewPlane.position.x = shiftX;
+        wp.viewPlane.position.y = shiftY;
+      }
+
+      if (this.renderer) {
+        this._winRefreshTimer += safeDt;
+        if (this._winRefreshTimer >= 0.7) {
+          this._winRefreshTimer = 0;
+          const activeWindows = this._windowPlanes.filter(wp =>
+            (this.transportMode === 'elevator' || wp.floor === this.currentFloor)
+            && Math.hypot(lx - wp.localPos.x, lz - wp.localPos.z) < 4.4
+            && Math.abs((playerRef.y - INTERIOR_ORIGIN.y) - (wp.localPos.y - 1.8)) < 2.4
+          );
+          if (activeWindows.length) {
+            const pick = activeWindows[this._winRefreshCursor % activeWindows.length];
+            this._winRefreshCursor++;
+            this._captureWindowView(pick.dir, this.currentFloor);
+          }
         }
       }
     }

@@ -244,7 +244,35 @@ export function makeFluidMaterial(matOpts = {}, flowOpts = {}) {
 }
 
 // Material de piel calida con SSS aproximado (portado de Dixar3D glbAvatar.js)
-export function makeDixarSkinMaterial(colorHex) {
+// Para NPCs usa MeshLambertMaterial compartido en cache para evitar recompilacion de shaders.
+const NPC_SKIN_MAT_CACHE = new Map();
+const NPC_CLOTH_MAT_CACHE = new Map();
+
+export function getSharedNpcLambert(colorHex, opts = {}) {
+  const col = new THREE.Color(colorHex).getHex();
+  const key = `${col}|${opts.doubleSide ? 'ds' : 'fs'}|${opts.vertexColors ? 'vc' : 'no'}`;
+  if (NPC_CLOTH_MAT_CACHE.has(key)) return NPC_CLOTH_MAT_CACHE.get(key);
+  const mat = new THREE.MeshLambertMaterial({
+    color: col,
+    vertexColors: !!opts.vertexColors,
+    side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide
+  });
+  mat.userData.flat = true;
+  mat.userData.sharedMaterial = true;
+  NPC_CLOTH_MAT_CACHE.set(key, mat);
+  return mat;
+}
+
+export function makeDixarSkinMaterial(colorHex, detail = 'player') {
+  if (detail !== 'player') {
+    const col = new THREE.Color(colorHex).getHex();
+    if (NPC_SKIN_MAT_CACHE.has(col)) return NPC_SKIN_MAT_CACHE.get(col);
+    const mat = new THREE.MeshLambertMaterial({ color: col });
+    mat.userData.flat = true;
+    mat.userData.sharedMaterial = true;
+    NPC_SKIN_MAT_CACHE.set(col, mat);
+    return mat;
+  }
   const mat = new THREE.MeshStandardMaterial({
     color: colorHex,
     roughness: 0.54,
@@ -362,10 +390,10 @@ function buildDixarHairGeometry(styleKey, detail, seedBucket, radius) {
   const isPlayer = detail === 'player';
 
   const strandCount = isPlayer
-    ? (styleKey === 'buzz' ? 48 : 88)
-    : (styleKey === 'buzz' ? 20 : 38);
-  const segments = isPlayer ? 6 : 4;
-  const ringSegs = isPlayer ? 5 : 4;
+    ? (styleKey === 'buzz' ? 40 : 72)
+    : (styleKey === 'buzz' ? 12 : 18);
+  const segments = isPlayer ? 5 : 3;
+  const ringSegs = isPlayer ? 4 : 3;
 
   // Escala elipsoidal del craneo (cabeza realista ligeramente ovalada en Y y Z)
   const rx = radius * 0.94;
@@ -433,7 +461,7 @@ function buildDixarHairGeometry(styleKey, detail, seedBucket, radius) {
   }
 
   const buffers = { positions: [], normals: [], colors: [], flows: [], indices: [] };
-  const baseStrandRadius = radius * (isPlayer ? 0.172 : 0.238) * (preset.strandScale || 1.0);
+  const baseStrandRadius = radius * (isPlayer ? 0.185 : 0.31) * (preset.strandScale || 1.0);
 
   // 1) Mechones principales en pares espejados para volumen simetrico natural
   const pairCount = Math.max(12, Math.floor(strandCount * 0.5));
@@ -491,6 +519,14 @@ function buildDixarHairGeometry(styleKey, detail, seedBucket, radius) {
   return geo;
 }
 
+const CAP_GEO_CACHE = new Map();
+const BAND_GEO_CACHE = new Map();
+const BROW_GEO_CACHE = new Map();
+const SKIRT_GEO_CACHE = new Map();
+const HEM_GEO_CACHE = new Map();
+const CAPE_GEO_CACHE = new Map();
+const SCARF_GEO_CACHE = new Map();
+
 export function buildDixarHair({
   style = 'short',
   color = 0x3a2418,
@@ -501,7 +537,8 @@ export function buildDixarHair({
 } = {}) {
   const styleKey = DIXAR_HAIR_PRESETS[style] ? style : 'short';
   const preset = DIXAR_HAIR_PRESETS[styleKey];
-  const seedBucket = ((seed >>> 0) % 4);
+  const isPlayer = detail === 'player';
+  const seedBucket = ((seed >>> 0) % (isPlayer ? 4 : 2));
 
   const baseColor = new THREE.Color(color);
   const lum = baseColor.r * 0.299 + baseColor.g * 0.587 + baseColor.b * 0.114;
@@ -510,49 +547,59 @@ export function buildDixarHair({
   const group = new THREE.Group();
   group.name = 'dixar_hair_' + styleKey;
 
-  // 1) Casquete craneal ajustado (garantiza 0 huecos calvos entre mechones ligeros)
+  // 1) Casquete craneal ajustado (geometria compartida en cache)
   if ((preset.capCoverage || 1) > 0.4) {
-    const capGeo = new THREE.SphereGeometry(radius * 1.025, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    capGeo.scale(0.95, 1.05, 1.02);
-    const capColor = baseColor.clone().multiplyScalar(0.76);
-    const capMat = new THREE.MeshStandardMaterial({
-      color: capColor,
-      roughness: 0.62,
-      metalness: 0.04
-    });
-    capMat.userData.flat = true;
+    const capKey = `${radius.toFixed(3)}|${isPlayer ? 'p' : 'n'}`;
+    let capGeo = CAP_GEO_CACHE.get(capKey);
+    if (!capGeo) {
+      capGeo = new THREE.SphereGeometry(radius * 1.025, isPlayer ? 12 : 9, isPlayer ? 9 : 7, 0, Math.PI * 2, 0, Math.PI * 0.58);
+      capGeo.scale(0.95, 1.05, 1.02);
+      CAP_GEO_CACHE.set(capKey, capGeo);
+    }
+    const capColorHex = baseColor.clone().multiplyScalar(0.76).getHex();
+    const capMat = isPlayer
+      ? (() => { const m = new THREE.MeshStandardMaterial({ color: capColorHex, roughness: 0.62, metalness: 0.04 }); m.userData.flat = true; return m; })()
+      : getSharedNpcLambert(capColorHex);
     const cap = new THREE.Mesh(capGeo, capMat);
+    cap.userData.sharedGeometry = true;
     cap.rotation.x = -0.22;
     cap.position.set(0, radius * 0.05, -radius * 0.05);
     group.add(cap);
   }
 
-  // 2) Mechones 3D fluidos de Dixar3D (geometria compartida en cache, color/uniforms por personaje)
+  // 2) Mechones 3D Dixar3D (jugador con shader fluido GPU; NPC con material Lambert compartido sin recompilar)
   const geo = buildDixarHairGeometry(styleKey, detail, seedBucket, radius);
-  const hairMat = makeFluidMaterial({
-    color: baseColor,
-    roughness: 0.44,
-    metalness: 0.06,
-    vertexColors: true,
-    side: THREE.DoubleSide
-  }, {
-    mode: 'hair',
-    amp: preset.flowAmp || 0.5,
-    uniforms: flowUniforms || createFlowUniforms(seed)
-  });
+  const hairMat = isPlayer
+    ? makeFluidMaterial({
+        color: baseColor,
+        roughness: 0.44,
+        metalness: 0.06,
+        vertexColors: true,
+        side: THREE.DoubleSide
+      }, {
+        mode: 'hair',
+        amp: preset.flowAmp || 0.5,
+        uniforms: flowUniforms || createFlowUniforms(seed)
+      })
+    : getSharedNpcLambert(baseColor.getHex(), { vertexColors: true, doubleSide: true });
 
   const strands = new THREE.Mesh(geo, hairMat);
   strands.userData.sharedGeometry = true;
-  strands.castShadow = true;
-  strands.receiveShadow = true;
+  strands.castShadow = isPlayer;
+  strands.receiveShadow = false;
   group.add(strands);
 
   // 3) Liga/banda decorativa en coleta si es ponytail
   if (preset.ponytail) {
-    const bandGeo = new THREE.TorusGeometry(radius * 0.24, radius * 0.065, 6, 12);
-    const bandMat = new THREE.MeshStandardMaterial({ color: 0xd94862, roughness: 0.55, metalness: 0.05 });
-    bandMat.userData.flat = true;
+    const bKey = radius.toFixed(3);
+    let bandGeo = BAND_GEO_CACHE.get(bKey);
+    if (!bandGeo) {
+      bandGeo = new THREE.TorusGeometry(radius * 0.24, radius * 0.065, 5, 10);
+      BAND_GEO_CACHE.set(bKey, bandGeo);
+    }
+    const bandMat = getSharedNpcLambert(0xd94862);
     const band = new THREE.Mesh(bandGeo, bandMat);
+    band.userData.sharedGeometry = true;
     band.position.set(0, radius * 0.25, -radius * 1.04);
     band.rotation.x = Math.PI * 0.35;
     group.add(band);
@@ -561,25 +608,35 @@ export function buildDixarHair({
   return group;
 }
 
-// ---------------- Cejas 3D esculpidas (Dixar3D buildEyebrowSystem ligero) ----------------
+// ---------------- Cejas 3D esculpidas articulables (Dixar3D buildEyebrowSystem ligero) ----------------
 export function buildDixarEyebrows({ color = 0x2a1a10, arched = false, radius = 0.145 } = {}) {
-  const browColor = new THREE.Color(color).multiplyScalar(0.85);
-  const mat = new THREE.MeshStandardMaterial({ color: browColor, roughness: 0.58, metalness: 0.0 });
-  mat.userData.flat = true;
+  const browColorHex = new THREE.Color(color).multiplyScalar(0.82).getHex();
+  const mat = getSharedNpcLambert(browColorHex);
   const g = new THREE.Group();
   g.name = 'dixar_brows';
 
   for (const s of [-1, 1]) {
-    const pts = [
-      new THREE.Vector3(s * radius * 0.14, radius * 0.16, radius * 0.96),
-      new THREE.Vector3(s * radius * 0.34, radius * (arched ? 0.215 : 0.185), radius * 0.93),
-      new THREE.Vector3(s * radius * 0.52, radius * (arched ? 0.175 : 0.165), radius * 0.84)
-    ];
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const geo = new THREE.TubeGeometry(curve, 6, radius * (arched ? 0.028 : 0.036), 5, false);
+    const bKey = `${s}|${arched ? 'a' : 's'}|${radius.toFixed(3)}`;
+    let geo = BROW_GEO_CACHE.get(bKey);
+    if (!geo) {
+      const pts = [
+        new THREE.Vector3(s * radius * 0.13, radius * 0.155, radius * 0.965),
+        new THREE.Vector3(s * radius * 0.34, radius * (arched ? 0.215 : 0.185), radius * 0.935),
+        new THREE.Vector3(s * radius * 0.52, radius * (arched ? 0.172 : 0.162), radius * 0.845)
+      ];
+      const curve = new THREE.CatmullRomCurve3(pts);
+      geo = new THREE.TubeGeometry(curve, 5, radius * (arched ? 0.027 : 0.035), 4, false);
+      BROW_GEO_CACHE.set(bKey, geo);
+    }
+    const pivot = new THREE.Group();
+    pivot.name = s < 0 ? 'browL' : 'browR';
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = s < 0 ? 'browL' : 'browR';
-    g.add(mesh);
+    mesh.userData.sharedGeometry = true;
+    mesh.castShadow = false;
+    pivot.add(mesh);
+    g.add(pivot);
+    if (s < 0) g.userData.browL = pivot;
+    else g.userData.browR = pivot;
   }
   return g;
 }
@@ -670,11 +727,13 @@ export function buildLoftedTubeGeometry(rings, {
 export function buildFluidSkirt({
   lengthStyle = 'mediana',
   color = 0x3b4863,
+  map = null,
   waistRx = 0.19,
   waistRz = 0.145,
   flowUniforms = null,
   detail = 'npc'
 } = {}) {
+  const isPlayer = detail === 'player';
   const cfg = {
     mini: { drop: 0.30, flare: 1.38, amp: 0.72 },
     corta: { drop: 0.42, flare: 1.54, amp: 0.90 },
@@ -682,41 +741,49 @@ export function buildFluidSkirt({
     larga: { drop: 0.76, flare: 1.92, amp: 1.18 }
   }[lengthStyle] || { drop: 0.52, flare: 1.65, amp: 1.0 };
 
-  const segs = detail === 'player' ? 24 : 16;
-  const rows = detail === 'player' ? 7 : 5;
-  const rings = [];
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows;
-    const expand = 1 + (cfg.flare - 1) * Math.pow(t, 0.82);
-    rings.push({
-      y: -t * cfg.drop,
-      rx: waistRx * expand,
-      rz: waistRz * (1 + (cfg.flare - 1) * 0.96 * Math.pow(t, 0.82)),
-      flow: Math.pow(t, 1.15)
+  const key = `${lengthStyle}|${waistRx.toFixed(3)}|${waistRz.toFixed(3)}|${isPlayer ? 'p' : 'n'}`;
+  let geo = SKIRT_GEO_CACHE.get(key);
+  if (!geo) {
+    const segs = isPlayer ? 22 : 12;
+    const rows = isPlayer ? 6 : 4;
+    const rings = [];
+    for (let i = 0; i <= rows; i++) {
+      const t = i / rows;
+      const expand = 1 + (cfg.flare - 1) * Math.pow(t, 0.82);
+      rings.push({
+        y: -t * cfg.drop,
+        rx: waistRx * expand,
+        rz: waistRz * (1 + (cfg.flare - 1) * 0.96 * Math.pow(t, 0.82)),
+        flow: Math.pow(t, 1.15)
+      });
+    }
+    geo = buildLoftedTubeGeometry(rings, {
+      radialSegs: segs,
+      ripple: 0.010,
+      rippleFreq: 7,
+      pleatDepth: 0.014,
+      pleatCount: isPlayer ? 12 : 8
     });
+    SKIRT_GEO_CACHE.set(key, geo);
   }
-
-  const geo = buildLoftedTubeGeometry(rings, {
-    radialSegs: segs,
-    ripple: 0.010,
-    rippleFreq: 7,
-    pleatDepth: 0.014,
-    pleatCount: detail === 'player' ? 14 : 10
-  });
-  const mat = makeFluidMaterial({
-    color,
-    roughness: 0.86,
-    metalness: 0.02,
-    side: THREE.DoubleSide
-  }, {
-    mode: 'cloth',
-    amp: cfg.amp,
-    uniforms: flowUniforms
-  });
+  const mat = isPlayer
+    ? makeFluidMaterial({
+        color: map ? 0xffffff : color,
+        map: map || null,
+        roughness: 0.86,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      }, {
+        mode: 'cloth',
+        amp: cfg.amp,
+        uniforms: flowUniforms
+      })
+    : getSharedNpcLambert(color, { doubleSide: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'fluid_skirt_' + lengthStyle;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  mesh.userData.sharedGeometry = true;
+  mesh.castShadow = isPlayer;
+  mesh.receiveShadow = isPlayer;
   return mesh;
 }
 
@@ -726,69 +793,79 @@ export function buildFluidHemOrCoatTail({
   waistRz = 0.155,
   flare = 1.24,
   color = 0x2c4a72,
+  map = null,
   openFront = false,
   flowUniforms = null,
   detail = 'npc'
 } = {}) {
-  const segs = detail === 'player' ? 22 : 14;
-  const rows = detail === 'player' ? 5 : 4;
-  const positions = [];
-  const uvs = [];
-  const flows = [];
-  const indices = [];
+  const isPlayer = detail === 'player';
+  const key = `${drop.toFixed(2)}|${waistRx.toFixed(3)}|${waistRz.toFixed(3)}|${flare.toFixed(2)}|${openFront ? 1 : 0}|${isPlayer ? 'p' : 'n'}`;
+  let geo = HEM_GEO_CACHE.get(key);
+  if (!geo) {
+    const segs = isPlayer ? 20 : 12;
+    const rows = isPlayer ? 5 : 3;
+    const positions = [];
+    const uvs = [];
+    const flows = [];
+    const indices = [];
 
-  // Si es chaqueta abierta (openFront), deja abertura elegante al frente (+Z)
-  const startA = openFront ? 0.24 : 0;
-  const endA = openFront ? (Math.PI * 2 - 0.24) : Math.PI * 2;
+    const startA = openFront ? 0.24 : 0;
+    const endA = openFront ? (Math.PI * 2 - 0.24) : Math.PI * 2;
 
-  for (let i = 0; i <= rows; i++) {
-    const t = i / rows;
-    const expand = 1 + (flare - 1) * t;
-    const y = -t * drop;
-    for (let k = 0; k <= segs; k++) {
-      const u = k / segs;
-      const theta = lerp(startA, endA, u);
-      const sinT = Math.sin(theta);
-      const cosT = Math.cos(theta);
-      const wave = 0.008 * Math.sin(theta * 6.0) * t;
-      const x = sinT * (waistRx * expand + wave);
-      const z = cosT * (waistRz * expand + wave * 0.8);
-      positions.push(x, y, z);
-      uvs.push(u, t);
-      flows.push(Math.pow(t, 1.1), theta, sinT, cosT);
+    for (let i = 0; i <= rows; i++) {
+      const t = i / rows;
+      const expand = 1 + (flare - 1) * t;
+      const y = -t * drop;
+      for (let k = 0; k <= segs; k++) {
+        const u = k / segs;
+        const theta = lerp(startA, endA, u);
+        const sinT = Math.sin(theta);
+        const cosT = Math.cos(theta);
+        const wave = 0.008 * Math.sin(theta * 6.0) * t;
+        const x = sinT * (waistRx * expand + wave);
+        const z = cosT * (waistRz * expand + wave * 0.8);
+        positions.push(x, y, z);
+        uvs.push(u, t);
+        flows.push(Math.pow(t, 1.1), theta, sinT, cosT);
+      }
     }
-  }
-  const stride = segs + 1;
-  for (let i = 0; i < rows; i++) {
-    for (let k = 0; k < segs; k++) {
-      const a = i * stride + k;
-      const b = a + 1;
-      const c = (i + 1) * stride + k;
-      const d = c + 1;
-      indices.push(a, c, b, b, c, d);
+    const stride = segs + 1;
+    for (let i = 0; i < rows; i++) {
+      for (let k = 0; k < segs; k++) {
+        const a = i * stride + k;
+        const b = a + 1;
+        const c = (i + 1) * stride + k;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
     }
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    HEM_GEO_CACHE.set(key, geo);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
 
-  const mat = makeFluidMaterial({
-    color,
-    roughness: 0.84,
-    metalness: 0.03,
-    side: THREE.DoubleSide
-  }, {
-    mode: 'cloth',
-    amp: openFront ? 0.95 : 0.78,
-    uniforms: flowUniforms
-  });
+  const mat = isPlayer
+    ? makeFluidMaterial({
+        color: map ? 0xffffff : color,
+        map: map || null,
+        roughness: 0.84,
+        metalness: 0.03,
+        side: THREE.DoubleSide
+      }, {
+        mode: 'cloth',
+        amp: openFront ? 0.95 : 0.78,
+        uniforms: flowUniforms
+      })
+    : getSharedNpcLambert(color, { doubleSide: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = openFront ? 'fluid_jacket_tail' : 'fluid_tunic_hem';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  mesh.userData.sharedGeometry = true;
+  mesh.castShadow = isPlayer;
+  mesh.receiveShadow = isPlayer;
   return mesh;
 }
 
@@ -799,64 +876,74 @@ export function buildFluidCape({
   color = 0x7a1f3d,
   emissive = 0x000000,
   emissiveIntensity = 0.0,
-  flowUniforms = null
+  flowUniforms = null,
+  detail = 'player'
 } = {}) {
-  const segX = 10;
-  const segY = 10;
-  const positions = [];
-  const uvs = [];
-  const flows = [];
-  const indices = [];
+  const isPlayer = detail === 'player';
+  const key = `${widthTop.toFixed(2)}|${widthBottom.toFixed(2)}|${length.toFixed(2)}|${isPlayer ? 'p' : 'n'}`;
+  let geo = CAPE_GEO_CACHE.get(key);
+  if (!geo) {
+    const segX = isPlayer ? 8 : 6;
+    const segY = isPlayer ? 8 : 5;
+    const positions = [];
+    const uvs = [];
+    const flows = [];
+    const indices = [];
 
-  for (let iy = 0; iy <= segY; iy++) {
-    const v = iy / segY;
-    const w = lerp(widthTop, widthBottom, Math.pow(v, 0.85));
-    const y = -v * length;
-    const curveBack = -0.04 - v * 0.09 - Math.sin(v * Math.PI) * 0.03;
-    for (let ix = 0; ix <= segX; ix++) {
-      const u = ix / segX;
-      const sx = (u - 0.5) * 2; // -1..1
-      const arch = Math.cos(sx * Math.PI * 0.5) * 0.045;
-      const x = sx * w * 0.5;
-      const z = curveBack - arch + Math.sin(sx * Math.PI * 2.5) * 0.014 * v;
-      positions.push(x, y, z);
-      uvs.push(u, v);
-      flows.push(Math.pow(v, 1.05), u * Math.PI * 2, sx, -1.0);
+    for (let iy = 0; iy <= segY; iy++) {
+      const v = iy / segY;
+      const w = lerp(widthTop, widthBottom, Math.pow(v, 0.85));
+      const y = -v * length;
+      const curveBack = -0.04 - v * 0.09 - Math.sin(v * Math.PI) * 0.03;
+      for (let ix = 0; ix <= segX; ix++) {
+        const u = ix / segX;
+        const sx = (u - 0.5) * 2;
+        const arch = Math.cos(sx * Math.PI * 0.5) * 0.045;
+        const x = sx * w * 0.5;
+        const z = curveBack - arch + Math.sin(sx * Math.PI * 2.5) * 0.014 * v;
+        positions.push(x, y, z);
+        uvs.push(u, v);
+        flows.push(Math.pow(v, 1.05), u * Math.PI * 2, sx, -1.0);
+      }
     }
-  }
-  const stride = segX + 1;
-  for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < segX; ix++) {
-      const a = iy * stride + ix;
-      const b = a + 1;
-      const c = (iy + 1) * stride + ix;
-      const d = c + 1;
-      indices.push(a, c, b, b, c, d);
+    const stride = segX + 1;
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        const a = iy * stride + ix;
+        const b = a + 1;
+        const c = (iy + 1) * stride + ix;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
     }
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    CAPE_GEO_CACHE.set(key, geo);
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
 
-  const mat = makeFluidMaterial({
-    color,
-    emissive,
-    emissiveIntensity,
-    roughness: 0.76,
-    metalness: 0.06,
-    side: THREE.DoubleSide
-  }, {
-    mode: 'cloth',
-    amp: 1.32,
-    uniforms: flowUniforms
-  });
+  const mat = isPlayer
+    ? makeFluidMaterial({
+        color,
+        emissive,
+        emissiveIntensity,
+        roughness: 0.76,
+        metalness: 0.06,
+        side: THREE.DoubleSide
+      }, {
+        mode: 'cloth',
+        amp: 1.32,
+        uniforms: flowUniforms
+      })
+    : getSharedNpcLambert(color, { doubleSide: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'fluid_cape';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  mesh.userData.sharedGeometry = true;
+  mesh.castShadow = isPlayer;
+  mesh.receiveShadow = isPlayer;
   return mesh;
 }
 
@@ -864,69 +951,82 @@ export function buildFluidScarf({
   color = 0xd94e4e,
   neckRx = 0.145,
   neckRz = 0.125,
-  flowUniforms = null
+  flowUniforms = null,
+  detail = 'player'
 } = {}) {
+  const isPlayer = detail === 'player';
   const g = new THREE.Group();
   g.name = 'fluid_scarf';
 
-  const collarGeo = new THREE.TorusGeometry(neckRx, 0.042, 8, 18);
-  collarGeo.scale(1.0, 0.85, neckRz / neckRx);
-  const collarMat = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.02 });
-  collarMat.userData.flat = true;
-  const collar = new THREE.Mesh(collarGeo, collarMat);
+  const key = `${neckRx.toFixed(3)}|${neckRz.toFixed(3)}|${isPlayer ? 'p' : 'n'}`;
+  let cached = SCARF_GEO_CACHE.get(key);
+  if (!cached) {
+    const collarGeo = new THREE.TorusGeometry(neckRx, 0.042, 6, 14);
+    collarGeo.scale(1.0, 0.85, neckRz / neckRx);
+
+    const segX = 3;
+    const segY = isPlayer ? 7 : 4;
+    const positions = [];
+    const uvs = [];
+    const flows = [];
+    const indices = [];
+    for (let iy = 0; iy <= segY; iy++) {
+      const v = iy / segY;
+      const w = lerp(0.085, 0.105, v);
+      const y = -v * 0.44;
+      const z = -neckRz * 0.9 - v * 0.10;
+      const xBase = 0.07 + v * 0.03;
+      for (let ix = 0; ix <= segX; ix++) {
+        const u = ix / segX;
+        const sx = (u - 0.5) * 2;
+        positions.push(xBase + sx * w * 0.5, y, z + Math.sin(v * 5) * 0.008);
+        uvs.push(u, v);
+        flows.push(v, v * 3.0 + 1.2, 0.5, -1.0);
+      }
+    }
+    const stride = segX + 1;
+    for (let iy = 0; iy < segY; iy++) {
+      for (let ix = 0; ix < segX; ix++) {
+        const a = iy * stride + ix;
+        const b = a + 1;
+        const c = (iy + 1) * stride + ix;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const tailGeo = new THREE.BufferGeometry();
+    tailGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    tailGeo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
+    tailGeo.setIndex(indices);
+    tailGeo.computeVertexNormals();
+    cached = { collarGeo, tailGeo };
+    SCARF_GEO_CACHE.set(key, cached);
+  }
+
+  const collarMat = isPlayer
+    ? (() => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.02 }); m.userData.flat = true; return m; })()
+    : getSharedNpcLambert(color);
+  const collar = new THREE.Mesh(cached.collarGeo, collarMat);
+  collar.userData.sharedGeometry = true;
   collar.rotation.x = Math.PI * 0.5;
   g.add(collar);
 
-  // Cola de bufanda que ondea suavemente sobre el hombro/espalda
-  const segX = 4;
-  const segY = 8;
-  const positions = [];
-  const uvs = [];
-  const flows = [];
-  const indices = [];
-  for (let iy = 0; iy <= segY; iy++) {
-    const v = iy / segY;
-    const w = lerp(0.085, 0.105, v);
-    const y = -v * 0.44;
-    const z = -neckRz * 0.9 - v * 0.10;
-    const xBase = 0.07 + v * 0.03;
-    for (let ix = 0; ix <= segX; ix++) {
-      const u = ix / segX;
-      const sx = (u - 0.5) * 2;
-      positions.push(xBase + sx * w * 0.5, y, z + Math.sin(v * 5) * 0.008);
-      uvs.push(u, v);
-      flows.push(v, v * 3.0 + 1.2, 0.5, -1.0);
-    }
-  }
-  const stride = segX + 1;
-  for (let iy = 0; iy < segY; iy++) {
-    for (let ix = 0; ix < segX; ix++) {
-      const a = iy * stride + ix;
-      const b = a + 1;
-      const c = (iy + 1) * stride + ix;
-      const d = c + 1;
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-  const tailGeo = new THREE.BufferGeometry();
-  tailGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  tailGeo.setAttribute('aFlow', new THREE.Float32BufferAttribute(flows, 4));
-  tailGeo.setIndex(indices);
-  tailGeo.computeVertexNormals();
-
-  const tailMat = makeFluidMaterial({
-    color,
-    roughness: 0.86,
-    metalness: 0.02,
-    side: THREE.DoubleSide
-  }, {
-    mode: 'cloth',
-    amp: 1.35,
-    uniforms: flowUniforms
-  });
-  const tail = new THREE.Mesh(tailGeo, tailMat);
-  tail.castShadow = true;
+  const tailMat = isPlayer
+    ? makeFluidMaterial({
+        color,
+        roughness: 0.86,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      }, {
+        mode: 'cloth',
+        amp: 1.35,
+        uniforms: flowUniforms
+      })
+    : getSharedNpcLambert(color, { doubleSide: true });
+  const tail = new THREE.Mesh(cached.tailGeo, tailMat);
+  tail.userData.sharedGeometry = true;
+  tail.castShadow = isPlayer;
   g.add(tail);
   return g;
 }

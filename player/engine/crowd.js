@@ -71,7 +71,6 @@ export class AmbientCrowd {
     const color = COLORS[Math.floor(this.rng() * COLORS.length)];
     const api = createNpcHumanoid({ category, seed: 'crowd:' + x.toFixed(1) + ':' + z.toFixed(1) + ':' + this.items.length, role: 'ambient' });
     const group = api ? api.group : new THREE.Group();
-    group.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
     const y = this.terrain.heightAt(x, z);
     group.position.set(x, y, z);
     this.scene.add(group);
@@ -128,7 +127,7 @@ export class AmbientCrowd {
           npc.yaw += diff * Math.min(1, dt * 9);
           npc.group.rotation.y = npc.yaw;
         }
-        if (npc.api) npc.api.update(dt, { state: 'idle', speed: 0 });
+        if (npc.api) npc.api.update(dt, { state: 'idle', speed: 0, talking: true });
         continue;
       }
       const far = Math.hypot(npc.x - center.x, npc.z - center.z);
