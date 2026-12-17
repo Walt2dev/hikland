@@ -11,10 +11,11 @@ import {
   getTaillightShapes,
   getTaillightColors,
   getPaintSwatches
-} from '../player/engine/vehicleFactory.js?v=20261224workshop';
+} from '../player/engine/vehicleFactory.js?v=20261225fleet60';
 import {
   VEHICLE_TYPE_DEFS,
   VEHICLE_TYPE_LABELS,
+  VEHICLE_CATEGORIES,
   listOfficialVehicles,
   listGarageDesigns,
   loadGarageDesign,
@@ -22,7 +23,29 @@ import {
   deleteGarageDesign,
   setActiveGarageVehicle,
   sanitizeDesignParams
-} from '../player/engine/garageStore.js?v=20261224mv2';
+} from '../player/engine/garageStore.js?v=20261225fleet60';
+
+const ARCHETYPE_CHIPS = [
+  { id: 'pickup', label: 'Pick Up 4×4' },
+  { id: 'trophy', label: 'Trophy Baja 1000' },
+  { id: 'monster', label: 'Monster Truck' },
+  { id: 'schoolbus', label: 'Autobús Escolar' },
+  { id: 'cargo_truck', label: 'Camión Carga' },
+  { id: 'truck', label: 'Tráiler 10 Llantas' },
+  { id: 'bus_coach', label: 'Bus Pasajeros' },
+  { id: 'buggy', label: 'Buggy Baja' },
+  { id: 'suv', label: 'SUV 4×4' },
+  { id: 'moto', label: 'Moto / Cross' },
+  { id: 'atv4x4', label: 'Cuatrimoto 4×4' },
+  { id: 'mustang', label: 'Muscle GT' },
+  { id: 'sports', label: 'Deportivo' },
+  { id: 'sedan', label: 'Sedán' },
+  { id: 'grandi10', label: 'Hatchback' },
+  { id: 'bocho', label: 'Bocho / Baja Bug' },
+  { id: 'tractor', label: 'Tractor' },
+  { id: 'jetski', label: 'Moto Acuática' },
+  { id: 'avioneta', label: 'Avioneta' }
+];
 
 const $ = id => document.getElementById(id);
 
@@ -39,8 +62,10 @@ const state = {
   params: null,
   name: '',
   id: '',
-  activeOfficialId: 'mustang',
+  activeOfficialId: 'pickup',
   activeTab: 'official',
+  activeCategory: 'all',
+  searchQuery: '',
   official: [],
   presets: {},
   designs: [],
@@ -72,17 +97,20 @@ function clampNum(value, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
-function presetFor(style) {
-  return state.presets[style]
-    || state.official.find(v => v.bodyStyle === style || v.id === style)
+function presetFor(idOrStyle) {
+  return state.presets[idOrStyle]
+    || state.official.find(v => v.id === idOrStyle)
+    || state.official.find(v => v.bodyStyle === idOrStyle)
     || state.official[0]
-    || { length: 4.2, width: 1.9, height: 1.35, wheelRadius: 0.42, wheelWidth: 0.34, color: '#d91e36', accentColor: '#f8f9fa', rimId: 'racing', rimColor: '#eef3f8', taillightShape: 'tribar', taillightColor: '#ff2424', turbo: true };
+    || { id: 'pickup', bodyStyle: 'pickup', length: 5.15, width: 2.08, height: 1.88, wheelRadius: 0.49, wheelWidth: 0.36, color: '#a84324', accentColor: '#1f232b', rimId: 'offroad', rimColor: '#c8d0d8', taillightShape: 'classic', taillightColor: '#ff2424', turbo: false, kit: {} };
 }
 
-function makeParams(style, usePresetPaint = true) {
-  const p = presetFor(style);
+function makeParams(idOrStyle, usePresetPaint = true) {
+  const p = presetFor(idOrStyle);
+  const style = p.bodyStyle || idOrStyle;
   return sanitizeDesignParams({
     ...p,
+    presetId: p.id || idOrStyle,
     bodyStyle: style,
     color: usePresetPaint ? p.color : (state.params?.color || p.color),
     accentColor: usePresetPaint ? p.accentColor : (state.params?.accentColor || p.accentColor),
@@ -91,7 +119,8 @@ function makeParams(style, usePresetPaint = true) {
     taillightShape: usePresetPaint ? p.taillightShape : (state.params?.taillightShape || p.taillightShape),
     taillightColor: usePresetPaint ? p.taillightColor : (state.params?.taillightColor || p.taillightColor),
     turbo: usePresetPaint ? !!p.turbo : !!(state.params?.turbo ?? p.turbo),
-    condition: usePresetPaint ? 1 : (state.params?.condition ?? 1)
+    condition: usePresetPaint ? 1 : (state.params?.condition ?? 1),
+    kit: { ...(p.kit || {}) }
   });
 }
 
@@ -112,12 +141,12 @@ function updateGarageModePill() {
   const isSrv = state.garageSource === 'server';
   pill.classList.toggle('local', !isSrv);
   pill.querySelector('span').textContent = isSrv
-    ? 'GARAJE ONLINE · SINCRONIZADO'
-    : 'GARAJE LOCAL · 12 VEHÍCULOS LISTOS';
+    ? `GARAJE ONLINE · ${state.official.length || 60} VEHÍCULOS`
+    : `GARAJE LOCAL · ${state.official.length || 60} VEHÍCULOS LISTOS`;
   if (footer) {
     footer.textContent = isSrv
       ? 'Garaje sincronizado con el servidor de Hikland y respaldo local automático.'
-      : 'Guardado instantáneo en tu navegador + los 12 vehículos oficiales listos para jugar en Mundo Vivo y Rally.';
+      : `Guardado instantáneo en tu navegador + los ${state.official.length || 60} vehículos oficiales listos para Mundo Vivo y Rally.`;
   }
 }
 
@@ -148,11 +177,12 @@ function markDirty() {
 
 function updateHud() {
   if (!state.params) return;
-  const meta = typeMeta(state.params.bodyStyle);
-  const preset = presetFor(state.params.bodyStyle);
+  const pid = state.params.presetId || state.params.bodyStyle;
+  const meta = typeMeta(pid);
+  const preset = presetFor(pid);
   $('hud-category').textContent = `${meta.category.toUpperCase()} · ${meta.tag.toUpperCase()}`;
-  $('hud-name').textContent = state.name.trim() || meta.label;
-  $('hud-type').textContent = state.id ? `Garaje · ${meta.label}` : `Flota Oficial · ${meta.label}`;
+  $('hud-name').textContent = state.name.trim() || preset.name || meta.label;
+  $('hud-type').textContent = state.id ? `Garaje · ${meta.label}` : `Flota Oficial · ${preset.name || meta.label}`;
 
   const speedKmh = Math.round((Number(preset.maxSpeed) || 34) * 3.6);
   $('spec-speed').textContent = `${speedKmh} km/h`;
@@ -259,14 +289,32 @@ function updateUI() {
 function buildControls() {
   const typeGrid = $('type-grid');
   typeGrid.innerHTML = '';
-  for (const type of VEHICLE_TYPE_DEFS) {
+  for (const type of ARCHETYPE_CHIPS) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'chip';
     button.dataset.id = type.id;
     button.textContent = type.label;
-    button.addEventListener('click', () => setType(type.id));
+    button.addEventListener('click', () => setType(type.id, false));
     typeGrid.append(button);
+  }
+
+  const catWrap = $('fleet-cats');
+  if (catWrap) {
+    catWrap.innerHTML = '';
+    for (const c of VEHICLE_CATEGORIES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fcat' + (state.activeCategory === c.id ? ' active' : '');
+      btn.dataset.cat = c.id;
+      btn.textContent = c.label.replace(/\s*\(60\)/, '');
+      btn.addEventListener('click', () => {
+        state.activeCategory = c.id;
+        catWrap.querySelectorAll('.fcat').forEach(b => b.classList.toggle('active', b.dataset.cat === c.id));
+        renderOfficialFleet();
+      });
+      catWrap.append(btn);
+    }
   }
 
   const rimGrid = $('rim-grid');
@@ -341,19 +389,22 @@ function setColorControl(kind, color) {
 function setType(id, loadOfficialDefaults = false) {
   if (!state.params && !loadOfficialDefaults) state.params = makeParams(id, true);
   const p = presetFor(id);
-  state.activeOfficialId = id;
+  const targetStyle = p.bodyStyle || id;
+  state.activeOfficialId = p.id || id;
   if (loadOfficialDefaults) {
     state.id = '';
     state.name = p.name || typeLabel(id);
-    state.params = makeParams(id, true);
+    state.params = makeParams(p.id || id, true);
     state.dirty = false;
   } else {
-    state.params.bodyStyle = id;
-    state.params.length = clampNum(p.length, 2, 7.5, state.params.length);
+    state.params.presetId = p.id || id;
+    state.params.bodyStyle = targetStyle;
+    state.params.kit = { ...(p.kit || {}) };
+    state.params.length = clampNum(p.length, 1.8, 8.5, state.params.length);
     state.params.width = clampNum(p.width, 0.55, 5, state.params.width);
-    state.params.height = clampNum(p.height, 0.7, 3.2, state.params.height);
-    state.params.wheelRadius = clampNum(p.wheelRadius, 0.2, 0.95, state.params.wheelRadius);
-    state.params.wheelWidth = clampNum(p.wheelWidth, 0.12, 0.65, state.params.wheelWidth);
+    state.params.height = clampNum(p.height, 0.7, 4.0, state.params.height);
+    state.params.wheelRadius = clampNum(p.wheelRadius, 0.2, 1.08, state.params.wheelRadius);
+    state.params.wheelWidth = clampNum(p.wheelWidth, 0.12, 0.70, state.params.wheelWidth);
     if (p.flight) state.params.flight = true; else delete state.params.flight;
     if (p.water) state.params.water = true; else delete state.params.water;
     markDirty();
@@ -401,12 +452,13 @@ function fitCamera() {
   if (!state.params || !camera || !controls) return;
   const p = state.params;
   const isLong = p.bodyStyle === 'tractor' || p.bodyStyle === 'truck';
-  const totalLength = isLong ? p.length * 1.45 : p.length;
-  const distance = Math.max(4.4, Math.max(totalLength, p.width) * 1.24 + 2.0);
-  const dir = new THREE.Vector3(1, 0.54, 1.18).normalize();
+  const totalLength = isLong ? p.length * 1.55 : p.length;
+  const span = Math.max(totalLength, p.width, p.height * 1.45);
+  const distance = Math.max(4.6, span * 1.28 + 2.2);
+  const dir = new THREE.Vector3(1, 0.50, 1.18).normalize();
   camera.position.copy(dir.multiplyScalar(distance));
-  camera.position.y = Math.max(2.0, p.height * 0.68 + distance * 0.28);
-  controls.target.set(0, p.height * 0.48, isLong ? -p.length * 0.22 : 0);
+  camera.position.y = Math.max(2.1, p.height * 0.72 + distance * 0.26);
+  controls.target.set(0, p.height * 0.46, isLong ? -p.length * 0.28 : 0);
   controls.update();
 }
 
@@ -563,6 +615,8 @@ function setRightTab(tab) {
   $('tab-official').classList.toggle('active', isOfficial);
   $('tab-garage').classList.toggle('active', !isOfficial);
   $('official-list').classList.toggle('hidden', !isOfficial);
+  const fbox = $('official-filters');
+  if (fbox) fbox.classList.toggle('hidden', !isOfficial);
   $('garage-pane').classList.toggle('hidden', isOfficial);
 }
 
@@ -571,11 +625,21 @@ function renderOfficialFleet() {
   if (!list) return;
   list.innerHTML = '';
   $('count-official').textContent = String(state.official.length);
+  const q = (state.searchQuery || '').trim().toLowerCase();
+  const cat = state.activeCategory || 'all';
+  const filtered = state.official.filter(p => {
+    if (cat !== 'all' && p.category !== cat) return false;
+    if (q) {
+      const hay = `${p.name || ''} ${p.category || ''} ${p.tag || ''} ${p.id || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 
-  for (const preset of state.official) {
-    const style = preset.bodyStyle || preset.id;
-    const meta = typeMeta(style);
-    const isActive = !state.id && state.params && state.params.bodyStyle === style;
+  for (const preset of filtered) {
+    const pid = preset.id || preset.bodyStyle;
+    const meta = typeMeta(pid);
+    const isActive = !state.id && state.params && (state.params.presetId === pid || (!state.params.presetId && state.params.bodyStyle === pid));
     const card = document.createElement('div');
     card.className = 'garage-card' + (isActive ? ' active' : '');
     card.tabIndex = 0;
@@ -591,7 +655,7 @@ function renderOfficialFleet() {
     name.textContent = preset.name || meta.label;
     const sub = document.createElement('small');
     const kmh = Math.round((Number(preset.maxSpeed) || 34) * 3.6);
-    sub.textContent = `${meta.category} · ${kmh} km/h${preset.turbo ? ' · Turbo' : ''}`;
+    sub.textContent = `${preset.category || meta.category} · ${kmh} km/h${preset.turbo ? ' · Turbo' : ''}`;
     info.append(name, sub);
 
     const play = document.createElement('button');
@@ -606,7 +670,7 @@ function renderOfficialFleet() {
 
     card.append(dot, info, play);
     card.addEventListener('click', () => {
-      setType(style, true);
+      setType(pid, true);
       updateUrl();
       toast('En plataforma: ' + (preset.name || meta.label));
     });
@@ -756,8 +820,8 @@ function launchOfficialInSandbox(preset) {
   const pid = 'preset:' + (preset.id || preset.bodyStyle);
   setActiveGarageVehicle(pid, {
     id: pid,
-    name: preset.name || typeLabel(preset.bodyStyle),
-    params: makeParams(preset.bodyStyle || preset.id, true)
+    name: preset.name || typeLabel(preset.id || preset.bodyStyle),
+    params: makeParams(preset.id || preset.bodyStyle, true)
   });
   location.href = '../player/sandbox.html?vehicle=' + encodeURIComponent(pid) + '&autostart=1';
 }
@@ -766,10 +830,10 @@ async function launchCurrent(mode = 'sandbox') {
   if (!state.params) return;
   let vehicleParam = '';
   if (!state.id && !state.dirty) {
-    const pid = 'preset:' + state.params.bodyStyle;
+    const pid = 'preset:' + (state.params.presetId || state.params.bodyStyle);
     setActiveGarageVehicle(pid, {
       id: pid,
-      name: state.name || typeLabel(state.params.bodyStyle),
+      name: state.name || typeLabel(state.params.presetId || state.params.bodyStyle),
       params: state.params
     });
     vehicleParam = pid;
@@ -864,6 +928,13 @@ function bindEvents() {
 
   $('tab-official').addEventListener('click', () => setRightTab('official'));
   $('tab-garage').addEventListener('click', () => setRightTab('garage'));
+  const fSearch = $('fleet-search');
+  if (fSearch) {
+    fSearch.addEventListener('input', () => {
+      state.searchQuery = fSearch.value || '';
+      renderOfficialFleet();
+    });
+  }
 
   $('toggle-lights-btn').addEventListener('click', () => {
     state.nightMode = !state.nightMode;
@@ -894,8 +965,8 @@ async function init() {
 
   state.official = await listOfficialVehicles('..');
   for (const p of state.official) {
-    const id = p.bodyStyle || p.id;
-    if (id) state.presets[id] = p;
+    if (p.id) state.presets[p.id] = p;
+    if (p.bodyStyle && !state.presets[p.bodyStyle]) state.presets[p.bodyStyle] = p;
   }
 
   initViewer();
@@ -914,7 +985,7 @@ async function init() {
     setType(reqPreset, true);
   } else {
     setRightTab('official');
-    setType('mustang', true);
+    setType('pickup', true);
   }
 }
 

@@ -13,10 +13,9 @@ import { RealEstateSystem } from '../engine/realEstate.js';
 import { buildSavePayload, validateSavePayload } from '../engine/saveGame.js';
 import { readFileSync } from 'node:fs';
 
-// Extraer WORKSHOP_CATALOG sin requerir Three.js en Node
-const wsSrc = readFileSync(new URL('../engine/vehicleWorkshop.js', import.meta.url), 'utf8');
-const WORKSHOP_CATALOG = [...wsSrc.matchAll(/\{\s*id:\s*'([^']+)',\s*name:\s*'([^']+)',\s*price:\s*(\d+)/g)]
-  .map((m) => ({ id: m[1], name: m[2], price: Number(m[3]) }));
+// Catálogo del taller: ahora deriva del catálogo maestro (vehicleCatalog.js, sin Three.js)
+import { OFFICIAL_VEHICLES } from '../engine/vehicleCatalog.js';
+const WORKSHOP_CATALOG = OFFICIAL_VEHICLES.map((v) => ({ id: v.id, name: v.name, price: Number(v.price) || 0 }));
 
 function mk(coins = 50000, rng = Math.random) {
   let c = coins;

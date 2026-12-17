@@ -10,24 +10,19 @@ import {
   getTaillightShapes,
   getTaillightColors,
   getPaintSwatches
-} from './vehicleFactory.js?v=20261224workshop';
+} from './vehicleFactory.js?v=20261225fleet60';
+import { OFFICIAL_VEHICLES, VEHICLE_CATEGORIES } from './vehicleCatalog.js';
 
 const STORAGE_PREFIX = 'hikland_vehicle_workshop_v1_';
 
-export const WORKSHOP_CATALOG = [
-  { id: 'grandi10', name: 'Grand i10', price: 0, tag: 'Inicial · Compacto', desc: 'Hatchback ágil, rendidor y perfecto para tus primeros viajes por Hikland.' },
-  { id: 'bocho', name: 'Bocho Clásico', price: 90, tag: 'Urbano · Clásico', desc: 'Compacto icónico, ligero y fácil de estacionar en cualquier villa.' },
-  { id: 'sedan', name: 'Sedán Ejecutivo', price: 140, tag: 'Carretera · Equilibrado', desc: 'Estable, veloz y cómodo para recorrer las autopistas entre ciudades.' },
-  { id: 'moto', name: 'Moto Urbana', price: 190, tag: 'Ágil · Turbo', desc: 'Ligera y rapidísima para zigzaguear entre avenidas y atajos.' },
-  { id: 'atv4x4', name: 'Moto 4×4 de Dunas', price: 240, tag: '4×4 · Dunas', desc: 'Cuatrimoto todoterreno con llantas anchas y turbo para divertirte en las dunas.' },
-  { id: 'pickup', name: 'Pick Up 4×4', price: 300, tag: 'Montaña · Carga', desc: 'Fuerza y tracción para subir cerros, caminos de grava y pendientes.' },
-  { id: 'tractor', name: 'Tractor con Remolque', price: 360, tag: 'Campo · Remolque', desc: 'Resistente tractor agrícola con remolque articulado.' },
-  { id: 'jetski', name: 'Moto Acuática', price: 420, tag: 'Marino · Olas', desc: 'Surca a toda velocidad las olas de Playa Hermosa y la bahía de Ensenarua.' },
-  { id: 'mustang', name: 'Mustang GT', price: 500, tag: 'Muscle · Turbo', desc: 'Cofre largo, franjas de carreras, toma de aire y calaveras tríada.' },
-  { id: 'sports', name: 'Deportivo Turbo', price: 600, tag: 'Súper Deportivo', desc: 'Aerodinámico, ultraligero y con aceleración explosiva.' },
-  { id: 'truck', name: 'Tráiler de Carretera', price: 720, tag: 'Tractocamión · 10 Llantas', desc: 'Tractocamión completo con chimeneas cromadas y caja articulada real.' },
-  { id: 'avioneta', name: 'Avioneta Ligera', price: 880, tag: 'Aéreo · Vuelo Libre', desc: 'Despega y sobrevuela montañas, costas y atardeceres iridiscentes.' }
-];
+export const WORKSHOP_CATALOG = OFFICIAL_VEHICLES.map(v => ({
+  id: v.id,
+  name: v.name,
+  category: v.category,
+  price: v.price,
+  tag: v.tag,
+  desc: v.desc
+}));
 
 const RIM_LABELS = {
   steel: 'Acero',
@@ -197,6 +192,7 @@ export class VehicleWorkshopSystem {
     this.turntable = null;
     this.previewModel = null;
     this._modal = null;
+    this._activeCategory = 'all';
     this.opened = false;
 
     injectWorkshopStyles();
@@ -287,7 +283,10 @@ export class VehicleWorkshopSystem {
 
   getPresetById(id) {
     const list = this.getPresets() || [];
-    return list.find((p) => p.id === id || p.bodyStyle === id) || list[0] || { id, bodyStyle: id };
+    return list.find((p) => p.id === id)
+      || OFFICIAL_VEHICLES.find((p) => p.id === id)
+      || list.find((p) => p.bodyStyle === id)
+      || OFFICIAL_VEHICLES[0];
   }
 
   getVehicleConfig(id) {
@@ -496,8 +495,8 @@ export class VehicleWorkshopSystem {
         ...cfg,
         bodyStyle: preset.bodyStyle || id
       });
-      // Escala el tráiler ligeramente sobre el pedestal para que quepa elegante dentro del taller
-      const sc = (preset.bodyStyle || id) === 'truck' ? 0.56 : 0.86;
+      const bs = preset.bodyStyle || id;
+      const sc = bs === 'truck' ? 0.54 : (bs === 'schoolbus' || bs === 'bus_coach' || bs === 'monster' || bs === 'cargo_truck' ? 0.68 : 0.86);
       model.scale.setScalar(sc);
       if (model.userData && model.userData.setLights) model.userData.setLights(true, false, false);
       this.turntable.add(model);
@@ -537,7 +536,7 @@ export class VehicleWorkshopSystem {
     modal.innerHTML = `<div class="hk-ws-panel">
       <div class="hk-ws-head">
         <div>
-          <small>TALLER FÍSICO HIKLAND · 12 VEHÍCULOS</small>
+          <small>TALLER FÍSICO HIKLAND · ${WORKSHOP_CATALOG.length} VEHÍCULOS</small>
           <h2>Taller y Personalización de Vehículos</h2>
         </div>
         <span class="hk-ws-coins" id="hk-ws-coins">0 D</span>
@@ -580,7 +579,13 @@ export class VehicleWorkshopSystem {
     const cfg = this.getVehicleConfig(selId);
     this.refreshPreviewModel(selId);
 
-    const listHtml = WORKSHOP_CATALOG.map((v, idx) => {
+    const cat = this._activeCategory || 'all';
+    const filteredList = cat === 'all' ? WORKSHOP_CATALOG : WORKSHOP_CATALOG.filter(v => v.category === cat);
+    const catTabsHtml = `<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">
+      ${VEHICLE_CATEGORIES.map(c => `<button type="button" class="hk-ws-chip ${cat === c.id ? 'active' : ''}" data-ws-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
+    </div>`;
+    const listHtml = catTabsHtml + filteredList.map((v) => {
+      const idx = WORKSHOP_CATALOG.indexOf(v);
       const own = this.isUnlocked(v.id);
       const isSel = v.id === selId;
       return `<div class="hk-ws-card ${isSel ? 'selected' : ''} ${own ? '' : 'locked'}" data-ws-pick="${v.id}">
@@ -698,6 +703,12 @@ export class VehicleWorkshopSystem {
       </div>
     `;
 
+    layout.querySelectorAll('[data-ws-cat]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this._activeCategory = el.dataset.wsCat || 'all';
+        this.renderModal();
+      });
+    });
     layout.querySelectorAll('[data-ws-pick]').forEach((el) => {
       el.addEventListener('click', () => {
         this.state.selectedId = el.dataset.wsPick;

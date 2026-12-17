@@ -1,13 +1,13 @@
 // launcher.js - HIKLAND Neural Game Launcher (v3 · pestañas + navegación con mando)
 import * as THREE from 'three';
-import { createVehicle } from './player/engine/vehicleFactory.js?v=20261224workshop';
+import { createVehicle } from './player/engine/vehicleFactory.js?v=20261225fleet60';
 import {
   listOfficialVehicles,
   listGarageDesigns,
   loadGarageDesign,
   setActiveGarageVehicle,
   VEHICLE_TYPE_LABELS
-} from './player/engine/garageStore.js?v=20261224mv2';
+} from './player/engine/garageStore.js?v=20261225fleet60';
 import { RallyTrack, themeFor } from './rally/engine/rallyTrack.js';
 import { loadGlbGroup, loadCharacterManifest } from './player/engine/characters.js';
 import { createTerrain } from './player/engine/terrain.js';

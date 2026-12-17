@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp, hashSeed, mulberry32, SEA_LEVEL } from './terrain.js';
-import { createVehicle } from './vehicleFactory.js?v=20261224workshop';
+import { createVehicle } from './vehicleFactory.js?v=20261225fleet60';
 import { resolveWorldCollision } from './vehicleCollision.js';
 
 const BODY_HEALTH = {
@@ -17,7 +17,14 @@ const BODY_HEALTH = {
   sedan: 100,
   pickup: 125,
   truck: 210,
-  tractor: 190
+  tractor: 190,
+  trophy: 150,
+  monster: 260,
+  schoolbus: 230,
+  cargo_truck: 220,
+  bus_coach: 240,
+  buggy: 105,
+  suv: 140
 };
 const BODY_MASS = {
   moto: 240,
@@ -31,8 +38,48 @@ const BODY_MASS = {
   sedan: 1250,
   pickup: 1700,
   truck: 3800,
-  tractor: 3300
+  tractor: 3300,
+  trophy: 2700,
+  monster: 4700,
+  schoolbus: 6800,
+  cargo_truck: 5200,
+  bus_coach: 7400,
+  buggy: 900,
+  suv: 2100
 };
+
+// Perfiles de suspensión por arquetipo (por unidad de masa):
+//  travel = recorrido (m), k = rigidez, c = amortiguación, rest = restitución del rebote,
+//  air = control de cabeceo en el aire (piloto), slope = peso de la gravedad en pendientes,
+//  roll = balanceo en curvas, pitch = squat/dive, launch = conservación de impulso al despegar.
+const SUSPENSION_PROFILES = {
+  trophy:      { travel: 0.52, k: 70,  c: 9.0,  rest: 0.27, air: 1.6, slope: 0.40, roll: 0.07, pitch: 1.0, launch: 1.02 },
+  buggy:       { travel: 0.46, k: 78,  c: 9.4,  rest: 0.25, air: 1.6, slope: 0.40, roll: 0.06, pitch: 1.0, launch: 1.02 },
+  monster:     { travel: 0.60, k: 42,  c: 6.4,  rest: 0.36, air: 1.0, slope: 0.45, roll: 0.10, pitch: 1.3, launch: 1.0 },
+  moto:        { travel: 0.40, k: 95,  c: 10,   rest: 0.24, air: 2.3, slope: 0.42, roll: 0.0,  pitch: 1.6, launch: 1.03 },
+  atv4x4:      { travel: 0.36, k: 90,  c: 10,   rest: 0.22, air: 1.9, slope: 0.42, roll: 0.06, pitch: 1.2, launch: 1.0 },
+  pickup:      { travel: 0.30, k: 95,  c: 11,   rest: 0.20, air: 1.0, slope: 0.45, roll: 0.08, pitch: 1.0, launch: 0.98 },
+  suv:         { travel: 0.30, k: 95,  c: 11,   rest: 0.19, air: 0.9, slope: 0.45, roll: 0.09, pitch: 1.0, launch: 0.98 },
+  tractor:     { travel: 0.18, k: 120, c: 14,   rest: 0.10, air: 0.4, slope: 0.70, roll: 0.05, pitch: 0.6, launch: 0.85 },
+  schoolbus:   { travel: 0.22, k: 80,  c: 12,   rest: 0.12, air: 0.4, slope: 0.70, roll: 0.13, pitch: 0.8, launch: 0.88 },
+  bus_coach:   { travel: 0.22, k: 80,  c: 12,   rest: 0.12, air: 0.4, slope: 0.70, roll: 0.12, pitch: 0.8, launch: 0.88 },
+  cargo_truck: { travel: 0.22, k: 85,  c: 12,   rest: 0.12, air: 0.4, slope: 0.68, roll: 0.12, pitch: 0.8, launch: 0.88 },
+  truck:       { travel: 0.20, k: 85,  c: 12,   rest: 0.12, air: 0.4, slope: 0.72, roll: 0.11, pitch: 0.7, launch: 0.86 },
+  sports:      { travel: 0.16, k: 150, c: 15,   rest: 0.14, air: 0.6, slope: 0.55, roll: 0.05, pitch: 0.9, launch: 0.95 },
+  mustang:     { travel: 0.17, k: 140, c: 14,   rest: 0.15, air: 0.6, slope: 0.55, roll: 0.06, pitch: 1.1, launch: 0.95 },
+  default:     { travel: 0.20, k: 120, c: 13,   rest: 0.16, air: 0.7, slope: 0.55, roll: 0.07, pitch: 1.0, launch: 0.95 }
+};
+
+export function getSuspensionProfile(style, kit = {}) {
+  const base = SUSPENSION_PROFILES[style] || SUSPENSION_PROFILES.default;
+  const p = { ...base };
+  const motoType = kit && kit.motoType;
+  // Motos de campo (cross/baja) y kits de rally/lift: más recorrido, rebote vivo
+  if (style === 'moto' && (motoType === 'cross' || motoType === 'baja')) { p.travel = 0.48; p.k = 82; p.rest = 0.27; p.air = 2.6; }
+  if (style === 'moto' && (motoType === 'superbike' || motoType === 'chopper')) { p.travel = 0.22; p.k = 130; p.air = 1.2; }
+  if (kit && (kit.lift || kit.offroad || kit.rally || kit.bajaBug)) { p.travel = Math.max(p.travel, 0.34); p.rest = Math.max(p.rest, 0.2); p.air = Math.max(p.air, 1.1); }
+  return p;
+}
 
 export class VehicleManager {
   constructor(scene, presets, opts = {}) {
@@ -149,10 +196,12 @@ export class VehicleManager {
       maxDescend: preset.maxDescend || 15,
       maxAltitude: preset.maxAltitude || 105,
       hoverHeight: preset.hoverHeight || 0.9,
-      ...overrides
+      ...overrides,
+      presetId: overrides.presetId || preset.presetId || preset.id || null,
+      kit: { ...(preset.kit || {}), ...(overrides.kit || {}) }
     };
-    if (preset.frontWheelRadius) p.frontWheelRadius = preset.frontWheelRadius;
-    if (preset.rearWheelRadius) p.rearWheelRadius = preset.rearWheelRadius;
+    if (preset.frontWheelRadius && !p.frontWheelRadius) p.frontWheelRadius = preset.frontWheelRadius;
+    if (preset.rearWheelRadius && !p.rearWheelRadius) p.rearWheelRadius = preset.rearWheelRadius;
     return p;
   }
 
@@ -227,14 +276,31 @@ export class VehicleManager {
       hoverHeight: params.hoverHeight || 0.9,
       maxAltitude: params.maxAltitude || 105,
       knockX: 0,
-      knockZ: 0
+      knockZ: 0,
+      // Estado físico de suspensión / saltos en dunas
+      vy: 0,
+      onGround: !flight,
+      airTime: 0,
+      pitch: 0,
+      pitchVel: 0,
+      roll: 0,
+      rollVel: 0,
+      suspOffset: 0,
+      suspVel: 0,
+      wheelDroop: 0,
+      bodyPitch: 0,
+      bodyRoll: 0,
+      lastImpact: 0,
+      susp: getSuspensionProfile(style, params.kit || preset.kit || {})
     };
+    if (!flight && !water) car.y = y + 0.03;
     for (const mesh of group.userData.hitMeshes || []) {
       mesh.userData = { kind: 'vehicle', car };
     }
     car.hitMeshes = group.userData.hitMeshes || [];
     group.userData.car = car;
     group.position.set(car.x, flight ? car.y : y + 0.03, car.z);
+    group.rotation.order = 'YXZ'; // yaw en mundo, luego cabeceo y alabeo locales
     group.rotation.y = car.angle;
     this.scene.add(group);
     this.cars.push(car);
@@ -254,7 +320,8 @@ export class VehicleManager {
 
   spawnCustom(design, x, z, angle, chunkKey, y = 0) {
     const params = { ...(design.params || {}) };
-    const preset = this.getPreset(params.bodyStyle || 'sedan') || {
+    const preset = (params.presetId && this.presets.find(p => p.id === params.presetId))
+      || this.getPreset(params.bodyStyle || 'sedan') || {
       id: params.bodyStyle || 'sedan',
       name: design.name || 'Personalizado',
       maxSpeed: 34, accel: 16, brake: 24, turn: 1.6,
@@ -348,6 +415,8 @@ export class VehicleManager {
     const handbrake = !!input.brake;
     const hasFuel = flight || infiniteFuel || car.fuel > 0;
     car.braking = handbrake || (throttle < -0.05 && car.speed > 0.4);
+    const airborne = !flight && !car.water && car.onGround === false;
+    const prevSpeed = car.speed;
 
     if (car.turboInstalled) {
       const wantTurbo = !!input.turbo && hasFuel;
@@ -375,7 +444,10 @@ export class VehicleManager {
     const maxSpeed = car.preset.maxSpeed * (car.turboActive ? 1.5 : 1);
     const accelBoost = car.turboActive ? 1.8 : 1;
     const fuelFactor = hasFuel ? 1 : 0;
-    if (throttle > 0 && fuelFactor) {
+    if (airborne) {
+      // En el aire las ruedas no traccionan: solo arrastre aerodinámico
+      car.speed *= Math.pow(0.97, dt);
+    } else if (throttle > 0 && fuelFactor) {
       car.speed += car.preset.accel * accelBoost * dt * (1 - clamp(Math.abs(car.speed) / (maxSpeed * 1.08), 0, 0.95));
     } else if (throttle < 0) {
       car.speed -= car.preset.brake * dt * (car.speed > 0 ? 1 : 0.45);
@@ -383,7 +455,7 @@ export class VehicleManager {
       car.speed *= Math.pow(0.62, dt);
     }
 
-    if (handbrake && !flight) car.speed *= Math.pow(0.12, dt);
+    if (handbrake && !flight && !airborne) car.speed *= Math.pow(0.12, dt);
     if (Math.abs(car.speed) < 0.03) car.speed = 0;
 
     const maxReverse = maxSpeed * 0.38;
@@ -391,7 +463,7 @@ export class VehicleManager {
     if (surface && surface.drag > 0) car.speed *= Math.pow(1 - surface.drag, dt);
 
     const speedRatio = Math.min(1, Math.abs(car.speed) / maxSpeed);
-    const steerStrength = car.preset.turn * (0.25 + speedRatio * 0.95) * (surface ? surface.grip : 1);
+    const steerStrength = car.preset.turn * (0.25 + speedRatio * 0.95) * (surface ? surface.grip : 1) * (airborne ? 0.22 : 1);
     car.steer += (steerInput - car.steer) * Math.min(1, dt * 8);
     if (Math.abs(car.speed) > 0.2) {
       car.angle += car.steer * steerStrength * dt * (car.speed >= 0 ? 1 : -1);
@@ -493,28 +565,25 @@ export class VehicleManager {
       const bob = Math.sin(now * 2.6) * 0.03;
       car.group.position.set(car.x, waterY + 0.1 + bob, car.z);
       car.group.rotation.x = 0;
-    } else if (rally) {
-      const targetY = groundY + 0.03;
-      car.vy = (car.vy || 0) - 19 * dt;
-      let nextY = car.group.position.y + car.vy * dt;
-      if (nextY <= targetY) {
-        nextY = targetY;
-        car.vy = 0;
-        car.onGround = true;
-      } else {
-        car.onGround = false;
-      }
-      car.group.position.set(car.x, nextY, car.z);
-      car.group.rotation.x = clamp(-(currentSurface ? currentSurface.slope || 0 : 0), -0.22, 0.22);
     } else {
-      car.group.position.set(car.x, groundY + 0.03, car.z);
-      car.group.rotation.x = 0;
+      // Sandbox abierto Y Rally: suspensión real, cabeceo/alabeo por terreno, saltos y rebotes
+      this.updateGroundPhysics(car, dt, world, groundY, rally, throttle, prevSpeed, speedRatio, opts);
     }
     car.group.rotation.y = car.angle;
-    car.group.rotation.z = -car.steer * 0.06 * speedRatio;
+    if (flight || car.water) car.group.rotation.z = -car.steer * 0.06 * speedRatio;
 
     if (car.group.userData.update) {
-      car.group.userData.update(dt, { speed: car.speed, steer: car.steer, turbo: car.turboActive, flight });
+      car.group.userData.update(dt, {
+        speed: car.speed,
+        steer: car.steer,
+        turbo: car.turboActive,
+        flight,
+        suspOffset: car.suspOffset || 0,
+        wheelDroop: car.wheelDroop || 0,
+        bodyPitch: car.bodyPitch || 0,
+        bodyRoll: car.bodyRoll || 0,
+        onGround: car.onGround !== false
+      });
     }
 
     if (flight) {
@@ -526,6 +595,151 @@ export class VehicleManager {
       car.fuel = Math.max(0, car.fuel - consumption * dt);
     }
     if (car.fuel <= 0) car.speed *= Math.pow(0.5, dt);
+  }
+
+  // Física terrestre: muestreo de 4 puntos del terreno, despegue en crestas de dunas,
+  // arco balístico, caída de ruedas en el aire, compresión al aterrizar y rebote natural.
+  updateGroundPhysics(car, dt, world, groundY, rally, throttle, prevSpeed, speedRatio, opts = {}) {
+    dt = Math.min(Math.max(dt, 0), 0.05);
+    if (dt <= 0) return;
+    const G = 22;
+    const style = car.params.bodyStyle || 'sedan';
+    const prof = car.susp || (car.susp = getSuspensionProfile(style, car.params.kit || {}));
+    const heightAt = (x, z) => {
+      if (rally && world.getSurfaceInfo) {
+        const s = world.getSurfaceInfo(x, z);
+        if (s && Number.isFinite(s.height)) return s.height;
+      }
+      return world.terrain ? world.terrain.heightAt(x, z) : groundY;
+    };
+    const L = car.params.length || 4.2;
+    const W = car.params.width || 1.9;
+    const fx = Math.sin(car.angle), fz = Math.cos(car.angle);
+    const rx = Math.cos(car.angle), rz = -Math.sin(car.angle);
+    const hL = L * 0.42, hW = W * 0.42;
+    const hf = heightAt(car.x + fx * hL, car.z + fz * hL);
+    const hr = heightAt(car.x - fx * hL, car.z - fz * hL);
+    const hR = heightAt(car.x + rx * hW, car.z + rz * hW);
+    const hLf = heightAt(car.x - rx * hW, car.z - rz * hW);
+    const groundPitch = clamp(Math.atan2(hf - hr, hL * 2), -0.75, 0.75);
+    const groundRoll = clamp(Math.atan2(hR - hLf, hW * 2), -0.6, 0.6);
+    const targetY = Math.max(groundY, (hf + hr) * 0.5) + 0.03;
+
+    if (!Number.isFinite(car.y)) car.y = car.group.position.y;
+    if (!Number.isFinite(car.vy)) car.vy = 0;
+    if (car.onGround === undefined) car.onGround = true;
+    if (!Number.isFinite(car.pitch)) { car.pitch = groundPitch; car.pitchVel = 0; }
+    if (!Number.isFinite(car.roll)) { car.roll = groundRoll; car.rollVel = 0; }
+    if (!Number.isFinite(car.suspOffset)) { car.suspOffset = 0; car.suspVel = 0; }
+    if (!Number.isFinite(car.wheelDroop)) car.wheelDroop = 0;
+    const travel = prof.travel;
+    car.landed = false;
+
+    if (car.onGround) {
+      // Gravedad en pendientes: cuesta arriba frena, cuesta abajo acelera
+      car.speed -= Math.sin(groundPitch) * 9.8 * prof.slope * dt;
+      const ballisticVy = car.vy - G * dt;
+      const ballisticY = car.y + ballisticVy * dt;
+      const gap = ballisticY - targetY;
+      if (gap > 0.06 && Math.abs(car.speed) > 5 && car.vy > 0.8) {
+        // Despegue en la cresta de la duna: conserva el impulso vertical de la rampa
+        car.onGround = false;
+        car.airTime = 0;
+        car.vy = Math.min(12, ballisticVy * prof.launch);
+        car.y = ballisticY;
+        car.pitchVel = (car.pitchVel || 0) * 0.5;
+      } else if (gap > 0.18 && Math.abs(car.speed) > 9) {
+        // El suelo cae más rápido que la gravedad (borde/bajada abrupta)
+        car.onGround = false;
+        car.airTime = 0;
+        car.vy = ballisticVy;
+        car.y = ballisticY;
+      } else {
+        const terrainVy = clamp((targetY - car.y) / dt, -16, 12);
+        // Excitación de suspensión: el terreno acelerando hacia arriba comprime el chasis
+        const dVy = terrainVy - car.vy;
+        car.suspVel -= clamp(dVy, -8, 8) * 0.06;
+        car.vy = terrainVy;
+        car.y = targetY;
+      }
+    }
+
+    if (!car.onGround) {
+      car.airTime = (car.airTime || 0) + dt;
+      car.vy -= G * dt;
+      car.y += car.vy * dt;
+      // El morro sigue el arco; el piloto corrige con acelerador (arriba) o freno (abajo)
+      const arcPitch = Math.atan2(car.vy, Math.max(4, Math.abs(car.speed))) * 0.55;
+      const pilot = throttle * prof.air * 0.5;
+      const pAcc = (arcPitch - car.pitch) * 5 + pilot - car.pitchVel * 2.2;
+      car.pitchVel += pAcc * dt;
+      car.pitch = clamp(car.pitch + car.pitchVel * dt, -0.8, 0.8);
+      car.rollVel += (-car.roll * 3 - car.rollVel * 2) * dt;
+      car.roll = clamp(car.roll + car.rollVel * dt, -0.5, 0.5);
+      // Ruedas cuelgan al extenderse la suspensión
+      car.wheelDroop += (travel * 0.5 - car.wheelDroop) * Math.min(1, dt * 10);
+      const sAcc = -prof.k * (car.suspOffset - travel * 0.18) - prof.c * car.suspVel;
+      car.suspVel += sAcc * dt;
+      car.suspOffset += car.suspVel * dt;
+
+      if (car.y <= targetY) {
+        // Aterrizaje: impacto normal a la pendiente (caer alineado con la bajada amortigua)
+        const impact = Math.max(0, car.speed * Math.sin(groundPitch) - car.vy * Math.cos(groundPitch));
+        const pitchErr = groundPitch - car.pitch;
+        car.y = targetY;
+        car.onGround = true;
+        car.landed = true;
+        car.lastImpact = impact;
+        car.suspVel -= impact * 0.55;
+        car.pitchVel += pitchErr * 4;
+        car.wheelDroop *= 0.3;
+        // Aterrizar chueco cuesta velocidad
+        car.speed *= 1 - Math.min(0.35, Math.abs(pitchErr) * 0.45 + impact * 0.008);
+        if (impact > 4.5) {
+          // Rebote natural de llantas y resortes (1-2 rebotes que se apagan solos)
+          car.vy = Math.min(6.5, impact * prof.rest);
+          car.onGround = false;
+          car.y = targetY + 0.01;
+        } else {
+          car.vy = 0;
+        }
+        if (opts.onLanding) opts.onLanding(car, impact, car.airTime || 0);
+        car.airTime = 0;
+      }
+    }
+
+    if (car.onGround) {
+      // Carrocería sigue la superficie con muelle amortiguado (cabeceo y alabeo)
+      const pAcc = (groundPitch - car.pitch) * 70 - car.pitchVel * 13;
+      car.pitchVel += pAcc * dt;
+      car.pitch = clamp(car.pitch + car.pitchVel * dt, -0.8, 0.8);
+      const rAcc = (groundRoll - car.roll) * 70 - car.rollVel * 13;
+      car.rollVel += rAcc * dt;
+      car.roll = clamp(car.roll + car.rollVel * dt, -0.6, 0.6);
+      car.wheelDroop += (0 - car.wheelDroop) * Math.min(1, dt * 14);
+      const sAcc = -prof.k * car.suspOffset - prof.c * car.suspVel;
+      car.suspVel += sAcc * dt;
+      car.suspOffset += car.suspVel * dt;
+    }
+    if (car.suspOffset < -travel) { car.suspOffset = -travel; if (car.suspVel < 0) car.suspVel *= -0.3; }
+    if (car.suspOffset > travel * 0.5) { car.suspOffset = travel * 0.5; if (car.suspVel > 0) car.suspVel = 0; }
+
+    // Squat al acelerar / clavada al frenar y balanceo en curva (solo chasis)
+    const longAcc = (car.speed - prevSpeed) / dt;
+    let pitchTarget = clamp(-longAcc * 0.006 * prof.pitch, -0.09, 0.09);
+    if ((style === 'moto' || style === 'atv4x4') && car.onGround && car.turboActive && Math.abs(car.speed) < 16) {
+      pitchTarget -= 0.16; // caballito con turbo
+    }
+    pitchTarget += clamp(car.suspVel * 0.01, -0.04, 0.04);
+    car.bodyPitch = (car.bodyPitch || 0) + (pitchTarget - (car.bodyPitch || 0)) * Math.min(1, dt * 8);
+    const rollTarget = car.onGround ? -car.steer * speedRatio * prof.roll : 0;
+    car.bodyRoll = (car.bodyRoll || 0) + (rollTarget - (car.bodyRoll || 0)) * Math.min(1, dt * 6);
+
+    car.groundY = groundY;
+    car.group.position.set(car.x, car.y, car.z);
+    if (car.group.rotation.order !== 'YXZ') car.group.rotation.order = 'YXZ';
+    car.group.rotation.x = -car.pitch;
+    car.group.rotation.z = car.roll;
   }
 
   damageCar(car, amount, source, now, cooldownMs = 280) {

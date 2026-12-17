@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#07080f" />
-  <title>TALLER HIKLAND · Showroom 3D de 12 Vehículos</title>
+  <title>TALLER HIKLAND · Showroom 3D de 60 Vehículos</title>
   <link rel="icon" href="../favicon.png" type="image/png" />
-  <link rel="stylesheet" href="./taller.css?v=20261224mv2" />
+  <link rel="stylesheet" href="./taller.css?v=20261225fleet60" />
   <script type="importmap">
     {
       "imports": {
@@ -22,7 +22,7 @@
       <a class="brand-mark" href="../index.html" title="Ir a hikland.xyz">H</a>
       <div>
         <strong>TALLER HIKLAND 3D</strong>
-        <small>MUNDO VIVO 1.0 · 12 VEHÍCULOS · RINES · CALAVERAS</small>
+        <small>MUNDO VIVO 1.0 · 60 VEHÍCULOS · BAJA 1000 · MONSTER · TRANSPORTE</small>
       </div>
       <span id="garage-mode-pill" class="mode-pill">
         <i class="dot"></i>
@@ -53,7 +53,7 @@
       </label>
 
       <section class="group">
-        <h3>Chasis (12 modelos)</h3>
+        <h3>Chasis base (19 arquetipos)</h3>
         <div id="type-grid" class="chips type-grid"></div>
       </section>
 
@@ -105,7 +105,7 @@
         <h3>Proporciones</h3>
         <label class="slider">
           <span>Largo <output id="length-out"></output></span>
-          <input type="range" id="length" min="2" max="7.5" step="0.1" />
+          <input type="range" id="length" min="1.8" max="8.5" step="0.1" />
         </label>
         <label class="slider">
           <span>Ancho <output id="width-out"></output></span>
@@ -113,15 +113,15 @@
         </label>
         <label class="slider">
           <span>Altura <output id="height-out"></output></span>
-          <input type="range" id="height" min="0.7" max="3.2" step="0.05" />
+          <input type="range" id="height" min="0.7" max="4.0" step="0.05" />
         </label>
         <label class="slider">
           <span>Radio de rueda <output id="wheelRadius-out"></output></span>
-          <input type="range" id="wheelRadius" min="0.2" max="0.95" step="0.01" />
+          <input type="range" id="wheelRadius" min="0.2" max="1.08" step="0.01" />
         </label>
         <label class="slider">
           <span>Ancho de rueda <output id="wheelWidth-out"></output></span>
-          <input type="range" id="wheelWidth" min="0.12" max="0.65" step="0.01" />
+          <input type="range" id="wheelWidth" min="0.12" max="0.70" step="0.01" />
         </label>
       </section>
 
@@ -175,11 +175,16 @@
 
       <div class="garage-tabs" role="tablist">
         <button id="tab-official" class="gtab active" type="button" role="tab" aria-selected="true">
-          Flota Oficial <em id="count-official">12</em>
+          Flota Oficial <em id="count-official">60</em>
         </button>
         <button id="tab-garage" class="gtab" type="button" role="tab" aria-selected="false">
           Mi Garaje <em id="count-garage">0</em>
         </button>
+      </div>
+
+      <div id="official-filters" class="fleet-filters">
+        <input id="fleet-search" class="fleet-search" type="search" placeholder="Buscar vehículo (Baja, Monster, Escolar...)" autocomplete="off" />
+        <div id="fleet-cats" class="fleet-cats"></div>
       </div>
 
       <div id="official-list" class="garage-list"></div>
@@ -188,7 +193,7 @@
         <div id="garage-list" class="garage-list"></div>
         <div id="garage-empty" class="empty">
           <strong>Aún no guardas diseños propios</strong>
-          <span>Personaliza cualquiera de los 12 vehículos y pulsa «Guardar en Garaje».</span>
+          <span>Personaliza cualquiera de los 60 vehículos y pulsa «Guardar en Garaje».</span>
         </div>
       </div>
 
@@ -200,7 +205,7 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script type="module" src="./taller.js?v=20261224mv3"></script>
+  <script type="module" src="./taller.js?v=20261225fleet60"></script>
   <script type="module">
     import { trackGameSession } from '../player/engine/accountTracker.js';
     trackGameSession('hikland.taller');

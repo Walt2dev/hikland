@@ -311,7 +311,35 @@ button { color: inherit; border: 0; background: none; cursor: pointer; }
 }
 
 .chips { display: grid; gap: 6px; }
-.type-grid { grid-template-columns: 1fr 1fr; }
+.type-grid { grid-template-columns: 1fr 1fr; max-height: 196px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+
+.fleet-filters { display: grid; gap: 8px; margin-bottom: 10px; }
+.fleet-search {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: #f2ead8;
+  font-size: 0.74rem;
+  outline: none;
+}
+.fleet-search:focus { border-color: var(--amber); }
+.fleet-cats { display: flex; flex-wrap: wrap; gap: 5px; }
+.fcat {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cdd6e8;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.fcat:hover { border-color: var(--line-strong); }
+.fcat.active { color: #1a1208; border-color: var(--amber); background: var(--amber); }
 .rim-grid { grid-template-columns: 1fr 1fr; }
 
 .chip {
