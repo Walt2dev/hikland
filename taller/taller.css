@@ -848,3 +848,119 @@ input[type="range"] { width: 100%; accent-color: var(--amber); }
   .garage-list { max-height: 360px; }
   .viewport-specs { display: none; }
 }
+
+/* ---------- CARRUSEL DE VEHÍCULOS (sin scroll vertical) ---------- */
+.car-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 4;
+  width: 46px;
+  height: 64px;
+  margin-top: -32px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 10, 18, 0.62);
+  backdrop-filter: blur(10px);
+  color: #fff3d6;
+  font-size: 2.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+.car-nav.prev { left: 14px; }
+.car-nav.next { right: 14px; }
+.car-nav:hover { border-color: var(--amber); background: rgba(246, 184, 76, 0.22); }
+.car-nav:active { transform: scale(0.94); }
+
+.fleet-carousel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 10, 18, 0.9);
+}
+.carousel-btn {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 52px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff3d6;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+.carousel-btn:hover { border-color: var(--amber); background: rgba(246, 184, 76, 0.16); }
+.carousel-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px;
+}
+.carousel-track::-webkit-scrollbar { display: none; }
+.cz-card {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 168px;
+  height: 52px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: #dce4f5;
+  text-align: left;
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+.cz-card:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+.cz-card.active {
+  border-color: var(--amber);
+  background: linear-gradient(135deg, rgba(246, 184, 76, 0.24), rgba(255, 123, 59, 0.08));
+  box-shadow: 0 0 0 1px rgba(246, 184, 76, 0.35), 0 6px 18px rgba(246, 184, 76, 0.18);
+}
+.cz-swatch {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.cz-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cz-txt b {
+  font-size: 0.74rem;
+  color: #fffaf0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cz-txt small {
+  font: 600 0.56rem var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.carousel-count {
+  flex: 0 0 auto;
+  min-width: 56px;
+  text-align: center;
+  font: 700 0.66rem var(--mono);
+  color: var(--amber);
+}
+@media (max-width: 720px) {
+  .car-nav { width: 38px; height: 52px; margin-top: -26px; font-size: 1.7rem; }
+  .cz-card { width: 136px; height: 46px; }
+  .cz-swatch { width: 28px; height: 28px; }
+  .carousel-btn { display: none; }
+  .carousel-count { min-width: 44px; }
+}

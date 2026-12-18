@@ -620,14 +620,10 @@ function setRightTab(tab) {
   $('garage-pane').classList.toggle('hidden', isOfficial);
 }
 
-function renderOfficialFleet() {
-  const list = $('official-list');
-  if (!list) return;
-  list.innerHTML = '';
-  $('count-official').textContent = String(state.official.length);
+function getFilteredFleet() {
   const q = (state.searchQuery || '').trim().toLowerCase();
   const cat = state.activeCategory || 'all';
-  const filtered = state.official.filter(p => {
+  return state.official.filter(p => {
     if (cat !== 'all' && p.category !== cat) return false;
     if (q) {
       const hay = `${p.name || ''} ${p.category || ''} ${p.tag || ''} ${p.id || ''}`.toLowerCase();
@@ -635,11 +631,80 @@ function renderOfficialFleet() {
     }
     return true;
   });
+}
+
+function isPresetActive(pid) {
+  return !state.id && state.params && (state.params.presetId === pid || (!state.params.presetId && state.params.bodyStyle === pid));
+}
+
+function selectFleetPreset(preset, announce = true) {
+  const pid = preset.id || preset.bodyStyle;
+  setType(pid, true);
+  updateUrl();
+  if (announce) toast('En plataforma: ' + (preset.name || typeMeta(pid).label));
+}
+
+// Carrusel horizontal bajo el showroom: cambia de vehículo sin hacer scroll.
+function renderCarousel(filtered) {
+  const track = $('carousel-track');
+  if (!track) return;
+  track.innerHTML = '';
+  let activeIdx = -1;
+  filtered.forEach((preset, i) => {
+    const pid = preset.id || preset.bodyStyle;
+    const active = isPresetActive(pid);
+    if (active) activeIdx = i;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'cz-card' + (active ? ' active' : '');
+    card.setAttribute('role', 'option');
+    card.setAttribute('aria-selected', active ? 'true' : 'false');
+    card.title = preset.name || pid;
+    const sw = document.createElement('span');
+    sw.className = 'cz-swatch';
+    sw.style.background = `linear-gradient(135deg, ${preset.color || '#f6b84c'} 55%, ${preset.accentColor || '#222'} 55%)`;
+    const txt = document.createElement('span');
+    txt.className = 'cz-txt';
+    const b = document.createElement('b');
+    b.textContent = preset.name || typeMeta(pid).label;
+    const s = document.createElement('small');
+    s.textContent = preset.category || typeMeta(pid).category || '';
+    txt.append(b, s);
+    card.append(sw, txt);
+    card.addEventListener('click', () => selectFleetPreset(preset));
+    track.append(card);
+  });
+  const count = $('carousel-count');
+  if (count) count.textContent = filtered.length ? `${activeIdx >= 0 ? activeIdx + 1 : '–'} / ${filtered.length}` : '0 / 0';
+  if (activeIdx >= 0) {
+    const el = track.children[activeIdx];
+    requestAnimationFrame(() => {
+      const left = el.offsetLeft - (track.clientWidth - el.offsetWidth) / 2;
+      track.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    });
+  }
+}
+
+function stepFleet(dir) {
+  const filtered = getFilteredFleet();
+  if (!filtered.length) return;
+  const cur = filtered.findIndex(p => isPresetActive(p.id || p.bodyStyle));
+  const next = cur < 0 ? (dir > 0 ? 0 : filtered.length - 1) : (cur + dir + filtered.length) % filtered.length;
+  selectFleetPreset(filtered[next], false);
+}
+
+function renderOfficialFleet() {
+  const list = $('official-list');
+  if (!list) return;
+  list.innerHTML = '';
+  $('count-official').textContent = String(state.official.length);
+  const filtered = getFilteredFleet();
+  renderCarousel(filtered);
 
   for (const preset of filtered) {
     const pid = preset.id || preset.bodyStyle;
     const meta = typeMeta(pid);
-    const isActive = !state.id && state.params && (state.params.presetId === pid || (!state.params.presetId && state.params.bodyStyle === pid));
+    const isActive = isPresetActive(pid);
     const card = document.createElement('div');
     card.className = 'garage-card' + (isActive ? ' active' : '');
     card.tabIndex = 0;
@@ -669,12 +734,15 @@ function renderOfficialFleet() {
     });
 
     card.append(dot, info, play);
-    card.addEventListener('click', () => {
-      setType(pid, true);
-      updateUrl();
-      toast('En plataforma: ' + (preset.name || meta.label));
-    });
+    card.addEventListener('click', () => selectFleetPreset(preset));
     list.append(card);
+    if (isActive) requestAnimationFrame(() => {
+      // Solo desplaza la lista interna (nunca la página completa)
+      const top = card.offsetTop - list.offsetTop;
+      if (top < list.scrollTop || top + card.offsetHeight > list.scrollTop + list.clientHeight) {
+        list.scrollTop = Math.max(0, top - list.clientHeight / 2 + card.offsetHeight / 2);
+      }
+    });
   }
 }
 
@@ -951,11 +1019,31 @@ function bindEvents() {
 
   $('reset-cam-btn').addEventListener('click', () => fitCamera());
 
+  for (const [id, dir] of [['car-prev', -1], ['car-next', 1], ['carousel-prev', -1], ['carousel-next', 1]]) {
+    const btn = $(id);
+    if (btn) btn.addEventListener('click', () => stepFleet(dir));
+  }
+  // Deslizar con el dedo sobre el carrusel en móvil = scroll nativo; rueda vertical = scroll horizontal
+  const track = $('carousel-track');
+  if (track) {
+    track.addEventListener('wheel', event => {
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        event.preventDefault();
+        track.scrollBy({ left: event.deltaY, behavior: 'auto' });
+      }
+    }, { passive: false });
+  }
+
   window.addEventListener('keydown', event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
       handleSave(false);
+      return;
     }
+    const tag = (event.target && event.target.tagName) || '';
+    if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+    if (event.key === 'ArrowLeft') { event.preventDefault(); stepFleet(-1); }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); stepFleet(1); }
   });
 }
 

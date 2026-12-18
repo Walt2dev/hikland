@@ -111,24 +111,44 @@ function injectWorkshopStyles() {
       background: rgba(255,255,255,.06); color: #fff; font-size: 1.2rem; cursor: pointer;
     }
     .hk-ws-layout {
-      flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.95fr);
-      gap: 14px; padding: 14px 16px 18px; overflow-y: auto;
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      gap: 12px; padding: 12px 16px 16px; overflow-y: auto;
     }
-    @media (max-width: 820px) { .hk-ws-layout { grid-template-columns: 1fr; } }
-    .hk-ws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 9px; align-content: start; }
+    .hk-ws-cats { display: flex; flex-wrap: nowrap; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .hk-ws-cats::-webkit-scrollbar { display: none; }
+    .hk-ws-carousel-wrap {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 14px;
+      border: 1px solid rgba(142,172,220,.24); background: rgba(6,10,20,.72);
+    }
+    .hk-ws-nav {
+      flex: 0 0 auto; width: 38px; height: 68px; border-radius: 11px;
+      border: 1px solid rgba(255,209,102,.32); background: rgba(255,209,102,.10);
+      color: #fff3d6; font-size: 1.6rem; line-height: 1; cursor: pointer;
+      transition: background .14s ease, border-color .14s ease;
+    }
+    .hk-ws-nav:hover { background: rgba(255,209,102,.24); border-color: #ffd166; }
+    .hk-ws-list {
+      flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 9px;
+      overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 2px;
+    }
+    .hk-ws-list::-webkit-scrollbar { display: none; }
     .hk-ws-card {
-      padding: 10px 11px; border-radius: 14px; border: 1px solid rgba(142,172,220,.24);
-      background: rgba(255,255,255,.035); cursor: pointer; display: flex; flex-direction: column; gap: 5px;
-      transition: border-color .14s ease, transform .12s ease;
+      flex: 0 0 185px; scroll-snap-align: center;
+      padding: 9px 11px; border-radius: 13px; border: 1px solid rgba(142,172,220,.24);
+      background: rgba(255,255,255,.04); cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+      transition: border-color .14s ease, transform .12s ease, background .14s ease;
     }
     .hk-ws-card:hover { border-color: #ffd166; transform: translateY(-2px); }
-    .hk-ws-card.selected { border-color: #5ee7ff; background: rgba(94,231,255,.11); box-shadow: 0 0 0 1px #5ee7ff; }
-    .hk-ws-card.locked { opacity: .76; }
+    .hk-ws-card.selected { border-color: #5ee7ff; background: rgba(94,231,255,.14); box-shadow: 0 0 0 1px #5ee7ff; }
+    .hk-ws-card.locked { opacity: .78; }
     .hk-ws-card-top { display: flex; justify-content: space-between; align-items: center; font: 800 .56rem monospace; }
     .hk-ws-badge-ok { color: #7dffae; }
     .hk-ws-badge-lock { color: #ffd166; }
-    .hk-ws-card h4 { margin: 0; font-size: .86rem; color: #fff; }
-    .hk-ws-card small { font: 700 .58rem monospace; color: #9db6da; }
+    .hk-ws-card h4 { margin: 0; font-size: .84rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hk-ws-card small { font: 700 .56rem monospace; color: #9db6da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hk-ws-counter { flex: 0 0 auto; min-width: 52px; text-align: center; font: 800 .64rem monospace; color: #ffd166; }
     .hk-ws-studio {
       padding: 14px; border-radius: 16px; border: 1px solid rgba(94,231,255,.28);
       background: rgba(8,14,26,.72); display: flex; flex-direction: column; gap: 11px;
@@ -581,10 +601,11 @@ export class VehicleWorkshopSystem {
 
     const cat = this._activeCategory || 'all';
     const filteredList = cat === 'all' ? WORKSHOP_CATALOG : WORKSHOP_CATALOG.filter(v => v.category === cat);
-    const catTabsHtml = `<div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">
+    const activeFilteredIdx = filteredList.findIndex(v => v.id === selId);
+    const catTabsHtml = `<div class="hk-ws-cats">
       ${VEHICLE_CATEGORIES.map(c => `<button type="button" class="hk-ws-chip ${cat === c.id ? 'active' : ''}" data-ws-cat="${esc(c.id)}">${esc(c.label)}</button>`).join('')}
     </div>`;
-    const listHtml = catTabsHtml + filteredList.map((v) => {
+    const listHtml = filteredList.map((v) => {
       const idx = WORKSHOP_CATALOG.indexOf(v);
       const own = this.isUnlocked(v.id);
       const isSel = v.id === selId;
@@ -683,8 +704,15 @@ export class VehicleWorkshopSystem {
         </button>`;
 
     const layout = this._modal.querySelector('#hk-ws-layout');
+    const counterText = filteredList.length ? `${activeFilteredIdx >= 0 ? activeFilteredIdx + 1 : '–'} / ${filteredList.length}` : '0 / 0';
     layout.innerHTML = `
-      <div class="hk-ws-list">${listHtml}</div>
+      ${catTabsHtml}
+      <div class="hk-ws-carousel-wrap" aria-label="Carrusel de vehículos">
+        <button type="button" class="hk-ws-nav" id="hk-ws-prev" title="Vehículo anterior (←)" aria-label="Anterior">‹</button>
+        <div class="hk-ws-list" id="hk-ws-track">${listHtml}</div>
+        <button type="button" class="hk-ws-nav" id="hk-ws-next" title="Siguiente vehículo (→)" aria-label="Siguiente">›</button>
+        <span class="hk-ws-counter">${counterText}</span>
+      </div>
       <div class="hk-ws-studio">
         <div>
           <span style="font:800 .58rem monospace;color:#ffd166;">${esc(item.tag)} · ${unlocked ? 'DISPONIBLE' : `BLOQUEADO · ${effPrice} D`}</span>
@@ -706,9 +734,53 @@ export class VehicleWorkshopSystem {
     layout.querySelectorAll('[data-ws-cat]').forEach((el) => {
       el.addEventListener('click', () => {
         this._activeCategory = el.dataset.wsCat || 'all';
+        const nextList = this._activeCategory === 'all' ? WORKSHOP_CATALOG : WORKSHOP_CATALOG.filter(v => v.category === this._activeCategory);
+        if (nextList.length && !nextList.some(v => v.id === this.state.selectedId)) {
+          this.state.selectedId = nextList[0].id;
+          this.save();
+        }
         this.renderModal();
       });
     });
+    const stepWs = (dir) => {
+      if (!filteredList.length) return;
+      const cur = filteredList.findIndex(v => v.id === this.state.selectedId);
+      const next = cur < 0 ? (dir > 0 ? 0 : filteredList.length - 1) : (cur + dir + filteredList.length) % filteredList.length;
+      this.state.selectedId = filteredList[next].id;
+      this.save();
+      this.renderModal();
+    };
+    const prevBtn = layout.querySelector('#hk-ws-prev');
+    const nextBtn = layout.querySelector('#hk-ws-next');
+    if (prevBtn) prevBtn.addEventListener('click', () => stepWs(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => stepWs(1));
+    const track = layout.querySelector('#hk-ws-track');
+    if (track) {
+      track.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          track.scrollBy({ left: e.deltaY, behavior: 'auto' });
+        }
+      }, { passive: false });
+      const selCard = track.querySelector('.hk-ws-card.selected');
+      if (selCard) {
+        requestAnimationFrame(() => {
+          const left = selCard.offsetLeft - (track.clientWidth - selCard.offsetWidth) / 2;
+          track.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+        });
+      }
+    }
+    this._stepWs = stepWs;
+    if (!this._keyHandler) {
+      this._keyHandler = (e) => {
+        if (!this.opened) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); if (this._stepWs) this._stepWs(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); if (this._stepWs) this._stepWs(1); }
+      };
+      window.addEventListener('keydown', this._keyHandler);
+    }
     layout.querySelectorAll('[data-ws-pick]').forEach((el) => {
       el.addEventListener('click', () => {
         this.state.selectedId = el.dataset.wsPick;
@@ -794,6 +866,10 @@ export class VehicleWorkshopSystem {
   }
 
   dispose() {
+    if (this._keyHandler) {
+      window.removeEventListener('keydown', this._keyHandler);
+      this._keyHandler = null;
+    }
     if (this._modal && this._modal.parentNode) this._modal.parentNode.removeChild(this._modal);
     this._modal = null;
     this.group.traverse((ch) => {

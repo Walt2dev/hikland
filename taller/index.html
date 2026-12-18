@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07080f" />
   <title>TALLER HIKLAND · Showroom 3D de 60 Vehículos</title>
   <link rel="icon" href="../favicon.png" type="image/png" />
-  <link rel="stylesheet" href="./taller.css?v=20261225fleet60" />
+  <link rel="stylesheet" href="./taller.css?v=20261226carousel" />
   <script type="importmap">
     {
       "imports": {
@@ -155,7 +155,17 @@
           <div><small>TURBO</small><b id="spec-turbo">—</b></div>
         </div>
 
-        <div class="viewport-hint">Arrastra para rotar · Rueda para zoom</div>
+        <div class="viewport-hint">Arrastra para rotar · Rueda para zoom · ← → cambiar vehículo</div>
+
+        <button id="car-prev" class="car-nav prev" type="button" title="Vehículo anterior (←)" aria-label="Vehículo anterior">‹</button>
+        <button id="car-next" class="car-nav next" type="button" title="Siguiente vehículo (→)" aria-label="Siguiente vehículo">›</button>
+      </div>
+
+      <div class="fleet-carousel" aria-label="Carrusel de vehículos">
+        <button id="carousel-prev" class="carousel-btn" type="button" aria-label="Anterior">‹</button>
+        <div id="carousel-track" class="carousel-track" role="listbox"></div>
+        <button id="carousel-next" class="carousel-btn" type="button" aria-label="Siguiente">›</button>
+        <span id="carousel-count" class="carousel-count">1 / 60</span>
       </div>
 
       <div class="stage-bar">
@@ -205,7 +215,7 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script type="module" src="./taller.js?v=20261225fleet60"></script>
+  <script type="module" src="./taller.js?v=20261226carousel"></script>
   <script type="module">
     import { trackGameSession } from '../player/engine/accountTracker.js';
     trackGameSession('hikland.taller');
