@@ -710,7 +710,7 @@ Views.inicio = () => {
           <span class="cv-pill teal" id="cv-pill-clock">RELOJ 06:55 · DETENIDO</span>
           <span class="cv-pill" id="cv-pill-srv">MODO LOCAL .HIK</span>
         </div>
-        <h1>HIKLAND</h1>
+        <h1 class="cover-logo-h1"><img class="brand-logo-img" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" decoding="async" /></h1>
         <p>EL TIEMPO QUE FALTA · 06:55 → 07:00</p>
       </div>
 
@@ -870,7 +870,7 @@ Views.modos = () => {
   const root = el(`
     <section class="view modes-view">
       <header class="sel-head">
-        <div class="sel-brand"><span class="sb-arc"></span><div><b>HIKLAND</b><small>NUEVO JUEGO</small></div></div>
+        <div class="sel-brand"><span class="sb-arc"></span><div><img class="brand-logo-img" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" decoding="async" /><small>NUEVO JUEGO</small></div></div>
         <div class="sel-head-right">
           <button class="sel-back" id="modes-back" type="button">‹ VOLVER</button>
           <p class="sel-slogan">ELIGE TU MODO <i></i><i></i><i></i></p>
@@ -928,7 +928,7 @@ Views.campana = () => {
   const root = el(`
     <section class="view story-view">
       <header class="sel-head">
-        <div class="sel-brand"><span class="sb-arc"></span><div><b>HIKLAND</b><small>AVENTURA</small></div></div>
+        <div class="sel-brand"><span class="sb-arc"></span><div><img class="brand-logo-img" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" decoding="async" /><small>AVENTURA</small></div></div>
         <div class="sel-head-right">
           <button class="sel-back" type="button" data-back="modos">‹ Modos</button>
           <button class="sel-back" type="button" data-back="inicio">VOLVER</button>
@@ -1038,7 +1038,7 @@ function selectShell(kicker, actionsId, columnsHtml) {
       <header class="sel-head">
         <div class="sel-brand">
           <span class="sb-arc"></span>
-          <div><b>HIKLAND</b><small>${esc(kicker)}</small></div>
+          <div><img class="brand-logo-img" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" decoding="async" /><small>${esc(kicker)}</small></div>
         </div>
         <div class="sel-head-right">
           <button class="sel-back" type="button" data-back="modos">‹ Modos</button>
