@@ -10,12 +10,13 @@ import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224ph
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
-import { VehicleManager } from './engine/vehicles.js?v=20261225fleet60';
+import { VehicleManager } from './engine/vehicles.js?v=20261226burnout';
+import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
 import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261224dixar3d';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261226facecap';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -121,7 +122,8 @@ import {
   loadAutoSave,
   clearAutoSave
 } from './engine/saveGame.js?v=20261224bolsa';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261224dixar3d';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261226facecap';
+import { initFacecapHead } from './engine/facecapHead.js?v=20261226facecap';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -136,7 +138,7 @@ import { NahualGuide } from './engine/nahualGuide.js?v=20261224almav2';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
-import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261226carousel';
+import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261226burnout';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
 import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224bolsa';
 import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase5';
@@ -147,7 +149,7 @@ import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224floors';
 import { PlayerCustomizerModal, loadPlayerAppearance, savePlayerAppearance } from './engine/playerCustomizer.js?v=20261224customizer';
 import { ClothingShopsSystem } from './engine/clothingShops.js?v=20261224customizer';
-import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261224fase5';
+import { HiklandSoulSystem, NAHUAL_FACTION_LORE, CAMPAIGN_TITLE } from './engine/soulEngine.js?v=20261226ciclos';
 import { GoldenAestheticDirector } from './engine/goldenAestheticDirector.js?v=20261224clean';
 import { ParallelLogSystem } from './engine/parallelLog.js?v=20261222curiosidad';
 import { ResilienceLoopSystem } from './engine/resilienceLoop.js?v=20261222curiosidad';
@@ -452,6 +454,7 @@ let parallelLogUI = null;
 let citizenMarket = null;
 let livingCommerce = null;
 let vehicleWorkshop = null;
+let vehicleFx = null;
 let circularEconomy = null;
 let petFollowers = null;
 let houseInterior = null;
@@ -1076,6 +1079,8 @@ function ensureSky() {
 
 async function ensureAmbient() {
   await initNpcAppearance();
+  // Carga única en segundo plano de player/models/facecap.glb (52 blendshapes ARKit)
+  initFacecapHead(renderer, { url: './models/facecap.glb', basisPath: '../libs/three/r152/examples/jsm/libs/basis/' }).catch(() => {});
   if (!audio) {
     audio = new AudioManager();
     await audio.load();
@@ -1196,6 +1201,8 @@ async function buildWorld(opts = {}) {
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
   });
+  if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
+  vehicleFx = new VehicleFxSystem(scene);
   dialogue = new DialogueEngine(terrain.seedHash, {
     storyUrl: './content/story.json',
     storyData: opts.storyData || null,
@@ -2654,6 +2661,8 @@ async function buildSectorWorld(slide) {
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
   });
+  if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
+  vehicleFx = new VehicleFxSystem(scene);
   const storyData = Array.isArray(state.quest.story) ? { nodes: state.quest.story } : (state.quest.story || { nodes: [] });
   dialogue = new DialogueEngine(world.seedHash, {
     storyData,
@@ -6629,7 +6638,38 @@ function loop(external = false) {
         turbo: turboInput,
         ascend: ascendInput,
         descend: descendInput
-      }, world, performance.now(), { advanced: true });
+      }, world, performance.now(), {
+        advanced: true,
+        onPartDamage: (car, res, kind, sev) => {
+          if (vehicleFx) {
+            vehicleFx.emitSparks(car.x, (car.y || 0) + 0.6, car.z, Math.min(18, 6 + Math.round(sev * 0.6)), 8 + sev * 0.35);
+            if ((res.detached && res.detached.length) || sev > 13) {
+              const cnt = Math.max(2, (res.detached ? res.detached.length * 2 : 2));
+              vehicleFx.emitDebris(car.x, (car.y || 0) + 0.6, car.z, cnt, car.params && car.params.color, car.groundY || 0, 8 + sev * 0.25);
+            }
+          }
+          const vid = (car.params && (car.params.presetId || car.params.id)) || (car.preset && car.preset.id);
+          if (vehicleWorkshop && vid && vehicleWorkshop.syncVehicleWear) vehicleWorkshop.syncVehicleWear(vid, car.parts);
+          if (res.critical && !car._fireToastShown) {
+            car._fireToastShown = true;
+            showClueToast('🔥 ¡MOTOR EN LLAMAS!', '¡Sal del vehículo con E antes de que explote! Repáralo en el Taller.');
+          }
+        },
+        onExplode: (car) => {
+          if (vehicleFx) {
+            vehicleFx.emitExplosion(car.x, car.y || 0, car.z, (car.params && car.params.color) || '#e63946', car.groundY || 0);
+          }
+          const vid = (car.params && (car.params.presetId || car.params.id)) || (car.preset && car.preset.id);
+          if (vehicleWorkshop && vid && vehicleWorkshop.syncVehicleWear) vehicleWorkshop.syncVehicleWear(vid, car.parts);
+          if (vehicles && vehicles.active === car) {
+            exitVehicle();
+            player.x += Math.cos(car.angle || 0) * 2.4;
+            player.z -= Math.sin(car.angle || 0) * 2.4;
+          }
+          showClueToast('💥 ¡VEHÍCULO DESTRUIDO!', 'El vehículo explotó por daño acumulado. Acércate al Taller Hikland para repararlo o sacar otro.');
+        }
+      });
+      if (vehicleFx && vehicles && vehicles.active) vehicleFx.updateCarTelemetry(vehicles.active, dt);
       state.audioThrottle = throttle;
       state.audioBrake = brakeInput;
       keepCarOutOfSea();
@@ -6649,6 +6689,7 @@ function loop(external = false) {
   updateSafePoints(dt);
   if (!paused) updateRescue(dt);
   updateRespawnFx(dt);
+  if (vehicleFx && !paused) vehicleFx.update(dt);
   if (crowd) crowd.update(dt, { x: player.x, z: player.z }, state.dialogueTarget);
   if (state.mode === 'talk' && state.dialogueTarget) updateTalkActors(dt);
   if (loreArtifacts) loreArtifacts.update(dt, { x: player.x, y: player.y, z: player.z });
@@ -10574,7 +10615,19 @@ function updateDashboard() {
   }
 
   const hint = $('dash-hint');
-  if (hint) hint.textContent = d.flight ? 'Espacio subir · Ctrl bajar · E saltar' : 'E para bajar · G recargar';
+  if (hint) {
+    if (d.flight) {
+      hint.textContent = 'Espacio subir · Ctrl bajar · E saltar';
+      hint.style.color = '';
+    } else if (d.engineState === 'fire') {
+      hint.textContent = `🔥 ¡FUEGO! SAL CON E (${(d.fireCountdown || 0).toFixed(1)}s)`;
+      hint.style.color = '#ff6b6b';
+    } else {
+      const hp = Number.isFinite(d.overallHealth) ? d.overallHealth : 100;
+      hint.textContent = `E bajar · G gas · Integridad ${hp}%${hp < 50 ? ' (Ve al Taller)' : ''}`;
+      hint.style.color = hp < 35 ? '#ff7b7b' : (hp < 65 ? '#ffd166' : '');
+    }
+  }
 }
 
 const SPECIALTY_TOUCH_LABELS = {

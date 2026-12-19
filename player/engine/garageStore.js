@@ -9,6 +9,7 @@ import {
   VEHICLE_CATEGORIES,
   getOfficialVehicle
 } from './vehicleCatalog.js';
+import { normalizePartsState } from './vehicleParts.js';
 
 export { VEHICLE_CATEGORIES, OFFICIAL_VEHICLES, getOfficialVehicle };
 
@@ -126,7 +127,8 @@ export function sanitizeDesignParams(input = {}) {
     turbo: p.turbo != null ? !!p.turbo : !!preset.turbo,
     turboLevel: 1,
     condition: Math.round(clamp(p.condition, 0, 1, 1) * 100) / 100,
-    kit: (p.kit && typeof p.kit === 'object') ? { ...p.kit } : { ...(preset.kit || {}) }
+    kit: (p.kit && typeof p.kit === 'object') ? { ...p.kit } : { ...(preset.kit || {}) },
+    parts: normalizePartsState(p.parts)
   };
   if (style === 'avioneta' || style === 'nimfuzz' || p.flight || preset.flight) out.flight = true;
   if (style === 'jetski' || p.water || preset.water) out.water = true;

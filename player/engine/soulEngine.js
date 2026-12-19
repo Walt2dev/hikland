@@ -983,7 +983,7 @@ export class HiklandSoulSystem {
         this.state.miztliValleyPos = ctx.valleyPoint || { x: -420, z: 360 };
         this.onMiztliSpeak('Oí un reloj latiendo en el Valle de la Muerte… iré a escuchar. Búscame con tu linterna (L) y sigue mis maullidos en la zona morada del mapa.');
       } else if (dayIndex > 0) {
-        this.onToast('🌙 Ritual de la Noche', 'Las linternas despiertan: las mascotas perdidas buscan voz y el Observatorio lee el pasado en las estrellas.');
+        this.onToast('🌙 Ciclo de la Noche', 'Las linternas despiertan: las mascotas perdidas buscan voz y el Observatorio lee el pasado en las estrellas.');
       }
       this.save();
     }
@@ -1102,7 +1102,7 @@ export class HiklandSoulSystem {
       const constCount = Number(this.getConstellationsCount()) || 0;
       return `
         <div class="hk-soul-detail-head">
-          <h3>${season.icon} Rituales y Archivo del Cielo</h3>
+          <h3>${season.icon} Ciclos y Archivo del Cielo</h3>
           <span class="hk-soul-badge">${constCount}/7 Constelaciones</span>
         </div>
         <div class="hk-soul-quote">
@@ -1205,7 +1205,7 @@ export class HiklandSoulSystem {
       { id: 'miztli',   x: 50, y: 15, ico: '🐱', title: 'Miztli',   sub: `Capa ${this.state.miztliRevealLayer || 1}/3`, lit: (this.state.miztliRevealLayer || 1) >= 2 || this.state.prologueNoticedSun },
       { id: 'houses',   x: 84, y: 40, ico: '🏠', title: 'Casas',    sub: `${visitedCount}/12`, lit: visitedCount > 0 },
       { id: 'echoes',   x: 72, y: 82, ico: '⏳', title: 'Ecos',     sub: `${echoesTotal} huellas`, lit: echoesTotal > 0 },
-      { id: 'rituals',  x: 28, y: 82, ico: '✦',  title: 'Rituales', sub: `${constCount}/7 cielo`, lit: constCount > 0 },
+      { id: 'rituals',  x: 28, y: 82, ico: '✦',  title: 'Ciclos',   sub: `${constCount}/7 cielo`, lit: constCount > 0 },
       { id: 'nahuales', x: 16, y: 40, ico: '🐺', title: 'Nahuales', sub: `${nahualCount}/3 lazos`, lit: nahualCount > 0 }
     ];
 

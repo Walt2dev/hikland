@@ -964,3 +964,55 @@ input[type="range"] { width: 100%; accent-color: var(--amber); }
   .carousel-btn { display: none; }
   .carousel-count { min-width: 44px; }
 }
+
+/* ---------- PIEZAS Y MEJORAS TÉCNICAS (TIERS 1-4) ---------- */
+.parts-bars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.pbar {
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pbar-top {
+  display: flex;
+  justify-content: space-between;
+  font: 700 0.54rem var(--mono);
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.pbar-top b { color: var(--amber-2); }
+.pbar-track { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pbar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--teal), var(--amber)); transition: width 0.18s ease; }
+
+.parts-grid { display: grid; gap: 6px; }
+.part-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.part-label { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.part-label span { font-size: 0.72rem; font-weight: 700; color: #eef3fc; white-space: nowrap; }
+.part-label small { font: 600 0.56rem var(--mono); color: var(--teal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part-tiers { display: flex; gap: 4px; flex: 0 0 auto; }
+.ptier {
+  width: 28px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cdd6e8;
+  font: 800 0.58rem var(--mono);
+  cursor: pointer;
+}
+.ptier:hover { border-color: var(--amber); }
+.ptier.active { color: #191105; border-color: var(--amber); background: var(--amber); }

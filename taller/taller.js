@@ -23,7 +23,13 @@ import {
   deleteGarageDesign,
   setActiveGarageVehicle,
   sanitizeDesignParams
-} from '../player/engine/garageStore.js?v=20261225fleet60';
+} from '../player/engine/garageStore.js?v=20261226burnout';
+import {
+  PART_IDS,
+  VEHICLE_PARTS,
+  normalizePartsState,
+  computeDisplayStats
+} from '../player/engine/vehicleParts.js';
 
 const ARCHETYPE_CHIPS = [
   { id: 'pickup', label: 'Pick Up 4×4' },
@@ -281,9 +287,59 @@ function updateUI() {
     if (row) row.classList.toggle('hidden', isSpecialNoWheel);
   }
   $('delete-current').disabled = !state.id;
+  renderPartsPanel();
   updateSwatches();
   updateHud();
   updateStatus();
+}
+
+function renderPartsPanel() {
+  const barsEl = $('parts-bars');
+  const gridEl = $('parts-grid');
+  if (!barsEl || !gridEl || !state.params) return;
+  state.params.parts = normalizePartsState(state.params.parts);
+  const preset = presetFor(state.params.presetId || state.params.bodyStyle);
+  const stats = computeDisplayStats(preset, state.params.parts);
+  barsEl.innerHTML = [
+    ['Vel', stats.velocidad],
+    ['Ctrl', stats.control],
+    ['Rend', stats.rendimiento],
+    ['Res', stats.resistencia],
+    ['Susp', stats.suspension]
+  ].map(([k, v]) => `<div class="pbar">
+    <div class="pbar-top"><span>${k}</span><b>${v}</b></div>
+    <div class="pbar-track"><div class="pbar-fill" style="width:${v}%"></div></div>
+  </div>`).join('');
+
+  gridEl.innerHTML = '';
+  for (const pid of PART_IDS) {
+    const def = VEHICLE_PARTS[pid];
+    const curTier = state.params.parts.tiers[pid] || 0;
+    const row = document.createElement('div');
+    row.className = 'part-row';
+    const label = document.createElement('div');
+    label.className = 'part-label';
+    label.innerHTML = `<span>${def.icon} ${def.short}</span><small>${def.tiers[curTier].name}</small>`;
+    const btns = document.createElement('div');
+    btns.className = 'part-tiers';
+    def.tiers.forEach((t, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ptier' + (idx === curTier ? ' active' : '');
+      b.textContent = 'T' + t.tier;
+      b.title = `${def.name}: ${t.name}`;
+      b.addEventListener('click', () => {
+        state.params.parts = normalizePartsState(state.params.parts);
+        state.params.parts.tiers[pid] = idx;
+        state.params.parts.wear[pid] = 100;
+        renderPartsPanel();
+        markDirty();
+      });
+      btns.append(b);
+    });
+    row.append(label, btns);
+    gridEl.append(row);
+  }
 }
 
 function buildControls() {

@@ -4,6 +4,12 @@ import * as THREE from 'three';
 import { clamp, hashSeed, mulberry32, SEA_LEVEL } from './terrain.js';
 import { createVehicle } from './vehicleFactory.js?v=20261225fleet60';
 import { resolveWorldCollision } from './vehicleCollision.js';
+import {
+  normalizePartsState,
+  computeEffectiveModifiers,
+  applyImpactWear,
+  repairPart as repairPartState
+} from './vehicleParts.js';
 
 const BODY_HEALTH = {
   moto: 55,
@@ -198,7 +204,8 @@ export class VehicleManager {
       hoverHeight: preset.hoverHeight || 0.9,
       ...overrides,
       presetId: overrides.presetId || preset.presetId || preset.id || null,
-      kit: { ...(preset.kit || {}), ...(overrides.kit || {}) }
+      kit: { ...(preset.kit || {}), ...(overrides.kit || {}) },
+      parts: normalizePartsState(overrides.parts || preset.parts)
     };
     if (preset.frontWheelRadius && !p.frontWheelRadius) p.frontWheelRadius = preset.frontWheelRadius;
     if (preset.rearWheelRadius && !p.rearWheelRadius) p.rearWheelRadius = preset.rearWheelRadius;
@@ -291,8 +298,21 @@ export class VehicleManager {
       bodyPitch: 0,
       bodyRoll: 0,
       lastImpact: 0,
-      susp: getSuspensionProfile(style, params.kit || preset.kit || {})
+      susp: getSuspensionProfile(style, params.kit || preset.kit || {}),
+      // Sistema Burnout: 6 partes técnicas, desgaste progresivo, giros y explosión
+      parts: normalizePartsState(params.parts || preset.parts),
+      mods: null,
+      engineState: 'ok',
+      fireTimer: 0,
+      exploded: false,
+      spinVel: 0,
+      airRollVel: 0,
+      flipTimer: 0,
+      _partHitCooldown: 0
     };
+    car.mods = computeEffectiveModifiers(car.parts);
+    car.engineState = car.mods.engineState;
+    car.health = Math.max(1, Math.round(car.maxHealth * (car.mods.overallHealth / 100)));
     if (!flight && !water) car.y = y + 0.03;
     for (const mesh of group.userData.hitMeshes || []) {
       mesh.userData = { kind: 'vehicle', car };
@@ -418,6 +438,8 @@ export class VehicleManager {
     const airborne = !flight && !car.water && car.onGround === false;
     const prevSpeed = car.speed;
 
+    const mods = car.mods || (car.mods = computeEffectiveModifiers(car.parts));
+
     if (car.turboInstalled) {
       const wantTurbo = !!input.turbo && hasFuel;
       if (wantTurbo && !car.turboEmpty && car.turboCharge > 0.01) {
@@ -432,7 +454,7 @@ export class VehicleManager {
         car.turboActive = false;
         if (!wantTurbo) {
           car.turboEmpty = false;
-          car.turboCharge = Math.min(1, car.turboCharge + dt * 0.16);
+          car.turboCharge = Math.min(1, car.turboCharge + dt * 0.16 * mods.turboRecMult);
         }
       }
     } else {
@@ -440,9 +462,21 @@ export class VehicleManager {
     }
 
     if (car.hitCooldown > 0) car.hitCooldown -= dt;
+    if (car._partHitCooldown > 0) car._partHitCooldown -= dt;
 
-    const maxSpeed = car.preset.maxSpeed * (car.turboActive ? 1.5 : 1);
-    const accelBoost = car.turboActive ? 1.8 : 1;
+    // Cuenta regresiva de incendio (2.5s) -> explosión estilo Burnout
+    if (!flight && !car.water && car.engineState === 'fire' && !car.exploded) {
+      car.fireTimer = (car.fireTimer || 0) + dt;
+      if (car.fireTimer >= 2.5) {
+        this.explodeCar(car, now, opts);
+        return;
+      }
+    } else {
+      car.fireTimer = 0;
+    }
+
+    const maxSpeed = car.preset.maxSpeed * mods.speedMult * (car.turboActive ? 1.5 : 1);
+    const accelBoost = (car.turboActive ? 1.8 : 1) * mods.accelMult;
     const fuelFactor = hasFuel ? 1 : 0;
     if (airborne) {
       // En el aire las ruedas no traccionan: solo arrastre aerodinámico
@@ -450,7 +484,7 @@ export class VehicleManager {
     } else if (throttle > 0 && fuelFactor) {
       car.speed += car.preset.accel * accelBoost * dt * (1 - clamp(Math.abs(car.speed) / (maxSpeed * 1.08), 0, 0.95));
     } else if (throttle < 0) {
-      car.speed -= car.preset.brake * dt * (car.speed > 0 ? 1 : 0.45);
+      car.speed -= car.preset.brake * mods.brakeMult * dt * (car.speed > 0 ? 1 : 0.45);
     } else {
       car.speed *= Math.pow(0.62, dt);
     }
@@ -462,11 +496,20 @@ export class VehicleManager {
     car.speed = clamp(car.speed, -maxReverse, maxSpeed);
     if (surface && surface.drag > 0) car.speed *= Math.pow(1 - surface.drag, dt);
 
-    const speedRatio = Math.min(1, Math.abs(car.speed) / maxSpeed);
-    const steerStrength = car.preset.turn * (0.25 + speedRatio * 0.95) * (surface ? surface.grip : 1) * (airborne ? 0.22 : 1);
-    car.steer += (steerInput - car.steer) * Math.min(1, dt * 8);
+    const speedRatio = Math.min(1, Math.abs(car.speed) / Math.max(1, maxSpeed));
+    const steerStrength = car.preset.turn * mods.turnMult * (0.25 + speedRatio * 0.95) * (surface ? surface.grip : 1) * (airborne ? 0.22 : 1);
+    const jitter = !airborne && mods.steerJitter > 0 && Math.abs(car.speed) > 4
+      ? Math.sin(now * 0.014) * mods.steerJitter : 0;
+    car.steer += (steerInput + jitter - car.steer) * Math.min(1, dt * 8);
     if (Math.abs(car.speed) > 0.2) {
       car.angle += car.steer * steerStrength * dt * (car.speed >= 0 ? 1 : -1);
+    }
+    // Trompos / giros por impacto fuerte estilo Burnout
+    if (Math.abs(car.spinVel || 0) > 0.02) {
+      car.angle += car.spinVel * dt;
+      car.spinVel *= Math.pow(airborne ? 0.55 : 0.08, dt);
+    } else {
+      car.spinVel = 0;
     }
 
     const vx = Math.sin(car.angle) * car.speed + (car.knockX || 0);
@@ -515,6 +558,17 @@ export class VehicleManager {
             if (car.hitCooldown <= 0) {
               car.hitCooldown = 0.3;
               this.lastCrimeAt = now;
+            }
+            // Desgaste Burnout + trompo lateral por golpe en muro
+            if (impact > 4.2 && !flight && !car.water) {
+              const fx = Math.sin(car.angle), fz = Math.cos(car.angle);
+              const dotFwd = fx * result.normal.x + fz * result.normal.z;
+              const crossY = fx * result.normal.z - fz * result.normal.x;
+              const kind = dotFwd < -0.45 ? 'wall_front' : (dotFwd > 0.45 ? 'wall_rear' : 'wall_side');
+              if (impact > 6.5) {
+                car.spinVel = clamp((car.spinVel || 0) + Math.sign(crossY || (car.steer || 1)) * Math.min(6.2, impact * 0.32), -7, 7);
+              }
+              this.applyVehicleImpact(car, kind, impact * 1.45, now, opts);
             }
             if (opts.onWallImpact) opts.onWallImpact(car, impact, result.normal, now);
           }
@@ -591,7 +645,8 @@ export class VehicleManager {
     } else if (infiniteFuel) {
       car.fuel = car.capacity;
     } else if (Math.abs(car.speed) > 0.5 && car.fuel > 0) {
-      const consumption = (0.035 + Math.abs(throttle) * 0.22 + Math.abs(car.speed) * 0.0018) * (car.turboActive ? 1.8 : 1);
+      const consumption = (0.035 + Math.abs(throttle) * 0.22 + Math.abs(car.speed) * 0.0018)
+        * (car.turboActive ? 1.8 : 1) * (mods.fuelBurnMult || 1);
       car.fuel = Math.max(0, car.fuel - consumption * dt);
     }
     if (car.fuel <= 0) car.speed *= Math.pow(0.5, dt);
@@ -605,6 +660,7 @@ export class VehicleManager {
     const G = 22;
     const style = car.params.bodyStyle || 'sedan';
     const prof = car.susp || (car.susp = getSuspensionProfile(style, car.params.kit || {}));
+    const mods = car.mods || (car.mods = computeEffectiveModifiers(car.parts));
     const heightAt = (x, z) => {
       if (rally && world.getSurfaceInfo) {
         const s = world.getSurfaceInfo(x, z);
@@ -632,12 +688,12 @@ export class VehicleManager {
     if (!Number.isFinite(car.roll)) { car.roll = groundRoll; car.rollVel = 0; }
     if (!Number.isFinite(car.suspOffset)) { car.suspOffset = 0; car.suspVel = 0; }
     if (!Number.isFinite(car.wheelDroop)) car.wheelDroop = 0;
-    const travel = prof.travel;
+    const travel = prof.travel * (mods.suspTravelMult || 1);
     car.landed = false;
 
     if (car.onGround) {
       // Gravedad en pendientes: cuesta arriba frena, cuesta abajo acelera
-      car.speed -= Math.sin(groundPitch) * 9.8 * prof.slope * dt;
+      car.speed -= Math.sin(groundPitch) * 9.8 * prof.slope * (mods.slopeMult || 1) * dt;
       const ballisticVy = car.vy - G * dt;
       const ballisticY = car.y + ballisticVy * dt;
       const gap = ballisticY - targetY;
@@ -645,9 +701,16 @@ export class VehicleManager {
         // Despegue en la cresta de la duna: conserva el impulso vertical de la rampa
         car.onGround = false;
         car.airTime = 0;
-        car.vy = Math.min(12, ballisticVy * prof.launch);
+        car.vy = Math.min(12.5, ballisticVy * prof.launch);
         car.y = ballisticY;
         car.pitchVel = (car.pitchVel || 0) * 0.5;
+        // Acrobacia: si entras girando fuerte a una duna rápida, induce un giro/roll estilo Burnout
+        if (Math.abs(car.steer) > 0.65 && Math.abs(car.speed) > 16) {
+          car.airRollVel = clamp(-car.steer * (Math.abs(car.speed) / 14) * 1.1, -3.4, 3.4);
+          car.spinVel = clamp((car.spinVel || 0) + car.steer * 1.6, -5, 5);
+        } else {
+          car.airRollVel = 0;
+        }
       } else if (gap > 0.18 && Math.abs(car.speed) > 9) {
         // El suelo cae más rápido que la gravedad (borde/bajada abrupta)
         car.onGround = false;
@@ -670,12 +733,17 @@ export class VehicleManager {
       car.y += car.vy * dt;
       // El morro sigue el arco; el piloto corrige con acelerador (arriba) o freno (abajo)
       const arcPitch = Math.atan2(car.vy, Math.max(4, Math.abs(car.speed))) * 0.55;
-      const pilot = throttle * prof.air * 0.5;
+      const pilot = throttle * prof.air * (mods.airCtrlMult || 1) * 0.5;
       const pAcc = (arcPitch - car.pitch) * 5 + pilot - car.pitchVel * 2.2;
       car.pitchVel += pAcc * dt;
-      car.pitch = clamp(car.pitch + car.pitchVel * dt, -0.8, 0.8);
-      car.rollVel += (-car.roll * 3 - car.rollVel * 2) * dt;
-      car.roll = clamp(car.roll + car.rollVel * dt, -0.5, 0.5);
+      car.pitch = clamp(car.pitch + car.pitchVel * dt, -0.85, 0.85);
+      if (Math.abs(car.airRollVel || 0) > 0.05) {
+        car.roll += car.airRollVel * dt;
+        car.airRollVel *= Math.pow(0.7, dt);
+      } else {
+        car.rollVel += (-car.roll * 3 - car.rollVel * 2) * dt;
+        car.roll = clamp(car.roll + car.rollVel * dt, -0.65, 0.65);
+      }
       // Ruedas cuelgan al extenderse la suspensión
       car.wheelDroop += (travel * 0.5 - car.wheelDroop) * Math.min(1, dt * 10);
       const sAcc = -prof.k * (car.suspOffset - travel * 0.18) - prof.c * car.suspVel;
@@ -693,8 +761,19 @@ export class VehicleManager {
         car.suspVel -= impact * 0.55;
         car.pitchVel += pitchErr * 4;
         car.wheelDroop *= 0.3;
-        // Aterrizar chueco cuesta velocidad
-        car.speed *= 1 - Math.min(0.35, Math.abs(pitchErr) * 0.45 + impact * 0.008);
+        // Aterrizar chueco cuesta velocidad y desgasta suspensión/carrocería
+        const rollErr = Math.abs(((car.roll % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+        const landedUpsideDown = rollErr > 1.25;
+        car.speed *= 1 - Math.min(0.45, Math.abs(pitchErr) * 0.45 + impact * 0.008 + (landedUpsideDown ? 0.25 : 0));
+        if (landedUpsideDown) {
+          car.roll = Math.sign(car.roll || 1) * 1.1;
+          car.spinVel = clamp((car.spinVel || 0) + (Math.random() < 0.5 ? -3.2 : 3.2), -6, 6);
+          this.applyVehicleImpact(car, 'rollover', Math.max(10, impact * 1.2), performance.now(), opts);
+        } else if (impact > 9.5 || (impact > 6.5 && Math.abs(pitchErr) > 0.38)) {
+          const stab = Math.max(0.65, mods.suspStabilityMult || 1);
+          this.applyVehicleImpact(car, 'landing_hard', ((impact - 5.5) * 1.1) / stab, performance.now(), opts);
+        }
+        car.airRollVel = 0;
         if (impact > 4.5) {
           // Rebote natural de llantas y resortes (1-2 rebotes que se apagan solos)
           car.vy = Math.min(6.5, impact * prof.rest);
@@ -732,7 +811,7 @@ export class VehicleManager {
     }
     pitchTarget += clamp(car.suspVel * 0.01, -0.04, 0.04);
     car.bodyPitch = (car.bodyPitch || 0) + (pitchTarget - (car.bodyPitch || 0)) * Math.min(1, dt * 8);
-    const rollTarget = car.onGround ? -car.steer * speedRatio * prof.roll : 0;
+    const rollTarget = (car.onGround ? -car.steer * speedRatio * prof.roll : 0) + (mods.leanBias || 0);
     car.bodyRoll = (car.bodyRoll || 0) + (rollTarget - (car.bodyRoll || 0)) * Math.min(1, dt * 6);
 
     car.groundY = groundY;
@@ -740,6 +819,66 @@ export class VehicleManager {
     if (car.group.rotation.order !== 'YXZ') car.group.rotation.order = 'YXZ';
     car.group.rotation.x = -car.pitch;
     car.group.rotation.z = car.roll;
+  }
+
+  // Aplica desgaste por impacto a las 6 partes y dispara fuego/explosión si llega a 0%
+  applyVehicleImpact(car, kind = 'wall_front', severity = 10, now = performance.now(), opts = {}) {
+    if (!car || car.destroyed || car.exploded || car.flight || car.water) return null;
+    if ((car._partHitCooldown || 0) > 0 && severity < 18) return null;
+    car._partHitCooldown = 0.22;
+    const res = applyImpactWear(car.parts, kind, severity);
+    car.parts = res.parts;
+    car.mods = computeEffectiveModifiers(car.parts);
+    car.engineState = car.mods.engineState;
+    car.health = Math.round(car.maxHealth * (car.mods.overallHealth / 100));
+    car.damaged = car.mods.overallHealth < 98;
+    car.lastDamage = res.totalDamage;
+    car.lastDamageAt = now;
+
+    // Abolladura sutil visual en chasis al acumular daño (cero creación de geometría)
+    const ch = car.group && car.group.userData && car.group.userData.chassis;
+    if (ch) {
+      const bodyDmg = 1 - (car.parts.wear.body / 100);
+      ch.scale.set(1 - bodyDmg * 0.04, 1 - bodyDmg * 0.05, 1 - bodyDmg * 0.03);
+    }
+
+    if (opts.onPartDamage) opts.onPartDamage(car, res, kind, severity);
+    if (res.exploded || (car.engineState === 'fire' && severity > 16)) {
+      this.explodeCar(car, now, opts);
+    }
+    return res;
+  }
+
+  // Explosión estilo Burnout: chasis calcinado, impulso explosivo y callback para FX/expulsar jugador
+  explodeCar(car, now = performance.now(), opts = {}) {
+    if (!car || car.exploded) return;
+    car.exploded = true;
+    car.destroyed = true;
+    car.engineState = 'exploded';
+    car.health = 0;
+    car.speed = 0;
+    car.turboActive = false;
+    if (car.parts && car.parts.wear) {
+      car.parts.wear.engine = 0;
+      car.parts.wear.body = Math.min(car.parts.wear.body, 10);
+      car.parts.wear.chassis = Math.min(car.parts.wear.chassis, 15);
+    }
+    car.mods = computeEffectiveModifiers(car.parts);
+    car.vy = 7.2;
+    car.onGround = false;
+    car.spinVel = (Math.random() < 0.5 ? -1 : 1) * 4.2;
+
+    // Calcinar visualmente el chasis
+    const ch = car.group && car.group.userData && car.group.userData.chassis;
+    if (ch) {
+      ch.traverse((m) => {
+        if (m.isMesh && m.material && m.material.color) {
+          if (!m.userData._origColor) m.userData._origColor = m.material.color.getHex();
+          m.material.color.setHex(0x1b1d22);
+        }
+      });
+    }
+    if (opts.onExplode) opts.onExplode(car, now);
   }
 
   damageCar(car, amount, source, now, cooldownMs = 280) {
@@ -763,17 +902,34 @@ export class VehicleManager {
     return applied;
   }
 
-  repairCar(car) {
+  repairCar(car, partId = 'all') {
     if (!car) return;
-    car.health = car.maxHealth || BODY_HEALTH[car.params.bodyStyle] || 100;
-    car.destroyed = false;
-    car.damaged = false;
+    car.parts = repairPartState(car.parts, partId);
+    car.mods = computeEffectiveModifiers(car.parts);
+    car.engineState = car.mods.engineState;
+    car.health = Math.max(1, Math.round((car.maxHealth || BODY_HEALTH[car.params.bodyStyle] || 100) * (car.mods.overallHealth / 100)));
+    if (partId === 'all' || car.mods.overallHealth > 20) {
+      car.destroyed = false;
+      car.exploded = false;
+      car.fireTimer = 0;
+      const ch = car.group && car.group.userData && car.group.userData.chassis;
+      if (ch) {
+        ch.scale.set(1, 1, 1);
+        ch.traverse((m) => {
+          if (m.isMesh && m.material && m.material.color && m.userData._origColor != null) {
+            m.material.color.setHex(m.userData._origColor);
+          }
+        });
+      }
+    }
+    car.damaged = car.mods.overallHealth < 98;
     car.lastDamageAt = -100000;
     car.lastHitBy = null;
     car.lastDamage = 0;
     car.speed = 0;
     car.knockX = 0;
     car.knockZ = 0;
+    car.spinVel = 0;
     car.group.visible = true;
   }
 
@@ -847,7 +1003,12 @@ export class VehicleManager {
       preset: car.preset,
       turboInstalled: !!car.turboInstalled,
       turboActive: !!car.turboActive,
-      turboCharge: car.turboCharge
+      turboCharge: car.turboCharge,
+      overallHealth: car.mods ? car.mods.overallHealth : 100,
+      engineState: car.engineState || 'ok',
+      parts: car.parts || null,
+      fireCountdown: car.engineState === 'fire' ? Math.max(0, 2.5 - (car.fireTimer || 0)) : 0,
+      exploded: !!car.exploded
     };
   }
 }

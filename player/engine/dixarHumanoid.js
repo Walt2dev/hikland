@@ -19,6 +19,7 @@ import {
   DIXAR_HAIR_PRESETS
 } from './dixarHairCloth.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
+import { cloneFacecapHead, registerFacecapUpgrade } from './facecapHead.js';
 
 function attachFaceRig(group, config) {
   if (!config) return null;
@@ -558,31 +559,33 @@ export function createDixarHumanoid(opts = {}) {
   const buckleMat = makeFabricMat(cfg.accentColor, { roughness: 0.32, metalness: 0.65 }, detail);
 
   // =========================================================================
-  // 1. TORSO ANATÓMICO ESCULPIDO + ROPA (geometrías en caché compartida)
+  // 1. TORSO ANATÓMICO ESCULPIDO + ROPA SIN CLIPPING (femenino con pecho / masculino en V)
   // =========================================================================
-  const bodyGeo = cachedGeo(`torso|${gTag}`, () => {
+  const bodyGeo = cachedGeo(`torso_v2|${gTag}`, () => {
+    // El torso se viste con el material de la prenda superior (topMat), garantizando
+    // que la ropa siga exactamente el contorno corporal sin que el cuerpo se salga.
     const torsoRings = isF
       ? [
-          { y: 0.39, rx: 0.145, rz: 0.098 },
-          { y: 0.32, rx: 0.188, rz: 0.132 },
-          { y: 0.24, rx: 0.200, rz: 0.156, offsetZ: 0.014 },
-          { y: 0.13, rx: 0.168, rz: 0.130, offsetZ: 0.005 },
-          { y: 0.02, rx: 0.152, rz: 0.112 },
-          { y: -0.09, rx: 0.175, rz: 0.124 },
-          { y: -0.21, rx: 0.205, rz: 0.140 }
+          { y: 0.40, rx: 0.142, rz: 0.098 },
+          { y: 0.34, rx: 0.178, rz: 0.126, offsetZ: 0.006 },
+          { y: 0.25, rx: 0.204, rz: 0.168, offsetZ: 0.022 }, // línea de busto femenina
+          { y: 0.16, rx: 0.178, rz: 0.142, offsetZ: 0.010 }, // bajo busto
+          { y: 0.04, rx: 0.140, rz: 0.104 },                  // cintura definida
+          { y: -0.09, rx: 0.184, rz: 0.130 },                 // cadera alta
+          { y: -0.22, rx: 0.214, rz: 0.148 }                  // cadera femenina
         ]
       : [
-          { y: 0.40, rx: 0.185, rz: 0.114 },
-          { y: 0.32, rx: 0.228, rz: 0.148 },
-          { y: 0.22, rx: 0.232, rz: 0.156, offsetZ: 0.008 },
-          { y: 0.10, rx: 0.202, rz: 0.138 },
-          { y: -0.04, rx: 0.186, rz: 0.128 },
-          { y: -0.14, rx: 0.194, rz: 0.132 },
-          { y: -0.22, rx: 0.204, rz: 0.136 }
+          { y: 0.41, rx: 0.194, rz: 0.118 },
+          { y: 0.33, rx: 0.246, rz: 0.156, offsetZ: 0.008 }, // hombros anchos
+          { y: 0.22, rx: 0.244, rz: 0.166, offsetZ: 0.014 }, // pecho masculino
+          { y: 0.10, rx: 0.206, rz: 0.142, offsetZ: 0.004 }, // costillas
+          { y: -0.04, rx: 0.180, rz: 0.126 },                 // cintura atlética
+          { y: -0.14, rx: 0.188, rz: 0.130 },
+          { y: -0.22, rx: 0.196, rz: 0.134 }                  // cadera recta masculina
         ];
     return buildLoftedTubeGeometry(torsoRings, {
       radialSegs: torsoSegs,
-      ripple: 0.006,
+      ripple: 0.005,
       rippleFreq: 6,
       capTop: true,
       capBottom: true
@@ -593,34 +596,72 @@ export function createDixarHumanoid(opts = {}) {
   body.position.set(0, 1.06, 0);
   motionRoot.add(body);
 
+  // Escultura pectoral / busto integrada en el MISMO material de ropa (cero clipping)
+  let bustGroup = null;
+  if (isF) {
+    bustGroup = new THREE.Group();
+    bustGroup.name = 'female_bust_contour';
+    bustGroup.position.set(0, 0.24, 0.112);
+    const cupGeo = cachedGeo(`bustCup|${isPlayer ? 'p' : 'n'}`, () => {
+      const g = new THREE.SphereGeometry(0.088, isPlayer ? 12 : 8, isPlayer ? 10 : 7);
+      g.scale(0.98, 0.90, 0.86);
+      return g;
+    });
+    for (const s of [-1, 1]) {
+      const cup = sharedMesh(cupGeo, topMat, { castShadow: false, receiveShadow: true });
+      cup.position.set(s * 0.072, -0.006, 0.004);
+      cup.rotation.x = 0.14;
+      bustGroup.add(cup);
+    }
+    body.add(bustGroup);
+  } else {
+    // Pectorales masculinos definidos bajo la prenda superior
+    const pecGroup = new THREE.Group();
+    pecGroup.name = 'male_pec_contour';
+    pecGroup.position.set(0, 0.24, 0.106);
+    const pecGeo = cachedGeo(`malePec|${isPlayer ? 'p' : 'n'}`, () => {
+      const g = new THREE.SphereGeometry(0.095, isPlayer ? 10 : 7, isPlayer ? 8 : 6);
+      g.scale(1.18, 0.72, 0.56);
+      return g;
+    });
+    for (const s of [-1, 1]) {
+      const pec = sharedMesh(pecGeo, topMat, { castShadow: false, receiveShadow: true });
+      pec.position.set(s * 0.088, 0.0, 0.0);
+      pecGroup.add(pec);
+    }
+    body.add(pecGroup);
+  }
+
   const defaultOutfitGroup = new THREE.Group();
   defaultOutfitGroup.name = 'default_outfit_layers';
   body.add(defaultOutfitGroup);
 
-  const pelvisGeo = cachedGeo(`pelvis|${gTag}`, () => {
-    const hipRx = isF ? 0.198 : 0.196;
-    const hipRz = isF ? 0.138 : 0.134;
+  const pelvisGeo = cachedGeo(`pelvis_v2|${gTag}`, () => {
+    const hipRx = isF ? 0.214 : 0.194;
+    const hipRz = isF ? 0.148 : 0.132;
     return buildLoftedTubeGeometry([
       { y: -0.16, rx: hipRx * 0.96, rz: hipRz * 0.96 },
-      { y: -0.24, rx: hipRx * 1.01, rz: hipRz * 1.02 },
-      { y: -0.31, rx: hipRx * 0.82, rz: hipRz * 0.82 }
+      { y: -0.24, rx: hipRx * 1.02, rz: hipRz * 1.03 },
+      { y: -0.32, rx: hipRx * 0.82, rz: hipRz * 0.82 }
     ], { radialSegs: limbSegs + 2, capTop: true, capBottom: true });
   });
   body.add(sharedMesh(pelvisGeo, bottomMat, { name: 'pelvis' }));
 
-  const collarGeo = cachedGeo(`collar|${isF ? 'f' : 'm'}`, () => {
-    const g = new THREE.TorusGeometry(isF ? 0.112 : 0.128, 0.018, 6, 12);
-    g.scale(1.0, 0.78, 0.85);
+  const collarGeo = cachedGeo(`collar_v2|${isF ? 'f' : 'm'}`, () => {
+    const g = new THREE.TorusGeometry(isF ? 0.112 : 0.132, 0.018, 6, 12);
+    g.scale(1.0, 0.78, 0.86);
     return g;
   });
   const collarMesh = sharedMesh(collarGeo, cfg.topStyle === 'chamarra' ? topMat : innerShirtMat);
   collarMesh.rotation.x = Math.PI * 0.5;
-  collarMesh.position.set(0, 0.39, 0.005);
+  collarMesh.position.set(0, 0.39, 0.006);
   defaultOutfitGroup.add(collarMesh);
 
-  const beltGeo = cachedGeo(`belt|${isF ? 'f' : 'm'}`, () => {
-    const g = new THREE.TorusGeometry(isF ? 0.184 : 0.198, 0.020, 5, 14);
-    g.scale(1.0, 0.72, (isF ? 0.130 : 0.136) / (isF ? 0.184 : 0.198));
+  const beltGeo = cachedGeo(`belt_v2|${isF ? 'f' : 'm'}`, () => {
+    const rx = isF ? 0.198 : 0.194;
+    const rz = isF ? 0.140 : 0.134;
+    const g = new THREE.TorusGeometry(rx, 0.020, 5, 14);
+    g.scale(1.0, 0.74, rz / rx);
     return g;
   });
   const beltMesh = sharedMesh(beltGeo, beltMat);
@@ -630,20 +671,22 @@ export function createDixarHumanoid(opts = {}) {
 
   const buckleGeo = cachedGeo('buckle', () => new THREE.BoxGeometry(0.068, 0.046, 0.022));
   const buckleMesh = sharedMesh(buckleGeo, buckleMat);
-  buckleMesh.position.set(0, -0.15, (isF ? 0.132 : 0.138) + 0.014);
+  buckleMesh.position.set(0, -0.15, (isF ? 0.146 : 0.140) + 0.016);
   defaultOutfitGroup.add(buckleMesh);
 
+  // Margen exterior sobre el pecho para evitar clipping en chamarra / solapas / corbata
+  const chestFrontZ = isF ? 0.186 : 0.172;
   if (cfg.topStyle === 'chamarra' || cfg.topStyle === 'royal_coat') {
-    const innerChestGeo = cachedGeo('innerChest', () => new THREE.CylinderGeometry(0.085, 0.075, 0.48, 8, 1, false, -0.58, 1.16));
+    const innerChestGeo = cachedGeo('innerChest', () => new THREE.CylinderGeometry(0.088, 0.078, 0.48, 8, 1, false, -0.58, 1.16));
     const innerChest = sharedMesh(innerChestGeo, innerShirtMat);
-    innerChest.position.set(0, 0.12, isF ? 0.082 : 0.088);
+    innerChest.position.set(0, 0.12, chestFrontZ - 0.078);
     defaultOutfitGroup.add(innerChest);
 
     const lapelGeo = cachedGeo('lapel', () => new THREE.BoxGeometry(0.055, 0.30, 0.026));
     const lapelMat = makeFabricMat(mixHex(cfg.topColor, 0x101824, 0.22), {}, detail);
     for (const s of [-1, 1]) {
       const lapel = sharedMesh(lapelGeo, lapelMat);
-      lapel.position.set(s * 0.088, 0.22, isF ? 0.145 : 0.152);
+      lapel.position.set(s * (isF ? 0.095 : 0.096), 0.22, chestFrontZ - 0.008);
       lapel.rotation.z = s * -0.14;
       lapel.rotation.y = s * 0.24;
       defaultOutfitGroup.add(lapel);
@@ -651,8 +694,8 @@ export function createDixarHumanoid(opts = {}) {
 
     const coatTail = buildFluidHemOrCoatTail({
       drop: cfg.topStyle === 'royal_coat' ? 0.36 : 0.21,
-      waistRx: isF ? 0.205 : 0.214,
-      waistRz: isF ? 0.144 : 0.148,
+      waistRx: isF ? 0.222 : 0.214,
+      waistRz: isF ? 0.156 : 0.148,
       flare: cfg.topStyle === 'royal_coat' ? 1.38 : 1.20,
       color: cfg.topColor,
       map: topTex,
@@ -665,8 +708,8 @@ export function createDixarHumanoid(opts = {}) {
   } else if (cfg.topStyle === 'tunic' || cfg.topStyle === 'blusa') {
     const tunicHem = buildFluidHemOrCoatTail({
       drop: cfg.topStyle === 'tunic' ? 0.28 : 0.17,
-      waistRx: isF ? 0.202 : 0.206,
-      waistRz: isF ? 0.142 : 0.142,
+      waistRx: isF ? 0.220 : 0.208,
+      waistRz: isF ? 0.154 : 0.144,
       flare: cfg.topStyle === 'tunic' ? 1.32 : 1.18,
       color: cfg.topColor,
       map: topTex,
@@ -679,8 +722,8 @@ export function createDixarHumanoid(opts = {}) {
   } else {
     const shirtHem = buildFluidHemOrCoatTail({
       drop: 0.11,
-      waistRx: isF ? 0.200 : 0.208,
-      waistRz: isF ? 0.140 : 0.142,
+      waistRx: isF ? 0.218 : 0.208,
+      waistRz: isF ? 0.152 : 0.144,
       flare: 1.09,
       color: cfg.topColor,
       map: topTex,
@@ -699,8 +742,8 @@ export function createDixarHumanoid(opts = {}) {
       lengthStyle: skirtLen,
       color: cfg.bottomColor,
       map: botTex,
-      waistRx: isF ? 0.202 : 0.204,
-      waistRz: isF ? 0.144 : 0.142,
+      waistRx: isF ? 0.222 : 0.206,
+      waistRz: isF ? 0.158 : 0.144,
       flowUniforms,
       detail
     });
@@ -749,10 +792,36 @@ export function createDixarHumanoid(opts = {}) {
 
   // Nariz esculpida Dixar3D (puente + punta + aletas nasales suaves)
   const noseBridgeGeo = cachedGeo(`noseB|${isF ? 'f' : 'm'}`, () => new THREE.ConeGeometry(isF ? 0.016 : 0.020, 0.056, 6));
+  // Cabeza real facecap.glb (52 morph targets ARKit) — se activa en cuanto termina la carga única
+  const headParts = new THREE.Group();
+  headParts.name = 'procedural_face_parts';
+  head.add(headParts);
+  let facecapCtrl = null;
+  let disposed = false;
+
+  const tryAttachFacecap = () => {
+    if (disposed || facecapCtrl) return;
+    const fc = cloneFacecapHead({
+      isFemale: isF,
+      skinColor: cfg.skinColor,
+      eyeColor: cfg.eyeColor,
+      detail,
+      targetHeight: isF ? 0.296 : 0.312
+    });
+    if (!fc) return;
+    facecapCtrl = fc;
+    // Ocultar piezas procedurales del rostro para no encimarlas con facecap.glb
+    head.material = new THREE.MeshBasicMaterial({ visible: false });
+    headParts.visible = false;
+    head.add(fc.object);
+  };
+  const unregisterFacecap = registerFacecapUpgrade(tryAttachFacecap);
+  tryAttachFacecap();
+
   const noseBridge = sharedMesh(noseBridgeGeo, skinMat);
   noseBridge.position.set(0, -0.006, headRadius * 0.985);
   noseBridge.rotation.x = 0.24;
-  head.add(noseBridge);
+  headParts.add(noseBridge);
 
   const noseTipGeo = cachedGeo(`noseT|${isF ? 'f' : 'm'}`, () => {
     const g = new THREE.SphereGeometry(isF ? 0.014 : 0.017, 7, 5);
@@ -761,13 +830,13 @@ export function createDixarHumanoid(opts = {}) {
   });
   const noseTip = sharedMesh(noseTipGeo, skinMat);
   noseTip.position.set(0, -0.026, headRadius * 1.028);
-  head.add(noseTip);
+  headParts.add(noseTip);
 
   const alarGeo = cachedGeo('noseAlar', () => new THREE.SphereGeometry(0.0085, 5, 4));
   for (const s of [-1, 1]) {
     const alar = sharedMesh(alarGeo, skinMat);
     alar.position.set(s * (isF ? 0.011 : 0.013), -0.030, headRadius * 0.99);
-    head.add(alar);
+    headParts.add(alar);
   }
 
   // Orejas esculpidas (geometría compartida)
@@ -780,7 +849,7 @@ export function createDixarHumanoid(opts = {}) {
     const ear = sharedMesh(earGeo, skinMat);
     ear.position.set(s * headRadius * 0.89, -0.005, -0.008);
     ear.rotation.y = s * -0.22;
-    head.add(ear);
+    headParts.add(ear);
   }
 
   // Ojos realistas Dixar3D (materiales y geometrías compartidos)
@@ -835,14 +904,14 @@ export function createDixarHumanoid(opts = {}) {
     eyeGroup.add(lidPivot);
     eyelids.push(lidPivot);
 
-    head.add(eyeGroup);
+    headParts.add(eyeGroup);
   }
 
   // Cejas 3D Dixar3D articulables (se elevan o fruncen al hablar/gesticular)
   const brows = buildDixarEyebrows({ color: cfg.hairColor, arched: isF, radius: headRadius });
   const browL = brows.userData.browL || null;
   const browR = brows.userData.browR || null;
-  head.add(brows);
+  headParts.add(brows);
 
   // =========================================================================
   // BOCA Y MANDÍBULA ARTICULADA DIXAR3D (cavidad oral + dientes + labio sup/inf + mentón)
@@ -910,7 +979,7 @@ export function createDixarHumanoid(opts = {}) {
   jawPivot.add(chinCap);
 
   mouthGroup.add(jawPivot);
-  head.add(mouthGroup);
+  headParts.add(mouthGroup);
 
   // Cabello 3D Dixar3D
   const hairHolder = new THREE.Group();
@@ -943,8 +1012,8 @@ export function createDixarHumanoid(opts = {}) {
   // =========================================================================
   const longSleeve = cfg.topStyle === 'chamarra' || cfg.topStyle === 'cuadros' || cfg.topStyle === 'royal_coat';
   const sleeveless = cfg.topStyle === 'tunic';
-  const shoulderX = isF ? 0.235 : 0.275;
-  const armRBase = isF ? 0.056 : 0.068;
+  const shoulderX = isF ? 0.228 : 0.288;
+  const armRBase = isF ? 0.054 : 0.072;
 
   const armL = new THREE.Group();
   const armR = new THREE.Group();
@@ -1276,8 +1345,8 @@ export function createDixarHumanoid(opts = {}) {
 
     const tail = tag(buildFluidHemOrCoatTail({
       drop: outfit.accessory === 'cape' ? 0.28 : 0.20,
-      waistRx: isF ? 0.208 : 0.218,
-      waistRz: isF ? 0.148 : 0.152,
+      waistRx: isF ? 0.224 : 0.218,
+      waistRz: isF ? 0.160 : 0.152,
       flare: 1.24,
       color: outfit.torso,
       openFront: true,
@@ -1306,7 +1375,7 @@ export function createDixarHumanoid(opts = {}) {
       const tie = tag(new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.36, 4), accentMat));
       tie.rotation.x = Math.PI;
       tie.scale.set(1.0, 1.0, 0.32);
-      tie.position.set(0, 0.18, isF ? 0.158 : 0.162);
+      tie.position.set(0, 0.18, isF ? 0.194 : 0.178);
       body.add(tie);
     } else if (outfit.accessory === 'belt') {
       const sash = tag(new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.192 : 0.204, 0.026, 6, 14), accentMat));
@@ -1509,6 +1578,19 @@ export function createDixarHumanoid(opts = {}) {
       // Gesticulación bucal y facial Dixar3D (visemas + cejas + asentimiento)
       applyMouthPose(safeDt, time);
 
+      // Si facecap.glb está activo, refleja los 52 blendshapes ARKit (parpadeo + habla real)
+      if (facecapCtrl) {
+        facecapCtrl.applyFaceState({
+          blink: blinkAmt,
+          jawOpen: speech.jawOpen,
+          mouthWidth: speech.mouthWidth,
+          lipPucker: speech.lipPucker,
+          upperRaise: speech.upperRaise,
+          smile: speech.exprSmile,
+          browLift: speech.browLift
+        });
+      }
+
       const state = motion.state || 'idle';
       const speed = Number.isFinite(motion.speed) ? motion.speed : 0;
       const aiming = !!motion.aiming;
@@ -1688,6 +1770,18 @@ export function createDixarHumanoid(opts = {}) {
       head.rotation.y = lerp(head.rotation.y, -torsoTwist * 0.6 + (state === 'idle' ? Math.sin(time * 0.72) * 0.06 : 0), safeDt * 6);
       head.rotation.z = lerp(head.rotation.z, speech.headTilt, safeDt * 7);
 
+      // Física sutil de gravedad en busto y prendas al caminar/correr (estética natural sin clipping)
+      if (bustGroup) {
+        const moveAmp = state === 'run' ? 0.014 : (state === 'walk' ? 0.007 : 0.002);
+        const gravLag = -Math.sin(phase * 2.0 - 0.85) * moveAmp;
+        bustGroup.position.y = lerp(bustGroup.position.y, 0.24 + gravLag, Math.min(1, safeDt * 14));
+        bustGroup.rotation.x = lerp(bustGroup.rotation.x, 0.05 + lean * 0.28 + gravLag * 3.0, Math.min(1, safeDt * 12));
+      }
+      if (defaultOutfitGroup) {
+        const swayZ = state === 'run' ? -torsoTwist * 0.22 : (state === 'walk' ? -torsoTwist * 0.14 : 0);
+        defaultOutfitGroup.rotation.z = lerp(defaultOutfitGroup.rotation.z, swayZ, Math.min(1, safeDt * 10));
+      }
+
       if (flowUniforms) {
         updateFlowUniforms(flowUniforms, safeDt, {
           state,
@@ -1699,6 +1793,9 @@ export function createDixarHumanoid(opts = {}) {
       }
     },
     dispose: () => {
+      disposed = true;
+      unregisterFacecap();
+      if (facecapCtrl) { try { facecapCtrl.dispose(); } catch {} facecapCtrl = null; }
       if (faceRig) faceRig.dispose();
       group.traverse(disposeNode);
     }

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07080f" />
   <title>TALLER HIKLAND · Showroom 3D de 60 Vehículos</title>
   <link rel="icon" href="../favicon.png" type="image/png" />
-  <link rel="stylesheet" href="./taller.css?v=20261226carousel" />
+  <link rel="stylesheet" href="./taller.css?v=20261226burnout" />
   <script type="importmap">
     {
       "imports": {
@@ -99,6 +99,12 @@
           <span class="toggle-text">Instalar Turbo (Shift / Sprint)</span>
         </label>
         <p class="hint">Boost inmediato al conducir en Mundo Vivo y en pistas de Rally.</p>
+      </section>
+
+      <section class="group" id="parts-group">
+        <h3>Piezas y Mejoras (Tiers 1–4)</h3>
+        <div id="parts-bars" class="parts-bars"></div>
+        <div id="parts-grid" class="parts-grid"></div>
       </section>
 
       <section class="group">
@@ -215,7 +221,7 @@
 
   <div id="toast" class="toast" role="status"></div>
 
-  <script type="module" src="./taller.js?v=20261226carousel"></script>
+  <script type="module" src="./taller.js?v=20261226burnout"></script>
   <script type="module">
     import { trackGameSession } from '../player/engine/accountTracker.js';
     trackGameSession('hikland.taller');

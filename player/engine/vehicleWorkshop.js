@@ -12,6 +12,18 @@ import {
   getPaintSwatches
 } from './vehicleFactory.js?v=20261225fleet60';
 import { OFFICIAL_VEHICLES, VEHICLE_CATEGORIES } from './vehicleCatalog.js';
+import {
+  PART_IDS,
+  VEHICLE_PARTS,
+  normalizePartsState,
+  computeDisplayStats,
+  computeOverallHealth,
+  getRepairCost,
+  getRepairAllCost,
+  getUpgradeInfo,
+  repairPart,
+  wearStatusColor
+} from './vehicleParts.js';
 
 const STORAGE_PREFIX = 'hikland_vehicle_workshop_v1_';
 
@@ -155,6 +167,35 @@ function injectWorkshopStyles() {
     }
     .hk-ws-studio h3 { margin: 0; font-size: 1.02rem; color: #fff; }
     .hk-ws-studio p { margin: 0; font-size: .75rem; color: #bcd0ec; line-height: 1.4; }
+    .hk-ws-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 680px) { .hk-ws-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .hk-ws-bar-box { padding: 6px 8px; border-radius: 9px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+    .hk-ws-bar-head { display: flex; justify-content: space-between; font: 700 .56rem monospace; color: #b9cde8; margin-bottom: 4px; }
+    .hk-ws-bar-head b { color: #ffd166; }
+    .hk-ws-bar-track { height: 5px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
+    .hk-ws-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5ee7ff, #ffd166); transition: width .2s ease; }
+    .hk-ws-subtabs { display: flex; gap: 6px; }
+    .hk-ws-subtab {
+      flex: 1; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(142,172,220,.25);
+      background: rgba(255,255,255,.04); color: #cde0ff; font: 800 .66rem monospace; cursor: pointer;
+    }
+    .hk-ws-subtab.active { border-color: #ffd166; background: rgba(255,209,102,.18); color: #fff6dc; }
+    .hk-ws-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+    .hk-ws-part {
+      padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(142,172,220,.22);
+      background: rgba(255,255,255,.03); display: flex; flex-direction: column; gap: 6px;
+    }
+    .hk-ws-part-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: .78rem; color: #fff; font-weight: 700; }
+    .hk-ws-part-tier { font: 800 .56rem monospace; color: #5ee7ff; padding: 2px 6px; border-radius: 999px; background: rgba(94,231,255,.12); }
+    .hk-ws-wear-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
+    .hk-ws-wear-fill { height: 100%; border-radius: 999px; transition: width .2s ease; }
+    .hk-ws-part-acts { display: flex; gap: 6px; }
+    .hk-ws-mini {
+      flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(94,231,255,.35);
+      background: rgba(94,231,255,.10); color: #dcf8ff; font: 800 .60rem monospace; cursor: pointer;
+    }
+    .hk-ws-mini.repair { border-color: rgba(125,255,174,.42); background: rgba(125,255,174,.12); color: #caffdf; }
+    .hk-ws-mini:disabled { opacity: .45; cursor: not-allowed; }
     .hk-ws-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .hk-ws-stat {
       padding: 7px 8px; border-radius: 10px; background: rgba(255,255,255,.04);
@@ -318,8 +359,54 @@ export class VehicleWorkshopSystem {
       rimId: saved.rimId || preset.rimId || 'sport',
       rimColor: saved.rimColor || preset.rimColor || '#c8d0d8',
       taillightShape: saved.taillightShape || preset.taillightShape || (id === 'mustang' ? 'tribar' : 'classic'),
-      taillightColor: saved.taillightColor || preset.taillightColor || '#ff2424'
+      taillightColor: saved.taillightColor || preset.taillightColor || '#ff2424',
+      parts: normalizePartsState(saved.parts)
     };
+  }
+
+  getVehicleParts(id) {
+    return normalizePartsState((this.state.configs[id] && this.state.configs[id].parts) || null);
+  }
+
+  syncVehicleWear(id, parts) {
+    if (!id || !parts) return;
+    const cur = this.getVehicleConfig(id);
+    const norm = normalizePartsState(parts);
+    // Preserva los tiers guardados en el taller y actualiza el desgaste actual
+    cur.parts = { tiers: { ...cur.parts.tiers, ...norm.tiers }, wear: { ...norm.wear } };
+    this.state.configs[id] = cur;
+    this.save();
+  }
+
+  repairVehiclePart(id, partId = 'all') {
+    if (!this.isUnlocked(id)) return { ok: false, reason: 'Desbloquea primero este vehículo.' };
+    const parts = this.getVehicleParts(id);
+    const cost = partId === 'all' ? getRepairAllCost(parts) : getRepairCost(parts, partId);
+    if (cost <= 0) return { ok: true, cost: 0 };
+    if (this.getDraccoins() < cost) return { ok: false, reason: `Necesitas ${cost} D para reparar.` };
+    if (!this.spendDraccoins(cost)) return { ok: false, reason: 'No se pudo completar el cobro.' };
+    const next = repairPart(parts, partId);
+    this.updateVehicleConfig(id, { parts: next });
+    const label = partId === 'all' ? 'todas las piezas' : (VEHICLE_PARTS[partId] ? VEHICLE_PARTS[partId].name : partId);
+    this.onToast('🔧 Reparación lista', `Se reparó ${label} por ${cost} D.`);
+    return { ok: true, cost, parts: next };
+  }
+
+  upgradeVehiclePart(id, partId) {
+    if (!this.isUnlocked(id)) return { ok: false, reason: 'Desbloquea primero este vehículo.' };
+    const parts = this.getVehicleParts(id);
+    const info = getUpgradeInfo(parts, partId);
+    if (!info || info.maxed) return { ok: false, reason: 'Esta pieza ya está en el nivel máximo (Tier 4).' };
+    const cost = info.next.price;
+    if (this.getDraccoins() < cost) return { ok: false, reason: `Necesitas ${cost} D para instalar ${info.next.name}.` };
+    if (!this.spendDraccoins(cost)) return { ok: false, reason: 'No se pudo completar el cobro.' };
+    const next = normalizePartsState(parts);
+    next.tiers[partId] = info.curIdx + 1;
+    next.wear[partId] = 100; // pieza nueva viene al 100%
+    this.updateVehicleConfig(id, { parts: next });
+    if (this.coreEconomy && this.coreEconomy.addProfessionXp) this.coreEconomy.addProfessionXp('mecanico', 10);
+    this.onToast(`⚡ ${info.part.name} · Tier ${info.next.tier}`, `Instalado: ${info.next.name} (-${cost} D).`);
+    return { ok: true, cost, parts: next };
   }
 
   updateVehicleConfig(id, patch) {
@@ -625,6 +712,58 @@ export class VehicleWorkshopSystem {
     const tailShapes = getTaillightShapes();
     const tailColors = getTaillightColors();
 
+    const parts = this.getVehicleParts(selId);
+    const overallHp = computeOverallHealth(parts);
+    const repairAllCost = getRepairAllCost(parts);
+    const stats = computeDisplayStats(preset, parts);
+    const studioTab = this._studioTab || 'parts';
+
+    const barsHtml = `<div class="hk-ws-bars">
+      ${[
+        ['VELOCIDAD', stats.velocidad],
+        ['CONTROL', stats.control],
+        ['RENDIMIENTO', stats.rendimiento],
+        ['RESISTENCIA', stats.resistencia],
+        ['SUSPENSIÓN', stats.suspension]
+      ].map(([lbl, val]) => `<div class="hk-ws-bar-box">
+        <div class="hk-ws-bar-head"><span>${lbl}</span><b>${val}</b></div>
+        <div class="hk-ws-bar-track"><div class="hk-ws-bar-fill" style="width:${val}%"></div></div>
+      </div>`).join('')}
+    </div>`;
+
+    const partsHtml = `
+      ${repairAllCost > 0 && unlocked ? `<button type="button" class="hk-ws-btn" id="hk-ws-repair-all" style="border-color:rgba(125,255,174,.55);background:rgba(125,255,174,.14);color:#caffdf;">
+        🔧 Reparar todas las piezas dañadas · ${repairAllCost} D (15% desc. · Integridad ${overallHp}%)
+      </button>` : ''}
+      <div class="hk-ws-parts">
+        ${PART_IDS.map((pid) => {
+          const info = getUpgradeInfo(parts, pid);
+          const wear = Math.round(parts.wear[pid] ?? 100);
+          const repCost = getRepairCost(parts, pid);
+          const col = wearStatusColor(wear);
+          return `<div class="hk-ws-part">
+            <div class="hk-ws-part-top">
+              <span>${info.part.icon} ${esc(info.part.name)}</span>
+              <span class="hk-ws-part-tier">T${info.current.tier} · ${esc(info.current.name)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font:700 .56rem monospace;color:#9db6da;">
+              <span>${esc(info.part.statLabel)}</span>
+              <b style="color:${col}">${wear}%</b>
+            </div>
+            <div class="hk-ws-wear-track"><div class="hk-ws-wear-fill" style="width:${wear}%;background:${col}"></div></div>
+            <div class="hk-ws-part-acts">
+              ${repCost > 0
+                ? `<button type="button" class="hk-ws-mini repair" data-ws-repair="${pid}" ${unlocked && coins >= repCost ? '' : 'disabled'}>Reparar ${repCost} D</button>`
+                : `<button type="button" class="hk-ws-mini repair" disabled>✓ Intacta</button>`}
+              ${info.next
+                ? `<button type="button" class="hk-ws-mini" data-ws-upgrade="${pid}" ${unlocked && coins >= info.next.price ? '' : 'disabled'}>⬆ T${info.next.tier} ${esc(info.next.name)} · ${info.next.price} D</button>`
+                : `<button type="button" class="hk-ws-mini" disabled>★ MAX (T4)</button>`}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+
     const customHtml = `
       <div>
         <span class="hk-ws-sec-label">COLOR DE CARROCERÍA</span>
@@ -693,8 +832,11 @@ export class VehicleWorkshopSystem {
       : '';
 
     const canBuy = coins >= effPrice && (!req || req.satisfied);
+    const needsRepairToDrive = unlocked && overallHp <= 10;
     const actionHtml = unlocked
-      ? `<button type="button" class="hk-ws-btn" id="hk-ws-spawn">🚗 Sacar ${esc(item.name)} del taller (tanque lleno)</button>${upgradeBtn}`
+      ? (needsRepairToDrive
+        ? `<button type="button" class="hk-ws-btn buy" id="hk-ws-repair-drive">💥 Vehículo destruido · Reparar todo y sacar (${repairAllCost} D)</button>${upgradeBtn}`
+        : `<button type="button" class="hk-ws-btn" id="hk-ws-spawn">🚗 Sacar ${esc(item.name)} del taller (tanque lleno · ${overallHp}% integridad)</button>${upgradeBtn}`)
       : `${reqBanner}<button type="button" class="hk-ws-btn buy" id="hk-ws-buy" ${canBuy ? '' : 'disabled'}>
           ${req && !req.satisfied
             ? `🔧 Falta ${req.item.name} (${req.have}/${req.qty})`
@@ -719,12 +861,12 @@ export class VehicleWorkshopSystem {
           <h3>${esc(item.name)}</h3>
           <p>${esc(item.desc)}</p>
         </div>
-        <div class="hk-ws-stats">
-          <div class="hk-ws-stat">VELOCIDAD<b>${Math.round((preset.maxSpeed || 30) * (hasEff ? effBonuses.speedMult : 1) * 3.6)} km/h</b></div>
-          <div class="hk-ws-stat">ACELERACIÓN<b>${preset.accel || 14}</b></div>
-          <div class="hk-ws-stat">CONSUMO / TIPO<b>${hasEff ? `-${effGasPct}% Gas` : (preset.flight ? 'Vuelo' : (preset.water ? 'Agua' : (preset.turbo ? 'Turbo' : 'Estándar')))}</b></div>
+        ${barsHtml}
+        <div class="hk-ws-subtabs">
+          <button type="button" class="hk-ws-subtab ${studioTab === 'parts' ? 'active' : ''}" data-ws-tab="parts">🔧 Partes y Reparación (${overallHp}%)</button>
+          <button type="button" class="hk-ws-subtab ${studioTab === 'paint' ? 'active' : ''}" data-ws-tab="paint">🎨 Pintura, Rines y Luces</button>
         </div>
-        ${customHtml}
+        ${studioTab === 'parts' ? partsHtml : customHtml}
         ${actionHtml}
         ${this.onOpenCoreEconomy ? `<button type="button" class="hk-ws-btn" id="hk-ws-core-econ" style="margin-top:6px;border-color:rgba(255,209,102,.55);background:linear-gradient(135deg,rgba(255,209,102,.18),rgba(94,231,255,.10));color:#fff0bd;">⚒️ Abrir Forja del Herrero, Banco Mecánico y Mercado Vivo (Tecla 7)</button>` : ''}
         ${this.onOpenCircularEconomy ? `<button type="button" class="hk-ws-btn" id="hk-ws-circular" style="margin-top:6px;border-color:rgba(125,255,174,.55);background:linear-gradient(135deg,rgba(125,255,174,.18),rgba(94,231,255,.12));color:#d8ffe9;">♻️ Misiones de Carga y Economía Circular (Decenio 10 Años)</button>` : ''}
@@ -788,6 +930,42 @@ export class VehicleWorkshopSystem {
         this.renderModal();
       });
     });
+    layout.querySelectorAll('[data-ws-tab]').forEach((el) => {
+      el.addEventListener('click', () => {
+        this._studioTab = el.dataset.wsTab || 'parts';
+        this.renderModal();
+      });
+    });
+    const repAllBtn = layout.querySelector('#hk-ws-repair-all');
+    if (repAllBtn) {
+      repAllBtn.addEventListener('click', () => {
+        const res = this.repairVehiclePart(selId, 'all');
+        if (!res.ok) this.onToast('Taller Hikland', res.reason);
+        this.renderModal();
+      });
+    }
+    const repDriveBtn = layout.querySelector('#hk-ws-repair-drive');
+    if (repDriveBtn) {
+      repDriveBtn.addEventListener('click', () => {
+        const res = this.repairVehiclePart(selId, 'all');
+        if (!res.ok) { this.onToast('Taller Hikland', res.reason); return; }
+        this.renderModal();
+      });
+    }
+    layout.querySelectorAll('[data-ws-repair]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = this.repairVehiclePart(selId, el.dataset.wsRepair);
+        if (!res.ok) this.onToast('Taller Hikland', res.reason);
+        this.renderModal();
+      });
+    });
+    layout.querySelectorAll('[data-ws-upgrade]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const res = this.upgradeVehiclePart(selId, el.dataset.wsUpgrade);
+        if (!res.ok) this.onToast('Taller Hikland', res.reason);
+        this.renderModal();
+      });
+    });
     layout.querySelectorAll('[data-ws-color]').forEach((el) => {
       el.addEventListener('click', () => { this.updateVehicleConfig(selId, { color: el.dataset.wsColor }); this.renderModal(); });
     });
@@ -831,10 +1009,12 @@ export class VehicleWorkshopSystem {
         this.onSpawnVehicle({
           ...latestPreset,
           ...latestCfg,
+          parts: this.getVehicleParts(selId),
           maxSpeed: (latestPreset.maxSpeed || 30) * (effUp ? effB.speedMult : 1),
           burnRate: (latestPreset.burnRate || 0.85) * (effUp ? effB.burnMult : 1),
           capacity: (latestPreset.capacity || 60) * (effUp ? effB.capacityMult : 1),
           id: selId,
+          presetId: selId,
           bodyStyle: latestPreset.bodyStyle || selId
         }, this.deliverySpot);
         this.onToast('¡Vehículo listo!', `${item.name} te espera afuera del Taller Hikland con tanque lleno${effUp ? ' (Kit de Eficiencia activo)' : ''} (pulsa F para subir).`);
