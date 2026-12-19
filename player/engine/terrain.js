@@ -17,7 +17,7 @@ import {
   isBridgePath,
   isDarkBand
 } from './regions.js?v=20261224courts';
-import { ensenaruaCoastHeightOverride, ensenaruaCoastColorOverride } from './ensenaruaCoast.js?v=20261224ensenada';
+import { ensenaruaCoastHeightOverride, ensenaruaCoastColorOverride } from './ensenaruaCoast.js?v=20261227campanilla';
 
 export const CITY_RADIUS = 220;
 export const WORLD_RADIUS = 760;

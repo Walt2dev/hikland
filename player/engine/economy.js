@@ -67,7 +67,7 @@ export function getEconomy() {
 export function defaultProfile() {
   return {
     version: 1,
-    draccoins: 0,
+    draccoins: 6000,
     ownedWeapons: ['pistol'],
     grappleOwned: false
   };

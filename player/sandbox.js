@@ -8,7 +8,7 @@ import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mount
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
 import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
-import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261224ensenada';
+import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261227campanilla';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
 import { VehicleManager } from './engine/vehicles.js?v=20261226burnout';
 import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
@@ -16,7 +16,7 @@ import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261227anime';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261227physique';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -122,7 +122,9 @@ import {
   loadAutoSave,
   clearAutoSave
 } from './engine/saveGame.js?v=20261224bolsa';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261227anime';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261227physique';
+import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
+import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -295,6 +297,9 @@ const state = {
   playerMotionSpeed: 0,
   stamina: 1,
   staminaMax: 1,
+  staminaLevel: 1,
+  staminaXp: 0,
+  staminaLoaded: false,
   exhausted: false,
   sprinting: false,
   walkHold: 0,
@@ -454,6 +459,8 @@ let citizenMarket = null;
 let livingCommerce = null;
 let vehicleWorkshop = null;
 let vehicleFx = null;
+let physiqueSystem = null;
+let rpgBag = null;
 let circularEconomy = null;
 let petFollowers = null;
 let houseInterior = null;
@@ -1198,6 +1205,42 @@ async function buildWorld(opts = {}) {
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
   });
+  rpgBag = new RpgInventorySystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getCurrency: () => Math.max(0, Math.round(Number(player.draccoins) || 0)),
+    setCurrency: (val) => {
+      player.draccoins = Math.max(0, Math.round(Number(val) || 0));
+      try { persistPlayer(player); } catch {}
+      updateHUD();
+    },
+    onToast: (t, m) => showClueToast(t, m),
+    onUseItem: (def) => {
+      if (def.hp) player.hp = Math.min(100, (player.hp || 100) + def.hp);
+      if (def.stamina) state.stamina = Math.min(1, (state.stamina || 0) + def.stamina);
+      if (def.calories && physiqueSystem) physiqueSystem.eatMeal(def.calories);
+      updateHUD();
+    },
+    onSummonVehicle: (vehId) => {
+      if (!vehicles) return;
+      const preset = vehicles.getPreset(vehId);
+      if (!preset) return;
+      const sx = player.x + Math.sin(player.yaw || 0) * 5;
+      const sz = player.z + Math.cos(player.yaw || 0) * 5;
+      const sy = world && world.getGround ? world.getGround(sx, sz, player.y + 2) : terrain.heightAt(sx, sz);
+      const car = vehicles.spawnCustom({ name: preset.name, params: { ...preset, presetId: preset.id } }, sx, sz, player.yaw || 0, 'garage', sy);
+      if (car) {
+        car.ownedByPlayer = true;
+        car.fuel = car.capacity;
+        showClueToast('🚗 Vehículo invocado', `${preset.name} listo frente a ti.`);
+      }
+    },
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen) {
+        requestLock();
+      }
+    }
+  });
+  if (typeof window !== 'undefined') window.__hiklandBag = rpgBag;
   if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
   vehicleFx = new VehicleFxSystem(scene);
   dialogue = new DialogueEngine(terrain.seedHash, {
@@ -1905,6 +1948,8 @@ async function buildWorld(opts = {}) {
       if (item.hp) player.hp = Math.min(100, (player.hp || 100) + item.hp);
       if (item.stamina) state.stamina = Math.min(1, (state.stamina || 0) + item.stamina);
       if (item.buff && itemEffects) itemEffects.apply(item.buff);
+      // Comer alimentos suma calorías -> sin ejercicio el exceso se vuelve panza
+      if (physiqueSystem && (item.hp || item.stamina)) physiqueSystem.eatMeal(item.calories || 20);
       updateHUD();
     },
     onSpawnVehicle: (item, biz) => {
@@ -2658,6 +2703,42 @@ async function buildSectorWorld(slide) {
   vehicles = new VehicleManager(scene, vehiclePresets, {
     onSteal: () => { state.lastAction = 'stole_car'; state.lastActionAt = performance.now(); state.stoleCar = true; }
   });
+  rpgBag = new RpgInventorySystem({
+    seed: state.seedText || terrain.seedText || 'marcopolo',
+    getCurrency: () => Math.max(0, Math.round(Number(player.draccoins) || 0)),
+    setCurrency: (val) => {
+      player.draccoins = Math.max(0, Math.round(Number(val) || 0));
+      try { persistPlayer(player); } catch {}
+      updateHUD();
+    },
+    onToast: (t, m) => showClueToast(t, m),
+    onUseItem: (def) => {
+      if (def.hp) player.hp = Math.min(100, (player.hp || 100) + def.hp);
+      if (def.stamina) state.stamina = Math.min(1, (state.stamina || 0) + def.stamina);
+      if (def.calories && physiqueSystem) physiqueSystem.eatMeal(def.calories);
+      updateHUD();
+    },
+    onSummonVehicle: (vehId) => {
+      if (!vehicles) return;
+      const preset = vehicles.getPreset(vehId);
+      if (!preset) return;
+      const sx = player.x + Math.sin(player.yaw || 0) * 5;
+      const sz = player.z + Math.cos(player.yaw || 0) * 5;
+      const sy = world && world.getGround ? world.getGround(sx, sz, player.y + 2) : terrain.heightAt(sx, sz);
+      const car = vehicles.spawnCustom({ name: preset.name, params: { ...preset, presetId: preset.id } }, sx, sz, player.yaw || 0, 'garage', sy);
+      if (car) {
+        car.ownedByPlayer = true;
+        car.fuel = car.capacity;
+        showClueToast('🚗 Vehículo invocado', `${preset.name} listo frente a ti.`);
+      }
+    },
+    onClose: () => {
+      if (state.started && !state.dialogueState && !state.journalOpen && !state.mapOpen && !state.chatOpen && !state.controlsOpen) {
+        requestLock();
+      }
+    }
+  });
+  if (typeof window !== 'undefined') window.__hiklandBag = rpgBag;
   if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
   vehicleFx = new VehicleFxSystem(scene);
   const storyData = Array.isArray(state.quest.story) ? { nodes: state.quest.story } : (state.quest.story || { nodes: [] });
@@ -3293,6 +3374,9 @@ async function createPlayerCharacter(entry, texture, appearanceOverride = null) 
   attachPlayerWeapon();
   if (exoskeleton) exoskeleton.attachVisual(player.characterApi, scene);
   if (livingCommerce) livingCommerce.applyStyleToCharacter(player.characterApi);
+  if (physiqueSystem && player.characterApi && player.characterApi.setPhysique) {
+    player.characterApi.setPhysique(physiqueSystem.getState());
+  }
   if (params.get('facedebug') === '1' && typeof window !== 'undefined') {
     window.hiklandFace = {
       set: (name, weight = 1, options) => player.characterApi?.setExpression?.(name, weight, options),
@@ -7135,6 +7219,21 @@ function updatePlayerOnFoot(dt) {
   const wantsSprint = moving && !player.parachuteActive && !crouchHeld && (state.runaway || state.walkHold >= 3);
   const drainMul = (itemEffects ? itemEffects.mult('staminaDrain', 1) : 1) * (itemEffects && itemEffects.flag('climateResist') ? 0.85 : 1);
   const regenMul = itemEffects ? itemEffects.mult('staminaRegen', 1) : 1;
+  // Acondicionamiento progresivo/exponencial: cuanto más corres, más dura la barra de resistencia
+  const stKey = 'hikland_stamina_cond_' + (state.seedText || 'default');
+  if (!state.staminaLoaded) {
+    state.staminaLoaded = true;
+    try {
+      const saved = JSON.parse(localStorage.getItem(stKey) || 'null');
+      if (saved && Number.isFinite(saved.level)) {
+        state.staminaLevel = Math.max(1, Math.min(15, Math.round(saved.level)));
+        state.staminaXp = Math.max(0, Number(saved.xp) || 0);
+        state.staminaMax = Math.pow(1.22, state.staminaLevel - 1);
+      }
+    } catch {}
+  }
+  const staminaCap = Math.max(1, state.staminaMax || 1);
+  const regenBoost = 1 + Math.max(0, (state.staminaLevel || 1) - 1) * 0.06;
   if (state.runaway) {
     state.stamina = 1;
     state.exhausted = false;
@@ -7143,14 +7242,45 @@ function updatePlayerOnFoot(dt) {
     if (state.exhausted && state.stamina > 0.2) state.exhausted = false;
     if (wantsSprint && !state.exhausted && state.stamina > 0) {
       state.sprinting = true;
-      state.stamina = Math.max(0, state.stamina - 0.22 * dt * drainMul);
+      // Base duplicada (~9.1s en Niv. 1) dividida entre capacidad exponencial (hasta ~2.5 min en Niv. 15)
+      state.stamina = Math.max(0, state.stamina - (0.11 / staminaCap) * dt * drainMul);
       if (state.stamina <= 0.001) state.exhausted = true;
+      // Ganancia de experiencia de resistencia al correr
+      if ((state.staminaLevel || 1) < 15) {
+        state.staminaXp = (state.staminaXp || 0) + dt;
+        const needXp = Math.round(10 * Math.pow(1.32, (state.staminaLevel || 1) - 1));
+        if (state.staminaXp >= needXp) {
+          state.staminaXp -= needXp;
+          state.staminaLevel = (state.staminaLevel || 1) + 1;
+          state.staminaMax = Math.pow(1.22, state.staminaLevel - 1);
+          const approxSec = Math.round(state.staminaMax / 0.11);
+          try { localStorage.setItem(stKey, JSON.stringify({ level: state.staminaLevel, xp: state.staminaXp })); } catch {}
+          showClueToast(`🏃 ¡Resistencia Niv. ${state.staminaLevel}!`, `Tu resistencia creció a ×${state.staminaMax.toFixed(2)} (~${approxSec}s corriendo seguido).`);
+        } else if ((state._stSaveTimer = (state._stSaveTimer || 0) + dt) > 6) {
+          state._stSaveTimer = 0;
+          try { localStorage.setItem(stKey, JSON.stringify({ level: state.staminaLevel, xp: state.staminaXp })); } catch {}
+        }
+      }
     } else {
       state.sprinting = false;
-      state.stamina = Math.min(1, state.stamina + 0.14 * dt * (moving ? 0.75 : 1.2) * regenMul);
+      state.stamina = Math.min(1, state.stamina + 0.16 * dt * (moving ? 0.8 : 1.25) * regenMul * regenBoost);
     }
   }
+  if (!physiqueSystem) {
+    physiqueSystem = new PhysiqueSystem({
+      scene,
+      terrain,
+      seed: state.seedText || terrain.seedText || 'marcopolo',
+      spawn: { x: player.x, z: player.z },
+      onToast: (t, m) => showClueToast(t, m),
+      onChange: (st) => {
+        if (player.characterApi && player.characterApi.setPhysique) player.characterApi.setPhysique(st);
+      }
+    });
+    if (player.characterApi && player.characterApi.setPhysique) player.characterApi.setPhysique(physiqueSystem.getState());
+  }
   const sprint = state.sprinting;
+  if (physiqueSystem) physiqueSystem.update(dt, { sprinting: sprint, moving });
   const nahualInfo = state.nahual !== 'none' ? NAHUAL_INFO[state.nahual] : null;
   const nahualSpeed = nahualInfo ? nahualInfo.speed : 1;
   const waterAtStart = world.terrain.heightAt(player.x, player.z) < SEA_LEVEL - 0.35;
@@ -8238,6 +8368,10 @@ function interact() {
     }
   }
 
+  if (physiqueSystem && physiqueSystem.isNearGym(player.x, player.z)) {
+    physiqueSystem.doWorkout(1);
+    return;
+  }
   if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
     document.exitPointerLock();
     vehicleWorkshop.openModal();
@@ -8421,6 +8555,27 @@ function recoverFromMissingVehicle(reason) {
 }
 
 function enterVehicle(car) {
+  // Regla: NO se permite conducir vehículos estacionados en la calle sin antes comprarlos
+  if (rpgBag && car && !car.patrol && !car.policePlane && !car.ownedByPlayer && car.chunkKey !== 'garage' && car.chunkKey !== 'player') {
+    const key = car.spawnKey || (car.params && car.params.presetId) || (car.preset && car.preset.id) || null;
+    if (!rpgBag.ownsVehicle(key)) {
+      const price = getVehiclePrice({ ...(car.preset || {}), ...(car.params || {}) });
+      document.exitPointerLock();
+      rpgBag.promptVehiclePurchase({
+        id: (car.params && car.params.presetId) || (car.preset && car.preset.id) || (car.params && car.params.bodyStyle) || 'sedan',
+        streetKey: car.spawnKey || null,
+        name: (car.preset && car.preset.name) || (car.params && car.params.bodyStyle) || 'Vehículo',
+        bodyStyle: (car.params && car.params.bodyStyle) || 'sedan',
+        color: (car.params && car.params.color) || '#2a9df4',
+        price
+      }, () => {
+        car.ownedByPlayer = true;
+        enterVehicle(car);
+      });
+      return;
+    }
+    car.ownedByPlayer = true;
+  }
   const wasStolen = !!car.stolen;
   vehicles.enter(car, performance.now());
   player.parachuteActive = false;
@@ -9452,6 +9607,11 @@ function closeInventory() {
 }
 
 function toggleInventory() {
+  if (rpgBag) {
+    if (!rpgBag.opened) document.exitPointerLock();
+    rpgBag.toggleModal('bag');
+    return;
+  }
   if (state.inventoryOpen) closeInventory();
   else openInventory();
 }
@@ -10658,7 +10818,8 @@ function updatePrompt() {
       const npc = findNearestNpc(3.4);
       if (touchHouse) touchHouse.hidden = !npc;
       const portalNear = nearRallyPortal();
-      const nearWorkshop = !!(vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5));
+      const nearGym = !!(physiqueSystem && physiqueSystem.isNearGym(player.x, player.z));
+  const nearWorkshop = !!(vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5));
       const nearCafetal = !!(enterpriseMarket && enterpriseMarket.isNearCafetal(player.x, player.z, 9.0));
       const nearClothingShop = clothingShops ? clothingShops.getNearestShop(player.x, player.z, 9.5) : null;
       const nearPlayerBiz = livingCommerce ? livingCommerce.getNearestBusiness(player.x, player.z, 9.5) : null;
@@ -10694,6 +10855,9 @@ function updatePrompt() {
           text = 'Dentro de la casa · Mira por las ventanas o sal por la puerta (E / Esc)';
           ctx = { label: 'Salir', icon: 'interact', ready: true };
         }
+      } else if (nearGym && physiqueSystem) {
+        text = physiqueSystem.getPrompt(player.x, player.z);
+        ctx = { label: 'Entrenar', icon: 'interact', ready: true };
       } else if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'

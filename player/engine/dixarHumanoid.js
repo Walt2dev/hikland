@@ -603,6 +603,7 @@ export function createDixarHumanoid(opts = {}) {
 
   // Escultura pectoral / busto integrada en el MISMO material de ropa (cero clipping)
   let bustGroup = null;
+  let pecGroup = null;
   if (isF) {
     bustGroup = new THREE.Group();
     bustGroup.name = 'female_bust_contour';
@@ -621,7 +622,7 @@ export function createDixarHumanoid(opts = {}) {
     body.add(bustGroup);
   } else {
     // Pectorales masculinos definidos bajo la prenda superior
-    const pecGroup = new THREE.Group();
+    pecGroup = new THREE.Group();
     pecGroup.name = 'male_pec_contour';
     pecGroup.position.set(0, 0.24, 0.106);
     const pecGeo = cachedGeo(`malePec|${isPlayer ? 'p' : 'n'}`, () => {
@@ -636,6 +637,18 @@ export function createDixarHumanoid(opts = {}) {
     }
     body.add(pecGroup);
   }
+
+  // Panza / abdomen dinámico (visible al ganar peso por comer mucho sin ejercitarse, mismo topMat = 0 clipping)
+  const bellyGeo = cachedGeo(`belly|${isPlayer ? 'p' : 'n'}`, () => {
+    const g = new THREE.SphereGeometry(0.165, isPlayer ? 12 : 8, isPlayer ? 9 : 6);
+    g.scale(1.06, 0.88, 0.92);
+    return g;
+  });
+  const bellyMesh = sharedMesh(bellyGeo, topMat, { name: 'belly_contour', castShadow: false, receiveShadow: true });
+  bellyMesh.position.set(0, -0.02, 0.015);
+  bellyMesh.scale.set(0.01, 0.01, 0.01);
+  bellyMesh.visible = false;
+  body.add(bellyMesh);
 
   const defaultOutfitGroup = new THREE.Group();
   defaultOutfitGroup.name = 'default_outfit_layers';
@@ -1519,6 +1532,58 @@ export function createDixarHumanoid(opts = {}) {
     }
   }
 
+  // Física corporal dinámica: musculatura (pectorales y brazos) + peso/panza (abdomen y torso)
+  const physique = {
+    muscle: clamp(Number(opts.muscle) || 0, 0, 1),
+    fat: clamp(Number(opts.fat) || 0, 0, 1)
+  };
+  const baseBodyScale = { x: 1, z: 1 };
+
+  function setPhysique(next = {}) {
+    if (next.muscle != null && Number.isFinite(Number(next.muscle))) {
+      physique.muscle = clamp(Number(next.muscle), 0, 1);
+    }
+    if (next.fat != null && Number.isFinite(Number(next.fat))) {
+      physique.fat = clamp(Number(next.fat), 0, 1);
+    }
+    const m = physique.muscle;
+    const f = physique.fat;
+
+    // Pectorales y pecho crecen con ejercicio en el gimnasio
+    if (pecGroup) {
+      pecGroup.scale.set(1 + m * 0.34, 1 + m * 0.22, 1 + m * 0.62);
+      pecGroup.position.z = 0.106 + m * 0.022;
+    }
+    if (bustGroup) {
+      bustGroup.scale.set(1 + m * 0.12 + f * 0.18, 1 + m * 0.06 + f * 0.12, 1 + m * 0.14 + f * 0.22);
+    }
+
+    // Brazos y hombros se ensanchan al levantar pesas (y ligeramente con sobrepeso)
+    const armBulkX = 1 + m * 0.42 + f * 0.16;
+    const armBulkZ = 1 + m * 0.40 + f * 0.16;
+    armL.scale.set(armBulkX, 1, armBulkZ);
+    armR.scale.set(armBulkX, 1, armBulkZ);
+    armL.position.x = -(shoulderX + m * 0.026 + f * 0.012);
+    armR.position.x = shoulderX + m * 0.026 + f * 0.012;
+
+    // Panza visible al comer mucho y no hacer ejercicio
+    if (f > 0.04) {
+      bellyMesh.visible = true;
+      bellyMesh.scale.set(0.86 + f * 0.62, 0.72 + f * 0.48, 0.42 + f * 0.96);
+      bellyMesh.position.set(0, -0.025 - f * 0.02, 0.032 + f * 0.085);
+    } else {
+      bellyMesh.visible = false;
+    }
+
+    // Ancho general del torso (en V con músculo / más redondeado con grasa)
+    baseBodyScale.x = 1 + m * 0.12 + f * 0.24;
+    baseBodyScale.z = 1 + m * 0.08 + f * 0.22;
+    body.scale.x = baseBodyScale.x;
+    body.scale.z = baseBodyScale.z;
+    return { ...physique };
+  }
+  setPhysique(physique);
+
   return {
     group,
     isRealistic: true,
@@ -1552,6 +1617,8 @@ export function createDixarHumanoid(opts = {}) {
     },
     faceRig,
     setHair,
+    setPhysique,
+    getPhysique: () => ({ ...physique }),
     applyCommerceOutfit,
     applyCommerceHair,
     startSpeech,
@@ -1742,7 +1809,8 @@ export function createDixarHumanoid(opts = {}) {
         armZ = 0.065 + breath * 0.022;
         elbowL = -0.12 + breath * 0.03;
         elbowR = -0.12 + breath * 0.03;
-        body.scale.z = 1.0 + breath * 0.018;
+        body.scale.x = baseBodyScale.x;
+        body.scale.z = baseBodyScale.z * (1.0 + breath * 0.018);
         // Ademanes suaves al conversar en cinemática
         if (isTalking) {
           const gest = Math.sin(time * 2.6 + cfg.seed);

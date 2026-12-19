@@ -1,6 +1,6 @@
 // npcAppearance.js - Genera humanos 3D Dixar sin cargar imágenes PNG encima de texturas.
 // Usa paletas armoniosas deterministas por rol y región para máximo rendimiento y 0 fugas de VRAM.
-import { createCustomHumanoid } from './characters.js?v=20261227anime';
+import { createCustomHumanoid } from './characters.js?v=20261227physique';
 
 let initPromise = null;
 

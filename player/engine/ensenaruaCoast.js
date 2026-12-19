@@ -14,9 +14,9 @@ function boxCollider(x, y, z, hx, hy, hz) {
 // Forma la pendiente suave de arena en Playa Hermosa y la bahía del muelle.
 // Usada por terrain.js para que la playa baje gradualmente hacia las olas sin acantilado.
 export function ensenaruaCoastHeightOverride(x, z, baseHeight) {
-  // Playa Hermosa: x en [874, 1066], transición suave de tierra (+3m en z=132) al mar (-2.6m en z=64)
-  if (x >= 870 && x <= 1072 && z >= 58 && z <= 136) {
-    const edgeX = Math.min(1, Math.min((x - 870) / 14, (1072 - x) / 14));
+  // Playa Hermosa + Playa Blanca Campanilla: x en [870, 1192], transición suave de tierra (+3m en z=132) al mar (-2.6m en z=64)
+  if (x >= 870 && x <= 1192 && z >= 58 && z <= 136) {
+    const edgeX = Math.min(1, Math.min((x - 870) / 14, (1192 - x) / 16));
     if (edgeX > 0) {
       const t = Math.max(0, Math.min(1, (z - 64) / (132 - 64)));
       // Curva suave S en la zona de arena y bajada natural bajo el agua
@@ -40,12 +40,13 @@ export function ensenaruaCoastHeightOverride(x, z, baseHeight) {
 }
 
 export function ensenaruaCoastColorOverride(x, z, y) {
-  // Arena dorada y arena húmeda en Playa Hermosa
-  if (x >= 874 && x <= 1068 && z >= 68 && z <= 134) {
-    if (y < 0.08) return '#7db8b6';
-    if (y < 0.55) return '#c2a777'; // arena mojada donde rompen las olas
-    if (y < 2.75) return '#ecd7a6'; // arena dorada seca para palapas
-    return '#e2cb98';
+  // Arena dorada / arena blanca nacarada en Playa Hermosa y Playa Blanca Campanilla
+  if (x >= 874 && x <= 1188 && z >= 68 && z <= 134) {
+    const isCampanilla = x >= 1060;
+    if (y < 0.08) return isCampanilla ? '#78d2d2' : '#7db8b6';
+    if (y < 0.55) return isCampanilla ? '#d6c6a2' : '#c2a777'; // arena mojada donde rompen las olas
+    if (y < 2.75) return isCampanilla ? '#f4ebd2' : '#ecd7a6'; // arena blanca cálida en Blanca Campanilla
+    return isCampanilla ? '#ece0c0' : '#e2cb98';
   }
   // Explanada clara del malecón de Ensenarua
   if (x >= 726 && x <= 872 && z >= 96 && z <= 118) {
@@ -56,7 +57,8 @@ export function ensenaruaCoastColorOverride(x, z, y) {
 
 export const ENSENARUA_COAST_SPOTS = {
   pier: { x: 795, z: 96, name: 'Muelle de Ensenarua · Barcos' },
-  beach: { x: 965, z: 112, name: 'Playa Hermosa · Palapas y Olas' }
+  beach: { x: 965, z: 112, name: 'Playa Hermosa · Palapas y Olas' },
+  campanilla: { x: 1124, z: 108, name: 'Playa Blanca Campanilla · Tortugas y Olas' }
 };
 
 function makeWaveFoamTexture() {
@@ -609,8 +611,8 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   // =========================================================================
   const foamTex = makeWaveFoamTexture();
 
-  // Manto de agua somera turquesa brillante junto a la playa
-  const shallowGeo = new THREE.PlaneGeometry(196, 48, 1, 1);
+  // Manto de agua somera turquesa brillante cubriendo Playa Hermosa y Playa Blanca Campanilla
+  const shallowGeo = new THREE.PlaneGeometry(326, 52, 1, 1);
   shallowGeo.rotateX(-Math.PI / 2);
   extraGeos.push(shallowGeo);
   const shallowMat = new THREE.MeshLambertMaterial({
@@ -621,47 +623,46 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   });
   extraMats.push(shallowMat);
   const shallowMesh = new THREE.Mesh(shallowGeo, shallowMat);
-  shallowMesh.position.set(970, 0.06, 76);
+  shallowMesh.position.set(1032, 0.06, 75);
   shallowMesh.renderOrder = 2;
   shallowMesh.matrixAutoUpdate = false;
   shallowMesh.updateMatrix();
   beachGroup.add(shallowMesh);
 
   // Geometría curva de cresta de ola 3D (perfil de ola oceánica rompiendo hacia +Z)
-  const makeWaveRidgeGeo = (width = 186) => {
-    const segX = 24;
+  const makeWaveRidgeGeo = (width = 316) => {
+    const segX = 36;
     const segZ = 6;
-    const geo = new THREE.PlaneGeometry(width, 7.2, segX, segZ);
+    const geo = new THREE.PlaneGeometry(width, 7.6, segX, segZ);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
-      const z = pos.getZ(i); // -3.6 (atrás) a +3.6 (frente que rompe)
-      const u = (z + 3.6) / 7.2; // 0..1
-      // Perfil asimétrico de ola: sube suavemente atrás y cae pronunciada al frente
+      const z = pos.getZ(i); // -3.8 (atrás) a +3.8 (frente que rompe)
+      const u = (z + 3.8) / 7.6; // 0..1
       const arch = Math.sin(Math.pow(u, 0.72) * Math.PI);
-      const organicX = Math.sin(x * 0.06) * 0.16 + Math.cos(x * 0.13) * 0.09;
-      pos.setY(i, Math.max(0, arch * 0.95 + organicX * arch));
+      const organicX = Math.sin(x * 0.05) * 0.18 + Math.cos(x * 0.11) * 0.10;
+      pos.setY(i, Math.max(0, arch * 1.05 + organicX * arch));
     }
     geo.computeVertexNormals();
     extraGeos.push(geo);
     return geo;
   };
 
-  const waveGeo = makeWaveRidgeGeo(188);
-  const foamStripGeo = new THREE.PlaneGeometry(188, 3.8, 18, 1);
+  const waveGeo = makeWaveRidgeGeo(316);
+  const foamStripGeo = new THREE.PlaneGeometry(316, 4.2, 28, 1);
   foamStripGeo.rotateX(-Math.PI / 2);
   extraGeos.push(foamStripGeo);
 
-  const washGeo = new THREE.PlaneGeometry(188, 8.5, 16, 1);
+  const washGeo = new THREE.PlaneGeometry(316, 9.2, 24, 1);
   washGeo.rotateX(-Math.PI / 2);
   extraGeos.push(washGeo);
 
-  // 5 trenes de olas que viajan del mar (z=40) hacia la arena (z=93) y rompen con espuma
-  const WAVE_COUNT = 5;
+  // 6 trenes de olas rodando del mar (z=38) hacia la arena (z=94) y rompiendo en espuma blanca
+  const WAVE_COUNT = 6;
   for (let i = 0; i < WAVE_COUNT; i++) {
     const bodyMat = new THREE.MeshLambertMaterial({
-      color: 0x35b9cc,
+      color: i % 2 === 0 ? 0x35b9cc : 0x22a6bd,
       transparent: true,
       opacity: 0.78,
       depthWrite: false
@@ -670,7 +671,7 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
       color: 0xffffff,
       map: foamTex || null,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.88,
       depthWrite: false
     });
     extraMats.push(bodyMat, crestMat);
@@ -678,13 +679,13 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     const waveGroup = new THREE.Group();
     const body = new THREE.Mesh(waveGeo, bodyMat);
     const crest = new THREE.Mesh(foamStripGeo, crestMat);
-    crest.position.set(0, 0.62, 1.35);
-    crest.rotation.x = 0.22;
+    crest.position.set(0, 0.68, 1.45);
+    crest.rotation.x = 0.24;
     crest.renderOrder = 4;
     body.renderOrder = 3;
     waveGroup.add(body);
     waveGroup.add(crest);
-    waveGroup.position.set(970, 0.04, 45);
+    waveGroup.position.set(1032, 0.04, 42);
     beachGroup.add(waveGroup);
 
     animatedWaves.push({
@@ -693,33 +694,270 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
       crestMat,
       crest,
       phase: i / WAVE_COUNT,
-      xShift: (i % 2 ? 1 : -1) * 1.4
+      xShift: (i % 2 ? 1 : -1) * 1.6
     });
   }
 
-  // 2 sábanas de espuma que suben y se retiran sobre la arena mojada (z=90..101)
-  for (let i = 0; i < 2; i++) {
+  // 3 sábanas de espuma que suben y se retiran sobre la arena mojada (z=90..102)
+  for (let i = 0; i < 3; i++) {
     const washMat = new THREE.MeshBasicMaterial({
       color: 0xf4fdff,
       map: foamTex || null,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.58,
       depthWrite: false
     });
     extraMats.push(washMat);
     const wash = new THREE.Mesh(washGeo, washMat);
-    wash.position.set(970, 0.24, 94);
-    wash.rotation.x = -0.075; // sigue la inclinación suave de la arena
+    wash.position.set(1032, 0.24, 94);
+    wash.rotation.x = -0.075;
     wash.renderOrder = 5;
     beachGroup.add(wash);
-    animatedWash.push({ mesh: wash, mat: washMat, phase: i * 0.5 });
+    animatedWash.push({ mesh: wash, mat: washMat, phase: i / 3 });
   }
+
+  // =========================================================================
+  // 5. PLAYA BLANCA CAMPANILLA (Campanario blanco, Tortugas marinas y Bañistas)
+  // =========================================================================
+  const campGroup = new THREE.Group();
+  campGroup.name = 'playa_blanca_campanilla';
+  root.add(campGroup);
+
+  const animatedTurtles = [];
+  const animatedBeachgoers = [];
+  let campBell = null;
+
+  // Pasarela de madera que conecta Playa Hermosa con Playa Blanca Campanilla
+  addMesh(campGroup, geos.box, mats.woodLight, 26, 0.22, 3.6, 1064, terrain.heightAt(1064, 114) + 0.14, 114);
+
+  // Mirador / Campanario icónico "BLANCA CAMPANILLA"
+  const bellX = 1138;
+  const bellZ = 125;
+  const bellY = terrain.heightAt(bellX, bellZ);
+  addMesh(campGroup, geos.cyl, mats.white, 4.6, 0.65, 4.6, bellX, bellY + 0.32, bellZ);
+  addMesh(campGroup, geos.cyl, mats.white, 4.0, 0.45, 4.0, bellX, bellY + 0.85, bellZ);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    addMesh(campGroup, geos.cyl, mats.white, 0.30, 5.4, 0.30, bellX + Math.cos(a) * 2.45, bellY + 3.6, bellZ + Math.sin(a) * 2.45);
+  }
+  const domeMat = new THREE.MeshLambertMaterial({ color: 0x2cb7c4 });
+  const bellBronzeMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, roughness: 0.32, metalness: 0.72 });
+  extraMats.push(domeMat, bellBronzeMat);
+  addMesh(campGroup, geos.box, mats.white, 4.6, 0.55, 4.6, bellX, bellY + 6.3, bellZ);
+  addMesh(campGroup, geos.pyramid, domeMat, 4.8, 2.3, 4.8, bellX, bellY + 7.65, bellZ);
+  addMesh(campGroup, geos.cyl, bellBronzeMat, 0.18, 1.3, 0.18, bellX, bellY + 9.2, bellZ);
+  // Campana colgando con balanceo suave
+  const bellPivot = new THREE.Group();
+  bellPivot.position.set(bellX, bellY + 6.0, bellZ);
+  const bellBody = new THREE.Mesh(geos.cone, bellBronzeMat);
+  bellBody.scale.set(1.15, 1.45, 1.15);
+  bellBody.position.set(0, -1.05, 0);
+  bellPivot.add(bellBody);
+  campGroup.add(bellPivot);
+  campBell = bellPivot;
+  addSolid(bellX, bellY + 2.4, bellZ, 2.5, 2.4, 2.5);
+
+  // Letrero "PLAYA BLANCA CAMPANILLA"
+  const campSignTex = makeSignTexture('BLANCA CAMPANILLA', 'PLAYA · TORTUGAS Y OLAS', '#1e6e7d', '#fff6dc');
+  const campSignMat = new THREE.MeshLambertMaterial({ map: campSignTex || null, color: 0xffffff });
+  extraMats.push(campSignMat);
+  const cArchX = 1114;
+  const cArchZ = 128;
+  const cArchY = terrain.heightAt(cArchX, cArchZ);
+  for (const sx of [-4.2, 4.2]) {
+    addMesh(campGroup, geos.cyl, mats.white, 0.34, 4.4, 0.34, cArchX + sx, cArchY + 2.2, cArchZ);
+  }
+  addMesh(campGroup, geos.box, campSignMat, 9.6, 1.75, 0.26, cArchX, cArchY + 4.55, cArchZ);
+
+  // Palmeras y sombrillas playeras a rayas con toallas en Playa Blanca Campanilla
+  for (let x = 1074; x <= 1176; x += 24) {
+    addCoastalPalm(x, 125 + (x % 3) * 2.2, -Math.PI * 0.5 + ((x % 4) - 1.5) * 0.16);
+  }
+  const umbColors = [0xff6b6b, 0x22b8cf, 0xfcc419, 0xf06595, 0x51cf66];
+  const towelColors = [0x3bc9db, 0xff8787, 0xffd43b, 0xda77f2, 0x69db7c];
+  const umbSpots = [
+    [1082, 108], [1096, 111], [1112, 107], [1128, 110], [1146, 108], [1164, 111]
+  ];
+  umbSpots.forEach(([ux, uz], idx) => {
+    const uy = terrain.heightAt(ux, uz);
+    const uMat = new THREE.MeshLambertMaterial({ color: umbColors[idx % umbColors.length] });
+    const tMat = new THREE.MeshLambertMaterial({ color: towelColors[idx % towelColors.length] });
+    extraMats.push(uMat, tMat);
+    addMesh(campGroup, geos.cyl, mats.woodLight, 0.08, 2.55, 0.08, ux, uy + 1.25, uz, 0.08, 0, -0.06);
+    addMesh(campGroup, geos.cone, uMat, 3.6, 0.85, 3.6, ux - 0.08, uy + 2.55, uz + 0.1, 0.08, 0, -0.06);
+    // Toalla extendida sobre la arena
+    addMesh(campGroup, geos.box, tMat, 1.05, 0.06, 2.05, ux + 0.9, uy + 0.05, uz + 0.2, 0, 0.12 * (idx % 2 ? 1 : -1), 0);
+  });
+
+  // Constructor de Tortuga Marina low-poly animada (caparazón con placas, cabeza y 4 aletas)
+  const turtleShellMat = new THREE.MeshLambertMaterial({ color: 0x3b6e4c });
+  const turtleScuteMat = new THREE.MeshLambertMaterial({ color: 0x224432 });
+  const turtleSkinMat = new THREE.MeshLambertMaterial({ color: 0x6f9968 });
+  const turtleBellyMat = new THREE.MeshLambertMaterial({ color: 0xd9cfa8 });
+  const turtleShellGeo = new THREE.SphereGeometry(0.52, 9, 7);
+  turtleShellGeo.scale(0.86, 0.42, 1.12);
+  const turtleFlipperGeo = new THREE.BoxGeometry(0.46, 0.06, 0.18);
+  const turtleHeadGeo = new THREE.SphereGeometry(0.16, 7, 6);
+  turtleHeadGeo.scale(0.95, 0.82, 1.22);
+  extraMats.push(turtleShellMat, turtleScuteMat, turtleSkinMat, turtleBellyMat);
+  extraGeos.push(turtleShellGeo, turtleFlipperGeo, turtleHeadGeo);
+
+  const spawnSeaTurtle = (tx, tz, scale, yaw, speed, phase, isWater) => {
+    const g = new THREE.Group();
+    const shell = new THREE.Mesh(turtleShellGeo, turtleShellMat);
+    shell.position.y = 0.18;
+    g.add(shell);
+    const belly = new THREE.Mesh(turtleShellGeo, turtleBellyMat);
+    belly.scale.set(0.88, 0.45, 0.90);
+    belly.position.y = 0.09;
+    g.add(belly);
+    // Placas oscuras sobre el caparazón
+    for (const [ox, oz] of [[0, 0], [0, 0.28], [0, -0.26], [0.22, 0.08], [-0.22, 0.08]]) {
+      const scute = new THREE.Mesh(geos.cyl, turtleScuteMat);
+      scute.scale.set(0.24, 0.08, 0.22);
+      scute.position.set(ox, 0.36, oz);
+      g.add(scute);
+    }
+    const head = new THREE.Mesh(turtleHeadGeo, turtleSkinMat);
+    head.position.set(0, 0.18, 0.62);
+    g.add(head);
+    const flippers = [];
+    for (const [sx, sz, fl] of [[-1, 0.24, 0.46], [1, 0.24, 0.46], [-1, -0.32, 0.34], [1, -0.32, 0.34]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(sx * 0.34, 0.12, sz);
+      const mesh = new THREE.Mesh(turtleFlipperGeo, turtleSkinMat);
+      mesh.position.set(sx * 0.20, 0, 0);
+      mesh.scale.x = fl / 0.46;
+      pivot.add(mesh);
+      g.add(pivot);
+      flippers.push({ pivot, side: sx, isFront: sz > 0 });
+    }
+    g.scale.setScalar(scale);
+    g.position.set(tx, isWater ? 0.05 : terrain.heightAt(tx, tz) + 0.04, tz);
+    g.rotation.y = yaw;
+    campGroup.add(g);
+    animatedTurtles.push({ group: g, head, flippers, baseX: tx, baseZ: tz, speed, phase, isWater, yaw });
+  };
+
+  // 7 tortugas marinas cerca de las olas de Playa Blanca Campanilla y Playa Hermosa
+  const turtleSpecs = [
+    [1078, 92, 1.05, 0.2, 0.65, 0.0, true],
+    [1094, 96, 0.92, -0.4, 0.38, 1.1, false],
+    [1110, 90, 1.18, 0.15, 0.72, 2.2, true],
+    [1126, 95, 0.85, 0.35, 0.32, 3.0, false],
+    [1144, 89, 1.10, -0.25, 0.68, 4.1, true],
+    [1160, 97, 0.95, 0.1, 0.36, 5.2, false],
+    [1018, 92, 1.02, -0.2, 0.60, 1.7, true]
+  ];
+  for (const spec of turtleSpecs) spawnSeaTurtle(...spec);
+
+  // Constructor de bañistas / visitantes vestidos conforme a la playa (0 texturas PNG = alto FPS)
+  const bHeadGeo = new THREE.SphereGeometry(0.145, 9, 8);
+  const bTorsoGeo = new THREE.CylinderGeometry(0.17, 0.14, 0.50, 9);
+  const bLimbGeo = new THREE.CylinderGeometry(0.058, 0.048, 0.52, 7);
+  const bHatBrimGeo = new THREE.CylinderGeometry(0.32, 0.34, 0.035, 10);
+  const bHatCrownGeo = new THREE.CylinderGeometry(0.14, 0.17, 0.13, 10);
+  const bDressGeo = new THREE.ConeGeometry(0.28, 0.42, 10);
+  extraGeos.push(bHeadGeo, bTorsoGeo, bLimbGeo, bHatBrimGeo, bHatCrownGeo, bDressGeo);
+
+  const skinTones = [0xf2d3b3, 0xe4b28a, 0xd49a6a, 0xc48558];
+  const beachOutfits = [
+    { sex: 'f', swim: 0xff6b81, dress: null,     hat: true,  mode: 'wave' },
+    { sex: 'm', swim: 0x1e90ff, shirt: 0xfff3d6, hat: false, mode: 'walk' },
+    { sex: 'f', swim: 0x2ec4b6, dress: 0xfff8e7, hat: true,  mode: 'sun' },
+    { sex: 'm', swim: 0xff9f43, shirt: null,     hat: false, mode: 'wave' },
+    { sex: 'f', swim: 0x9b59b6, dress: null,     hat: true,  mode: 'walk' },
+    { sex: 'm', swim: 0x20bf6b, shirt: 0x45aaf2, hat: true,  mode: 'sun' },
+    { sex: 'f', swim: 0xffd32a, dress: 0xff6b81, hat: true,  mode: 'wave' },
+    { sex: 'm', swim: 0xeb3b5a, shirt: null,     hat: false, mode: 'sun' },
+    { sex: 'f', swim: 0x48dbfb, dress: null,     hat: false, mode: 'walk' },
+    { sex: 'm', swim: 0x576574, shirt: 0xf8f9fa, hat: true,  mode: 'wave' }
+  ];
+  const hairTones = [0x1c1410, 0x3b2416, 0x6e4826, 0xa87a3c, 0x8f2d24];
+
+  const spawnBeachgoer = (bx, bz, idx, rotY = 0) => {
+    const o = beachOutfits[idx % beachOutfits.length];
+    const skinM = new THREE.MeshLambertMaterial({ color: skinTones[idx % skinTones.length] });
+    const swimM = new THREE.MeshLambertMaterial({ color: o.swim });
+    const hairM = new THREE.MeshLambertMaterial({ color: hairTones[idx % hairTones.length] });
+    extraMats.push(skinM, swimM, hairM);
+    let topM = o.sex === 'f' ? swimM : skinM;
+    if (o.shirt != null) {
+      topM = new THREE.MeshLambertMaterial({ color: o.shirt });
+      extraMats.push(topM);
+    }
+
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(bTorsoGeo, topM);
+    torso.position.y = 1.06;
+    g.add(torso);
+    // Short / traje de baño inferior
+    const shorts = new THREE.Mesh(bTorsoGeo, swimM);
+    shorts.scale.set(1.04, 0.44, 1.02);
+    shorts.position.y = 0.78;
+    g.add(shorts);
+    if (o.dress != null) {
+      const dm = new THREE.MeshLambertMaterial({ color: o.dress });
+      extraMats.push(dm);
+      const skirt = new THREE.Mesh(bDressGeo, dm);
+      skirt.position.y = 0.66;
+      g.add(skirt);
+    }
+    const head = new THREE.Mesh(bHeadGeo, skinM);
+    head.position.y = 1.48;
+    g.add(head);
+    const hair = new THREE.Mesh(bHeadGeo, hairM);
+    hair.scale.set(1.05, 0.92, 1.05);
+    hair.position.set(0, 1.52, -0.02);
+    g.add(hair);
+    if (o.hat) {
+      const brim = new THREE.Mesh(bHatBrimGeo, mats.thatch);
+      brim.position.set(0, 1.58, 0);
+      const crown = new THREE.Mesh(bHatCrownGeo, mats.thatch);
+      crown.position.set(0, 1.64, 0);
+      g.add(brim, crown);
+    }
+    const armL = new THREE.Mesh(bLimbGeo, skinM);
+    const armR = new THREE.Mesh(bLimbGeo, skinM);
+    armL.position.set(-0.23, 1.04, 0);
+    armR.position.set(0.23, 1.04, 0);
+    const legL = new THREE.Mesh(bLimbGeo, skinM);
+    const legR = new THREE.Mesh(bLimbGeo, skinM);
+    legL.position.set(-0.095, 0.46, 0);
+    legR.position.set(0.095, 0.46, 0);
+    g.add(armL, armR, legL, legR);
+
+    const by = terrain.heightAt(bx, bz);
+    if (o.mode === 'sun') {
+      g.position.set(bx, by + 0.16, bz);
+      g.rotation.set(-Math.PI * 0.48, rotY, 0);
+    } else {
+      g.position.set(bx, by, bz);
+      g.rotation.y = rotY;
+    }
+    campGroup.add(g);
+    animatedBeachgoers.push({ group: g, armL, armR, legL, legR, mode: o.mode, baseX: bx, baseZ: bz, phase: idx * 0.9 });
+  };
+
+  const peopleSpots = [
+    [1086, 98, 0, Math.PI],          // saludando junto a las olas
+    [1102, 102, 1, Math.PI * 0.5],   // caminando por la arena
+    [1082.9, 108.2, 2, 0.12],        // tomando el sol en toalla
+    [1118, 97, 3, Math.PI],          // mirando tortugas en la orilla
+    [1132, 103, 4, -Math.PI * 0.5],  // paseando
+    [1112.9, 107.2, 5, -0.12],       // tomando el sol
+    [1152, 98, 6, Math.PI],          // saludando en la espuma
+    [1146.9, 108.2, 7, 0.12],        // tomando el sol
+    [1168, 102, 8, Math.PI * 0.5],   // caminando
+    [1030, 100, 9, Math.PI]          // Playa Hermosa junto a las olas
+  ];
+  peopleSpots.forEach(([px, pz, idx, ry]) => spawnBeachgoer(px, pz, idx, ry));
 
   // ---------- ANIMACIÓN FLUIDA CON CULLING POR DISTANCIA ----------
   let time = 0;
   function update(dt, focus) {
     if (focus && Number.isFinite(focus.x) && Number.isFinite(focus.z)) {
-      if (Math.hypot(focus.x - 900, focus.z - 95) > 380) return;
+      if (Math.hypot(focus.x - 1020, focus.z - 95) > 460) return;
     }
     time += dt;
 
@@ -732,25 +970,23 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
       b.group.rotation.x = Math.cos(t * 0.72) * (b.rollAmp * 0.55);
     }
 
-    // 2) Olas oceánicas rodando hacia Playa Hermosa y rompiendo en espuma blanca
+    // 2) Olas oceánicas rodando hacia Playa Hermosa y Playa Blanca Campanilla
     const cycleSpeed = 0.095;
     for (let i = 0; i < animatedWaves.length; i++) {
       const w = animatedWaves[i];
       const u = (time * cycleSpeed + w.phase) % 1; // 0 = mar adentro, 1 = orilla
-      const z = 40 + u * 54; // 40 -> 94
-      // Crece al entrar en zona somera y se aplana al romper
-      const heightScale = Math.sin(Math.pow(u, 0.8) * Math.PI) * (0.55 + u * 0.65);
+      const z = 38 + u * 56; // 38 -> 94
+      const heightScale = Math.sin(Math.pow(u, 0.8) * Math.PI) * (0.58 + u * 0.72);
       const fadeIn = Math.min(1, u * 5);
-      const fadeOut = Math.min(1, (1 - u) * 5.5);
+      const fadeOut = Math.min(1, (1 - u) * 5.2);
       const alpha = fadeIn * fadeOut;
 
-      w.group.position.set(970 + Math.sin(time * 0.4 + i) * w.xShift, 0.03, z);
+      w.group.position.set(1032 + Math.sin(time * 0.4 + i) * w.xShift, 0.03, z);
       w.group.scale.set(1, Math.max(0.08, heightScale), 0.75 + (1 - u) * 0.45);
-      w.bodyMat.opacity = 0.72 * alpha;
-      // La espuma blanca se intensifica justo al acercarse y romper (u > 0.52)
-      const foamStrength = Math.max(0, Math.min(1, (u - 0.35) * 2.0)) * fadeOut;
-      w.crestMat.opacity = 0.92 * foamStrength;
-      w.crest.position.y = 0.52 + heightScale * 0.2;
+      w.bodyMat.opacity = 0.74 * alpha;
+      const foamStrength = Math.max(0, Math.min(1, (u - 0.34) * 2.1)) * fadeOut;
+      w.crestMat.opacity = 0.94 * foamStrength;
+      w.crest.position.y = 0.56 + heightScale * 0.22;
     }
 
     // 3) Espuma de orilla subiendo y retirándose sobre la arena húmeda
@@ -758,10 +994,61 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
       const sw = animatedWash[i];
       const u = (time * 0.16 + sw.phase) % 1;
       const surge = Math.sin(u * Math.PI);
-      const z = 91.5 + surge * 7.8;
-      const y = 0.12 + surge * 0.46;
-      sw.mesh.position.set(970, y, z);
-      sw.mat.opacity = Math.sin(u * Math.PI) * 0.62;
+      const z = 91.2 + surge * 8.4;
+      const y = 0.12 + surge * 0.48;
+      sw.mesh.position.set(1032, y, z);
+      sw.mat.opacity = Math.sin(u * Math.PI) * 0.65;
+    }
+
+    // 3b) Campana de Blanca Campanilla meciéndose suavemente con la brisa marina
+    if (campBell) {
+      campBell.rotation.z = Math.sin(time * 1.4) * 0.14;
+    }
+
+    // 3c) Tortugas marinas nadando y avanzando cerca de las olas
+    for (let i = 0; i < animatedTurtles.length; i++) {
+      const t = animatedTurtles[i];
+      const s = time * t.speed + t.phase;
+      const dx = Math.sin(s * 0.55) * (t.isWater ? 4.2 : 1.6);
+      const dz = Math.cos(s * 0.42) * (t.isWater ? 1.8 : 0.75);
+      const nx = t.baseX + dx;
+      const nz = t.baseZ + dz;
+      t.group.position.x = nx;
+      t.group.position.z = nz;
+      if (t.isWater) {
+        t.group.position.y = 0.06 + Math.sin(time * 2.1 + t.phase) * 0.12;
+        t.group.rotation.x = Math.cos(time * 1.8 + t.phase) * 0.08;
+      } else {
+        t.group.position.y = terrain.heightAt(nx, nz) + 0.04;
+      }
+      t.head.position.y = 0.18 + Math.sin(time * 1.9 + t.phase) * 0.035;
+      for (const fl of t.flippers) {
+        const beat = Math.sin(time * (fl.isFront ? 3.2 : 2.1) + t.phase + (fl.isFront ? 0 : 1.4));
+        fl.pivot.rotation.y = fl.side * beat * 0.42;
+        fl.pivot.rotation.z = fl.side * Math.cos(time * 2.6 + t.phase) * (t.isWater ? 0.24 : 0.06);
+      }
+    }
+
+    // 3d) Bañistas animados (saludando en la espuma, caminando y descansando en toallas)
+    for (let i = 0; i < animatedBeachgoers.length; i++) {
+      const b = animatedBeachgoers[i];
+      const w = time * 2.2 + b.phase;
+      if (b.mode === 'wave') {
+        b.armR.rotation.x = -2.4;
+        b.armR.rotation.z = -0.35 + Math.sin(w * 2.1) * 0.26;
+        b.armL.rotation.x = Math.sin(w * 0.8) * 0.12;
+      } else if (b.mode === 'walk') {
+        const walkX = Math.sin(time * 0.35 + b.phase) * 3.8;
+        const dir = Math.cos(time * 0.35 + b.phase) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        b.group.position.x = b.baseX + walkX;
+        b.group.position.y = terrain.heightAt(b.group.position.x, b.baseZ);
+        b.group.rotation.y = dir;
+        const step = Math.sin(w * 2.0) * 0.36;
+        b.legL.rotation.x = step;
+        b.legR.rotation.x = -step;
+        b.armL.rotation.x = -step * 0.7;
+        b.armR.rotation.x = step * 0.7;
+      }
     }
 
     // 4) Faro portuario y bandera monumental
