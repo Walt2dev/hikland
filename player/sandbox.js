@@ -125,6 +125,7 @@ import {
 import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261227physique';
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
+import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -461,6 +462,7 @@ let vehicleWorkshop = null;
 let vehicleFx = null;
 let physiqueSystem = null;
 let rpgBag = null;
+let trafficSystem = null;
 let circularEconomy = null;
 let petFollowers = null;
 let houseInterior = null;
@@ -1241,6 +1243,19 @@ async function buildWorld(opts = {}) {
     }
   });
   if (typeof window !== 'undefined') window.__hiklandBag = rpgBag;
+  if (trafficSystem) { try { trafficSystem.dispose(); } catch {} }
+  trafficSystem = new TrafficSystem({
+    scene,
+    terrain,
+    vehicles,
+    onHijack: () => {
+      state.stoleCar = true;
+      state.lastAction = 'stole_car';
+      state.lastActionAt = performance.now();
+      if (COMBAT_ENABLED) registerCrime(1, 'Sacaste a un conductor de su carro.');
+    },
+    onToast: (t, m) => showClueToast(t, m)
+  });
   if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
   vehicleFx = new VehicleFxSystem(scene);
   dialogue = new DialogueEngine(terrain.seedHash, {
@@ -2739,6 +2754,19 @@ async function buildSectorWorld(slide) {
     }
   });
   if (typeof window !== 'undefined') window.__hiklandBag = rpgBag;
+  if (trafficSystem) { try { trafficSystem.dispose(); } catch {} }
+  trafficSystem = new TrafficSystem({
+    scene,
+    terrain,
+    vehicles,
+    onHijack: () => {
+      state.stoleCar = true;
+      state.lastAction = 'stole_car';
+      state.lastActionAt = performance.now();
+      if (COMBAT_ENABLED) registerCrime(1, 'Sacaste a un conductor de su carro.');
+    },
+    onToast: (t, m) => showClueToast(t, m)
+  });
   if (vehicleFx) { try { vehicleFx.dispose(); } catch {} }
   vehicleFx = new VehicleFxSystem(scene);
   const storyData = Array.isArray(state.quest.story) ? { nodes: state.quest.story } : (state.quest.story || { nodes: [] });
@@ -6771,6 +6799,11 @@ function loop(external = false) {
   if (!paused) updateRescue(dt);
   updateRespawnFx(dt);
   if (vehicleFx && !paused) vehicleFx.update(dt);
+  if (trafficSystem && !paused) {
+    const tfX = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.x : player.x;
+    const tfZ = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.z : player.z;
+    trafficSystem.update(dt, { x: tfX, z: tfZ });
+  }
   if (crowd) crowd.update(dt, { x: player.x, z: player.z }, state.dialogueTarget);
   if (state.mode === 'talk' && state.dialogueTarget) updateTalkActors(dt);
   if (loreArtifacts) loreArtifacts.update(dt, { x: player.x, y: player.y, z: player.z });
@@ -8371,6 +8404,14 @@ function interact() {
   if (physiqueSystem && physiqueSystem.isNearGym(player.x, player.z)) {
     physiqueSystem.doWorkout(1);
     return;
+  }
+  if (trafficSystem && state.mode === 'foot') {
+    const tCar = trafficSystem.findNearestTrafficCar(player.x, player.z, 5.2);
+    if (tCar) {
+      trafficSystem.pullDriverOut(tCar, player);
+      enterVehicle(tCar);
+      return;
+    }
   }
   if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
     document.exitPointerLock();
@@ -10858,6 +10899,9 @@ function updatePrompt() {
       } else if (nearGym && physiqueSystem) {
         text = physiqueSystem.getPrompt(player.x, player.z);
         ctx = { label: 'Entrenar', icon: 'interact', ready: true };
+      } else if (trafficSystem && state.mode === 'foot' && trafficSystem.findNearestTrafficCar(player.x, player.z, 5.2)) {
+        text = 'E: sacar al conductor y tomar vehículo';
+        ctx = { label: 'Tomar auto', icon: 'interact', ready: true };
       } else if (state.swimming) {
         text = car
           ? 'E: subir al vehículo · Shift: impulso en el agua'

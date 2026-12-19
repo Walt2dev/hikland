@@ -712,6 +712,16 @@ export class World {
 
   addTreeItem(x, z, kind = 'tree', scale = 1) {
     if (!this._treeItems) return;
+    // Guardia central anti-árboles en carreteras: nunca generar troncos sobre el asfalto ni en los carriles
+    if (this.terrain) {
+      if (this.terrain.roadMask) {
+        if (this.terrain.roadMask(x, z) > 0.01) return;
+        const pad = 2.6;
+        if (this.terrain.roadMask(x + pad, z) > 0.05 || this.terrain.roadMask(x - pad, z) > 0.05
+          || this.terrain.roadMask(x, z + pad) > 0.05 || this.terrain.roadMask(x, z - pad) > 0.05) return;
+      }
+      if (this.terrain.roadDistance && this.terrain.roadDistance(x, z) < 5.8) return;
+    }
     const seed = hash2i(x * 10, z * 10, 31);
     const type = pickTreeType(this._treeBiome || 'default', kind, seed);
     const variant = seed % 2;
