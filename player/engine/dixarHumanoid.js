@@ -19,7 +19,6 @@ import {
   DIXAR_HAIR_PRESETS
 } from './dixarHairCloth.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
-import { cloneFacecapHead, registerFacecapUpgrade } from './facecapHead.js';
 
 function attachFaceRig(group, config) {
   if (!config) return null;
@@ -313,14 +312,15 @@ function getSharedEyeMat(kind, colorHex) {
   return mat;
 }
 
-// Geometría craneal realista inspirada en Dixar3D (faceStructure.js: pómulos, mandíbula, cuencas y zona bucal)
-function getSculptedHeadGeometry(isFemale, detail) {
-  const key = `${isFemale ? 'f' : 'm'}|${detail}`;
+// Siluetas craneales low-poly "cute & fancy" (3 perfiles: corazón/cute, heroico/estilizado, redondo/cálido)
+function getSculptedHeadGeometry(isFemale, detail, faceShape = 'auto') {
+  const shape = faceShape !== 'auto' ? faceShape : (isFemale ? 'cute' : 'heroic');
+  const key = `${shape}|${detail}`;
   if (HEAD_GEO_CACHE.has(key)) return HEAD_GEO_CACHE.get(key);
 
-  const segW = detail === 'player' ? 22 : 16;
-  const segH = detail === 'player' ? 16 : 12;
-  const r = 0.145;
+  const segW = detail === 'player' ? 20 : 14;
+  const segH = detail === 'player' ? 14 : 11;
+  const r = 0.148;
   const geo = new THREE.SphereGeometry(r, segW, segH);
   const pos = geo.attributes.position;
 
@@ -332,52 +332,57 @@ function getSculptedHeadGeometry(isFemale, detail) {
     const ny = y / r;
     const nz = z / r;
 
-    // Proporción craneal Dixar3D (óvalo natural con sien suavizada)
-    x *= isFemale ? 0.865 : 0.905;
-    y *= 1.075;
-    z *= 0.985;
+    // Proporción anime/estilizada: cráneo ligeramente más ancho y mejillas tiernas
+    if (shape === 'cute') {
+      x *= 0.92; y *= 1.03; z *= 0.97;
+    } else if (shape === 'round') {
+      x *= 0.95; y *= 1.01; z *= 0.98;
+    } else {
+      x *= 0.915; y *= 1.05; z *= 0.985;
+    }
 
-    // Mandíbula y mentón esculpidos (Dixar3D jawWidth / jawLength / chin)
-    if (ny < -0.08) {
-      const t = clamp((-ny - 0.08) / 0.92, 0, 1);
-      const jawTaper = isFemale ? 0.35 : 0.23;
-      x *= (1 - jawTaper * t * t);
-      if (nz > 0.12) {
-        // Mentón suave y definido
-        const chinShape = Math.exp(-nx * nx * 5.2) * Math.exp(-Math.pow((ny + 0.72) / 0.28, 2));
-        z += r * (isFemale ? 0.095 : 0.13) * chinShape * clamp(nz, 0, 1);
-        // Plano frontal mandibular
-        z += r * (isFemale ? 0.04 : 0.06) * t * clamp(nz, 0, 1) * Math.exp(-nx * nx * 2.5);
+    // Mandíbula y mentón caricaturescos estilizados (cute en corazón / heroico amistoso)
+    if (ny < -0.06) {
+      const t = clamp((-ny - 0.06) / 0.94, 0, 1);
+      const jawTaper = shape === 'cute' ? 0.44 : (shape === 'round' ? 0.28 : 0.30);
+      x *= (1 - jawTaper * Math.pow(t, 1.45));
+      if (nz > 0.08) {
+        const chinW = shape === 'cute' ? 6.5 : (shape === 'round' ? 3.8 : 4.6);
+        const chinAmp = shape === 'cute' ? 0.075 : (shape === 'round' ? 0.055 : 0.115);
+        const chinShape = Math.exp(-nx * nx * chinW) * Math.exp(-Math.pow((ny + 0.74) / 0.26, 2));
+        z += r * chinAmp * chinShape * clamp(nz, 0, 1);
+        z += r * 0.042 * t * clamp(nz, 0, 1) * Math.exp(-nx * nx * 2.2);
       }
       if (nz < -0.18) {
-        z += r * 0.13 * t * clamp(-nz, 0, 1);
+        z += r * 0.10 * t * clamp(-nz, 0, 1);
       }
     }
 
-    // Pómulos definidos (Dixar3D cheek)
-    if (nz > 0.08 && Math.abs(nx) > 0.26 && ny > -0.34 && ny < 0.16) {
-      const ck = Math.exp(-Math.pow((ny + 0.08) / 0.17, 2)) * Math.exp(-Math.pow((Math.abs(nx) - 0.54) / 0.23, 2));
-      z += r * (isFemale ? 0.072 : 0.056) * ck;
-      x += Math.sign(x || 1) * r * 0.032 * ck;
+    // Mejillas llenitas y suaves (estética amistosa anime/low-poly)
+    if (nz > 0.04 && Math.abs(nx) > 0.24 && ny > -0.38 && ny < 0.08) {
+      const ckAmp = shape === 'cute' ? 0.095 : (shape === 'round' ? 0.090 : 0.062);
+      const ck = Math.exp(-Math.pow((ny + 0.16) / 0.20, 2)) * Math.exp(-Math.pow((Math.abs(nx) - 0.54) / 0.26, 2));
+      z += r * ckAmp * ck;
+      x += Math.sign(x || 1) * r * (ckAmp * 0.55) * ck;
     }
 
-    // Cuencas oculares orgánicas
-    if (nz > 0.42 && ny > -0.08 && ny < 0.25) {
-      const eyeL = Math.exp(-Math.pow((nx + 0.33) / 0.19, 2) - Math.pow((ny - 0.085) / 0.13, 2));
-      const eyeR = Math.exp(-Math.pow((nx - 0.33) / 0.19, 2) - Math.pow((ny - 0.085) / 0.13, 2));
-      z -= r * 0.095 * (eyeL + eyeR);
+    // Cuencas oculares amplias para ojos anime grandes
+    if (nz > 0.36 && ny > -0.16 && ny < 0.24) {
+      const eyeL = Math.exp(-Math.pow((nx + 0.36) / 0.23, 2) - Math.pow((ny - 0.025) / 0.17, 2));
+      const eyeR = Math.exp(-Math.pow((nx - 0.36) / 0.23, 2) - Math.pow((ny - 0.025) / 0.17, 2));
+      z -= r * 0.105 * (eyeL + eyeR);
     }
 
-    // Arco superciliar (Dixar3D browHeight)
-    if (nz > 0.45 && ny > 0.18 && ny < 0.36 && Math.abs(nx) < 0.65) {
-      const br = Math.exp(-Math.pow((ny - 0.26) / 0.09, 2)) * (1 - Math.abs(nx) * 0.78);
-      z += r * (isFemale ? 0.028 : 0.055) * br;
+    // Arco superciliar sutil
+    if (nz > 0.45 && ny > 0.18 && ny < 0.35 && Math.abs(nx) < 0.68) {
+      const br = Math.exp(-Math.pow((ny - 0.25) / 0.09, 2)) * (1 - Math.abs(nx) * 0.72);
+      z += r * (shape === 'cute' ? 0.022 : 0.042) * br;
     }
 
-    // Leve hundimiento bucal / surco nasolabial para integrar los labios articulados 3D sin flotar
-    if (nz > 0.58 && ny > -0.58 && ny < -0.26 && Math.abs(nx) < 0.38) {
-      const mRecess = Math.exp(-Math.pow(nx / 0.24, 2) - Math.pow((ny + 0.41) / 0.11, 2));
-      z -= r * 0.055 * mRecess;
+    // Hundimiento bucal amplio para integrar paladar, arcadas dentales y lengua
+    if (nz > 0.52 && ny > -0.60 && ny < -0.24 && Math.abs(nx) < 0.42) {
+      const mRecess = Math.exp(-Math.pow(nx / 0.26, 2) - Math.pow((ny + 0.41) / 0.125, 2));
+      z -= r * 0.075 * mRecess;
     }
 
     pos.setXYZ(i, x, y, z);
@@ -546,13 +551,13 @@ export function createDixarHumanoid(opts = {}) {
 
   const flowUniforms = isPlayer ? createFlowUniforms(cfg.seed) : null;
 
-  // Materiales principales (jugador con SSS cálido + patrones CSS ligeros; NPCs con Lambert compartido = 0 recompiles)
+  // Materiales sólidos limpios (0 imágenes/CanvasTextures en ropa = máximo FPS y cero artefactos)
   const skinMat = makeDixarSkinMaterial(cfg.skinColor, detail);
-  const topTex = isPlayer ? getPatternTexture(cfg.topPattern, cfg.topColor, cfg.accentColor) : null;
-  const botTex = isPlayer ? getPatternTexture(cfg.bottomPattern, cfg.bottomColor, cfg.accentColor) : null;
-  const topMat = makeFabricMat(cfg.topColor, { map: topTex, roughness: 0.84, forceStandard: isPlayer }, detail);
+  const topTex = null;
+  const botTex = null;
+  const topMat = makeFabricMat(cfg.topColor, { roughness: 0.84, forceStandard: isPlayer }, detail);
   const innerShirtMat = makeFabricMat(mixHex(cfg.topColor, 0xf5f2eb, 0.72), { roughness: 0.86 }, detail);
-  const bottomMat = makeFabricMat(cfg.bottomColor, { map: botTex, roughness: 0.88, forceStandard: isPlayer }, detail);
+  const bottomMat = makeFabricMat(cfg.bottomColor, { roughness: 0.88, forceStandard: isPlayer }, detail);
   const shoeMat = makeFabricMat(cfg.shoeColor, { roughness: 0.62, metalness: 0.08 }, detail);
   const soleMat = makeFabricMat(0xd6d2c9, { roughness: 0.9 }, detail);
   const beltMat = makeFabricMat(0x281e17, { roughness: 0.55, metalness: 0.12 }, detail);
@@ -784,39 +789,19 @@ export function createDixarHumanoid(opts = {}) {
   neck.position.set(0, 1.49, 0.005);
   motionRoot.add(neck);
 
-  const headRadius = 0.145;
-  const headGeo = getSculptedHeadGeometry(isF, detail);
+  const headRadius = 0.148;
+  const faceShape = opts.faceShape || (isF ? 'cute' : 'heroic');
+  const headGeo = getSculptedHeadGeometry(isF, detail, faceShape);
   const head = sharedMesh(headGeo, skinMat, { name: 'head', castShadow: isPlayer, receiveShadow: true });
   head.position.set(0, 1.67, 0.012);
   motionRoot.add(head);
 
   // Nariz esculpida Dixar3D (puente + punta + aletas nasales suaves)
-  const noseBridgeGeo = cachedGeo(`noseB|${isF ? 'f' : 'm'}`, () => new THREE.ConeGeometry(isF ? 0.016 : 0.020, 0.056, 6));
-  // Cabeza real facecap.glb (52 morph targets ARKit) — se activa en cuanto termina la carga única
+  const noseBridgeGeo = cachedGeo(`noseB|${isF ? 'f' : 'm'}`, () => new THREE.ConeGeometry(isF ? 0.014 : 0.018, 0.048, 6));
+  // Cabeza low-poly cute & fancy (0 texturas atlas en el iris, máximo FPS en multitudes)
   const headParts = new THREE.Group();
-  headParts.name = 'procedural_face_parts';
+  headParts.name = 'stylized_face_parts';
   head.add(headParts);
-  let facecapCtrl = null;
-  let disposed = false;
-
-  const tryAttachFacecap = () => {
-    if (disposed || facecapCtrl) return;
-    const fc = cloneFacecapHead({
-      isFemale: isF,
-      skinColor: cfg.skinColor,
-      eyeColor: cfg.eyeColor,
-      detail,
-      targetHeight: isF ? 0.296 : 0.312
-    });
-    if (!fc) return;
-    facecapCtrl = fc;
-    // Ocultar piezas procedurales del rostro para no encimarlas con facecap.glb
-    head.material = new THREE.MeshBasicMaterial({ visible: false });
-    headParts.visible = false;
-    head.add(fc.object);
-  };
-  const unregisterFacecap = registerFacecapUpgrade(tryAttachFacecap);
-  tryAttachFacecap();
 
   const noseBridge = sharedMesh(noseBridgeGeo, skinMat);
   noseBridge.position.set(0, -0.006, headRadius * 0.985);
@@ -852,50 +837,62 @@ export function createDixarHumanoid(opts = {}) {
     headParts.add(ear);
   }
 
-  // Ojos realistas Dixar3D (materiales y geometrías compartidos)
-  const scleraMat = getSharedEyeMat('sclera', 0xf6efe6);
-  const irisMat = getSharedEyeMat('iris', cfg.eyeColor);
-  const limbalMat = getSharedEyeMat('limbal', mixHex(cfg.eyeColor, 0x0b0e14, 0.62));
-  const pupilMat = getSharedEyeMat('pupil', 0x090c11);
+  // Ojos grandes estilo anime "cute & fancy" (0 texturas externas, doble brillo, iris alto con aro oscuro)
+  const scleraMat = getSharedEyeMat('sclera', 0xfbf7f2);
+  const irisMat = getSharedEyeMat('iris', mixHex(cfg.eyeColor, 0xffffff, 0.16));
+  const limbalMat = getSharedEyeMat('limbal', mixHex(cfg.eyeColor, 0x0b0e18, 0.68));
+  const irisGlowMat = getSharedEyeMat('irisGlow', mixHex(cfg.eyeColor, 0xffffff, 0.50));
+  const pupilMat = getSharedEyeMat('pupil', 0x0b0d14);
   const catchMat = getSharedEyeMat('catch', 0xffffff);
-  const lashMat = getSharedEyeMat('lash', 0x1a1412);
+  const lashMat = getSharedEyeMat('lash', 0x161114);
 
-  const scleraGeo = cachedGeo('eyeSclera', () => { const g = new THREE.SphereGeometry(0.023, 8, 6); g.scale(1.08, 0.90, 0.78); return g; });
-  const limbalGeo = cachedGeo('eyeLimbal', () => new THREE.CircleGeometry(0.0138, 10));
-  const irisGeo = cachedGeo('eyeIris', () => new THREE.CircleGeometry(0.0118, 10));
-  const pupilGeo = cachedGeo('eyePupil', () => new THREE.CircleGeometry(0.0058, 8));
-  const catchGeo = cachedGeo('eyeCatch', () => new THREE.CircleGeometry(0.0030, 5));
-  const lashGeo = cachedGeo('eyeLash', () => new THREE.TorusGeometry(0.0236, 0.0029, 4, 8, Math.PI));
-  const lidGeo = cachedGeo('eyeLid', () => {
-    const g = new THREE.SphereGeometry(0.0252, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    g.scale(1.10, 0.95, 0.84);
+  const scleraGeo = cachedGeo('animeSclera', () => { const g = new THREE.SphereGeometry(0.032, 10, 8); g.scale(1.06, 1.02, 0.72); return g; });
+  const limbalGeo = cachedGeo('animeLimbal', () => { const g = new THREE.CircleGeometry(0.0215, 12); g.scale(0.88, 1.12, 1); return g; });
+  const irisGeo = cachedGeo('animeIris', () => { const g = new THREE.CircleGeometry(0.0188, 12); g.scale(0.88, 1.12, 1); return g; });
+  const irisGlowGeo = cachedGeo('animeIrisGlow', () => { const g = new THREE.CircleGeometry(0.0112, 10); g.scale(1.1, 0.65, 1); return g; });
+  const pupilGeo = cachedGeo('animePupil', () => { const g = new THREE.CircleGeometry(0.0086, 10); g.scale(0.86, 1.10, 1); return g; });
+  const catchBigGeo = cachedGeo('animeCatchBig', () => new THREE.CircleGeometry(0.0056, 7));
+  const catchTinyGeo = cachedGeo('animeCatchTiny', () => new THREE.CircleGeometry(0.0026, 6));
+  const lashGeo = cachedGeo('animeLash', () => { const g = new THREE.TorusGeometry(0.0315, 0.0044, 5, 12, Math.PI); g.scale(1.08, 0.96, 1); return g; });
+  const lidGeo = cachedGeo('animeLid', () => {
+    const g = new THREE.SphereGeometry(0.0342, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.54);
+    g.scale(1.08, 1.04, 0.78);
     return g;
   });
 
   const eyelids = [];
   for (const s of [-1, 1]) {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(s * 0.047, 0.014, headRadius * 0.845);
+    eyeGroup.position.set(s * 0.052, 0.006, headRadius * 0.83);
     eyeGroup.add(sharedMesh(scleraGeo, scleraMat));
 
     const limbal = sharedMesh(limbalGeo, limbalMat);
-    limbal.position.set(0, 0, 0.0178);
+    limbal.position.set(0, -0.001, 0.0222);
     eyeGroup.add(limbal);
 
     const iris = sharedMesh(irisGeo, irisMat);
-    iris.position.set(0, 0, 0.0184);
+    iris.position.set(0, -0.0015, 0.0229);
     eyeGroup.add(iris);
 
+    // Media luna brillante inferior estilo anime
+    const irisGlow = sharedMesh(irisGlowGeo, irisGlowMat);
+    irisGlow.position.set(0, -0.0095, 0.0235);
+    eyeGroup.add(irisGlow);
+
     const pupil = sharedMesh(pupilGeo, pupilMat);
-    pupil.position.set(0, 0, 0.0191);
+    pupil.position.set(0, 0.0005, 0.0241);
     eyeGroup.add(pupil);
 
-    const catchlight = sharedMesh(catchGeo, catchMat);
-    catchlight.position.set(0.0040, 0.0042, 0.0197);
-    eyeGroup.add(catchlight);
+    // Doble brillo anime (grande arriba-izquierda + chiquito abajo-derecha)
+    const catchBig = sharedMesh(catchBigGeo, catchMat);
+    catchBig.position.set(0.0068, 0.0072, 0.0248);
+    eyeGroup.add(catchBig);
+    const catchTiny = sharedMesh(catchTinyGeo, catchMat);
+    catchTiny.position.set(-0.0062, -0.0076, 0.0248);
+    eyeGroup.add(catchTiny);
 
     const lash = sharedMesh(lashGeo, lashMat);
-    lash.position.set(0, 0.003, 0.005);
+    lash.position.set(0, 0.0045, 0.007);
     eyeGroup.add(lash);
 
     const lidPivot = new THREE.Group();
@@ -914,64 +911,106 @@ export function createDixarHumanoid(opts = {}) {
   headParts.add(brows);
 
   // =========================================================================
-  // BOCA Y MANDÍBULA ARTICULADA DIXAR3D (cavidad oral + dientes + labio sup/inf + mentón)
+  // BOCA Y MANDÍBULA ARTICULADA COMPLETA (paladar + dientes sup/inf + lengua + labios)
   // =========================================================================
-  const lipColor = isF ? mixHex(cfg.skinColor, 0xb84c58, 0.48) : mixHex(cfg.skinColor, 0x995348, 0.34);
+  const lipColor = isF ? mixHex(cfg.skinColor, 0xc95264, 0.52) : mixHex(cfg.skinColor, 0xa8584e, 0.36);
   const lipMat = getSharedEyeMat('lip', lipColor);
-  const cavityMat = getSharedEyeMat('cavity', 0x381016);
-  const teethMat = getSharedEyeMat('teeth', 0xf3ede1);
+  const cavityMat = getSharedEyeMat('cavity', 0x3b0f18);
+  const palateMat = getSharedEyeMat('palate', 0x8f2d3e);
+  const tongueMat = getSharedEyeMat('tongue', 0xd65e70);
+  const teethMat = getSharedEyeMat('teeth', 0xf8f4ec);
 
   const mouthGroup = new THREE.Group();
   mouthGroup.name = 'dixar_mouth_rig';
-  mouthGroup.position.set(0, -0.059, headRadius * 0.875);
+  mouthGroup.position.set(0, -0.060, headRadius * 0.86);
 
   const cavityGeo = cachedGeo('mouthCavity', () => {
-    const g = new THREE.SphereGeometry(0.022, 8, 6);
-    g.scale(1.12, 0.86, 0.42);
+    const g = new THREE.SphereGeometry(0.025, 10, 7);
+    g.scale(1.16, 0.90, 0.48);
     return g;
   });
   const oralCavity = sharedMesh(cavityGeo, cavityMat, { name: 'oral_cavity' });
-  oralCavity.position.set(0, -0.004, -0.005);
-  oralCavity.scale.set(0.85, 0.05, 0.7);
+  oralCavity.position.set(0, -0.004, -0.006);
+  oralCavity.scale.set(0.88, 0.05, 0.72);
   oralCavity.visible = false;
   mouthGroup.add(oralCavity);
 
-  const teethGeo = cachedGeo('mouthTeeth', () => {
-    const g = new THREE.BoxGeometry(0.032, 0.0075, 0.009);
+  // Paladar superior abovedado visible al abrir la boca
+  const palateGeo = cachedGeo('mouthPalate', () => {
+    const g = new THREE.SphereGeometry(0.021, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    g.scale(1.08, 0.42, 0.74);
     return g;
   });
-  const upperTeeth = sharedMesh(teethGeo, teethMat, { name: 'upper_teeth' });
-  upperTeeth.position.set(0, 0.0005, -0.0015);
+  const oralPalate = sharedMesh(palateGeo, palateMat, { name: 'oral_palate' });
+  oralPalate.position.set(0, 0.0018, -0.0065);
+  oralPalate.visible = false;
+  mouthGroup.add(oralPalate);
+
+  // Arcada dental superior curva
+  const upperTeethGeo = cachedGeo('mouthTeethUpper', () => {
+    const g = new THREE.TorusGeometry(0.017, 0.0042, 5, 10, Math.PI);
+    g.scale(1.04, 0.55, 0.92);
+    return g;
+  });
+  const upperTeeth = sharedMesh(upperTeethGeo, teethMat, { name: 'upper_teeth' });
+  upperTeeth.rotation.x = Math.PI * 0.5;
+  upperTeeth.rotation.z = Math.PI;
+  upperTeeth.position.set(0, 0.0008, -0.010);
   upperTeeth.visible = false;
   mouthGroup.add(upperTeeth);
 
   const upperLipGroup = new THREE.Group();
   upperLipGroup.name = 'upper_lip_group';
-  const upperLipGeo = cachedGeo('upperLip', () => {
-    const g = new THREE.SphereGeometry(0.0235, 9, 6);
-    g.scale(1.26, 0.27, 0.56);
+  const upperLipGeo = cachedGeo('upperLipFancy', () => {
+    const g = new THREE.SphereGeometry(0.025, 10, 6);
+    g.scale(1.24, 0.25, 0.56);
     return g;
   });
   const upperLip = sharedMesh(upperLipGeo, lipMat);
-  upperLip.position.set(0, 0.0042, 0.003);
+  upperLip.position.set(0, 0.0042, 0.0035);
   upperLipGroup.add(upperLip);
   mouthGroup.add(upperLipGroup);
 
   const jawPivot = new THREE.Group();
   jawPivot.name = 'jaw_pivot';
   jawPivot.position.set(0, -0.002, -0.012);
+
+  // Arcada dental inferior (baja junto con la mandíbula)
+  const lowerTeeth = sharedMesh(upperTeethGeo, teethMat, { name: 'lower_teeth' });
+  lowerTeeth.rotation.x = Math.PI * 0.5;
+  lowerTeeth.rotation.z = Math.PI;
+  lowerTeeth.scale.set(0.92, 0.85, 0.78);
+  lowerTeeth.position.set(0, -0.0018, 0.0015);
+  lowerTeeth.visible = false;
+  jawPivot.add(lowerTeeth);
+
+  // Lengua articulada (se levanta en L/N/D/T/RR y se retrae en O/U)
+  const tonguePivot = new THREE.Group();
+  tonguePivot.name = 'tongue_pivot';
+  tonguePivot.position.set(0, -0.006, 0.000);
+  const tongueGeo = cachedGeo('mouthTongue', () => {
+    const g = new THREE.SphereGeometry(0.0135, 8, 6);
+    g.scale(1.06, 0.42, 1.38);
+    return g;
+  });
+  const tongueMesh = sharedMesh(tongueGeo, tongueMat, { name: 'tongue' });
+  tongueMesh.position.set(0, 0, 0.0075);
+  tonguePivot.add(tongueMesh);
+  tonguePivot.visible = false;
+  jawPivot.add(tonguePivot);
+
   const lowerLipGeo = cachedGeo('lowerLip', () => {
-    const g = new THREE.SphereGeometry(0.0215, 9, 6);
+    const g = new THREE.SphereGeometry(0.0225, 10, 6);
     g.scale(1.16, 0.34, 0.60);
     return g;
   });
   const lowerLip = sharedMesh(lowerLipGeo, lipMat);
-  lowerLip.position.set(0, -0.0035, 0.0145);
+  lowerLip.position.set(0, -0.0038, 0.0148);
   jawPivot.add(lowerLip);
 
   const chinCapGeo = cachedGeo('chinCap', () => {
     const g = new THREE.SphereGeometry(0.022, 7, 5);
-    g.scale(1.18, 0.72, 0.65);
+    g.scale(1.14, 0.72, 0.65);
     return g;
   });
   const chinCap = sharedMesh(chinCapGeo, skinMat);
@@ -1295,15 +1334,26 @@ export function createDixarHumanoid(opts = {}) {
 
     const openVis = speech.jawOpen > 0.055;
     oralCavity.visible = openVis;
+    oralPalate.visible = openVis && speech.jawOpen > 0.14;
+    tonguePivot.visible = openVis && speech.jawOpen > 0.10;
     if (openVis) {
-      oralCavity.scale.set(0.84 - speech.lipPucker * 0.25, 0.14 + speech.jawOpen * 0.92, 0.65);
+      oralCavity.scale.set(0.84 - speech.lipPucker * 0.25, 0.14 + speech.jawOpen * 0.92, 0.68);
       oralCavity.position.y = -0.0025 - speech.jawOpen * 0.0065;
+    }
+    if (tonguePivot.visible) {
+      const av = speech.activeViseme;
+      const lift = (av === 'nn' || av === 'DD' || av === 'TH' || av === 'RR' || av === 'CH') ? -0.34
+        : (av === 'aa' || av === 'E' ? 0.06 : -0.06);
+      const retract = (av === 'O' || av === 'U') ? -0.0045 : 0.001;
+      tonguePivot.rotation.x = lerp(tonguePivot.rotation.x, lift, rate);
+      tonguePivot.position.z = lerp(tonguePivot.position.z, retract, rate);
     }
 
     const teethOn = speech.jawOpen > 0.11 && speech.teethVis > 0.22;
     upperTeeth.visible = teethOn;
+    lowerTeeth.visible = teethOn && speech.jawOpen > 0.18;
     if (teethOn) {
-      upperTeeth.scale.set(0.90 + speech.mouthWidth * 0.22, 0.72 + speech.teethVis * 0.35, 1.0);
+      upperTeeth.scale.set(0.92 + speech.mouthWidth * 0.20, 0.74 + speech.teethVis * 0.30, 0.92);
     }
 
     // Cejas expresivas Dixar3D
@@ -1578,19 +1628,6 @@ export function createDixarHumanoid(opts = {}) {
       // Gesticulación bucal y facial Dixar3D (visemas + cejas + asentimiento)
       applyMouthPose(safeDt, time);
 
-      // Si facecap.glb está activo, refleja los 52 blendshapes ARKit (parpadeo + habla real)
-      if (facecapCtrl) {
-        facecapCtrl.applyFaceState({
-          blink: blinkAmt,
-          jawOpen: speech.jawOpen,
-          mouthWidth: speech.mouthWidth,
-          lipPucker: speech.lipPucker,
-          upperRaise: speech.upperRaise,
-          smile: speech.exprSmile,
-          browLift: speech.browLift
-        });
-      }
-
       const state = motion.state || 'idle';
       const speed = Number.isFinite(motion.speed) ? motion.speed : 0;
       const aiming = !!motion.aiming;
@@ -1793,9 +1830,6 @@ export function createDixarHumanoid(opts = {}) {
       }
     },
     dispose: () => {
-      disposed = true;
-      unregisterFacecap();
-      if (facecapCtrl) { try { facecapCtrl.dispose(); } catch {} facecapCtrl = null; }
       if (faceRig) faceRig.dispose();
       group.traverse(disposeNode);
     }

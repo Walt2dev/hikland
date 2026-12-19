@@ -164,7 +164,7 @@ export function normalizeGraphics(input = {}) {
   out.clouds = out.clouds !== false;
   out.vignette = clampNumber(out.vignette, 0, 1, 0.35);
   out.showFps = !!out.showFps;
-  out.autoQuality = out.autoQuality !== false;
+  out.autoQuality = out.autoQuality === true;
   out.fpsLimit = [0, 30, 60, 90, 120].includes(Number(out.fpsLimit)) ? Number(out.fpsLimit) : 0;
   return out;
 }

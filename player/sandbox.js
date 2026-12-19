@@ -16,7 +16,7 @@ import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261226facecap';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261227anime';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -122,8 +122,7 @@ import {
   loadAutoSave,
   clearAutoSave
 } from './engine/saveGame.js?v=20261224bolsa';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261226facecap';
-import { initFacecapHead } from './engine/facecapHead.js?v=20261226facecap';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261227anime';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -1079,8 +1078,6 @@ function ensureSky() {
 
 async function ensureAmbient() {
   await initNpcAppearance();
-  // Carga única en segundo plano de player/models/facecap.glb (52 blendshapes ARKit)
-  initFacecapHead(renderer, { url: './models/facecap.glb', basisPath: '../libs/three/r152/examples/jsm/libs/basis/' }).catch(() => {});
   if (!audio) {
     audio = new AudioManager();
     await audio.load();

@@ -156,6 +156,7 @@ export function cloneFacecapHead(opts = {}) {
   const skinTone = new THREE.Color(skinHex);
   const eyeTone = new THREE.Color(eyeHex);
 
+  // Sin textura atlas de facecap en ojos (evita artefactos en el iris)
   inner.traverse((obj) => {
     if (!obj.isMesh) return;
     obj.castShadow = isPlayer;
@@ -167,17 +168,11 @@ export function cloneFacecapHead(opts = {}) {
     const isTeeth = nm.includes('teeth');
 
     if (isEye) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xf4ece2,
+      obj.material = new THREE.MeshStandardMaterial({
+        color: 0xf6f0e8,
         roughness: 0.14,
         metalness: 0.02
       });
-      // Tinte sutil en iris si usa textura
-      if (obj.material && obj.material.map) {
-        mat.map = obj.material.map;
-        mat.color.setHex(0xffffff).lerp(eyeTone, 0.18);
-      }
-      obj.material = mat;
     } else if (isTeeth) {
       obj.material = new THREE.MeshStandardMaterial({
         color: 0xf3eee3,
@@ -185,20 +180,9 @@ export function cloneFacecapHead(opts = {}) {
         metalness: 0.0
       });
     } else {
-      // Malla principal de la cabeza (con 52 morph targets ARKit)
-      const origMat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-      const mat = isPlayer
-        ? new THREE.MeshStandardMaterial({
-            color: skinTone.clone().lerp(new THREE.Color(0xffffff), origMat && origMat.map ? 0.38 : 0.0),
-            map: (origMat && origMat.map) || null,
-            roughness: 0.56,
-            metalness: 0.02
-          })
-        : new THREE.MeshLambertMaterial({
-            color: skinTone.clone().lerp(new THREE.Color(0xffffff), origMat && origMat.map ? 0.38 : 0.0),
-            map: (origMat && origMat.map) || null
-          });
-      obj.material = mat;
+      obj.material = isPlayer
+        ? new THREE.MeshStandardMaterial({ color: skinTone.clone(), roughness: 0.56, metalness: 0.02 })
+        : new THREE.MeshLambertMaterial({ color: skinTone.clone() });
     }
 
     // Clonar solo el arreglo de influencias (NO la geometría) para que cada personaje gesticule independiente
