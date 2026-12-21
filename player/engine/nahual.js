@@ -111,11 +111,46 @@ function lerpAngle(current, target, t) {
 }
 
 function disposeNode(node) {
-  if (node.geometry) node.geometry.dispose();
+  if (node.geometry && !(node.geometry.userData && node.geometry.userData.shared)) node.geometry.dispose();
   if (node.material) {
     if (Array.isArray(node.material)) node.material.forEach(m => m.dispose());
     else node.material.dispose();
   }
+}
+
+// 8 variantes alebrije mexicanas para Miztli (comparten la geometría base del gato low-poly).
+export const MIZTLI_ALEBRIJE_VARIANTS = [
+  { id: 'oaxaca', name: 'Oaxaca', base: 0x00e5d4, accent: 0xff3ea5, phase: 0.0 },
+  { id: 'cempasuchil', name: 'Cempasúchil', base: 0xff9f1c, accent: 0x9b5de5, phase: 0.79 },
+  { id: 'quetzal', name: 'Quetzal', base: 0x10d48e, accent: 0x38bdf8, phase: 1.57 },
+  { id: 'jaguar', name: 'Jaguar', base: 0xffbe0b, accent: 0xfb5607, phase: 2.36 },
+  { id: 'talavera', name: 'Talavera', base: 0x3a86ff, accent: 0xf4f1de, phase: 3.14 },
+  { id: 'bugambilia', name: 'Bugambilia', base: 0xff006e, accent: 0x8338ec, phase: 3.93 },
+  { id: 'copal', name: 'Copal', base: 0xc084fc, accent: 0x5eead4, phase: 4.71 },
+  { id: 'obsidiana', name: 'Obsidiana', base: 0x64dfdf, accent: 0x7400b8, phase: 5.50 }
+];
+
+let _sharedGatoGeos = null;
+function getSharedGatoGeometries() {
+  if (_sharedGatoGeos) return _sharedGatoGeos;
+  const mark = (g) => { g.userData.shared = true; return g; };
+  _sharedGatoGeos = {
+    body: mark(new THREE.BoxGeometry(0.4, 0.3, 0.74)),
+    head: mark(new THREE.BoxGeometry(0.26, 0.24, 0.26)),
+    ear: mark(new THREE.ConeGeometry(0.07, 0.16, 4)),
+    tail: mark(new THREE.BoxGeometry(0.07, 0.07, 0.4)),
+    leg: mark(new THREE.BoxGeometry(0.09, 0.34, 0.09))
+  };
+  return _sharedGatoGeos;
+}
+
+export function resolveMiztliVariant(variant = 0) {
+  if (typeof variant === 'string') {
+    const found = MIZTLI_ALEBRIJE_VARIANTS.find((v) => v.id === variant);
+    if (found) return found;
+  }
+  const idx = Math.abs(Math.floor(Number(variant) || 0)) % MIZTLI_ALEBRIJE_VARIANTS.length;
+  return MIZTLI_ALEBRIJE_VARIANTS[idx];
 }
 
 function finishGroup(group) {
@@ -213,21 +248,29 @@ function buildPerro(mat) {
 }
 
 // ---------- GATO ----------
-function buildGato(mat) {
+function buildGato(mat, opts = {}) {
+  const variant = resolveMiztliVariant(opts.variant ?? ((opts.seed || 7) % MIZTLI_ALEBRIJE_VARIANTS.length));
+  const geos = getSharedGatoGeometries();
+  const cBase = new THREE.Color(variant.base);
+  const cAccent = new THREE.Color(variant.accent);
+  const cMix = new THREE.Color();
+  if (mat && mat.emissive) mat.emissive.copy(cBase);
+
   const group = new THREE.Group();
   group.name = 'nahual_gato';
+  group.userData.miztliVariant = variant.id;
   const motionRoot = new THREE.Group();
   group.add(motionRoot);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.74), mat);
+  const body = new THREE.Mesh(geos.body, mat);
   body.position.y = 0.44;
   motionRoot.add(body);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.26), mat);
+  const head = new THREE.Mesh(geos.head, mat);
   head.position.set(0, 0.58, 0.42);
   motionRoot.add(head);
   for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 4), mat);
+    const ear = new THREE.Mesh(geos.ear, mat);
     ear.position.set(s * 0.09, 0.76, 0.4);
     ear.rotation.z = s * 0.18;
     motionRoot.add(ear);
@@ -235,7 +278,7 @@ function buildGato(mat) {
 
   const tail = new THREE.Group();
   tail.position.set(0, 0.5, -0.4);
-  const tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.4), mat);
+  const tailMesh = new THREE.Mesh(geos.tail, mat);
   tailMesh.position.z = -0.18;
   tail.add(tailMesh);
   motionRoot.add(tail);
@@ -245,7 +288,7 @@ function buildGato(mat) {
     for (const f of [-1, 1]) {
       const pivot = new THREE.Group();
       pivot.position.set(s * 0.14, 0.32, f * 0.26);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), mat);
+      const leg = new THREE.Mesh(geos.leg, mat);
       leg.position.y = -0.17;
       pivot.add(leg);
       motionRoot.add(pivot);
@@ -259,8 +302,16 @@ function buildGato(mat) {
   let time = 0;
   return {
     group,
+    variant,
     update: (dt, motion = {}) => {
       time += dt;
+      // Pulso lento de color neón alebrije con fase propia (sin luces dinámicas ni bloom).
+      if (mat && mat.emissive) {
+        const w = 0.5 + 0.5 * Math.sin(time * 0.55 + variant.phase);
+        cMix.copy(cBase).lerp(cAccent, w);
+        mat.emissive.copy(cMix);
+        mat.emissiveIntensity = 0.78 + w * 0.42;
+      }
       const state = motion.state || 'idle';
       const speed = motion.speed || 0;
       phase += speed * dt * 4.1;
@@ -375,6 +426,6 @@ export function createNahualForm(form, opts = {}) {
   const texture = opts.texture || makeAlebrijeTexture(seed);
   const mat = neonMat(texture, opts.emissiveIntensity || 1.35);
   if (form === 'perro') return buildPerro(mat);
-  if (form === 'gato') return buildGato(mat);
+  if (form === 'gato') return buildGato(mat, opts);
   return buildAguila(mat);
 }

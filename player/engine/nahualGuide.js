@@ -115,7 +115,7 @@ export class NahualGuide {
     this.valleyMeowTimer = 4;
     this.valleyLitAmount = 0;
 
-    this.api = createNahualForm('gato', { seed: 7 });
+    this.api = createNahualForm('gato', { seed: 7, variant: options.variant ?? 0 });
     this.group = this.api.group;
     this.group.name = 'nahual_guia_' + this.name.toLowerCase();
     this.group.scale.setScalar(0.42);
@@ -138,9 +138,8 @@ export class NahualGuide {
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.015;
     this.group.add(this.ring);
-    this.light = new THREE.PointLight(0x66e6ff, 0.35, 7, 2);
-    this.light.position.y = 1;
-    this.group.add(this.light);
+    // Sin PointLight por gato: el anillo aditivo + el material emisivo alebrije evitan recompilar shaders.
+    this.light = null;
     // Halo vertical sutil que se enciende cuando la linterna (60° / 30m) ilumina a Miztli en el Valle
     this.revealBeacon = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.85, 4.8, 12, 1, true),
