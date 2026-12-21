@@ -6943,9 +6943,15 @@ function loop(external = false) {
   if (observatory) observatory.update(dt, getAimDirection(), camera ? camera.far : 600);
   updateTelescopeUI();
   updatePrompt();
-  updateHUD();
+  const _hudNow = performance.now();
+  if (_hudNow - (state._lastHudAt || 0) >= 100) {
+    state._lastHudAt = _hudNow;
+    updateHUD();
+  }
   updateDashboard();
-  updateMapSystem(performance.now());
+  if (perfTracer) perfTracer.mark('hud');
+  updateMapSystem(_hudNow);
+  if (perfTracer) perfTracer.mark('map');
   checkQuestProgress();
 
   if (state.mode === 'drive' && vehicles.active && isRiderVehicle(vehicles.active)) {
@@ -10573,7 +10579,10 @@ function updateHUD() {
     urbanZone = !!(region && (region.biome === 'sacred' || region.biome === 'urban_coast'));
   }
   const cityNight = (state.dayTime < 0.2 || state.dayTime >= 0.8) && urbanZone;
-  document.body.classList.toggle('city-night', cityNight);
+  if (state._hudCityNight !== cityNight) {
+    state._hudCityNight = cityNight;
+    document.body.classList.toggle('city-night', cityNight);
+  }
   const hud = weaponHudState(player.loadout);
   setHudText('hp-val', Math.round(player.hp));
   setHudText('ammo-val', hud.mag + '/' + hud.reserve);
@@ -12643,7 +12652,12 @@ function drawFullMap() {
 
 function updateMapSystem(now) {
   if (!state.started) return;
-  if (now > state.mapNextRefresh) buildMapStatic();
+  // Nunca reconstruir el mapa estático gigante en medio de la conducción (evita freezes de 85–126ms)
+  if ((!state.mapStaticCanvas || (state.mapOpen && now > state.mapNextRefresh)) && !state.driving) {
+    buildMapStatic();
+  } else if (!state.mapStaticCanvas) {
+    state.mapNextRefresh = now + 5000;
+  }
   if (now - state.mapLastDraw > 200) {
     state.mapLastDraw = now;
     drawMinimap(now);
