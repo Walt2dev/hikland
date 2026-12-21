@@ -210,9 +210,7 @@ export class CaveManager {
       });
 
       if (i % 2 === 0) {
-        const light = new THREE.PointLight(0xffb066, 1.1, 32, 1.4);
-        light.position.set(cx, cy + height - 0.6, cz);
-        group.add(light);
+        // Sin PointLight por cueva (evita recompilar TODOS los shaders de Three.js)
       }
 
       px += dirX * len;
@@ -248,9 +246,7 @@ export class CaveManager {
       group.add(wallB);
       colliders.push(boxCollider(roomX + s * 9, roomY + 3.5, roomZ, 1.2, 3.5, 9));
     }
-    const roomLight = new THREE.PointLight(0x88bbff, 1.6, 40, 1.5);
-    roomLight.position.set(roomX, roomY + 5, roomZ);
-    group.add(roomLight);
+    // Sin roomLight PointLight (evita recompilación global de shaders)
     segments.push({ x: roomX, z: roomZ, angle: 0, floorY: roomY, halfW: 9, halfL: 9, height: 7, dirX: 0, dirZ: 1 });
 
     // Entrada: marco de roca abierto y oscuridad interior
@@ -438,7 +434,7 @@ export class World {
     for (let i = 0; i < 4; i++) {
       const spot = new THREE.SpotLight(0xffb15a, 0, 60, 0.82, 0.75, 1.2);
       spot.visible = false;
-      spot.castShadow = true;
+      spot.castShadow = false;
       spot.shadow.mapSize.width = 512;
       spot.shadow.mapSize.height = 512;
       spot.shadow.camera.near = 0.5;

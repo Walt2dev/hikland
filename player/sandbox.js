@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261224floors';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261229nolight';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
@@ -10,7 +10,7 @@ import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224ph
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
 import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261227campanilla';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
-import { VehicleManager } from './engine/vehicles.js?v=20261226burnout';
+import { VehicleManager } from './engine/vehicles.js?v=20261229nolight';
 import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
 import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
@@ -70,7 +70,7 @@ import { PetSystem } from './engine/pets.js?v=20261224petfix';
 import { GhostSystem } from './engine/ghostSystem.js?v=20261216nahualghost';
 import { PetQuestSystem } from './engine/petQuests.js?v=20261216petclue';
 import { ObservatorySystem } from './engine/observatory.js?v=20261224e11';
-import { HouseAuraSystem } from './engine/houseAura.js?v=20261224almav2';
+import { HouseAuraSystem } from './engine/houseAura.js?v=20261229nolight';
 import { TutorialSystem, TUTORIAL_STEPS } from './engine/tutorial.js?v=20261217ux';
 import { createTouchControls } from './engine/touchControls.js?v=20261219vehicle';
 import { ORB_POINTS_SINGLE, ORBS_PER_EXTRA_LIFE } from './engine/sacred.js';
@@ -126,6 +126,7 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
+import { PerfTracer } from './engine/perfTracer.js?v=20261229tracer';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -463,6 +464,7 @@ let vehicleFx = null;
 let physiqueSystem = null;
 let rpgBag = null;
 let trafficSystem = null;
+const perfTracer = typeof document !== 'undefined' ? new PerfTracer({ thresholdMs: 25 }) : null;
 let circularEconomy = null;
 let petFollowers = null;
 let houseInterior = null;
@@ -6520,9 +6522,11 @@ function loop(external = false) {
     recoverFromMissingVehicle('El vehículo se perdió; vuelves a pie.');
   }
 
+  if (perfTracer) perfTracer.beginFrame();
   updateDayNight(dt);
   updateAmbientSystems(dt);
   animateLandmarks();
+  if (perfTracer) perfTracer.mark('ambient');
   if (gamepad) state.gp = gamepad.poll();
   state.fireCooldown = Math.max(0, state.fireCooldown - dt);
   state.damageCooldown = Math.max(0, state.damageCooldown - dt);
@@ -7050,6 +7054,7 @@ function loop(external = false) {
   updateAudioSfx(dt);
   if (playerRoads && playerRoads.update) playerRoads.update(dt);
 
+  if (perfTracer) perfTracer.mark('systems');
   if (!isExternal) {
     const renderStart = performance.now();
     if (!state.renderContextLost) {
@@ -7073,6 +7078,19 @@ function loop(external = false) {
           showClueToast('Gráficos', 'Error de render. Si la vista queda congelada, reinicia la partida desde Pausa.');
         }
       }
+    }
+    if (perfTracer) {
+      perfTracer.mark('render');
+      const ri = renderer && renderer.info ? renderer.info : null;
+      perfTracer.endFrame({
+        mode: state.mode,
+        calls: ri ? ri.render.calls : 0,
+        triangles: ri ? ri.render.triangles : 0,
+        geometries: ri ? ri.memory.geometries : 0,
+        textures: ri ? ri.memory.textures : 0,
+        chunks: world && world.chunks ? world.chunks.size : 0,
+        pos: `${Math.round(focusX)},${Math.round(focusZ)}`
+      });
     }
     if (perf) {
       perf.frame(now);

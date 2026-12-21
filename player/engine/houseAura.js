@@ -289,9 +289,7 @@ export class HouseAuraSystem {
       plaque.position.set(0, 1.42, 0.05);
       g.add(plaque);
 
-      const lamp = new THREE.PointLight(0xffcf70, 1.1, 10, 1.8);
-      lamp.position.set(0, 2.45, 0.4);
-      g.add(lamp);
+      // Sin PointLight por casa (el farol emisivo ya ilumina visualmente sin recompilar shaders de toda la escena)
 
       this.scene.add(g);
       this.echoMarks.set(houseId, g);

@@ -1,0 +1,173 @@
+// perfTracer.js - Monitor y logger en tiempo real de tirones (>25ms) con desglose por fase y botón Copiar Log.
+// Cero backdrop-filter, actualización DOM limitada a ~3 Hz para no afectar los FPS que mide.
+
+const MAX_HITCHES = 80;
+
+export class PerfTracer {
+  constructor(opts = {}) {
+    this.thresholdMs = opts.thresholdMs || 25;
+    this.hitches = [];
+    this.marks = {};
+    this.tStart = 0;
+    this.lastFrameAt = 0;
+    this.fpsEma = 60;
+    this.msEma = 16.6;
+    this.worstMs = 0;
+    this.totalFrames = 0;
+    this.lastUiAt = 0;
+    this.el = null;
+    this._body = null;
+    this._copyBtn = null;
+    this._lastCtx = {};
+
+    if (typeof document !== 'undefined') this._mountUi();
+    if (typeof window !== 'undefined') {
+      window.__hiklandPerfLog = () => this.formatReport();
+      window.__hiklandPerf = this;
+    }
+  }
+
+  _mountUi() {
+    const box = document.createElement('div');
+    box.id = 'hk-perf-tracer';
+    box.style.cssText = [
+      'position:fixed', 'top:8px', 'left:8px', 'z-index:99999',
+      'background:rgba(8,12,20,0.88)', 'color:#e6f1ff',
+      'border:1px solid rgba(94,231,255,0.45)', 'border-radius:10px',
+      'padding:7px 10px', 'font:700 11px/1.35 monospace',
+      'pointer-events:auto', 'max-width:340px', 'user-select:text'
+    ].join(';');
+
+    const body = document.createElement('div');
+    body.textContent = 'PERF: iniciando...';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;margin-top:5px;';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.textContent = 'Copiar Log';
+    copyBtn.style.cssText = 'padding:3px 8px;border-radius:6px;border:1px solid #ffd166;background:#2a220c;color:#ffe599;font:700 10px monospace;cursor:pointer;';
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const txt = this.formatReport();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          copyBtn.textContent = '¡Copiado!';
+          setTimeout(() => { copyBtn.textContent = 'Copiar Log'; }, 1400);
+        }).catch(() => { console.log(txt); copyBtn.textContent = 'En Consola'; });
+      } else {
+        console.log(txt);
+        copyBtn.textContent = 'En Consola';
+      }
+    });
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.textContent = 'Limpiar';
+    clearBtn.style.cssText = 'padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.25);background:#1b2434;color:#cbd5e1;font:700 10px monospace;cursor:pointer;';
+    clearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.hitches = [];
+      this.worstMs = 0;
+    });
+
+    const hideBtn = document.createElement('button');
+    hideBtn.type = 'button';
+    hideBtn.textContent = '×';
+    hideBtn.style.cssText = 'margin-left:auto;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#94a3b8;font:700 11px monospace;cursor:pointer;';
+    hideBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      box.style.display = 'none';
+    });
+
+    row.append(copyBtn, clearBtn, hideBtn);
+    box.append(body, row);
+    document.body.appendChild(box);
+    this.el = box;
+    this._body = body;
+    this._copyBtn = copyBtn;
+  }
+
+  beginFrame() {
+    this.tStart = performance.now();
+    this.marks = {};
+    this._markAt = this.tStart;
+  }
+
+  mark(phase) {
+    const now = performance.now();
+    this.marks[phase] = (this.marks[phase] || 0) + (now - (this._markAt || now));
+    this._markAt = now;
+  }
+
+  endFrame(ctx = {}) {
+    const now = performance.now();
+    const cpuMs = now - this.tStart;
+    const wallMs = this.lastFrameAt ? (now - this.lastFrameAt) : cpuMs;
+    this.lastFrameAt = now;
+    this.totalFrames++;
+    this._lastCtx = ctx;
+
+    // EMA suave para lectura legible
+    if (wallMs > 0.5 && wallMs < 2000) {
+      this.msEma = this.msEma * 0.9 + wallMs * 0.1;
+      this.fpsEma = 1000 / Math.max(1, this.msEma);
+    }
+    if (wallMs > this.worstMs && this.totalFrames > 15) this.worstMs = wallMs;
+
+    // Registrar tirón real si supera el umbral (>25ms = menos de 40 FPS)
+    const isHitch = this.totalFrames > 15 && (cpuMs > this.thresholdMs || wallMs > this.thresholdMs);
+    if (isHitch) {
+      let topPhase = 'render';
+      let topMs = 0;
+      for (const [k, v] of Object.entries(this.marks)) {
+        if (v > topMs) { topMs = v; topPhase = k; }
+      }
+      this.hitches.push({
+        t: Math.round(now),
+        wallMs: +wallMs.toFixed(1),
+        cpuMs: +cpuMs.toFixed(1),
+        top: `${topPhase}:${topMs.toFixed(1)}ms`,
+        marks: Object.fromEntries(Object.entries(this.marks).map(([k, v]) => [k, +v.toFixed(1)])),
+        mode: ctx.mode || '?',
+        calls: ctx.calls || 0,
+        tris: ctx.triangles || 0,
+        geoms: ctx.geometries || 0,
+        tex: ctx.textures || 0,
+        chunks: ctx.chunks || 0,
+        pos: ctx.pos || ''
+      });
+      if (this.hitches.length > MAX_HITCHES) this.hitches.shift();
+    }
+
+    // Actualizar UI máximo 3 veces por segundo
+    if (this._body && now - this.lastUiAt > 330) {
+      this.lastUiAt = now;
+      const lastH = this.hitches.length ? this.hitches[this.hitches.length - 1] : null;
+      const col = this.fpsEma >= 55 ? '#7dffae' : (this.fpsEma >= 35 ? '#ffd166' : '#ff6b6b');
+      this._body.innerHTML =
+        `<span style="color:${col}">${Math.round(this.fpsEma)} FPS</span> · ${this.msEma.toFixed(1)}ms · peor ${this.worstMs.toFixed(0)}ms<br>` +
+        `calls:${ctx.calls || 0} tris:${Math.round((ctx.triangles || 0) / 1000)}k g:${ctx.geometries || 0} tx:${ctx.textures || 0} ch:${ctx.chunks || 0}<br>` +
+        `tirones(>${this.thresholdMs}ms): <b>${this.hitches.length}</b>` +
+        (lastH ? ` · últ: <span style="color:#ffd166">${lastH.wallMs}ms [${lastH.top}]</span>` : '');
+    }
+  }
+
+  formatReport() {
+    const ctx = this._lastCtx || {};
+    const lines = [
+      `=== HIKLAND PERF LOG ===`,
+      `FPS avg: ${Math.round(this.fpsEma)} | frame avg: ${this.msEma.toFixed(1)}ms | peor: ${this.worstMs.toFixed(1)}ms | frames: ${this.totalFrames}`,
+      `WebGL -> calls:${ctx.calls || 0} tris:${ctx.triangles || 0} geoms:${ctx.geometries || 0} tex:${ctx.textures || 0} chunks:${ctx.chunks || 0}`,
+      `UA: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'node'}`,
+      `Tirones registrados (>${this.thresholdMs}ms): ${this.hitches.length}`,
+      `--- TOP ÚLTIMOS 20 TIRONES ---`
+    ];
+    const recent = this.hitches.slice(-20);
+    for (const h of recent) {
+      const m = Object.entries(h.marks).filter(([, v]) => v >= 1).map(([k, v]) => `${k}=${v}`).join(' ');
+      lines.push(`[${h.mode} ${h.pos}] wall=${h.wallMs}ms cpu=${h.cpuMs}ms TOP=${h.top} | calls=${h.calls} tris=${h.tris} g=${h.geoms} tx=${h.tex} ch=${h.chunks} | ${m}`);
+    }
+    return lines.join('\n');
+  }
+}

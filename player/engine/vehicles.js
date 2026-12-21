@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp, hashSeed, mulberry32, SEA_LEVEL } from './terrain.js';
-import { createVehicle } from './vehicleFactory.js?v=20261225fleet60';
+import { createVehicle } from './vehicleFactory.js?v=20261229nolight';
 import { resolveWorldCollision } from './vehicleCollision.js';
 import {
   normalizePartsState,

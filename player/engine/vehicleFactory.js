@@ -1804,25 +1804,15 @@ export function createVehicle(THREEArg, params = {}) {
 
   pb.build();
 
-  // Haz real de faros (solo activo de noche en el vehículo conducido)
-  const headBeam = new THREE.SpotLight(0xfff2cc, 0, 58, 0.62, 0.5, 1.25);
-  headBeam.position.set(0, y0 + H * 0.45, half * 0.92);
-  headBeam.target.position.set(0, y0 + H * 0.05, half + 16);
-  headBeam.castShadow = false;
-  headBeam.visible = false;
-  chassis.add(headBeam, headBeam.target);
-
+  // Faros y calaveras emisivos sin SpotLight por vehículo (evita recompilar TODOS los shaders de Three.js al spawnear autos)
   const lightMaterials = { head: headMat, tail: tailMat, trailerTail: trailerTailMat };
   const setLights = (night, brake, active) => {
     const n = !!night;
     const b = !!brake;
-    headMat.emissiveIntensity = n ? 1.75 : 0.05;
+    headMat.emissiveIntensity = n ? (active ? 2.4 : 1.75) : 0.05;
     const tailI = b ? 2.8 : (n ? 0.95 : 0.14);
     tailMat.emissiveIntensity = tailI;
     if (trailerTailMat) trailerTailMat.emissiveIntensity = tailI;
-    const beamOn = n && !!active;
-    headBeam.visible = beamOn;
-    headBeam.intensity = beamOn ? 30 : 0;
   };
   setLights(false, false, false);
 
@@ -1863,7 +1853,7 @@ export function createVehicle(THREEArg, params = {}) {
     hitMeshes,
     lod: { full: lodFull, proxy: lodProxy },
     turboFx,
-    headBeam,
+    headBeam: null,
     lightMaterials,
     setLights,
     flight: style === 'avioneta',
