@@ -556,7 +556,7 @@ function initCore() {
     preserveDrawingBuffer: false,
     stencil: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -7061,7 +7061,8 @@ function loop(external = false) {
         if (graphics) graphics.render(scene, camera);
         else renderer.render(scene, camera);
         if (goldenDirector) goldenDirector.restoreCamera(camera);
-        if (!state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
+        // Desactivado el re-render completo de espejos al conducir (duplicaba/triplicaba el costo de GPU cada frame)
+  if (false && !state.graphics.comic && state.mode === 'drive' && vehicles.active) mirrors.render(scene, vehicles.active);
         renderViewmodel(dt, now);
         state.renderErrorShown = false;
       } catch (err) {
@@ -8667,7 +8668,7 @@ function enterVehicle(car) {
   cam.yaw = car.angle;
   cam.pitch = state.firstPerson ? 0.05 : 0.28;
   state.snapCamera = true;
-  mirrors.setVisible(!car.flight && !state.firstPerson && !state.graphics.comic);
+  mirrors.setVisible(false);
   $('dashboard').classList.add('show');
   $('crosshair').classList.add('hidden');
   if (car.flight) {
