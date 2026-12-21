@@ -291,6 +291,10 @@ export class GraphicsManager {
     this._outlineSig = '';
     this.requiresReload = false;
     this.pressure = false;
+    this._aqWallEma = 16.6;
+    this._aqCpuEma = 4;
+    this._aqLastStepAt = 0;
+    this._aqBaseRes = this.settings.resolution || 1;
     this.renderer.info.autoReset = false;
   }
 
@@ -395,6 +399,34 @@ export class GraphicsManager {
 
   setPressure(on) {
     this.pressure = !!on;
+  }
+
+  // Ajuste gradual de resolución interna con histéresis (no oculta cuellos de botella de CPU).
+  // El HUD HTML permanece nítido e independiente del pixelRatio del canvas 3D.
+  updateAutoQuality(wallMs, cpuMs, now = (typeof performance !== 'undefined' ? performance.now() : Date.now())) {
+    if (!this.settings.autoQuality || !Number.isFinite(wallMs) || wallMs <= 0 || wallMs > 1000) return false;
+    const cpu = Number.isFinite(cpuMs) && cpuMs >= 0 ? cpuMs : 0;
+    this._aqWallEma = this._aqWallEma * 0.92 + wallMs * 0.08;
+    this._aqCpuEma = this._aqCpuEma * 0.92 + cpu * 0.08;
+    if (now - this._aqLastStepAt < 2500) return false;
+
+    const cpuBound = this._aqCpuEma > 14 && this._aqCpuEma > this._aqWallEma * 0.72;
+    const curRes = this.settings.resolution || 1;
+    let nextRes = curRes;
+
+    if (this._aqWallEma > 24.5 && !cpuBound && curRes > 0.65) {
+      nextRes = Math.max(0.65, Math.round((curRes - 0.1) * 100) / 100);
+    } else if (this._aqWallEma < 13.5 && curRes < this._aqBaseRes) {
+      nextRes = Math.min(this._aqBaseRes, Math.round((curRes + 0.05) * 100) / 100);
+    }
+
+    if (nextRes !== curRes) {
+      this._aqLastStepAt = now;
+      this.settings.resolution = nextRes;
+      this.renderer.setPixelRatio(this.effectivePixelRatio(this.settings));
+      return true;
+    }
+    return false;
   }
 
   render(scene = this.scene, camera = this.camera) {

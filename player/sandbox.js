@@ -7118,6 +7118,15 @@ function loop(external = false) {
 function maybeAutoQuality() {
   if (!state.graphics.autoQuality || !state.started) return;
   const now = performance.now();
+  if (graphics && typeof graphics.updateAutoQuality === 'function' && perfTracer) {
+    const cpuEst = Math.max(0, (perfTracer.marks.systems || 0) + (perfTracer.marks.world || 0) + (perfTracer.marks.vehicles || 0));
+    if (graphics.updateAutoQuality(perfTracer.msEma, cpuEst, now)) {
+      state.autoQualityAt = now;
+      return;
+    }
+    // Si aún hay margen para bajar resolución o el freno es de CPU, no degradar el perfil completo.
+    if ((graphics.settings.resolution || 1) > 0.66) return;
+  }
   if (now - state.autoQualityAt < 14000) return;
   if ($('pause').classList.contains('show') || state.controlsOpen) return;
   const profile = profileOf(state.graphics);
