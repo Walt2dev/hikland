@@ -385,28 +385,109 @@ export class AudioManager {
     } catch (e) { /* noop */ }
   }
 
+  _ensureNoiseBuffer() {
+    if (this._noiseBuf || !this.ctx) return this._noiseBuf;
+    const sr = this.ctx.sampleRate || 44100;
+    const len = sr;
+    const buf = this.ctx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this._noiseBuf = buf;
+    return buf;
+  }
+
+  _procSpec(name) {
+    const specs = {
+      foot_walk: { kind: 'step', freq: 520, q: 1.6, dur: 0.08, interval: 440, vol: 0.22 },
+      foot_run: { kind: 'step', freq: 640, q: 1.4, dur: 0.075, interval: 270, vol: 0.28 },
+      foot_snow: { kind: 'step', freq: 1150, q: 0.8, dur: 0.14, interval: 430, vol: 0.24 },
+      foot_gravel: { kind: 'step', freq: 1600, q: 1.2, dur: 0.1, interval: 410, vol: 0.24 },
+      foot_water: { kind: 'step', freq: 920, q: 2.2, dur: 0.16, interval: 460, vol: 0.26 },
+      foot_stairs: { kind: 'step', freq: 340, q: 2.8, dur: 0.09, interval: 390, vol: 0.24 },
+      car_idle: { kind: 'engine', wave: 'sawtooth', base: 52, filter: 180, noise: 0.08, vol: 0.18 },
+      car_accel: { kind: 'engine', wave: 'sawtooth', base: 78, filter: 420, noise: 0.14, vol: 0.24 },
+      car_accel_offroad: { kind: 'engine', wave: 'sawtooth', base: 72, filter: 360, noise: 0.28, vol: 0.25 },
+      car_road: { kind: 'engine', wave: 'triangle', base: 64, filter: 310, noise: 0.22, vol: 0.2 },
+      brake: { kind: 'noise', freq: 1850, q: 5.5, vol: 0.22 },
+      moto_accel: { kind: 'engine', wave: 'square', base: 118, filter: 680, noise: 0.1, vol: 0.2 },
+      jetski_accel: { kind: 'engine', wave: 'sawtooth', base: 92, filter: 480, noise: 0.32, vol: 0.22 },
+      plane_accel: { kind: 'engine', wave: 'triangle', base: 110, filter: 520, noise: 0.35, vol: 0.22 }
+    };
+    return specs[name] || { kind: 'step', freq: 520, q: 1.4, dur: 0.09, interval: 420, vol: 0.2 };
+  }
+
+  _triggerStep(entry, rate = 1, volume = 1) {
+    if (!this.ctx) return;
+    const spec = entry.spec;
+    const buf = this._ensureNoiseBuffer();
+    if (!buf) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const jitter = 0.9 + Math.random() * 0.22;
+    filter.frequency.setValueAtTime(Math.max(120, spec.freq * rate * jitter), now);
+    filter.Q.value = spec.q || 1.5;
+    const env = this.ctx.createGain();
+    const peak = Math.max(0.001, Math.min(0.65, spec.vol * volume));
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + spec.dur);
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(entry.gain);
+    src.start(now, Math.random() * 0.4, spec.dur + 0.04);
+  }
+
   _sfxEntry(name) {
     if (!this.ensureStarted()) return null;
-    const def = this._soundDef(name);
-    if (!def) return null;
+    const def = this._soundDef(name) || { volume: 0.4 };
     let entry = this.sfxEntries.get(name);
     if (entry) return entry;
-    const el = document.createElement('audio');
-    el.loop = false;
-    el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
-    el.style.display = 'none';
-    document.body.appendChild(el);
+    const spec = this._procSpec(name);
     const gain = this.ctx.createGain();
-    gain.gain.value = 0;
-    let src = null;
-    try {
-      src = this.ctx.createMediaElementSource(el);
-      src.connect(gain);
-    } catch (e) { src = null; }
-    try { gain.connect(this.sfxGain); } catch (e) { /* noop */ }
-    try { el.src = new URL(def.file, CONFIG_URL).href; } catch (e) { /* noop */ }
-    entry = { el, gain, src, def, stopTimer: null, token: 0, target: 0 };
+    gain.gain.value = spec.kind === 'step' ? 1 : 0;
+    try { gain.connect(this.sfxGain || this.master); } catch (e) { /* noop */ }
+    entry = {
+      name, def, spec, gain,
+      osc: null, noise: null, filter: null,
+      stepTimer: null, stopTimer: null,
+      active: false, token: 0, target: 0, rate: 1, volume: 1
+    };
+    if (spec.kind === 'engine' || spec.kind === 'noise') {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = spec.kind === 'noise' ? 'bandpass' : 'lowpass';
+      filter.frequency.value = spec.filter || spec.freq || 400;
+      filter.Q.value = spec.q || 1.2;
+      filter.connect(gain);
+      entry.filter = filter;
+
+      if (spec.kind === 'engine') {
+        const osc = this.ctx.createOscillator();
+        osc.type = spec.wave || 'sawtooth';
+        osc.frequency.value = spec.base || 70;
+        const oscGain = this.ctx.createGain();
+        oscGain.gain.value = 0.72;
+        osc.connect(oscGain);
+        oscGain.connect(filter);
+        osc.start();
+        entry.osc = osc;
+      }
+
+      const buf = this._ensureNoiseBuffer();
+      if (buf && (spec.kind === 'noise' || spec.noise > 0)) {
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+        noise.loop = true;
+        const nGain = this.ctx.createGain();
+        nGain.gain.value = spec.kind === 'noise' ? 0.9 : spec.noise;
+        noise.connect(nGain);
+        nGain.connect(filter);
+        noise.start();
+        entry.noise = noise;
+      }
+    }
     this.sfxEntries.set(name, entry);
     return entry;
   }
@@ -414,17 +495,17 @@ export class AudioManager {
   play(name, opts = {}) {
     const entry = this._sfxEntry(name);
     if (!entry) return null;
-    const { el, gain, def } = entry;
-    el.loop = false;
-    try { el.currentTime = 0; } catch (e) { /* noop */ }
     const rate = Math.max(0.35, Math.min(2.5, Number(opts.rate) || 1));
-    el.playbackRate = rate;
-    const volume = Math.max(0, Math.min(1.5, (Number(def.volume) || 0.4) * (Number(opts.volume) || 1)));
-    try {
-      gain.gain.cancelScheduledValues(this.ctx.currentTime);
-      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
-    } catch (e) { /* noop */ }
-    el.play().catch(() => {});
+    const volume = Math.max(0, Math.min(1.5, (Number(entry.def.volume) || 0.4) * (Number(opts.volume) || 1)));
+    if (entry.spec.kind === 'step') {
+      this._triggerStep(entry, rate, volume);
+      return entry;
+    }
+    const now = this.ctx.currentTime;
+    if (entry.osc) entry.osc.frequency.setTargetAtTime(entry.spec.base * rate, now, 0.04);
+    entry.gain.gain.cancelScheduledValues(now);
+    entry.gain.gain.setValueAtTime(Math.min(0.65, entry.spec.vol * volume), now);
+    entry.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
     return entry;
   }
 
@@ -481,28 +562,40 @@ export class AudioManager {
   setLoop(name, active, opts = {}) {
     const entry = this._sfxEntry(name);
     if (!entry) return null;
-    const { el, gain, def } = entry;
-    entry.target = active
-      ? Math.max(0, Math.min(1.5, (Number(def.volume) || 0.4) * (Number(opts.volume) || 1)))
-      : 0;
-    el.loop = true;
     const rate = Math.max(0.35, Math.min(2.5, Number(opts.rate) || 1));
-    el.playbackRate = rate;
-    if (active) {
-      if (entry.stopTimer) { clearTimeout(entry.stopTimer); entry.stopTimer = null; }
-      entry.token++;
-      this._fadeAudioParam(gain.gain, entry.target, 0.18);
-      if (el.paused) el.play().catch(() => {});
-    } else {
-      this._fadeAudioParam(gain.gain, 0, 0.2);
-      if (entry.stopTimer) clearTimeout(entry.stopTimer);
-      const token = ++entry.token;
-      entry.stopTimer = setTimeout(() => {
-        if (entry.token !== token || entry.target > 0) return;
-        try { el.pause(); el.currentTime = 0; } catch (e) { /* noop */ }
-        entry.stopTimer = null;
-      }, 240);
+    const volScale = Number(opts.volume) || 1;
+    entry.rate = rate;
+    entry.volume = volScale;
+    entry.target = active
+      ? Math.max(0, Math.min(0.65, entry.spec.vol * (Number(entry.def.volume) || 0.4) * volScale * 1.6))
+      : 0;
+
+    if (entry.spec.kind === 'step') {
+      if (active) {
+        entry.active = true;
+        if (!entry.stepTimer) {
+          this._triggerStep(entry, rate, volScale);
+          const interval = Math.max(160, Math.round((entry.spec.interval || 420) / rate));
+          entry.stepTimer = setInterval(() => {
+            if (!entry.active) return;
+            this._triggerStep(entry, entry.rate, entry.volume);
+          }, interval);
+        }
+      } else {
+        entry.active = false;
+        if (entry.stepTimer) { clearInterval(entry.stepTimer); entry.stepTimer = null; }
+      }
+      return entry;
     }
+
+    const now = this.ctx ? this.ctx.currentTime : 0;
+    if (entry.osc && this.ctx) {
+      entry.osc.frequency.setTargetAtTime(Math.max(28, entry.spec.base * rate), now, 0.06);
+    }
+    if (entry.filter && this.ctx && entry.spec.kind === 'engine') {
+      entry.filter.frequency.setTargetAtTime(Math.max(120, (entry.spec.filter || 320) * (0.75 + rate * 0.45)), now, 0.08);
+    }
+    this._fadeAudioParam(entry.gain.gain, entry.target, active ? 0.14 : 0.18);
     return entry;
   }
 
@@ -535,10 +628,9 @@ export class AudioManager {
     this.channels = [];
     for (const entry of this.sfxEntries.values()) {
       try {
-        entry.el.pause();
-        entry.el.src = '';
-        entry.el.remove();
-        if (entry.src) entry.src.disconnect();
+        if (entry.stepTimer) clearInterval(entry.stepTimer);
+        if (entry.osc) entry.osc.stop();
+        if (entry.noise) entry.noise.stop();
         entry.gain.disconnect();
       } catch (e) { /* noop */ }
     }
