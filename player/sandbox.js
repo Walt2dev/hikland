@@ -126,7 +126,7 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
-import { PerfTracer } from './engine/perfTracer.js?v=20261229tracer2';
+import { PerfTracer } from './engine/perfTracer.js?v=20261229cull3';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -6523,7 +6523,7 @@ function loop(external = false) {
   }
 
   if (perfTracer) {
-    perfTracer.setScene(scene);
+    perfTracer.setScene(scene, camera);
     perfTracer.beginFrame();
   }
   updateDayNight(dt);
@@ -7092,6 +7092,7 @@ function loop(external = false) {
         geometries: ri ? ri.memory.geometries : 0,
         textures: ri ? ri.memory.textures : 0,
         chunks: world && world.chunks ? world.chunks.size : 0,
+        cullDist: camera && camera.far ? Math.min(220, camera.far * 0.72) : 168,
         pos: `${Math.round(focusX)},${Math.round(focusZ)}`
       });
     }
