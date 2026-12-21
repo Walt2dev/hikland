@@ -2,6 +2,7 @@
 // Se generan una sola vez y se comparten entre chunks (userData.shared).
 import * as THREE from 'three';
 import { ROAD_CLASSES, roadClass } from './roadClasses.js';
+import { COZY_PALETTE } from './cozyPalette.js';
 
 let cache = null;
 
@@ -34,7 +35,7 @@ function canvasTexture(size, painter) {
 function makeAsphaltTexture() {
   return canvasTexture(256, (ctx, size) => {
     const rng = rngFactory(0x51a5f00d);
-    ctx.fillStyle = '#8a8a8a';
+    ctx.fillStyle = COZY_PALETTE.asphaltTexHex;
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 2600; i++) {
       const x = rng() * size;
@@ -66,7 +67,7 @@ function makeAsphaltTexture() {
 function makeConcreteTexture() {
   return canvasTexture(256, (ctx, size) => {
     const rng = rngFactory(0xc0c0a55);
-    ctx.fillStyle = '#c9c9c2';
+    ctx.fillStyle = COZY_PALETTE.sidewalkTexHex;
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 3800; i++) {
       const v = 160 + Math.floor(rng() * 70);
@@ -112,7 +113,7 @@ export function getRoadMaterials(quality = 'media') {
     const def = roadClass(key);
     const material = new THREE.MeshLambertMaterial({
       map: asphaltTex || null,
-      color: asphaltTex ? def.tint : 0x4a4f54,
+      color: asphaltTex ? def.tint : COZY_PALETTE.asphaltFallback,
       polygonOffset: true,
       polygonOffsetFactor: 1,
       polygonOffsetUnits: 1
@@ -120,9 +121,9 @@ export function getRoadMaterials(quality = 'media') {
     material.userData.shared = true;
     asphalt[key] = material;
   }
-  const sidewalk = new THREE.MeshLambertMaterial({ map: concreteTex || null, color: concreteTex ? 0xffffff : 0x9a9a92 });
+  const sidewalk = new THREE.MeshLambertMaterial({ map: concreteTex || null, color: concreteTex ? COZY_PALETTE.sidewalkTint : COZY_PALETTE.sidewalkFallback });
   sidewalk.userData.shared = true;
-  const curb = new THREE.MeshLambertMaterial({ color: 0x87877f, side: THREE.DoubleSide });
+  const curb = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.curb, side: THREE.DoubleSide });
   curb.userData.shared = true;
   const paintWhite = new THREE.MeshLambertMaterial({
     map: paintTex || null,
@@ -146,7 +147,7 @@ export function getRoadMaterials(quality = 'media') {
   paintYellow.userData.shared = true;
   const guardrail = new THREE.MeshStandardMaterial({ color: 0x8b949c, metalness: 0.35, roughness: 0.55 });
   guardrail.userData.shared = true;
-  const median = new THREE.MeshLambertMaterial({ color: 0x6f746f });
+  const median = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.median });
   median.userData.shared = true;
 
   cache = {

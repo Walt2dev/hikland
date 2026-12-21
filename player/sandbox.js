@@ -127,6 +127,7 @@ import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
 import { PerfTracer } from './engine/perfTracer.js?v=20261229fase2';
+import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -582,18 +583,18 @@ function initCore() {
 
   const quality = QUALITY_PRESETS[state.quality] || QUALITY_PRESETS.media;
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fc3e0);
-  scene.fog = new THREE.Fog(0x9fc3e0, quality.fogNear, quality.fogFar);
+  scene.background = new THREE.Color(COZY_PALETTE.sky);
+  scene.fog = new THREE.Fog(COZY_PALETTE.fog, quality.fogNear, quality.fogFar);
 
   camera = new THREE.PerspectiveCamera(cam.fov, innerWidth / innerHeight, 0.1, quality.cameraFar);
   camera.position.set(0, 8, 14);
   clock = new THREE.Clock();
   raycaster = new THREE.Raycaster();
 
-  hemi = new THREE.HemisphereLight(0xbfd9ff, 0x4a5a40, 0.6);
+  hemi = new THREE.HemisphereLight(COZY_PALETTE.hemiSky, COZY_PALETTE.hemiGround, COZY_PALETTE.hemiIntensity);
   scene.add(hemi);
 
-  sun = new THREE.DirectionalLight(0xfff2cc, 0.9);
+  sun = new THREE.DirectionalLight(COZY_PALETTE.sunColor, COZY_PALETTE.sunIntensity);
   sun.position.set(60, 100, 40);
   sun.castShadow = false;
   sun.shadow.mapSize.width = 1024;

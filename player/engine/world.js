@@ -13,6 +13,7 @@ import {
 } from './buildingTextures.js?v=20261224floors';
 import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
+import { COZY_PALETTE } from './cozyPalette.js';
 import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224trees';
 import { createTerrainMaterial, computeSurfaceWeights, createParkGrassTexture } from './groundMaterials.js?v=20261224ground';
 import { buildChunkVegetation, updateVegetationLOD, setVegetationSeason } from './vegetation.js?v=20261224grass';
@@ -349,15 +350,15 @@ export class World {
     this.useBuildingPack = !!terrain.isRegionWorld;
 
     this.matBuilding = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.matCabin = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
-    this.matRoof = new THREE.MeshLambertMaterial({ color: 0x7a3030 });
-    this.matTrunk = new THREE.MeshLambertMaterial({ color: 0x6b4a2a });
-    this.matLeaf = new THREE.MeshLambertMaterial({ color: 0x3f7a3a });
+    this.matCabin = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.cabinWood });
+    this.matRoof = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.roofBlueGray });
+    this.matTrunk = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.trunk });
+    this.matLeaf = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.leafSage });
     this.matRegionLeaf = new THREE.MeshLambertMaterial({ color: 0xffffff });
     this.matRegionTrunk = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.matRock = new THREE.MeshLambertMaterial({ color: 0x6a6660 });
-    this.matRoad = new THREE.MeshLambertMaterial({ color: 0x3a3f45 });
-    this.matLamp = new THREE.MeshLambertMaterial({ color: 0x333a44 });
+    this.matRock = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.rockWarm });
+    this.matRoad = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.asphaltFallback });
+    this.matLamp = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.lampPole });
     this.matSignalRed = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x661111 });
     this.matSignalYellow = new THREE.MeshStandardMaterial({ color: 0xffcc44, emissive: 0x665511 });
     this.matSignalGreen = new THREE.MeshStandardMaterial({ color: 0x33dd66, emissive: 0x115522 });
@@ -377,7 +378,7 @@ export class World {
     this.geoDash.rotateX(-Math.PI / 2);
     this.geoCross = new THREE.PlaneGeometry(1, 1);
     this.geoCross.rotateX(-Math.PI / 2);
-    this.matBench = new THREE.MeshLambertMaterial({ color: 0x8a6a3a });
+    this.matBench = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.benchWood });
     this.matHydrant = new THREE.MeshStandardMaterial({ color: 0xd43a2a, roughness: 0.55 });
 
     // Vida urbana 3000: cafeteria, parque y cancha
@@ -390,8 +391,8 @@ export class World {
     this.matLadder = new THREE.MeshLambertMaterial({ color: 0x5d6673 });
     this._ladderRails = null;
     this._ladderRungs = null;
-    this.matCafeWall = new THREE.MeshLambertMaterial({ color: 0x8a6a4a });
-    this.matCafeRoof = new THREE.MeshLambertMaterial({ color: 0xc9a26b });
+    this.matCafeWall = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.cafeWall });
+    this.matCafeRoof = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.cafeRoof });
     this.matNeon = new THREE.MeshStandardMaterial({ color: 0x7dffae, emissive: 0x1aff9a, emissiveIntensity: 0.4, roughness: 0.45 });
     this.matCourt = new THREE.MeshLambertMaterial({ color: 0x2f6f7a });
     this.matCourtKey = new THREE.MeshLambertMaterial({ color: 0xc25b38 });
@@ -399,12 +400,12 @@ export class World {
     this.matCourtNet = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
     this.matCourtSquare = new THREE.MeshBasicMaterial({ color: 0xe63946 });
     const parkGrassTex = createParkGrassTexture();
-    this.matParkGrass = new THREE.MeshLambertMaterial({ map: parkGrassTex || null, color: parkGrassTex ? 0xdff5d8 : 0x4f8f45 });
+    this.matParkGrass = new THREE.MeshLambertMaterial({ map: parkGrassTex || null, color: parkGrassTex ? COZY_PALETTE.parkGrassTint : COZY_PALETTE.parkGrass });
     this.matHoop = new THREE.MeshLambertMaterial({ color: 0xff7028 });
     this.geoBloom = new THREE.ConeGeometry(0.17, 0.24, 6);
     this.geoBloom.translate(0, 0.12, 0);
     this.matBloom = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.matFlowerStem = new THREE.MeshLambertMaterial({ color: 0x3f7a3a });
+    this.matFlowerStem = new THREE.MeshLambertMaterial({ color: COZY_PALETTE.flowerStem });
     this.geoSnowPatch = new THREE.CircleGeometry(1, 10);
     this.geoSnowPatch.rotateX(-Math.PI / 2);
     this.matSnowPatch = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
