@@ -1050,8 +1050,41 @@ async function startGame() {
     if (audio) audio.ensureStarted();
     state.snapCamera = true;
     state.mode = 'foot';
+
+    // Precarga y calentamiento (~2s) para evitar tirones de compilación de shaders y primer mapa al entrar.
+    const preloadEl = $('loading');
+    if (preloadEl) {
+      preloadEl.classList.remove('hidden');
+      preloadEl.textContent = 'Calentando shaders y preparando el mundo…';
+    }
+    const warmStart = performance.now();
+    try {
+      if (!state.mapStaticCanvas) buildMapStatic();
+      if (perfTracer && scene && camera) {
+        perfTracer.setScene(scene, camera);
+        perfTracer._lastCullAt = 0;
+        perfTracer._runDistanceCull(performance.now(), camera.far ? Math.min(220, camera.far * 0.72) : 168);
+      }
+      if (renderer && typeof renderer.compile === 'function' && scene && camera) {
+        renderer.compile(scene, camera);
+      }
+      if (renderer && scene && camera) {
+        for (let w = 0; w < 3; w++) {
+          renderer.render(scene, camera);
+          await new Promise((r) => requestAnimationFrame(r));
+        }
+      }
+    } catch (e) { /* warm-up best effort */ }
+    const remainingMs = Math.max(0, 2000 - (performance.now() - warmStart));
+    if (remainingMs > 0) await new Promise((r) => setTimeout(r, remainingMs));
+    if (perfTracer) {
+      perfTracer.hitches = [];
+      perfTracer.worstMs = 0;
+      perfTracer.lastFrameAt = performance.now();
+    }
+
     $('game-ui').classList.remove('hidden');
-    $('loading').classList.add('hidden');
+    if (preloadEl) preloadEl.classList.add('hidden');
     requestLock();
     const shopParam = params.get('shop');
     if (shopParam) {
@@ -12349,7 +12382,8 @@ function drawMinimap(now) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  if (!state.mapStaticCanvas || now > state.mapNextRefresh) buildMapStatic();
+  // Solo construir el mapa estático si no existe; evita tirones de ~87ms caminando o manejando.
+  if (!state.mapStaticCanvas) buildMapStatic();
   const staticCanvas = state.mapStaticCanvas;
   const bounds = state.mapStaticBounds || getMapBounds();
   ctx.clearRect(0, 0, w, h);
