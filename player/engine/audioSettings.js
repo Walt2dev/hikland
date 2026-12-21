@@ -4,9 +4,9 @@ export const AUDIO_KEY = 'hikland_audio_v1';
 
 export const DEFAULT_AUDIO = {
   master: 0.5,
-  music: 0.45,
+  music: 0,
   sfx: 0.82,
-  musicEnabled: true
+  musicEnabled: false
 };
 
 function clamp01(value, fallback) {
@@ -17,9 +17,9 @@ function clamp01(value, fallback) {
 export function normalizeAudio(input = {}) {
   const out = { ...DEFAULT_AUDIO, ...input };
   out.master = clamp01(out.master, DEFAULT_AUDIO.master);
-  out.music = clamp01(out.music, DEFAULT_AUDIO.music);
+  out.music = 0;
   out.sfx = clamp01(out.sfx, DEFAULT_AUDIO.sfx);
-  out.musicEnabled = out.musicEnabled !== false;
+  out.musicEnabled = false;
   return out;
 }
 

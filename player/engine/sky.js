@@ -2,7 +2,7 @@
 // Estrellas/constelaciones reales (d3-celestial), Via Lactea (ESO),
 // Sol/Luna/planetas por algoritmos de baja precision (Schlyter).
 import * as THREE from 'three';
-import { ProceduralCloudDome, computeLunarTide, pickSunsetPalette, SUNSET_PALETTES, LUNAR_CYCLE_DAYS } from './proceduralClouds.js?v=20261224irid';
+import { ProceduralCloudDome, computeLunarTide, pickSunsetPalette, SUNSET_PALETTES, LUNAR_CYCLE_DAYS } from './proceduralClouds.js?v=20261228pixelclouds';
 
 export { computeLunarTide, pickSunsetPalette, SUNSET_PALETTES, LUNAR_CYCLE_DAYS };
 
@@ -481,33 +481,32 @@ export function createSky(scene, opts = {}) {
   }
 
   function buildMilkyWay() {
-    const url = opts.mwUrl || MILKYWAY_URL;
-    const loader = new THREE.TextureLoader();
-    loader.load(url instanceof URL ? url.href : String(url), (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const geo = new THREE.SphereGeometry(mwR, 64, 32);
-      const pos = geo.attributes.position;
-      const uv = geo.attributes.uv;
-      const v = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) {
-        v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize();
-        const gx = v.dot(GAL_X);
-        const gy = v.dot(GAL_Y);
-        const gz = v.dot(GAL_Z);
-        const l = Math.atan2(gy, gx);
-        const b = Math.asin(clamp(gz, -1, 1));
-        uv.setXY(i, 0.5 + l / (Math.PI * 2), 0.5 - b / Math.PI);
-      }
-      uv.needsUpdate = true;
-      const mat = new THREE.MeshBasicMaterial({
-        map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0,
-        depthWrite: false, fog: false
-      });
-      milkyway = new THREE.Mesh(geo, mat);
-      milkyway.frustumCulled = false;
-      milkyway.renderOrder = 1;
-      celestial.add(milkyway);
-    }, undefined, () => { milkyway = null; });
+    // Vía Láctea 100% procedural matemática (sin descargar imágenes externas)
+    const geo = new THREE.SphereGeometry(mwR, 28, 16);
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      uniforms: { uOpacity: { value: 0 } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'uniform float uOpacity; varying vec3 vP;',
+        'float h(vec2 p){ p=fract(p*vec2(127.1,311.7)); p+=dot(p,p+34.5); return fract(p.x*p.y); }',
+        'void main(){',
+        '  float band = exp(-pow(vP.y * 2.4 + vP.x * 0.45, 2.0) * 5.2);',
+        '  vec2 g = floor(vP.xz * 70.0) / 70.0;',
+        '  float dust = h(g);',
+        '  float a = band * (0.18 + dust * 0.34) * uOpacity;',
+        '  if (a < 0.01) discard;',
+        '  gl_FragColor = vec4(mix(vec3(0.32,0.42,0.72), vec3(0.82,0.88,1.0), dust), a);',
+        '}'
+      ].join('\n')
+    });
+    milkyway = new THREE.Mesh(geo, mat);
+    milkyway.frustumCulled = false;
+    milkyway.renderOrder = 1;
+    celestial.add(milkyway);
   }
 
   function buildSolarSprites() {

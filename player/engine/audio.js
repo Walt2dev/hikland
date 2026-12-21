@@ -13,8 +13,8 @@ export class AudioManager {
     this.channels = [];
     this.sfxGain = null;
     this.sfxVolume = 0.82;
-    this.musicVolume = 0.45;
-    this.musicEnabled = true;
+    this.musicVolume = 0;
+    this.musicEnabled = false;
     this.sfxEntries = new Map();
     this.exclusiveLoops = new Map();
     this.baseKey = null;
@@ -52,9 +52,9 @@ export class AudioManager {
         };
         this.volume = Number(this.config.masterVolume) || 0.5;
         this.sfxVolume = Number(this.config.sfxVolume) || 0.82;
-        this.musicVolume = Number(this.config.musicVolume) || 0.45;
+        this.musicVolume = 0;
         if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
-        if (this.music) this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
+        if (this.music) this.music.gain.value = 0;
         this.repeatMin = Math.max(0, Number(this.config.repeatMinSeconds) || 180);
         this.repeatMax = Math.max(this.repeatMin, Number(this.config.repeatMaxSeconds) || 300);
         if (this.started && this.baseKey && !this._replayTimer) this.applyTrack();
@@ -264,6 +264,8 @@ export class AudioManager {
   }
 
   applyTrack() {
+    // Música ambiental eliminada por completo (solo SFX)
+    return null;
     if (!this.started || !this.ctx) return;
     const key = this.desiredKey();
     if (!key) {
@@ -319,9 +321,9 @@ export class AudioManager {
     if (this.master) this.master.gain.value = this.muted ? 0 : this.volume;
   }
 
-  setMusicVolume(v) {
-    this.musicVolume = Math.max(0, Math.min(1, Number(v) || 0));
-    if (this.music) this.music.gain.value = this.musicEnabled ? this.musicVolume : 0;
+  setMusicVolume() {
+    this.musicVolume = 0;
+    if (this.music) this.music.gain.value = 0;
   }
 
   setSfxVolume(v) {
@@ -329,13 +331,14 @@ export class AudioManager {
     if (this.sfxGain) this.sfxGain.gain.value = this.sfxVolume;
   }
 
-  setMusicEnabled(on) {
-    const next = !!on;
-    if (this.musicEnabled === next) return;
-    this.musicEnabled = next;
-    if (this.music) this.music.gain.value = next ? this.musicVolume : 0;
+  setMusicEnabled() {
+    this.musicEnabled = false;
+    this.musicVolume = 0;
+    if (this.music) this.music.gain.value = 0;
     this._cancelReplay();
-    this.applyTrack();
+    for (const ch of this.channels) {
+      try { ch.el.pause(); ch.el.removeAttribute('src'); } catch {}
+    }
   }
 
   applySettings(settings = {}) {

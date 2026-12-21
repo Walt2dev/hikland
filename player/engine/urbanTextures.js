@@ -49,18 +49,18 @@ export function getUrbanMaterial(key) {
   if (!DEFS[key]) return null;
   if (materials.has(key)) return materials.get(key);
   const def = DEFS[key];
-  const texture = getTexture(key);
+  // 100% procedural matemático (sin descargas PNG/imágenes externas para máximo FPS)
   const material = new THREE.MeshLambertMaterial({
-    map: texture && !texture.userData.failed ? texture : null,
-    color: texture && !texture.userData.failed ? 0xffffff : def.fallback,
+    map: null,
+    color: def.fallback,
     transparent: key === 'lineas',
+    opacity: key === 'lineas' ? 0.85 : 1,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
   });
   material.userData.shared = true;
   material.userData.urbanKey = key;
-  if (texture) texture.userData.materials.add(material);
   materials.set(key, material);
   return material;
 }
@@ -69,19 +69,6 @@ let skyTexture = null;
 let skyFailed = false;
 
 export function getSkyTexture() {
-  if (skyTexture || skyFailed) return skyTexture;
-  skyTexture = loader.load(
-    new URL('cielo_gradiente.png', SKY_ROOT).href,
-    () => {},
-    undefined,
-    () => {
-      skyFailed = true;
-      if (skyTexture && skyTexture.userData.onFail) skyTexture.userData.onFail();
-      skyTexture = null;
-    }
-  );
-  skyTexture.colorSpace = THREE.SRGBColorSpace;
-  skyTexture.userData.shared = true;
-  skyTexture.userData.onFail = null;
-  return skyTexture;
+  // Cielo 100% procedural matemático (sin cargar PNG externo)
+  return null;
 }

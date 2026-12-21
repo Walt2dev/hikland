@@ -84,40 +84,40 @@ export const PROFILES = {
   }
 };
 
-// Distancias equilibradas para evitar exceso de elementos en pantalla y picos de carga
+// Visibilidad reducida para mejorar el rendimiento y la estabilidad de FPS
 const VIEWS = {
-  low: { viewRadius: 2, fogNear: 58, fogFar: 215, cameraFar: 320 },
-  medium: { viewRadius: 3, fogNear: 84, fogFar: 310, cameraFar: 460 },
-  high: { viewRadius: 4, fogNear: 112, fogFar: 440, cameraFar: 660 }
+  low: { viewRadius: 1, fogNear: 36, fogFar: 130, cameraFar: 190 },
+  medium: { viewRadius: 2, fogNear: 52, fogFar: 185, cameraFar: 270 },
+  high: { viewRadius: 3, fogNear: 72, fogFar: 255, cameraFar: 380 }
 };
 
 const DENSITIES = {
   low: {
-    vegetationDensity: 0.45,
-    vegetationCullDist: 78,
-    treeLodDistance: 92,
-    wildlifeCap: 5,
-    maxWindowsPerChunk: 140,
-    buildBudgetMs: 2.8,
+    vegetationDensity: 0.35,
+    vegetationCullDist: 52,
+    treeLodDistance: 64,
+    wildlifeCap: 3,
+    maxWindowsPerChunk: 90,
+    buildBudgetMs: 2.2,
     maxPixelRatio: 1.0
   },
   medium: {
-    vegetationDensity: 0.78,
-    vegetationCullDist: 112,
+    vegetationDensity: 0.58,
+    vegetationCullDist: 78,
+    treeLodDistance: 96,
+    wildlifeCap: 6,
+    maxWindowsPerChunk: 160,
+    buildBudgetMs: 2.8,
+    maxPixelRatio: 1.15
+  },
+  high: {
+    vegetationDensity: 0.80,
+    vegetationCullDist: 108,
     treeLodDistance: 132,
     wildlifeCap: 9,
     maxWindowsPerChunk: 260,
     buildBudgetMs: 3.4,
-    maxPixelRatio: 1.25
-  },
-  high: {
-    vegetationDensity: 1.0,
-    vegetationCullDist: 148,
-    treeLodDistance: 170,
-    wildlifeCap: 13,
-    maxWindowsPerChunk: 400,
-    buildBudgetMs: 4.2,
-    maxPixelRatio: 1.5
+    maxPixelRatio: 1.35
   }
 };
 

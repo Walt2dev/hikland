@@ -96,9 +96,9 @@ import {
   persistPlayer,
   mpStartingDraccoins
 } from './engine/economy.js';
-import { createSky, SUNSET_PALETTES } from './engine/sky.js?v=20261224irid';
+import { createSky, SUNSET_PALETTES } from './engine/sky.js?v=20261228pixelclouds';
 import { dampAngle } from './engine/cameraFollow.js';
-import { AudioManager } from './engine/audio.js?v=20261221anillo';
+import { AudioManager } from './engine/audio.js?v=20261228nomusic';
 import { openAudioPanel } from './engine/audioMenu.js?v=20261216lowgfx';
 import { loadAudio, saveAudio } from './engine/audioSettings.js?v=20261216lowgfx';
 import { GameRecorder } from './engine/recorder.js';
@@ -5512,8 +5512,16 @@ function bindEvents() {
     if (state.mode === 'talk') return;
     if (state.cameraMode === 'drone' && !state.photoMode && !state.telescopeMode) return;
     const limits = cameraPitchLimits();
-    cam.yaw += e.movementX * SENS * LOOK_X_SIGN;
-    cam.pitch = clamp(cam.pitch + e.movementY * SENS * LOOK_Y_SIGN, limits.min, limits.max);
+    // Acumular deltas para suavizado exponencial por frame (cámara sedosa, sin saltos bruscos)
+    const dx = clamp(Number(e.movementX) || 0, -90, 90);
+    const dy = clamp(Number(e.movementY) || 0, -90, 90);
+    state._lookPendingX = (state._lookPendingX || 0) + dx * SENS * LOOK_X_SIGN;
+    state._lookPendingY = (state._lookPendingY || 0) + dy * SENS * LOOK_Y_SIGN;
+    // Respuesta inmediata muy sutil (25%) + suavizado del resto en updateCamera
+    cam.yaw += dx * SENS * LOOK_X_SIGN * 0.25;
+    cam.pitch = clamp(cam.pitch + dy * SENS * LOOK_Y_SIGN * 0.25, limits.min, limits.max);
+    state._lookPendingX -= dx * SENS * LOOK_X_SIGN * 0.25;
+    state._lookPendingY -= dy * SENS * LOOK_Y_SIGN * 0.25;
     state.lastLookAt = performance.now();
   });
 
@@ -6799,6 +6807,19 @@ function loop(external = false) {
   if (!paused) updateRescue(dt);
   updateRespawnFx(dt);
   if (vehicleFx && !paused) vehicleFx.update(dt);
+  // Aplicar suavizado exponencial residual del mouse para movimiento de cámara fluido
+  if (state._lookPendingX || state._lookPendingY) {
+    const smoothK = 1 - Math.exp(-16 * Math.min(dt, 0.05));
+    const sx = (state._lookPendingX || 0) * smoothK;
+    const sy = (state._lookPendingY || 0) * smoothK;
+    const limits = cameraPitchLimits();
+    cam.yaw += sx;
+    cam.pitch = clamp(cam.pitch + sy, limits.min, limits.max);
+    state._lookPendingX = (state._lookPendingX || 0) - sx;
+    state._lookPendingY = (state._lookPendingY || 0) - sy;
+    if (Math.abs(state._lookPendingX) < 1e-5) state._lookPendingX = 0;
+    if (Math.abs(state._lookPendingY) < 1e-5) state._lookPendingY = 0;
+  }
   if (trafficSystem && !paused) {
     const tfX = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.x : player.x;
     const tfZ = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.z : player.z;
