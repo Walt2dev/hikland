@@ -7,6 +7,14 @@ import { createDixarHumanoid } from './dixarHumanoid.js?v=20261224dixar3d';
 
 const STORAGE_KEY = 'hikland_player_dixar_profile_v1';
 
+export const FACE_SHAPE_OPTIONS = [
+  { id: 'anime_estrella', label: 'Anime Estrella' },
+  { id: 'felino_miztli', label: 'Felino Nahual' },
+  { id: 'celestial_pastel', label: 'Celestial Pastel' },
+  { id: 'chibi_mistico', label: 'Chibi Místico' },
+  { id: 'chibi_cempasuchil', label: 'Chibi Cempasúchil' }
+];
+
 export const SKIN_SWATCHES = [
   { name: 'Porcelana', hex: 0xf4d8bc },
   { name: 'Claro cálido', hex: 0xe8b98f },
@@ -131,6 +139,7 @@ export function defaultPlayerAppearance() {
     name: 'Explorador',
     gender: 'male',
     skinColor: 0xe5b892,
+    faceShape: 'anime_estrella',
     hairStyle: 'clasico',
     hairColor: 0x2b1d14,
     eyeColor: 0x2b5a7c,
@@ -412,6 +421,7 @@ export class PlayerCustomizerModal {
       ...this.profile,
       gender: isF ? 'female' : 'male',
       skinColor: pick(SKIN_SWATCHES).hex,
+      faceShape: pick(FACE_SHAPE_OPTIONS).id,
       hairStyle: pick(HAIR_STYLE_OPTIONS).id,
       hairColor: pick(HAIR_COLOR_SWATCHES).hex,
       eyeColor: pick(EYE_COLOR_SWATCHES).hex,
@@ -479,6 +489,10 @@ export class PlayerCustomizerModal {
       <div class="hk-cust-row">
         <label>Tono de piel</label>
         ${swatchRow('skinColor', SKIN_SWATCHES)}
+      </div>
+      <div class="hk-cust-row">
+        <label>Rostro</label>
+        ${chipRow('faceShape', FACE_SHAPE_OPTIONS)}
       </div>
       <div class="hk-cust-row">
         <label>Cabello 3D fluido (Dixar3D) y color</label>

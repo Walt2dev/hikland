@@ -95,9 +95,34 @@ export class TrafficSystem {
     return { group: g, armL, armR, legL, legR, life: 0, maxLife: 9.0, vx: 0, vz: 0, yaw: 0 };
   }
 
+  // Verifica que (x, z) esté sobre asfalto REAL renderizado (no en la rejilla infinita fuera de ciudad/pueblo).
+  _isRealRoad(x, z) {
+    const t = this.terrain;
+    if (!t) return false;
+    if (t.heightAt && t.heightAt(x, z) < -0.15) return false;
+    if (t.isRegionWorld && typeof t.settlementAt === 'function') {
+      if (!t.settlementAt(x, z, -4)) return false;
+    } else if (!t.isRegionWorld && typeof t.zoneAt === 'function') {
+      if (t.zoneAt(x, z) !== 'city') return false;
+    }
+    if (t.roadMask && t.roadMask(x, z) < 0.72) return false;
+    return true;
+  }
+
+  _snapLaneCoord(entry) {
+    const step = ROAD_SPACING;
+    if (entry.axis === 'ns') {
+      const roadX = Math.round(entry.car.x / step) * step;
+      entry.car.x = roadX + (entry.dir > 0 ? LANE_OFFSET : -LANE_OFFSET);
+    } else {
+      const roadZ = Math.round(entry.car.z / step) * step;
+      entry.car.z = roadZ + (entry.dir > 0 ? -LANE_OFFSET : LANE_OFFSET);
+    }
+  }
+
   _pickRoadSpawn(px, pz) {
     const step = ROAD_SPACING;
-    for (let attempt = 0; attempt < 16; attempt++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
       const axis = Math.random() < 0.5 ? 'ew' : 'ns'; // ew = mueve en X, ns = mueve en Z
       const dir = Math.random() < 0.5 ? 1 : -1;
       const dist = SPAWN_MIN_R + Math.random() * (SPAWN_MAX_R - SPAWN_MIN_R);
@@ -116,7 +141,11 @@ export class TrafficSystem {
       }
 
       if (Math.hypot(x - px, z - pz) < SPAWN_MIN_R) continue;
-      if (this.terrain && this.terrain.roadMask && this.terrain.roadMask(x, z) < 0.15) continue;
+      const fx = Math.sin(angle), fz = Math.cos(angle);
+      // Exigir asfalto real en el punto de spawn Y hacia adelante (18m y 34m)
+      if (!this._isRealRoad(x, z)) continue;
+      if (!this._isRealRoad(x + fx * 18, z + fz * 18)) continue;
+      if (!this._isRealRoad(x + fx * 34, z + fz * 34)) continue;
       // Evitar encimar con otro carro de tráfico
       if (this.cars.some(t => Math.hypot(t.car.x - x, t.car.z - z) < 16)) continue;
       return { x, z, axis, dir, angle };
@@ -268,9 +297,26 @@ export class TrafficSystem {
       entry.speed += (wantSpeed - entry.speed) * Math.min(1, safeDt * rate);
       if (entry.speed < 0.15 && wantSpeed === 0) entry.speed = 0;
 
-      const fx = Math.sin(car.angle), fz = Math.cos(car.angle);
+      let fx = Math.sin(car.angle), fz = Math.cos(car.angle);
+      // Guardia estricta: si la carretera termina adelante, dar vuelta en U al carril contrario.
+      const lookX = car.x + fx * 10;
+      const lookZ = car.z + fz * 10;
+      if (!this._isRealRoad(lookX, lookZ)) {
+        entry.dir = -entry.dir;
+        car.angle = entry.axis === 'ns'
+          ? (entry.dir > 0 ? 0 : Math.PI)
+          : (entry.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        this._snapLaneCoord(entry);
+        fx = Math.sin(car.angle);
+        fz = Math.cos(car.angle);
+        if (!this._isRealRoad(car.x + fx * 10, car.z + fz * 10)) {
+          entry.speed = 0;
+        }
+      }
       car.x += fx * entry.speed * safeDt;
       car.z += fz * entry.speed * safeDt;
+      // Mantener el carro alineado a su carril derecho exacto
+      this._snapLaneCoord(entry);
       car.speed = entry.speed;
       const gy = this.terrain ? this.terrain.heightAt(car.x, car.z) : 0;
       car.y = gy + 0.03;

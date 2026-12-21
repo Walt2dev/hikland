@@ -312,12 +312,42 @@ function getSharedEyeMat(kind, colorHex) {
   return mat;
 }
 
-// Siluetas craneales low-poly "cute & fancy" (3 perfiles: corazón/cute, heroico/estilizado, redondo/cálido)
+// 5 presets de rostro elegidos por el usuario desde la galería 3D (comparten geometría en caché).
+export const CHOSEN_FACE_PRESETS = {
+  anime_estrella: {
+    id: 'anime_estrella', label: '02 · Anime Estrella',
+    head: { sx: 0.94, sy: 1.04, sz: 0.96, jawTaper: 0.46, chinW: 6.8, chinAmp: 0.088 },
+    eye: { scale: 1.12, tall: 1.18, tilt: -0.05, spacing: 0.052, y: 0.004, iris: 0x8b5cf6 }
+  },
+  felino_miztli: {
+    id: 'felino_miztli', label: '05 · Felino / Nahual',
+    head: { sx: 0.99, sy: 0.98, sz: 0.98, jawTaper: 0.44, chinW: 6.2, chinAmp: 0.080 },
+    eye: { scale: 1.04, tall: 1.0, tilt: 0.19, spacing: 0.055, y: 0.008, iris: 0xf59e0b }
+  },
+  celestial_pastel: {
+    id: 'celestial_pastel', label: '11 · Celestial Pastel',
+    head: { sx: 0.99, sy: 1.02, sz: 0.98, jawTaper: 0.40, chinW: 5.8, chinAmp: 0.072 },
+    eye: { scale: 1.16, tall: 1.16, tilt: -0.04, spacing: 0.053, y: 0.004, iris: 0x14b8a6 }
+  },
+  chibi_mistico: {
+    id: 'chibi_mistico', label: '10 · Chibi Místico',
+    head: { sx: 1.02, sy: 0.98, sz: 0.99, jawTaper: 0.34, chinW: 5.2, chinAmp: 0.068 },
+    eye: { scale: 1.06, tall: 1.2, tilt: 0.05, spacing: 0.053, y: 0.010, iris: 0x2b1b12 }
+  },
+  chibi_cempasuchil: {
+    id: 'chibi_cempasuchil', label: '03 · Chibi Cempasúchil',
+    head: { sx: 1.02, sy: 1.01, sz: 0.99, jawTaper: 0.45, chinW: 5.0, chinAmp: 0.070 },
+    eye: { scale: 1.10, tall: 1.12, tilt: -0.03, spacing: 0.053, y: 0.010, iris: 0x6366f1 }
+  }
+};
+
+// Siluetas craneales low-poly "cute & fancy" (3 perfiles base + 5 presets elegidos en la galería)
 function getSculptedHeadGeometry(isFemale, detail, faceShape = 'auto') {
   const shape = faceShape !== 'auto' ? faceShape : (isFemale ? 'cute' : 'heroic');
   const key = `${shape}|${detail}`;
   if (HEAD_GEO_CACHE.has(key)) return HEAD_GEO_CACHE.get(key);
 
+  const preset = CHOSEN_FACE_PRESETS[shape] || null;
   const segW = detail === 'player' ? 20 : 14;
   const segH = detail === 'player' ? 14 : 11;
   const r = 0.148;
@@ -333,7 +363,9 @@ function getSculptedHeadGeometry(isFemale, detail, faceShape = 'auto') {
     const nz = z / r;
 
     // Proporción anime/estilizada: cráneo ligeramente más ancho y mejillas tiernas
-    if (shape === 'cute') {
+    if (preset) {
+      x *= preset.head.sx; y *= preset.head.sy; z *= preset.head.sz;
+    } else if (shape === 'cute') {
       x *= 0.92; y *= 1.03; z *= 0.97;
     } else if (shape === 'round') {
       x *= 0.95; y *= 1.01; z *= 0.98;
@@ -344,11 +376,11 @@ function getSculptedHeadGeometry(isFemale, detail, faceShape = 'auto') {
     // Mandíbula y mentón caricaturescos estilizados (cute en corazón / heroico amistoso)
     if (ny < -0.06) {
       const t = clamp((-ny - 0.06) / 0.94, 0, 1);
-      const jawTaper = shape === 'cute' ? 0.44 : (shape === 'round' ? 0.28 : 0.30);
+      const jawTaper = preset ? preset.head.jawTaper : (shape === 'cute' ? 0.44 : (shape === 'round' ? 0.28 : 0.30));
       x *= (1 - jawTaper * Math.pow(t, 1.45));
       if (nz > 0.08) {
-        const chinW = shape === 'cute' ? 6.5 : (shape === 'round' ? 3.8 : 4.6);
-        const chinAmp = shape === 'cute' ? 0.075 : (shape === 'round' ? 0.055 : 0.115);
+        const chinW = preset ? preset.head.chinW : (shape === 'cute' ? 6.5 : (shape === 'round' ? 3.8 : 4.6));
+        const chinAmp = preset ? preset.head.chinAmp : (shape === 'cute' ? 0.075 : (shape === 'round' ? 0.055 : 0.115));
         const chinShape = Math.exp(-nx * nx * chinW) * Math.exp(-Math.pow((ny + 0.74) / 0.26, 2));
         z += r * chinAmp * chinShape * clamp(nz, 0, 1);
         z += r * 0.042 * t * clamp(nz, 0, 1) * Math.exp(-nx * nx * 2.2);
@@ -873,10 +905,22 @@ export function createDixarHumanoid(opts = {}) {
     return g;
   });
 
+  const facePreset = CHOSEN_FACE_PRESETS[faceShape] || null;
+  if (facePreset && facePreset.eye && facePreset.eye.iris && !opts.eyeColor) {
+    irisMat.color.setHex(facePreset.eye.iris);
+  }
+  const eyeScale = facePreset ? facePreset.eye.scale : 1;
+  const eyeTall = facePreset ? facePreset.eye.tall : 1;
+  const eyeTilt = facePreset ? facePreset.eye.tilt : 0;
+  const eyeSpacing = facePreset ? facePreset.eye.spacing : 0.052;
+  const eyeY = facePreset ? facePreset.eye.y : 0.006;
+
   const eyelids = [];
   for (const s of [-1, 1]) {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(s * 0.052, 0.006, headRadius * 0.83);
+    eyeGroup.position.set(s * eyeSpacing, eyeY, headRadius * 0.83);
+    eyeGroup.scale.set(eyeScale, eyeScale * eyeTall, 1);
+    eyeGroup.rotation.z = s * eyeTilt;
     eyeGroup.add(sharedMesh(scleraGeo, scleraMat));
 
     const limbal = sharedMesh(limbalGeo, limbalMat);
