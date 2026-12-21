@@ -587,22 +587,80 @@ export class VehicleManager {
       const ex = cos * halfW + sin * halfL;
       const ez = sin * halfW + cos * halfL;
       let blocked = false;
+      let hitCollider = null;
       const colliders = world.getCollidersNear({ x: nx, z: nz }, Math.max(ex, ez) + 3);
       for (const c of colliders) {
         if (nx + ex > c.min.x && nx - ex < c.max.x && nz + ez > c.min.z && nz - ez < c.max.z) {
           blocked = true;
+          hitCollider = c;
           break;
         }
       }
       if (blocked) {
-        car.speed *= -0.22;
-        if (car.hitCooldown <= 0) {
+        const impactSpd = Math.abs(car.speed || 0);
+        if (car.hitCooldown <= 0 && impactSpd > 2.2) {
           car.hitCooldown = 0.35;
           this.lastCrimeAt = now;
+          const isFront = (car.speed || 0) >= 0;
+          const hitKind = hitCollider && (hitCollider.kind === 'rock' || hitCollider.kind === 'tree')
+            ? (isFront ? 'wall_front' : 'wall_rear')
+            : (isFront ? 'wall_front' : 'wall_rear');
+          const severity = Math.min(34, Math.max(4, impactSpd * (hitCollider && hitCollider.kind === 'rock' ? 1.15 : 0.92)));
+          this.applyVehicleImpact(car, hitKind, severity, now, opts);
         }
+        car.speed *= -0.28;
       } else {
         car.x = nx;
         car.z = nz;
+      }
+
+      // Colisión carro contra carro (tráfico y vehículos estacionados) con daño Burnout a ambos
+      if (Array.isArray(this.cars) && this.cars.length > 1) {
+        const myR = Math.max(halfW, halfL) * 0.72;
+        const myFx = Math.sin(car.angle || 0);
+        const myFz = Math.cos(car.angle || 0);
+        const myVx = myFx * (car.speed || 0);
+        const myVz = myFz * (car.speed || 0);
+        for (let oi = 0; oi < this.cars.length; oi++) {
+          const other = this.cars[oi];
+          if (!other || other === car || other.destroyed || other.flight || other.water) continue;
+          const ow = (other.params && other.params.width) || (other.preset && other.preset.width) || 2;
+          const ol = (other.params && other.params.length) || (other.preset && other.preset.length) || 4;
+          const oR = Math.max(ow, ol) * 0.36;
+          const dx = car.x - other.x;
+          const dz = car.z - other.z;
+          const minSep = myR + oR;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= minSep * minSep || d2 < 0.0001) continue;
+          const d = Math.sqrt(d2);
+          const nxN = dx / d;
+          const nzN = dz / d;
+          const push = (minSep - d) * 0.55;
+          car.x += nxN * push;
+          car.z += nzN * push;
+          other.x -= nxN * push;
+          other.z -= nzN * push;
+
+          const oFx = Math.sin(other.angle || 0);
+          const oFz = Math.cos(other.angle || 0);
+          const relSpd = Math.hypot(myVx - oFx * (other.speed || 0), myVz - oFz * (other.speed || 0));
+          if (relSpd > 1.8 && car.hitCooldown <= 0) {
+            car.hitCooldown = 0.32;
+            const fwdDot = myFx * (-nxN) + myFz * (-nzN);
+            const myKind = fwdDot > 0.45 ? 'wall_front' : (fwdDot < -0.45 ? 'wall_rear' : 'side_hit');
+            const oFwdDot = oFx * nxN + oFz * nzN;
+            const oKind = oFwdDot > 0.45 ? 'wall_front' : (oFwdDot < -0.45 ? 'wall_rear' : 'side_hit');
+            const severity = Math.min(36, Math.max(5, relSpd * 0.95));
+            this.applyVehicleImpact(car, myKind, severity, now, opts);
+            this.applyVehicleImpact(other, oKind, severity * 0.85, now, opts);
+            other.knockX = (other.knockX || 0) - nxN * Math.min(12, relSpd * 0.45);
+            other.knockZ = (other.knockZ || 0) - nzN * Math.min(12, relSpd * 0.45);
+            other.speed = (other.speed || 0) * 0.45;
+            car.speed *= -0.25;
+            this.lastCrimeAt = now;
+          }
+          break;
+        }
       }
     }
 
