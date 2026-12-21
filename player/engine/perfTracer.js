@@ -51,7 +51,45 @@ export class PerfTracer {
     const maxD2 = maxDist * maxDist;
     const npcD2 = 88 * 88;
     const carD2 = 135 * 135;
+    const pickupD2 = 82 * 82;
+    const _v = { x: 0, z: 0 };
     let culled = 0;
+
+    // Culling recursivo para mega-contenedores (ej. principado_expansion = 1,810 mallas!)
+    const cullSubtree = (node, limitD2) => {
+      if (!node || !node.children || !node.children.length) return;
+      for (let j = 0; j < node.children.length; j++) {
+        const ch = node.children[j];
+        if (!ch) continue;
+        // Si el subnodo tiene posición real distinta del origen, hacer cull por distancia
+        if (ch.position.x !== 0 || ch.position.z !== 0) {
+          let px = ch.position.x, pz = ch.position.z;
+          if (ch.matrixWorld && ch.matrixWorld.elements) {
+            px = ch.matrixWorld.elements[12];
+            pz = ch.matrixWorld.elements[14];
+          }
+          const dx = px - cx, dz = pz - cz;
+          const vis = (dx * dx + dz * dz) <= limitD2;
+          if (ch.visible !== vis) ch.visible = vis;
+          if (!vis) culled++;
+        } else if (ch.children && ch.children.length > 0) {
+          cullSubtree(ch, limitD2);
+        }
+      }
+    };
+
+    const MEGA_GROUPS = new Set([
+      'hikland_living_commerce',
+      'ensenarua_coast_experience',
+      'hikland_clothing_shops',
+      'hikland_5_clothing_shops',
+      'principado_expansion',
+      'hikland_mountain_ranges',
+      'hikland_rally_fauna',
+      'mesa_pilot',
+      'hikland_minerals',
+      'torre_san_uriel'
+    ]);
 
     const NEVER_CULL = /^(dixar_player|hk_|sky|cloud|dome|sun|moon|VehicleBurnoutFX|chunk_|house_interior|player)/i;
 
@@ -61,28 +99,20 @@ export class PerfTracer {
       const nm = root.name || '';
       if (NEVER_CULL.test(nm) || root.isLight || root.isCamera) continue;
 
-      // Sub-grupos conocidos multi-objeto (ej. hikland_living_commerce, ensenarua_coast_experience, etc.)
-      if (nm === 'hikland_living_commerce' || nm === 'ensenarua_coast_experience' || nm === 'hikland_clothing_shops') {
-        for (let j = 0; j < root.children.length; j++) {
-          const ch = root.children[j];
-          const px = ch.position.x, pz = ch.position.z;
-          // Si es un sub-contenedor en el origen (ej. playa_hermosa, muelle), inspeccionar sus hijos
-          if (px === 0 && pz === 0 && ch.children && ch.children.length > 0) {
-            for (let k = 0; k < ch.children.length; k++) {
-              const g = ch.children[k];
-              if (!g || (g.position.x === 0 && g.position.z === 0)) continue;
-              const dx = g.position.x - cx, dz = g.position.z - cz;
-              const vis = (dx * dx + dz * dz) <= maxD2;
-              if (g.visible !== vis) g.visible = vis;
-              if (!vis) culled++;
-            }
-          } else {
-            const dx = px - cx, dz = pz - cz;
-            const vis = (dx * dx + dz * dz) <= maxD2;
-            if (ch.visible !== vis) ch.visible = vis;
-            if (!vis) culled++;
-          }
-        }
+      if (MEGA_GROUPS.has(nm)) {
+        const grpDist2 = nm === 'hikland_rally_fauna' || nm === 'hikland_minerals'
+          ? (115 * 115)
+          : (nm === 'hikland_mountain_ranges' ? (240 * 240) : maxD2);
+        cullSubtree(root, grpDist2);
+        continue;
+      }
+
+      // Pickups pequeños (draccoin, gas_can, battery): no se distinguen más allá de 82m
+      if (nm === 'draccoin' || nm === 'gas_can' || nm === 'battery') {
+        const dx = root.position.x - cx, dz = root.position.z - cz;
+        const vis = (dx * dx + dz * dz) <= pickupD2;
+        if (root.visible !== vis) root.visible = vis;
+        if (!vis) culled++;
         continue;
       }
 
