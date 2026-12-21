@@ -126,7 +126,7 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
-import { PerfTracer } from './engine/perfTracer.js?v=20261229cull4';
+import { PerfTracer } from './engine/perfTracer.js?v=20261229cull5';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -6827,12 +6827,15 @@ function loop(external = false) {
     if (Math.abs(state._lookPendingX) < 1e-5) state._lookPendingX = 0;
     if (Math.abs(state._lookPendingY) < 1e-5) state._lookPendingY = 0;
   }
+  if (perfTracer) perfTracer.mark('vehicles');
   if (trafficSystem && !paused) {
     const tfX = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.x : player.x;
     const tfZ = state.mode === 'drive' && vehicles && vehicles.active ? vehicles.active.z : player.z;
     trafficSystem.update(dt, { x: tfX, z: tfZ });
   }
+  if (perfTracer) perfTracer.mark('traffic');
   if (crowd) crowd.update(dt, { x: player.x, z: player.z }, state.dialogueTarget);
+  if (perfTracer) perfTracer.mark('crowd');
   if (state.mode === 'talk' && state.dialogueTarget) updateTalkActors(dt);
   if (loreArtifacts) loreArtifacts.update(dt, { x: player.x, y: player.y, z: player.z });
   updateMissionArrow();
@@ -6841,6 +6844,7 @@ function loop(external = false) {
     ? { x: houseInterior.returnPos.x, z: houseInterior.returnPos.z }
     : { x: state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x, z: state.mode === 'drive' && vehicles.active ? vehicles.active.z : player.z };
   world.update(streamFocus);
+  if (perfTracer) perfTracer.mark('world');
   if (terracedRidge) terracedRidge.update(dt);
   if (principadoExpansion) principadoExpansion.update(dt);
   const focusX = state.mode === 'drive' && vehicles.active ? vehicles.active.x : player.x;

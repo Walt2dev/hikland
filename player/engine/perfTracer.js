@@ -103,7 +103,18 @@ export class PerfTracer {
         const grpDist2 = nm === 'hikland_rally_fauna' || nm === 'hikland_minerals'
           ? (115 * 115)
           : (nm === 'hikland_mountain_ranges' ? (240 * 240) : maxD2);
-        cullSubtree(root, grpDist2);
+        // 1 solo nivel de culling rápido (sin recursión profunda sobre 4,500 nodos)
+        const kids = root.children;
+        for (let j = 0; j < kids.length; j++) {
+          const ch = kids[j];
+          if (!ch) continue;
+          const px = ch.position.x, pz = ch.position.z;
+          if (px === 0 && pz === 0) continue;
+          const dx = px - cx, dz = pz - cz;
+          const vis = (dx * dx + dz * dz) <= grpDist2;
+          if (ch.visible !== vis) ch.visible = vis;
+          if (!vis) culled++;
+        }
         continue;
       }
 
