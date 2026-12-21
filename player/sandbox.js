@@ -126,7 +126,7 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
-import { PerfTracer } from './engine/perfTracer.js?v=20261229tracer';
+import { PerfTracer } from './engine/perfTracer.js?v=20261229tracer2';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -6522,7 +6522,10 @@ function loop(external = false) {
     recoverFromMissingVehicle('El vehículo se perdió; vuelves a pie.');
   }
 
-  if (perfTracer) perfTracer.beginFrame();
+  if (perfTracer) {
+    perfTracer.setScene(scene);
+    perfTracer.beginFrame();
+  }
   updateDayNight(dt);
   updateAmbientSystems(dt);
   animateLandmarks();

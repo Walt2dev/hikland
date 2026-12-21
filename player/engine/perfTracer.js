@@ -25,6 +25,35 @@ export class PerfTracer {
       window.__hiklandPerfLog = () => this.formatReport();
       window.__hiklandPerf = this;
     }
+    this._scene = opts.scene || null;
+  }
+
+  setScene(scene) {
+    this._scene = scene;
+  }
+
+  _sceneBreakdown() {
+    const s = this._scene;
+    if (!s || !s.children) return [];
+    const counts = new Map();
+    let totalVis = 0;
+    for (const root of s.children) {
+      if (!root.visible) continue;
+      let n = 0;
+      root.traverse((o) => {
+        if (o.visible && o.isMesh) n++;
+      });
+      if (n > 0) {
+        totalVis += n;
+        const raw = root.name || root.type || 'anon';
+        const k = /^chunk_/.test(raw) ? 'chunks(all)' : (/^car_/.test(raw) ? 'cars(all)' : raw);
+        counts.set(k, (counts.get(k) || 0) + n);
+      }
+    }
+    return {
+      totalVis,
+      top: [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15)
+    };
   }
 
   _mountUi() {
@@ -167,6 +196,11 @@ export class PerfTracer {
     for (const h of recent) {
       const m = Object.entries(h.marks).filter(([, v]) => v >= 1).map(([k, v]) => `${k}=${v}`).join(' ');
       lines.push(`[${h.mode} ${h.pos}] wall=${h.wallMs}ms cpu=${h.cpuMs}ms TOP=${h.top} | calls=${h.calls} tris=${h.tris} g=${h.geoms} tx=${h.tex} ch=${h.chunks} | ${m}`);
+    }
+    const bd = this._sceneBreakdown();
+    if (bd && bd.top && bd.top.length) {
+      lines.push(`--- DRAW CALLS POR OBJETO (mallas visibles: ${bd.totalVis}) ---`);
+      for (const [k, v] of bd.top) lines.push(`  ${v}x  ${k}`);
     }
     return lines.join('\n');
   }
