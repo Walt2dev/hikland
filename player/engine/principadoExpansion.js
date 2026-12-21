@@ -799,10 +799,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     box(group, 5.0, 2.0, 2.0, stoneDark, forge.x + 4.8, forge.floorY, forge.z - 2.5);
     box(group, 1.8, 0.8, 0.8, mat(0x16100c), forge.x + 4.8, forge.floorY + 0.5, forge.z - 2.5);
     sphere(group, 0.4, fireMat, forge.x + 4.8, forge.floorY + 1.0, forge.z - 2.5);
-    const forgeLight = new THREE.PointLight(0xff7a2a, 2.2, 16, 2);
-    forgeLight.position.set(forge.x + 4.8, forge.floorY + 1.6, forge.z - 2.5);
-    group.add(forgeLight);
-    forgeLights.push({ light: forgeLight, base: 2.2, phase: rng() * 6 });
+    // Sin PointLight decorativo en fragua: fireMat ya aporta el brillo cálido sin recompilar shaders.
     box(group, 1.4, 0.6, 0.6, iron, forge.x - 2.0, forge.floorY, forge.z - 1.0);
     box(group, 0.6, 0.8, 0.6, iron, forge.x - 2.0, forge.floorY + 0.6, forge.z - 1.0);
     for (let i = 0; i < 5; i++) box(group, 0.18, 1.1, 0.18, iron, forge.x + 5.5 + (i % 2) * 0.6, forge.floorY, forge.z + 0.5 + Math.floor(i / 2) * 0.8);
@@ -1027,19 +1024,15 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     baseRing.position.set(beaconX, beaconBase + 2, beaconZ);
     baseRing.castShadow = false;
     beaconGroup.add(baseRing);
-    const beaconLight = new THREE.PointLight(0x5ee7ff, 2.4, 140, 2);
-    beaconLight.position.set(beaconX, beaconBase + 6, beaconZ);
-    beaconGroup.add(beaconLight);
+    // Sin PointLight en faro: baseGlow y baseRing emisivos evitan recompilación global de shaders.
+    const beaconLight = { intensity: 0, position: { set() {} } };
 
     const activatedNow = haloProgress.completed >= haloProgress.total;
     baseGlow.visible = activatedNow;
     baseRing.visible = activatedNow;
     beaconLight.intensity = activatedNow ? 2.4 : 0;
 
-    if (camera && camera.far < 2200) {
-      camera.far = 2200;
-      camera.updateProjectionMatrix();
-    }
+    // Respeta camera.far configurado por graphics.js (evita dibujar hasta 2200m fuera de la niebla).
     landmark('principado_anillo', 'Anillo del Eterno Ahora', 0, ringZ, '#5ee7ff', true);
     const state = {
       ringRoot,

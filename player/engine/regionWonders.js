@@ -60,12 +60,9 @@ function platformRect(ctx, cx, cz, halfX, halfZ, step, y, r) {
     }
   }
 }
-function pointLight(parent, x, y, z, color, intensity, distance) {
-  const l = new THREE.PointLight(color, intensity, distance, 1.4);
-  l.position.set(x, y, z);
-  l.castShadow = false;
-  parent.add(l);
-  return l;
+function pointLight(_parent, _x, _y, _z, _color, intensity, _distance) {
+  // Sin PointLight decorativo por maravilla: evita multiplicar NUM_POINT_LIGHTS y recompilar shaders en r152.
+  return { intensity: intensity || 0, visible: false, position: { set() {} } };
 }
 
 function barrel(g, x, y, z, wood, band, s = 1) {

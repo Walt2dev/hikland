@@ -718,12 +718,7 @@ export function createTerracedRidge({ scene, terrain, world, config = {} }) {
       flame.position.set(p.x, caveFloor + 1.95, p.z);
       group.add(flame);
       torchFlames.push({ mesh: flame, phase: index * 1.3 });
-      if (index === 0 || index === 3) {
-        const light = new THREE.PointLight(0xffa54a, 1.5, 9, 2);
-        light.position.set(p.x, caveFloor + 2.1, p.z);
-        group.add(light);
-        torchLights.push({ light, base: 1.5, phase: index * 1.7 });
-      }
+      // Sin PointLight decorativo por antorcha: flameMat animado mantiene el ambiente sin recompilar shaders.
     });
 
     const bedPos = radialPoint(65.55, caveAngle - 0.052);

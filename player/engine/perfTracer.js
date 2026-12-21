@@ -166,12 +166,18 @@ export class PerfTracer {
     if (!s || !s.children) return [];
     const counts = new Map();
     let totalVis = 0;
+    const countVis = (node) => {
+      if (!node || !node.visible) return 0;
+      let n = node.isMesh ? 1 : 0;
+      const kids = node.children;
+      if (kids && kids.length) {
+        for (let i = 0; i < kids.length; i++) n += countVis(kids[i]);
+      }
+      return n;
+    };
     for (const root of s.children) {
-      if (!root.visible) continue;
-      let n = 0;
-      root.traverse((o) => {
-        if (o.visible && o.isMesh) n++;
-      });
+      if (!root || !root.visible) continue;
+      const n = countVis(root);
       if (n > 0) {
         totalVis += n;
         const raw = root.name || root.type || 'anon';

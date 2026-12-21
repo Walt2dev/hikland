@@ -810,10 +810,7 @@ export function createMountainRanges({ scene, terrain, world }) {
         animatedCrystals.push({ mesh: spire, baseY: spire.position.y, phase: c * 1.1 + idx });
       }
 
-      const caveLight = new THREE.PointLight(cv.glowColor, 2.2, 24, 1.7);
-      caveLight.position.set(p.caveCenterX, floorY + 2.8, p.caveCenterZ);
-      group.add(caveLight);
-      animatedLights.push({ light: caveLight, base: 2.2, x: p.caveCenterX, z: p.caveCenterZ, phase: idx * 2.1 });
+      // Sin PointLight decorativo en cueva: los cristales emisivos dan la atmósfera sin recompilar shaders.
 
       // Si la gruta está detrás de una cascada (Sierra del Rocío), añadimos la cortina de agua + poza!
       if (cv.behindWaterfall) {
@@ -872,10 +869,7 @@ export function createMountainRanges({ scene, terrain, world }) {
         group.add(spire);
         animatedCrystals.push({ mesh: spire, baseY: spire.position.y, phase: k * 1.4 + 0.5 });
       }
-      const craterLight = new THREE.PointLight(0xff9c48, 1.8, 28, 1.6);
-      craterLight.position.set(def.center.x, craterFloorY + 3.2, def.center.z);
-      group.add(craterLight);
-      animatedLights.push({ light: craterLight, base: 1.8, x: def.center.x, z: def.center.z, phase: 4.2 });
+      // Sin PointLight decorativo en cráter: las rocas volcánicas emisivas mantienen el brillo sin recompilar shaders.
 
       caveLocations.push({
         id: 'crater_obsidiana',

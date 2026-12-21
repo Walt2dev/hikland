@@ -418,7 +418,8 @@ export class World {
     this.neonLights = [];
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight(0xff2fa0, 0, 34, 1.5);
-      light.visible = false;
+      // Mantener visible=true con intensity=0 evita recompilar TODOS los shaders en r152
+      light.visible = true;
       this.scene.add(light);
       this.neonLights.push(light);
     }
@@ -433,7 +434,8 @@ export class World {
     this.streetLights = [];
     for (let i = 0; i < 4; i++) {
       const spot = new THREE.SpotLight(0xffb15a, 0, 60, 0.82, 0.75, 1.2);
-      spot.visible = false;
+      // Mantener visible=true con intensity=0 evita recompilar TODOS los shaders al anochecer
+      spot.visible = true;
       spot.castShadow = false;
       spot.shadow.mapSize.width = 512;
       spot.shadow.mapSize.height = 512;
@@ -850,7 +852,7 @@ export class World {
     const n = this.nightFactor;
     const budget = Math.max(1, Math.min(this.streetLights.length, this.streetLightBudget || 2));
     if (n <= 0.02 || !focus) {
-      for (const light of this.streetLights) { light.visible = false; light.intensity = 0; }
+      for (const light of this.streetLights) { light.intensity = 0; }
       return;
     }
     const fx = focus.x;
@@ -868,7 +870,6 @@ export class World {
       const light = this.streetLights[i];
       const entry = best[i];
       if (!entry || i >= budget) {
-        light.visible = false;
         light.intensity = 0;
         continue;
       }
@@ -877,7 +878,6 @@ export class World {
       light.target.position.set(a.x, a.y + 0.02, a.z);
       light.target.updateMatrixWorld();
       light.color.setHex(a.color || 0xffb15a);
-      light.visible = true;
       light.intensity = n * 30;
     }
   }
@@ -897,13 +897,13 @@ export class World {
       this.matStreetGlow.opacity = 0.6 * n;
     }
     if (n <= 0.02) {
-      for (const light of this.neonLights) { light.visible = false; light.intensity = 0; }
+      for (const light of this.neonLights) { light.intensity = 0; }
       this.updateStreetLights(null);
       return;
     }
     if (!focus) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (now - this._neonTick < 350 && this.neonLights.some((l) => l.visible)) return;
+    if (now - this._neonTick < 350 && this.neonLights.some((l) => l.intensity > 0)) return;
     this._neonTick = now;
     const fx = focus.x;
     const fz = focus.z;
@@ -919,10 +919,9 @@ export class World {
     for (let i = 0; i < this.neonLights.length; i++) {
       const light = this.neonLights[i];
       const entry = best[i];
-      if (!entry) { light.visible = false; light.intensity = 0; continue; }
+      if (!entry) { light.intensity = 0; continue; }
       light.position.set(entry.a.x, entry.a.y, entry.a.z);
       light.color.setHex(entry.a.color);
-      light.visible = true;
       light.intensity = n * 20;
     }
     this.updateStreetLights(focus);
