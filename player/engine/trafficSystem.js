@@ -238,10 +238,10 @@ export class TrafficSystem {
     this.time += safeDt;
     const lights = getTrafficLightState(this.time);
 
-    // Spawn periódico en anillo cercano alrededor del jugador
+    // Spawn periódico en anillo cercano alrededor del jugador (espaciado para 120 FPS)
     this.spawnTimer -= safeDt;
     if (this.spawnTimer <= 0 && this.cars.length < MAX_TRAFFIC_CARS) {
-      this.spawnTimer = 1.1;
+      this.spawnTimer = 1.6;
       this.spawnTrafficCar(focus.x || 0, focus.z || 0);
     }
 

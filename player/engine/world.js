@@ -956,51 +956,61 @@ export class World {
     const unloadR = R + 1; // histéresis de 1 chunk para evitar carga/descarga repetitiva en bordes
     const timeNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
     const now = timeNow();
-
-    // Descargar como máximo 1 chunk diferido por frame para evitar tirones de GC
-    if (this._disposeQueue.length) {
-      const oldChunk = this._disposeQueue.shift();
-      if (oldChunk) this.disposeChunk(oldChunk);
-    }
+    const isInitial = this.chunks.size === 0;
 
     const focusCells = foci.map((p) => ({
       cx: Math.floor(p.x / CHUNK_SIZE),
       cz: Math.floor(p.z / CHUNK_SIZE)
     }));
     const focusKey = focusCells.map((c) => c.cx + ',' + c.cz).join('|') + ':' + R;
-    const missing = [];
+    const focusChanged = focusKey !== this._lastFocusKey;
+    if (focusChanged) this._hasMissingChunks = true;
 
-    for (const cell of focusCells) {
-      for (let dz = -R; dz <= R; dz++) {
-        for (let dx = -R; dx <= R; dx++) {
-          const cx = cell.cx + dx;
-          const cz = cell.cz + dz;
-          const key = cx + ',' + cz;
-          if (!this.chunks.has(key)) {
-            missing.push({ cx, cz, key, d: dx * dx + dz * dz });
+    let built = 0;
+    const canBuildNow = isInitial || now >= (this._nextChunkBuildAt || 0);
+    if (canBuildNow && (this._hasMissingChunks !== false || focusChanged)) {
+      const missing = [];
+      for (const cell of focusCells) {
+        for (let dz = -R; dz <= R; dz++) {
+          for (let dx = -R; dx <= R; dx++) {
+            const cx = cell.cx + dx;
+            const cz = cell.cz + dz;
+            const key = cx + ',' + cz;
+            if (!this.chunks.has(key)) {
+              missing.push({ cx, cz, key, d: dx * dx + dz * dz });
+            }
           }
         }
       }
-    }
 
-    let built = 0;
-    if (missing.length) {
-      missing.sort((a, b) => a.d - b.d);
-      const isInitial = this.chunks.size === 0;
-      const budgetMs = isInitial ? 18 : (this.buildBudgetMs || 3.4);
-      const maxChunks = isInitial ? 6 : (this.buildMaxChunks || 1);
-      const start = timeNow();
-      for (const item of missing) {
-        if (this.chunks.has(item.key)) continue;
-        if (built > 0 && (built >= maxChunks || timeNow() - start > budgetMs)) break;
-        const builtChunk = this.buildChunk(item.cx, item.cz);
-        this.chunks.set(item.key, builtChunk);
-        this.onLoad(builtChunk);
-        built++;
+      if (missing.length) {
+        missing.sort((a, b) => a.d - b.d);
+        const budgetMs = isInitial ? 14 : (this.buildBudgetMs || 2.0);
+        const maxChunks = isInitial ? 4 : 1;
+        const start = timeNow();
+        for (const item of missing) {
+          if (this.chunks.has(item.key)) continue;
+          if (built > 0 && (built >= maxChunks || timeNow() - start > budgetMs)) break;
+          const builtChunk = this.buildChunk(item.cx, item.cz);
+          this.chunks.set(item.key, builtChunk);
+          this.onLoad(builtChunk);
+          built++;
+        }
+        this._hasMissingChunks = missing.length > built;
+        // Cooldown suave entre chunks para mantener 120 FPS sin ráfagas de GC/GPU
+        this._nextChunkBuildAt = timeNow() + 65;
+      } else {
+        this._hasMissingChunks = false;
       }
     }
 
-    if (focusKey !== this._lastFocusKey) {
+    // Descargar chunks viejos SOLO en frames donde NO se construyó un chunk nuevo
+    if (built === 0 && this._disposeQueue.length) {
+      const oldChunk = this._disposeQueue.shift();
+      if (oldChunk) this.disposeChunk(oldChunk);
+    }
+
+    if (focusChanged) {
       this._lastFocusKey = focusKey;
       for (const [key, chunk] of this.chunks) {
         let keepChunk = false;
@@ -1018,7 +1028,8 @@ export class World {
       }
     }
 
-    if (built > 0 || now - this._lodTick >= 220) {
+    // Nunca ejecutar LOD en el mismo frame que buildChunk (evita doble pico de latencia)
+    if (built === 0 && now - this._lodTick >= 340) {
       this._lodTick = now;
       updateTreeLOD(this.chunks, foci, this.treeLodDistance, CHUNK_SIZE);
       updateVegetationLOD(this.chunks, foci, this.vegetationCullDist, CHUNK_SIZE);
