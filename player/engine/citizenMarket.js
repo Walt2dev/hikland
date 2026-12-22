@@ -790,6 +790,128 @@ export class CitizenMarketSystem {
     });
   }
 
+  // Mapa interactivo de propiedades disponibles por zona (reemplaza las tarjetas aburridas)
+  openPropertyMap(settlementId = 'all', npcName = '') {
+    this._filterSettlement = settlementId || 'all';
+    this._mapNpcName = npcName || '';
+    this.ensureModal();
+    this._modal.classList.add('show');
+    this.renderPropertyMap();
+  }
+
+  renderPropertyMap() {
+    if (!this._modal) return;
+    const summary = this.getSummary();
+    const filter = this._filterSettlement || 'all';
+    const availableCount = this.lots.filter((l) => !this.ownership[l.id]).length;
+    this._modal.querySelector('[data-cm-kicker]').textContent = this._mapNpcName
+      ? `OFRECER PROPIEDAD A ${this._mapNpcName.toUpperCase()}`
+      : 'MAPA DE PROPIEDADES · HIKLAND';
+    this._modal.querySelector('[data-cm-title]').textContent = 'Propiedades Disponibles por Zona';
+    this._modal.querySelector('[data-cm-pill]').textContent = `${availableCount} DISPONIBLES / ${summary.totalLots}`;
+
+    const scoped = filter === 'all' ? this.lots : this.lots.filter((l) => l.settlementId === filter);
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const l of scoped) {
+      if (l.x < minX) minX = l.x;
+      if (l.x > maxX) maxX = l.x;
+      if (l.z < minZ) minZ = l.z;
+      if (l.z > maxZ) maxZ = l.z;
+    }
+    if (!Number.isFinite(minX)) { minX = -200; maxX = 200; minZ = -200; maxZ = 200; }
+    const padX = Math.max(24, (maxX - minX) * 0.12);
+    const padZ = Math.max(24, (maxZ - minZ) * 0.12);
+    minX -= padX; maxX += padX; minZ -= padZ; maxZ += padZ;
+    const W = 760, H = 370;
+    const px = (x) => Math.round(((x - minX) / Math.max(1, maxX - minX)) * W);
+    const py = (z) => Math.round(((z - minZ) / Math.max(1, maxZ - minZ)) * H);
+
+    const pins = scoped.map((l) => {
+      const owned = !!this.ownership[l.id];
+      const cx = px(l.x), cy = py(l.z);
+      const fill = owned ? '#9a7b32' : '#5ee7ff';
+      const r = owned ? 5 : 7.5;
+      const stroke = owned ? '#3d3115' : '#0b2230';
+      return `<g class="hk-map-pin" data-map-lot="${esc(l.id)}" style="cursor:pointer;">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" opacity="${owned ? 0.55 : 0.96}">
+          <title>${esc(l.name)} · ${esc(l.settlementShort)} · ${owned ? 'Vendida' : l.price + ' D'}</title>
+        </circle>
+        ${owned ? '' : `<text x="${cx}" y="${cy - 10}" text-anchor="middle" fill="#e6f9ff" font-size="9" font-family="monospace" font-weight="700" style="pointer-events:none;">${l.price}D</text>`}
+      </g>`;
+    }).join('');
+
+    const zoneTabs = [
+      `<button type="button" class="hk-cm-tab ${filter === 'all' ? 'active' : ''}" data-map-zone="all">TODAS (${availableCount})</button>`,
+      ...summary.bySettlement.map((s) => {
+        const av = this.lots.filter((l) => l.settlementId === s.id && !this.ownership[l.id]).length;
+        return `<button type="button" class="hk-cm-tab ${filter === s.id ? 'active' : ''}" data-map-zone="${esc(s.id)}">${esc(s.shortName)} (${av})</button>`;
+      })
+    ].join('');
+
+    const firstAvail = scoped.find((l) => !this.ownership[l.id]) || scoped[0] || null;
+    const body = this._modal.querySelector('[data-cm-body]');
+    body.innerHTML = `
+      <div class="hk-cm-tabs" style="margin-bottom:10px;">${zoneTabs}</div>
+      <div style="background:#0a1322;border:1px solid rgba(94,231,255,.28);border-radius:12px;overflow:hidden;position:relative;">
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:radial-gradient(circle at 50% 45%,#132640 0%,#08111e 85%);">
+          <g stroke="rgba(94,231,255,0.08)" stroke-width="1">
+            <line x1="0" y1="${H * 0.25}" x2="${W}" y2="${H * 0.25}"/>
+            <line x1="0" y1="${H * 0.5}" x2="${W}" y2="${H * 0.5}"/>
+            <line x1="0" y1="${H * 0.75}" x2="${W}" y2="${H * 0.75}"/>
+            <line x1="${W * 0.25}" y1="0" x2="${W * 0.25}" y2="${H}"/>
+            <line x1="${W * 0.5}" y1="0" x2="${W * 0.5}" y2="${H}"/>
+            <line x1="${W * 0.75}" y1="0" x2="${W * 0.75}" y2="${H}"/>
+          </g>
+          ${pins}
+        </svg>
+        <div style="position:absolute;top:8px;right:10px;font:700 10px monospace;color:#9fc2e6;background:rgba(6,12,22,.82);padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);">
+          <span style="color:#5ee7ff;">●</span> Disponible · <span style="color:#ffd166;">●</span> Vendida
+        </div>
+      </div>
+      <div id="hk-cm-map-info" style="margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,209,102,.32);background:rgba(14,24,42,.92);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+      </div>
+    `;
+
+    const infoEl = body.querySelector('#hk-cm-map-info');
+    const selectLot = (lot) => {
+      if (!lot) {
+        infoEl.innerHTML = '<span style="color:#9db2d4;">No hay propiedades en esta zona.</span>';
+        return;
+      }
+      const owner = this.ownership[lot.id];
+      infoEl.innerHTML = `
+        <div>
+          <div style="font:800 10px monospace;color:#5ee7ff;">${esc(lot.settlementName)} · ${esc(lot.district)}</div>
+          <div style="font-weight:800;font-size:15px;color:#fff;margin:2px 0;">${esc(lot.name)}</div>
+          <div style="font-size:12px;color:#c2d4ee;">${esc(lot.address)} · ${esc(CATEGORY_LABELS[lot.category] || 'Propiedad')} · <b style="color:${owner ? '#ffd166' : '#7dffae'};">${owner ? 'Vendida a ' + esc(owner.citizenName) : lot.price + ' D'}</b></div>
+        </div>
+        <div class="hk-cm-actions">
+          <button type="button" class="hk-cm-btn ${owner ? '' : 'gold'}" data-map-open-lot="${esc(lot.id)}">${owner ? 'VER ESCRITURA' : 'OFRECER / VENDER'}</button>
+          <button type="button" class="hk-cm-btn cyan" data-map-nav-lot="${esc(lot.id)}">MARCAR EN GPS</button>
+        </div>
+      `;
+      infoEl.querySelector('[data-map-open-lot]').addEventListener('click', () => this.openLotInspector(lot.id));
+      infoEl.querySelector('[data-map-nav-lot]').addEventListener('click', () => {
+        this.onNavigate({ x: lot.frontX || lot.x, z: lot.frontZ || lot.z, name: lot.name });
+        this.close();
+      });
+    };
+
+    selectLot(firstAvail);
+    body.querySelectorAll('[data-map-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this._filterSettlement = btn.dataset.mapZone;
+        this.renderPropertyMap();
+      });
+    });
+    body.querySelectorAll('[data-map-lot]').forEach((pin) => {
+      pin.addEventListener('click', () => {
+        const lot = this.getLot(pin.dataset.mapLot);
+        if (lot) selectLot(lot);
+      });
+    });
+  }
+
   dispose() {
     if (this._crestGroup && this.scene) this.scene.remove(this._crestGroup);
     for (const mat of Object.values(this._mats)) {

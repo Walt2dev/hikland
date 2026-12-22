@@ -488,8 +488,14 @@ export class EnterpriseMarketSystem {
 
   getTotalDailyPayroll() {
     let sum = 0;
+    const neg = this.state.coffee.negotiatedWages || {};
     for (const [id, def] of Object.entries(WORKER_ROLES)) {
-      sum += (this.state.coffee.workers[id] || 0) * def.wagePerDay;
+      const count = this.state.coffee.workers[id] || 0;
+      const customList = Array.isArray(neg[id]) ? neg[id] : [];
+      for (let i = 0; i < count; i++) {
+        const w = Number(customList[i]);
+        sum += Number.isFinite(w) && w > 0 ? Math.round(w) : def.wagePerDay;
+      }
     }
     return sum;
   }
@@ -533,23 +539,27 @@ export class EnterpriseMarketSystem {
     return { ok: true, earned: earn, cupsSold: this.state.coffee.cupsSold };
   }
 
-  hireWorker(roleId) {
+  hireWorker(roleId, opts = {}) {
     const def = WORKER_ROLES[roleId];
     if (!def) return { ok: false, error: 'Puesto desconocido.' };
     const current = this.state.coffee.workers[roleId] || 0;
     if (current >= def.maxCount) {
       return { ok: false, error: `Ya alcanzaste el máximo de ${def.maxCount} ${def.title}s.` };
     }
-    const cost = this.getNextHireCost(roleId);
-    if (!this.spendDraccoins(cost)) {
+    const cost = opts.hireCost != null ? Math.max(0, Math.round(Number(opts.hireCost) || 0)) : this.getNextHireCost(roleId);
+    if (cost > 0 && !this.spendDraccoins(cost)) {
       return { ok: false, error: `Necesitas ${cost} D para contratar a ${def.title}.` };
     }
     this.state.coffee.workers[roleId] = current + 1;
-    const workerName = def.names[current] || def.title;
-    this._pushNews(`🤝 Contrataste a ${workerName} (${def.title}) en tu Cafetal Alba.`);
+    const wage = opts.wagePerDay != null ? Math.max(3, Math.round(Number(opts.wagePerDay) || def.wagePerDay)) : def.wagePerDay;
+    if (!this.state.coffee.negotiatedWages) this.state.coffee.negotiatedWages = {};
+    if (!Array.isArray(this.state.coffee.negotiatedWages[roleId])) this.state.coffee.negotiatedWages[roleId] = [];
+    this.state.coffee.negotiatedWages[roleId][current] = wage;
+    const workerName = opts.customName || def.names[current] || def.title;
+    this._pushNews(`🤝 Contrataste a ${workerName} (${def.title}) por ${wage} D/día en tu Cafetal Alba.`);
     this._syncWorkerActors();
     this.save();
-    return { ok: true, roleId, workerName, cost, count: current + 1 };
+    return { ok: true, roleId, workerName, cost, wagePerDay: wage, count: current + 1 };
   }
 
   dismissWorker(roleId) {
@@ -558,6 +568,9 @@ export class EnterpriseMarketSystem {
     const current = this.state.coffee.workers[roleId] || 0;
     if (current <= 0) return { ok: false, error: 'No tienes trabajadores en ese puesto.' };
     this.state.coffee.workers[roleId] = current - 1;
+    if (this.state.coffee.negotiatedWages && Array.isArray(this.state.coffee.negotiatedWages[roleId])) {
+      this.state.coffee.negotiatedWages[roleId].length = Math.max(0, current - 1);
+    }
     this._pushNews(`📋 Redujiste 1 plaza de ${def.title} para ajustar tu nómina diaria.`);
     this._syncWorkerActors();
     this.save();

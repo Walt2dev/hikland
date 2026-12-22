@@ -147,7 +147,7 @@ import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fas
 import { CoreEconomySystem } from './engine/coreEconomy.js?v=20261224bolsa';
 import { LivingTerritorySystem, TERRITORIES } from './engine/livingTerritory.js?v=20261224fase5';
 import { SocietyNetworkSystem, NEIGHBORHOOD_PROJECTS } from './engine/societyNetwork.js?v=20261224fase3';
-import { EnterpriseMarketSystem } from './engine/enterpriseMarket.js?v=20261224bolsa';
+import { EnterpriseMarketSystem, WORKER_ROLES } from './engine/enterpriseMarket.js?v=20261224bolsa';
 import { WorldSyncClient } from './engine/worldSync.js?v=20261224fase4';
 import { PetFollowerSystem } from './engine/petFollower.js?v=20261224arch';
 import { HouseInteriorSystem } from './engine/houseInterior.js?v=20261224floors';
@@ -10363,15 +10363,22 @@ function startDialogue(npc) {
       });
     }
   }
-  if (citizenMarket && terrain && terrain.settlementAt) {
-    const curSet = terrain.settlementAt(player.x, player.z, 90);
+  if (citizenMarket) {
+    const curSet = (terrain && terrain.settlementAt) ? terrain.settlementAt(player.x, player.z, 90) : null;
     conv.choices = conv.choices || [];
     conv.choices.push({
       text: curSet
-        ? `Catastro ciudadano · edificios en ${curSet.shortName}`
-        : 'Catastro ciudadano · ciudades y villas de Hikland',
-      action: 'openCitizenMarket',
+        ? `Ofrecer una propiedad (mapa · ${curSet.shortName})`
+        : 'Ofrecer una propiedad (ver mapa)',
+      action: 'openPropertyMap',
       settlementId: curSet ? curSet.id : 'all'
+    });
+  }
+  if (enterpriseMarket) {
+    conv.choices = conv.choices || [];
+    conv.choices.push({
+      text: 'Ofrecer un empleo (negociar tarea y sueldo)',
+      action: 'offerJobToNpc'
     });
   }
 
@@ -10439,6 +10446,19 @@ function renderDialogueTurn() {
 
 function applyChoices(choice) {
   if (choice.action === 'sellDev') sellRealEstate();
+  if (choice.action === 'openPropertyMap' && citizenMarket) {
+    const sid = choice.settlementId || 'all';
+    const npcName = state.dialogueTarget ? (state.dialogueTarget.name || '') : '';
+    closeDialogue(true);
+    citizenMarket.openPropertyMap(sid, npcName);
+    return;
+  }
+  if (choice.action === 'offerJobToNpc') {
+    const npcTarget = state.dialogueTarget || null;
+    closeDialogue(true);
+    openJobNegotiationModal(npcTarget);
+    return;
+  }
   if (choice.action === 'openCitizenMarket' && citizenMarket) {
     const sid = choice.settlementId || 'all';
     closeDialogue(true);
@@ -14637,6 +14657,112 @@ function tryNegotiateHouse(npcOverride) {
       });
     }, 300);
   }
+}
+
+function openJobNegotiationModal(npc) {
+  if (!enterpriseMarket) {
+    showClueToast('Empleos', 'Primero inicia tu negocio (Cafetal Alba) para contratar personal.');
+    return;
+  }
+  const npcName = (npc && npc.name) || 'Ciudadano';
+  const existing = document.getElementById('hk-job-neg-modal');
+  if (existing) existing.remove();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'hk-job-neg-modal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(4,9,18,0.82);display:flex;align-items:center;justify-content:center;padding:18px;';
+
+  const roles = Object.values(WORKER_ROLES || {});
+  let selRole = roles[0] ? roles[0].id : 'recolector';
+  let offeredWage = roles[0] ? roles[0].wagePerDay : 9;
+
+  const box = document.createElement('div');
+  box.style.cssText = 'width:min(460px,100%);background:linear-gradient(155deg,#132036,#0b1322);border:1px solid rgba(94,231,255,.38);border-radius:16px;padding:18px;color:#edf4ff;font-family:system-ui,sans-serif;box-shadow:0 20px 55px rgba(0,0,0,.6);';
+  wrap.appendChild(box);
+  document.body.appendChild(wrap);
+  document.exitPointerLock();
+
+  const close = () => {
+    wrap.remove();
+  };
+
+  const render = () => {
+    const def = WORKER_ROLES[selRole] || roles[0];
+    const count = (enterpriseMarket.state && enterpriseMarket.state.coffee && enterpriseMarket.state.coffee.workers[selRole]) || 0;
+    const full = count >= def.maxCount;
+    const ratio = offeredWage / Math.max(1, def.wagePerDay);
+    const chance = Math.min(100, Math.max(5, Math.round(ratio >= 1.15 ? 98 : ratio >= 1 ? 82 : ratio >= 0.8 ? 50 : 18)));
+    const mood = chance >= 85 ? '“¡Me encanta esa oferta!”' : (chance >= 55 ? '“Suena razonable, lo pensaré…”' : '“Ese sueldo es demasiado bajo.”');
+    const moodCol = chance >= 85 ? '#7dffae' : (chance >= 55 ? '#ffd166' : '#ff7b7b');
+    const hireCost = enterpriseMarket.getNextHireCost ? enterpriseMarket.getNextHireCost(selRole) : def.hireCost;
+    const curPayroll = enterpriseMarket.getTotalDailyPayroll ? enterpriseMarket.getTotalDailyPayroll() : 0;
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <div style="font:800 10px monospace;color:#5ee7ff;letter-spacing:.1em;">NEGOCIACIÓN LABORAL · ${npcName.toUpperCase()}</div>
+          <div style="font-size:17px;font-weight:800;">Ofrecer empleo en tu negocio</div>
+        </div>
+        <button type="button" data-jn-close style="background:#1e2d45;color:#cfd8ea;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:4px 10px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12px;color:#b8cbe6;margin-bottom:10px;">Elige la tarea y negocia el sueldo diario. Nómina actual: <b style="color:#ffd166;">${curPayroll} D/día</b></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+        ${roles.map((r) => `<button type="button" data-jn-role="${r.id}" style="flex:1;min-width:110px;padding:8px 6px;border-radius:10px;border:1px solid ${selRole === r.id ? '#ffd166' : 'rgba(255,255,255,.16)'};background:${selRole === r.id ? 'rgba(255,209,102,.16)' : '#172338'};color:#fff;font-size:11px;font-weight:700;cursor:pointer;">${r.icon} ${r.title.split(' ')[0]}</button>`).join('')}
+      </div>
+      <div style="background:#0d1728;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;margin-bottom:12px;">
+        <div style="font-size:12px;color:#d6e6ff;margin-bottom:6px;">${def.desc}</div>
+        <div style="font:700 11px monospace;color:#9fc0e8;">Plazas: ${count}/${def.maxCount} · Sueldo base sugerido: ${def.wagePerDay} D/día · Alta: ${hireCost} D</div>
+      </div>
+      <label style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px;">
+        <span>Sueldo ofrecido:</span>
+        <span style="color:#7dffae;">${offeredWage} D / día</span>
+      </label>
+      <input type="range" data-jn-wage min="4" max="28" step="1" value="${offeredWage}" style="width:100%;margin-bottom:10px;">
+      <div style="font-size:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <span style="color:${moodCol};font-style:italic;">${mood}</span>
+        <span style="font:800 11px monospace;color:${moodCol};">${chance}% aceptación</span>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" data-jn-close style="padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:#1b2940;color:#dce8ff;font-weight:700;cursor:pointer;">Cancelar</button>
+        <button type="button" data-jn-submit ${full ? 'disabled' : ''} style="padding:8px 14px;border-radius:9px;border:none;background:${full ? '#334155' : 'linear-gradient(135deg,#f59e0b,#fbbf24)'};color:${full ? '#94a3b8' : '#14171d'};font-weight:800;cursor:${full ? 'default' : 'pointer'};">
+          ${full ? 'Plantilla completa' : `Proponer contrato (${hireCost} D)`}
+        </button>
+      </div>
+    `;
+
+    box.querySelectorAll('[data-jn-close]').forEach((b) => b.addEventListener('click', close));
+    box.querySelectorAll('[data-jn-role]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selRole = b.dataset.jnRole;
+        offeredWage = WORKER_ROLES[selRole].wagePerDay;
+        render();
+      });
+    });
+    const slider = box.querySelector('[data-jn-wage]');
+    if (slider) slider.addEventListener('input', () => { offeredWage = Number(slider.value); render(); });
+    const submit = box.querySelector('[data-jn-submit]');
+    if (submit && !full) {
+      submit.addEventListener('click', () => {
+        const roll = Math.random() * 100;
+        if (roll > chance) {
+          showClueToast('Oferta rechazada', `${npcName} rechazó ${offeredWage} D/día. Intenta ofrecer un poco más.`);
+          close();
+          return;
+        }
+        const res = enterpriseMarket.hireWorker(selRole, { customName: npcName, wagePerDay: offeredWage, hireCost });
+        if (!res.ok) {
+          showClueToast('Contratación', res.error || 'No se pudo contratar.');
+        } else {
+          showClueToast('🤝 ¡Contrato aceptado!', `${npcName} ahora es ${def.title} por ${offeredWage} D/día.`);
+          updateHUD();
+        }
+        close();
+      });
+    }
+  };
+
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  render();
 }
 
 function openRealEstateModal(npc) {
