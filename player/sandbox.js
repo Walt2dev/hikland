@@ -129,6 +129,7 @@ import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
 import { PerfTracer } from './engine/perfTracer.js?v=20261229fase2';
 import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
+import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -477,6 +478,7 @@ let coreEconomy = null;
 let livingTerritory = null;
 let societyNetwork = null;
 let enterpriseMarket = null;
+let mexicanLore = null;
 let worldSync = null;
 let communityMonuments = new Map();
 let workshopDeliveredCar = null;
@@ -1899,6 +1901,15 @@ async function buildWorld(opts = {}) {
     onToast: (title, text) => showClueToast(title, text)
   });
   coreEconomy.setEnterpriseMarket(enterpriseMarket);
+  if (mexicanLore) { mexicanLore.dispose(); mexicanLore = null; }
+  mexicanLore = new MexicanLoreSystem({
+    scene,
+    terrain,
+    getMoney: () => (player && player.draccoins) || 0,
+    spendMoney: (amt) => { const ok = spendDraccoins(player, amt); if (ok) updateHUD(); return ok; },
+    addMoney: (amt) => { if (player) player.draccoins = (player.draccoins || 0) + amt; updateHUD(); },
+    onToast: (title, text) => showClueToast(title, text)
+  });
   syncCommunityMonuments();
   if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
     houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
@@ -7000,6 +7011,7 @@ function loop(external = false) {
   if (houseAuras) houseAuras.update(dt);
   if (houseInterior && houseInterior.active) houseInterior.update(dt, player);
   if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
+  if (mexicanLore && !paused) mexicanLore.update(dt, player);
   if (petFollowers) {
     const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
     petFollowers.update(dt, player, player.yaw, showPets);
@@ -8607,6 +8619,12 @@ function interact() {
   if (vehicleWorkshop && vehicleWorkshop.isNearWorkshop(player.x, player.z, 11.5)) {
     document.exitPointerLock();
     vehicleWorkshop.openModal();
+    return;
+  }
+
+  if (mexicanLore && mexicanLore.isNearSepulturero(player.x, player.z, 7.0)) {
+    document.exitPointerLock();
+    openSepultureroModal();
     return;
   }
 
@@ -11606,7 +11624,10 @@ function currentMapMarks() {
   const bizMarks = livingCommerce ? livingCommerce.getMapLandmarks() : [];
   const wsMark = vehicleWorkshop ? [vehicleWorkshop.getMapLandmark()] : [];
   const clothMarks = clothingShops ? clothingShops.getMapLandmarks() : [];
-  return (bizMarks.length || wsMark.length || clothMarks.length) ? [...base, ...wsMark, ...clothMarks, ...bizMarks] : base;
+  const loreMarks = mexicanLore ? mexicanLore.getLandmarks() : [];
+  return (bizMarks.length || wsMark.length || clothMarks.length || loreMarks.length)
+    ? [...base, ...wsMark, ...clothMarks, ...bizMarks, ...loreMarks]
+    : base;
 }
 
 function saveWaypoint() {
@@ -15036,6 +15057,63 @@ function openJobNegotiationModal(npc) {
 
   wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
   render();
+}
+
+function openSepultureroModal() {
+  if (!mexicanLore) return;
+  const old = document.getElementById('hk-sepulturero-modal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'hk-sepulturero-modal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(4,9,18,0.82);display:flex;align-items:center;justify-content:center;padding:18px;';
+  const box = document.createElement('div');
+  box.style.cssText = 'width:min(420px,100%);background:linear-gradient(155deg,#1f1a17,#100e0d);border:1px solid rgba(212,180,131,.45);border-radius:16px;padding:18px;color:#fff3d6;font-family:system-ui,sans-serif;';
+  wrap.appendChild(box);
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  const render = () => {
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <div style="font:800 10px monospace;color:#d4b483;letter-spacing:.12em;">PANTEÓN DEL VALLE</div>
+          <div style="font-size:18px;font-weight:800;">El Sepulturero</div>
+        </div>
+        <button type="button" data-sp-close style="background:#2d2520;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:4px 10px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12px;color:#d9c4a3;margin-bottom:12px;">
+        Vacías: <b>${mexicanLore.emptyBottles}</b> · Con tierra: <b>${mexicanLore.filledBottles}</b> · Escudo cartón: <b>${mexicanLore.shieldHp}%</b>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" data-sp-buy="bottles" style="padding:10px;border-radius:10px;border:1px solid #d4b483;background:#3a2d22;color:#fff3d6;font-weight:700;cursor:pointer;">🍾 Comprar 5 botellas vacías (120 D)</button>
+        <button type="button" data-sp-buy="shield" style="padding:10px;border-radius:10px;border:1px solid #7dffae;background:#1e3528;color:#d9ffe9;font-weight:700;cursor:pointer;">🛡 Comprar escudo de cartón (90 D)</button>
+        <button type="button" data-sp-buy="refill" style="padding:10px;border-radius:10px;border:1px solid #f59e0b;background:#3a2b15;color:#fde68a;font-weight:700;cursor:pointer;">⛱ Rellenar botellas con arena (R)</button>
+        <button type="button" data-sp-buy="war" style="padding:10px;border-radius:10px;border:none;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-weight:800;cursor:pointer;">⚔ Iniciar Guerra de Botellas (Equipo Verde vs Rojo)</button>
+      </div>
+      <div style="margin-top:10px;font-size:11px;color:#b8a384;">Tip: Lanza botellas con tierra con <b>F</b> y rellena en la arena con <b>R</b>.</div>
+    `;
+    box.querySelector('[data-sp-close]').addEventListener('click', close);
+    box.querySelector('[data-sp-buy="bottles"]').addEventListener('click', () => { mexicanLore.buyBottles(5, 120); render(); });
+    box.querySelector('[data-sp-buy="shield"]').addEventListener('click', () => { mexicanLore.buyCardboardShield(90); render(); });
+    box.querySelector('[data-sp-buy="refill"]').addEventListener('click', () => { mexicanLore.refillBottles(); render(); });
+    box.querySelector('[data-sp-buy="war"]').addEventListener('click', () => { mexicanLore.startBottleWar(); close(); });
+  };
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  render();
+}
+
+// Atajos rápidos en pie: R rellena botellas con arena, F lanza botella con tierra
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    if (!state.started || state.mode !== 'foot' || !mexicanLore) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'KeyR' && mexicanLore.emptyBottles > 0) {
+      mexicanLore.refillBottles();
+    } else if (e.code === 'KeyF' && (mexicanLore.filledBottles > 0 || mexicanLore.warActive)) {
+      const yaw = cam.yaw || player.yaw || 0;
+      const dir = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+      mexicanLore.throwBottle({ x: player.x, y: player.y, z: player.z, isPlayer: true }, dir, 'ally');
+    }
+  });
 }
 
 function openRealEstateModal(npc) {
