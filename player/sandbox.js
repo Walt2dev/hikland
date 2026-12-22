@@ -130,6 +130,7 @@ import { PerfTracer } from './engine/perfTracer.js?v=20261229fase2';
 import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
+import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -1009,6 +1010,16 @@ async function spawnGarageVehicle() {
 async function startGame() {
   if (state.starting || state.started) return;
   if (state.questMode) { await startQuest(); return; }
+  // Documento Nacional de Arua Rua Rua: solo se pide la primera vez y se guarda en caché/sesión.
+  try {
+    const sessUser = localStorage.getItem('hikland_session_user') || (state.activeAvatar && state.activeAvatar.id) || '';
+    const citizenDoc = await ensureAruaRuaId({ sessionKey: sessUser });
+    if (citizenDoc) {
+      state.citizenDoc = citizenDoc;
+      if (!loadAruaRuaId(sessUser)) state.citizenDoc = citizenDoc;
+      showClueToast('Arua Rua Rua', `¡Bienvenido, ${citizenDoc.name}! Folio ${citizenDoc.folio}`);
+    }
+  } catch (e) { /* noop */ }
   if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
   state.starting = true;
   if (state.nahual !== 'none') applyNahual('none');
