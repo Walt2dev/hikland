@@ -5505,6 +5505,28 @@ function bindEvents() {
     const p = fullMapPointFromEvent(e);
     if (!p) return;
     const canvas = $('full-map');
+    // Prioridad 1: detectar clic sobre cualquier letrero/señalamiento vial de calle
+    const signs = Array.isArray(state._mapStreetSigns) ? state._mapStreetSigns : [];
+    let hitSign = null;
+    for (let si = signs.length - 1; si >= 0; si--) {
+      const s = signs[si];
+      if (Math.abs(p.cx - s.cx) <= s.hw + 8 && Math.abs(p.cy - s.cy) <= s.hh + 8) {
+        hitSign = s;
+        break;
+      }
+    }
+    if (hitSign) {
+      state.selectedMapPlace = {
+        name: hitSign.label,
+        kind: 'Calle · Street View disponible',
+        street: hitSign.label,
+        x: Math.round(hitSign.x),
+        z: Math.round(hitSign.z)
+      };
+      selectMapDestination({ x: hitSign.x, z: hitSign.z, name: hitSign.label });
+      showClueToast('Street View', `${hitSign.label}: pulsa Street View para teletransportarte o Ir en automático.`);
+      return;
+    }
     const marks = currentMapMarks();
     let best = null;
     let bestD = 20;
@@ -5544,6 +5566,35 @@ function bindEvents() {
       showClueToast('Marcador', 'Punto marcado. Pulsa Ir en automático para llegar.');
     }
   });
+  const svBtn = $('map-streetview-btn');
+  if (svBtn) {
+    svBtn.addEventListener('click', () => {
+      if (!state.waypoint) { showClueToast('Street View', 'Toca una calle o punto en el mapa primero.'); return; }
+      const tx = Number(state.waypoint.x) || 0;
+      const tz = Number(state.waypoint.z) || 0;
+      const gy = terrain ? terrain.heightAt(tx, tz) : 0;
+      const label = state.waypoint.name || 'Ubicación';
+      stopAutopilot('manual');
+      if (state.mode === 'drive' && vehicles && vehicles.active) {
+        const car = vehicles.active;
+        car.x = tx;
+        car.z = tz;
+        car.y = Math.max(gy, 0) + 0.25;
+        car.speed = 0;
+        if (car.group) car.group.position.set(car.x, car.y, car.z);
+      } else {
+        player.x = tx;
+        player.z = tz;
+        player.y = Math.max(gy, 0) + 0.4;
+        player.vy = 0;
+        if (player.group) player.group.position.set(player.x, player.y, player.z);
+      }
+      if (world && typeof world.update === 'function') world.update({ x: tx, z: tz });
+      state.snapCamera = true;
+      toggleMap(false);
+      showClueToast('Street View', `Llegaste a ${label} (${Math.round(tx)}, ${Math.round(tz)}).`);
+    });
+  }
   $('map-auto-btn').addEventListener('click', () => {
     if (!state.waypoint) { showClueToast('Piloto', 'Marca un destino en el mapa.'); return; }
     startAutopilot();
@@ -12708,13 +12759,14 @@ function drawFullMap() {
   };
 
   // Señalamientos viales REALES sobre terrain.roads (siempre elige el punto visible más cercano al centro!).
+  state._mapStreetSigns = [];
   {
     const signFont = zoom >= 2.2 ? 22 : (zoom >= 1.5 ? 20 : 18);
     ctx.save();
     ctx.font = `800 ${signFont}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const drawSign = (label, sx, sy, angle = 0) => {
+    const drawSign = (label, sx, sy, angle = 0, worldX = 0, worldZ = 0) => {
       const tw = ctx.measureText(label).width;
       const pw = tw + 18;
       const ph = signFont + 12;
@@ -12736,6 +12788,7 @@ function drawFullMap() {
       ctx.fillStyle = '#ffffff';
       ctx.fillText(label, 0, 1);
       ctx.restore();
+      state._mapStreetSigns.push({ label, x: worldX, z: worldZ, cx: sx, cy: sy, hw: bw / 2, hh: bh / 2 });
       return true;
     };
 
@@ -12770,7 +12823,7 @@ function drawFullMap() {
         if (ang > Math.PI / 2) ang -= Math.PI;
         if (ang < -Math.PI / 2) ang += Math.PI;
         if (Math.abs(ang) < 0.28) ang = 0;
-        if (drawSign(label, bestSx, bestSy, ang)) drawn++;
+        if (drawSign(label, bestSx, bestSy, ang, pts[bestIdx][0], pts[bestIdx][1])) drawn++;
       }
     } else {
       const step = ROAD_SPACING || 48;
@@ -12782,13 +12835,13 @@ function drawFullMap() {
         const gz = j * step;
         const [, cy] = toCanvas(0, gz);
         if (cy < 48 || cy > size - 72) continue;
-        drawSign(getStreetName('ew', j), size * 0.5, cy, 0);
+        drawSign(getStreetName('ew', j), size * 0.5, cy, 0, view.minX + view.viewW * 0.5, gz);
       }
       for (let i = minI; i <= maxI; i++) {
         const gx = i * step;
         const [cx] = toCanvas(gx, 0);
         if (cx < 48 || cx > size - 48) continue;
-        drawSign(getStreetName('ns', i), cx, size * 0.5, -Math.PI / 2);
+        drawSign(getStreetName('ns', i), cx, size * 0.5, -Math.PI / 2, gx, view.minZ + view.viewH * 0.5);
       }
     }
     ctx.restore();
