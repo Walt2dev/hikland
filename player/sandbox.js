@@ -128,6 +128,7 @@ import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rp
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
 import { PerfTracer } from './engine/perfTracer.js?v=20261229fase2';
 import { COZY_PALETTE } from './engine/cozyPalette.js';
+import { getStreetName } from './engine/streetNames.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -5444,6 +5445,19 @@ function bindEvents() {
   });
   $('map-overlay').addEventListener('click', e => {
     if (e.target.id === 'map-overlay') toggleMap(false);
+  });
+  document.querySelectorAll('[data-map-layer]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const layer = btn.dataset.mapLayer || 'streets';
+      if (state.mapLayer === layer) return;
+      state.mapLayer = layer;
+      document.querySelectorAll('[data-map-layer]').forEach((b) => {
+        b.classList.toggle('ghost', b.dataset.mapLayer !== layer);
+      });
+      state.mapStaticCanvas = null;
+      buildMapStatic();
+      drawFullMap();
+    });
   });
   const fullMapCanvas = $('full-map');
   let mapDrag = null;
@@ -11295,6 +11309,7 @@ function adjustMapZoom(delta) {
 
 function buildMapStatic() {
   const bounds = getMapBounds();
+  const layer = state.mapLayer || 'streets';
   const size = 1024;
   let canvas = state.mapStaticCanvas;
   if (!canvas) {
@@ -11304,45 +11319,84 @@ function buildMapStatic() {
     state.mapStaticCanvas = canvas;
   }
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#244a63';
+  ctx.fillStyle = layer === 'streets' ? '#a9cce3' : (layer === 'relief' ? '#7ea8c4' : '#0f3554');
   ctx.fillRect(0, 0, size, size);
   const res = 128;
-  const zoneColors = {
-    city: '#6d7a66',
-    village: '#5f8a4f',
-    mountain: '#7a7264',
-    coast: '#d8c89a',
-    sea: '#244a63',
-    rural: '#5b7a4e',
-    sector: '#5b7a4e'
+  const streetsZones = {
+    city: '#e7e5dd',
+    village: '#eef0e6',
+    mountain: '#dfd9cc',
+    coast: '#f3ead3',
+    sea: '#a9cce3',
+    rural: '#dce8d3',
+    sector: '#dce8d3'
   };
+  const satZones = {
+    city: '#4c5652',
+    village: '#3e5c3a',
+    mountain: '#6b6255',
+    coast: '#c2ad7a',
+    sea: '#0f3554',
+    rural: '#2e5430',
+    sector: '#2e5430'
+  };
+  const cellW = Math.ceil(size / res) + 1;
+  const cellH = Math.ceil(size / res) + 1;
+  const stepX = (bounds.maxX - bounds.minX) / (res - 1);
+  const stepZ = (bounds.maxZ - bounds.minZ) / (res - 1);
   for (let iz = 0; iz < res; iz++) {
     for (let ix = 0; ix < res; ix++) {
-      const x = bounds.minX + (ix / (res - 1)) * (bounds.maxX - bounds.minX);
-      const z = bounds.minZ + (iz / (res - 1)) * (bounds.maxZ - bounds.minZ);
+      const x = bounds.minX + ix * stepX;
+      const z = bounds.minZ + iz * stepZ;
       const h = terrain ? terrain.heightAt(x, z) : 0;
       let color;
-      if (bounds.sector) {
-        const t = clamp((h + 2) / 10, 0, 1);
-        color = `hsl(${95 - t * 30}, ${28 + t * 18}%, ${25 + t * 35}%)`;
-      } else if (terrain && terrain.isRegionWorld) {
-        color = terrain.roadMask(x, z) > 0.08 ? '#3a3f45' : terrain.regionColorAt(x, z);
-      } else {
-        const zone = terrain.zoneAt(x, z);
-        color = zoneColors[zone] || zoneColors.rural;
-        if (zone === 'city' && roadMask(x, z) > 0.55) color = '#3a3f45';
-        if (zone === 'mountain') {
+      if (layer === 'relief') {
+        const hx = terrain ? terrain.heightAt(x + stepX * 0.5, z) : h;
+        const hz = terrain ? terrain.heightAt(x, z + stepZ * 0.5) : h;
+        const shade = clamp(((h - hx) + (h - hz)) * 0.08, -0.18, 0.18);
+        if (h < -0.2) {
+          const depth = clamp(-h / 18, 0, 1);
+          color = `hsl(204, ${42 + depth * 14}%, ${clamp(62 - depth * 22, 30, 70)}%)`;
+        } else {
           const t = clamp(h / 45, 0, 1);
-          color = `hsl(${35 - t * 20}, ${20 + t * 10}%, ${30 + t * 35}%)`;
+          const hue = t < 0.35 ? 95 - t * 60 : (t < 0.72 ? 52 - (t - 0.35) * 40 : 34);
+          const light = clamp(82 - t * 26 + shade * 65, 28, 92);
+          color = `hsl(${Math.round(hue)}, ${t > 0.78 ? 14 : 28}%, ${Math.round(light)}%)`;
+        }
+      } else if (layer === 'satellite') {
+        if (bounds.sector) {
+          const t = clamp((h + 2) / 10, 0, 1);
+          color = `hsl(${105 - t * 35}, ${36}%, ${18 + t * 28}%)`;
+        } else if (terrain && terrain.isRegionWorld) {
+          color = terrain.roadMask(x, z) > 0.12 ? '#2c333b' : terrain.regionColorAt(x, z);
+        } else {
+          const zone = terrain.zoneAt(x, z);
+          color = satZones[zone] || satZones.rural;
+          if (zone === 'sea' && h > -2.5) color = '#1e5f78';
+          if (zone === 'city' && roadMask(x, z) > 0.55) color = '#2b3138';
+          if (zone === 'mountain') {
+            const t = clamp(h / 45, 0, 1);
+            color = t > 0.72 ? '#d8dde2' : `hsl(${36 - t * 14}, 18%, ${26 + t * 32}%)`;
+          }
+        }
+      } else {
+        // Calles (Google Maps limpio y cálido)
+        if (h < -0.25) {
+          color = '#a9cce3';
+        } else if (bounds.sector) {
+          const t = clamp((h + 2) / 10, 0, 1);
+          color = `hsl(${102 - t * 18}, 26%, ${86 - t * 12}%)`;
+        } else if (terrain && terrain.isRegionWorld) {
+          const baseZone = terrain.settlementAt && terrain.settlementAt(x, z, 0) ? '#e7e5dd' : '#dce8d3';
+          color = terrain.roadMask(x, z) > 0.16 ? '#ffffff' : baseZone;
+        } else {
+          const zone = terrain.zoneAt(x, z);
+          color = streetsZones[zone] || streetsZones.rural;
+          if (zone === 'city' && roadMask(x, z) > 0.55) color = '#ffffff';
         }
       }
       ctx.fillStyle = color;
-      ctx.fillRect(
-        Math.floor(ix * size / res),
-        Math.floor(iz * size / res),
-        Math.ceil(size / res) + 1,
-        Math.ceil(size / res) + 1
-      );
+      ctx.fillRect(Math.floor(ix * size / res), Math.floor(iz * size / res), cellW, cellH);
     }
   }
 
@@ -11351,38 +11405,49 @@ function buildMapStatic() {
     ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * size
   ];
 
-  // Trazado nítido de calles de ciudades y villas en el mapa
+  // Trazado nítido de calles estilo Google Maps
   if (!bounds.sector && terrain && Array.isArray(terrain.roads)) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    const isLight = layer === 'streets' || layer === 'relief';
     for (const road of terrain.roads) {
       const pts = road.points;
       if (!pts || pts.length < 2) continue;
       const cls = road.class || 'local';
-      ctx.strokeStyle = cls === 'highway' ? '#2c3138' : (cls === 'arterial' ? '#363c44' : '#4a5159');
-      ctx.lineWidth = cls === 'highway' ? 4.2 : (cls === 'arterial' ? 3.2 : (cls === 'collector' ? 2.4 : 1.7));
+      const w = cls === 'highway' ? 5.2 : (cls === 'arterial' ? 3.8 : (cls === 'collector' ? 2.8 : 2.0));
       ctx.beginPath();
       for (let i = 0; i < pts.length; i++) {
         const [rx, ry] = toCanvas(pts[i][0], pts[i][1]);
         if (i === 0) ctx.moveTo(rx, ry);
         else ctx.lineTo(rx, ry);
       }
-      ctx.stroke();
+      if (isLight) {
+        ctx.strokeStyle = cls === 'highway' ? '#d49d3a' : '#bcc6d1';
+        ctx.lineWidth = w + 1.4;
+        ctx.stroke();
+        ctx.strokeStyle = cls === 'highway' ? '#f7d070' : '#ffffff';
+        ctx.lineWidth = w;
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = cls === 'highway' ? '#e6b85a' : '#3a424d';
+        ctx.lineWidth = w;
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
-  // Edificios planificados de todas las ciudades y villas (dorado = comprado por ciudadano)
+  // Bloques de edificios sutiles (sin saturar la vista)
   if (!bounds.sector && terrain && terrain.settlementPlan && Array.isArray(terrain.settlementPlan.lots)) {
     for (const lot of terrain.settlementPlan.lots) {
       const [cx, cy] = toCanvas(lot.x, lot.z);
-      const w = Math.max(2.2, (lot.w / (bounds.maxX - bounds.minX)) * size);
-      const d = Math.max(2.2, (lot.d / (bounds.maxZ - bounds.minZ)) * size);
+      const w = Math.max(2.0, (lot.w / (bounds.maxX - bounds.minX)) * size);
+      const d = Math.max(2.0, (lot.d / (bounds.maxZ - bounds.minZ)) * size);
       const owned = !!(citizenMarket && citizenMarket.isOwned(lot.id));
       ctx.fillStyle = owned
-        ? 'rgba(255, 209, 102, 0.96)'
-        : (lot.settlementScale === 'city' ? 'rgba(176, 198, 224, 0.9)' : 'rgba(182, 146, 104, 0.88)');
+        ? 'rgba(245, 190, 75, 0.85)'
+        : (layer === 'satellite' ? 'rgba(185, 200, 215, 0.65)' : 'rgba(196, 194, 186, 0.82)');
       ctx.fillRect(cx - w / 2, cy - d / 2, w, d);
     }
   } else {
@@ -11391,7 +11456,9 @@ function buildMapStatic() {
       const [cx, cy] = toCanvas(f.x, f.z);
       const w = Math.max(2, (f.w / (bounds.maxX - bounds.minX)) * size);
       const d = Math.max(2, (f.d / (bounds.maxZ - bounds.minZ)) * size);
-      ctx.fillStyle = f.kind === 'cabin' ? 'rgba(160,106,58,0.9)' : 'rgba(170,179,189,0.9)';
+      ctx.fillStyle = layer === 'satellite'
+        ? (f.kind === 'cabin' ? 'rgba(175,130,85,0.75)' : 'rgba(195,205,215,0.78)')
+        : 'rgba(198,195,186,0.85)';
       ctx.fillRect(cx - w / 2, cy - d / 2, w, d);
     }
   }
@@ -12579,6 +12646,8 @@ function drawFullMap() {
   const size = 900;
   canvas.width = size;
   canvas.height = size;
+  const layer = state.mapLayer || 'streets';
+  const isLight = layer === 'streets' || layer === 'relief';
   if (!state.mapStaticCanvas) buildMapStatic();
   const view = clampMapView();
   const staticCanvas = state.mapStaticCanvas;
@@ -12592,105 +12661,172 @@ function drawFullMap() {
     ((x - view.minX) / view.viewW) * size,
     ((z - view.minZ) / view.viewH) * size
   ];
-  const fullMarks = currentMapMarks();
   const zoom = Number(view.zoom) || 1;
-  const markerScale = clamp(1 / Math.pow(zoom, 0.45), 0.55, 1);
+  const markerScale = clamp(1 / Math.pow(zoom, 0.42), 0.58, 1);
+
+  // Nombres de calles (Nobel alfabético E-O incl. Carl Sagan y Michael Faraday / Artistas N-S)
+  if (zoom >= 1.75) {
+    const step = ROAD_SPACING || 48;
+    const minI = Math.floor(view.minX / step);
+    const maxI = Math.ceil((view.minX + view.viewW) / step);
+    const minJ = Math.floor(view.minZ / step);
+    const maxJ = Math.ceil((view.minZ + view.viewH) / step);
+    ctx.save();
+    ctx.font = `700 ${Math.max(9, Math.round(11.5 * Math.min(1.15, zoom * 0.48)))}px system-ui,sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textCol = isLight ? '#3f5166' : 'rgba(240,247,255,0.88)';
+    const haloCol = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(8,14,24,0.8)';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = haloCol;
+    ctx.fillStyle = textCol;
+    // Calles Este–Oeste (Premios Nobel en orden alfabético)
+    for (let j = minJ; j <= maxJ; j++) {
+      const gz = j * step;
+      const [, cy] = toCanvas(0, gz);
+      if (cy < 20 || cy > size - 44) continue;
+      const label = getStreetName('ew', j);
+      const lx = size * 0.5;
+      ctx.strokeText(label, lx, cy - 6);
+      ctx.fillText(label, lx, cy - 6);
+    }
+    // Avenidas Norte–Sur (Artistas)
+    for (let i = minI; i <= maxI; i++) {
+      const gx = i * step;
+      const [cx] = toCanvas(gx, 0);
+      if (cx < 26 || cx > size - 26) continue;
+      const label = getStreetName('ns', i);
+      ctx.save();
+      ctx.translate(cx - 7, size * 0.5);
+      ctx.rotate(-Math.PI / 2);
+      ctx.strokeText(label, 0, 0);
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Control anti-solapamiento de etiquetas (estilo Google Maps)
+  const placedLabels = [];
+  const canPlaceLabel = (x, y, w, h) => {
+    for (let k = 0; k < placedLabels.length; k++) {
+      const b = placedLabels[k];
+      if (x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + b.h + 3 && y + h + 3 > b.y) return false;
+    }
+    placedLabels.push({ x, y, w, h });
+    return true;
+  };
+
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
-    ctx.font = 'bold ' + Math.max(12, Math.round(24 * markerScale)) + 'px monospace';
+    ctx.save();
+    ctx.font = `800 ${Math.max(12, Math.round(18 * markerScale))}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
       const [rx, ry] = toCanvas(reg.center.x, reg.center.z);
       if (rx < -80 || ry < -80 || rx > size + 80 || ry > size + 80) continue;
-      const labelY = ry - 32;
-      ctx.fillStyle = 'rgba(0,0,0,.62)';
+      const labelY = ry - 26;
       const tw = ctx.measureText(reg.name).width;
-      ctx.fillRect(rx - tw / 2 - 8, labelY - 15, tw + 16, 30);
-      ctx.fillStyle = '#ffffff';
+      if (!canPlaceLabel(rx - tw / 2 - 6, labelY - 12, tw + 12, 24)) continue;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(6,12,20,0.85)';
+      ctx.strokeText(reg.name, rx, labelY);
+      ctx.fillStyle = isLight ? '#1e2f42' : '#ffffff';
       ctx.fillText(reg.name, rx, labelY);
     }
+    ctx.restore();
   }
-  const markerFont = Math.max(11, Math.round(19 * markerScale));
-  ctx.font = 'bold ' + markerFont + 'px monospace';
+
+  const fullMarks = currentMapMarks();
+  const markerFont = Math.max(10, Math.round(13.5 * markerScale));
+  ctx.font = `700 ${markerFont}px system-ui,sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
     const [cx, cy] = toCanvas(lm.x, lm.z);
-    if (cx < -40 || cy < -40 || cx > size + 40 || cy > size + 40) continue;
+    if (cx < -30 || cy < -30 || cx > size + 30 || cy > size + 30) continue;
     const isMusic = lm.type === 'music';
     const isShop = lm.type === 'shop';
     const isSelected = !!state.waypoint && Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3;
+    const isMajor = isSelected || lm.main || lm.wonder;
+
+    // Filtrado progresivo por zoom para evitar saturación de puntos
+    if (zoom < 1.25 && !isMajor) continue;
+    if (zoom < 1.75 && !isMajor && !isShop && !isMusic) continue;
+
     if (isMusic) {
-      const ms = Math.max(10, 14 * markerScale);
+      const ms = Math.max(9, 13 * markerScale);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = lm.color || '#ffb45e';
+      ctx.fillStyle = lm.color || '#f59e0b';
       ctx.fillRect(-ms / 2, -ms / 2, ms, ms);
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.strokeRect(-ms / 2, -ms / 2, ms, ms);
       ctx.restore();
-      ctx.fillStyle = '#ffd9a0';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 17 * markerScale, Math.max(2.5, 3.5 * markerScale), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(cx + 2, cy - 28 * markerScale, 2.5, 12 * markerScale);
-      ctx.fillRect(cx + 4, cy - 28 * markerScale, 7 * markerScale, 2.5);
     } else if (isShop) {
       ctx.save();
-      const s = Math.max(16, 21 * markerScale);
-      ctx.fillStyle = lm.color || '#5ee7ff';
+      const s = Math.max(14, 18 * markerScale);
+      ctx.fillStyle = lm.color || '#0ea5e9';
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 5);
       else ctx.rect(cx - s / 2, cy - s / 2, s, s);
       ctx.fill();
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.fillStyle = '#08101e';
-      ctx.font = 'bold ' + Math.max(9, Math.round(14 * markerScale)) + 'px monospace';
+      ctx.font = `800 ${Math.max(8, Math.round(11 * markerScale))}px monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
       ctx.restore();
-      ctx.font = 'bold ' + markerFont + 'px monospace';
+      ctx.font = `700 ${markerFont}px system-ui,sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
     } else {
-      const radius = Math.max(3.5, (lm.main ? 9 : 6) * markerScale);
-      ctx.fillStyle = lm.color;
+      const radius = Math.max(4, (lm.main ? 7.5 : 5) * markerScale);
+      ctx.fillStyle = lm.color || '#0ea5e9';
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
     }
+
     if (isSelected) {
       const pulse = 1 + 0.12 * Math.sin(performance.now() / 260);
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(14, 18 * markerScale) * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = '#7dffae';
-      ctx.lineWidth = 3;
+      ctx.arc(cx, cy, Math.max(13, 16 * markerScale) * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
     }
-    const showLabel = isMusic || isShop || lm.main || lm.wonder || isSelected || zoom >= 1.8 || !terrain?.isRegionWorld;
-    if (showLabel) {
+
+    const wantLabel = isSelected || isMajor || (zoom >= 1.5 && (isShop || isMusic)) || zoom >= 2.2;
+    if (wantLabel) {
       const label = lm.name;
-      const labelH = Math.max(18, Math.round(26 * markerScale));
-      ctx.fillStyle = 'rgba(0,0,0,.75)';
       const tw = ctx.measureText(label).width;
-      ctx.fillRect(cx + 14, cy - labelH / 2, tw + 12, labelH);
-      ctx.fillStyle = isMusic ? '#ffd9a0' : (isSelected ? '#b8ffd6' : '#eaf0ff');
-      ctx.fillText(label, cx + 20, cy);
+      const lx = cx + 11;
+      const ly = cy - 9;
+      if (isSelected || canPlaceLabel(lx, ly, tw + 6, 18)) {
+        ctx.save();
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.94)' : 'rgba(6,10,18,0.88)';
+        ctx.strokeText(label, lx + 2, cy);
+        ctx.fillStyle = isSelected ? '#059669' : (isLight ? '#1e293b' : '#f1f5f9');
+        ctx.fillText(label, lx + 2, cy);
+        ctx.restore();
+      }
     }
   }
   const [px, py] = toCanvas(player.x, player.z);
   if (state.waypoint) {
     const [wx, wy] = toCanvas(state.waypoint.x, state.waypoint.z);
-    ctx.strokeStyle = 'rgba(125,255,174,.8)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = isLight ? 'rgba(16,185,129,0.9)' : 'rgba(125,255,174,.85)';
+    ctx.lineWidth = 3;
     ctx.setLineDash([8, 6]);
     ctx.beginPath();
     ctx.moveTo(px, py);
@@ -12699,18 +12835,19 @@ function drawFullMap() {
     ctx.setLineDash([]);
     const waypointPulse = 1 + 0.12 * Math.sin(performance.now() / 260);
     ctx.beginPath();
-    ctx.arc(wx, wy, Math.max(18, 24 * markerScale) * waypointPulse, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(125,255,174,.9)';
-    ctx.lineWidth = 3;
+    ctx.arc(wx, wy, Math.max(16, 22 * markerScale) * waypointPulse, 0, Math.PI * 2);
+    ctx.strokeStyle = isLight ? 'rgba(16,185,129,0.95)' : 'rgba(125,255,174,.9)';
+    ctx.lineWidth = 2.8;
     ctx.stroke();
-    drawWaypointFlag(ctx, wx, wy, '#7dffae', state.waypoint.name || 'Destino', 1.25);
+    drawWaypointFlag(ctx, wx, wy, '#10b981', state.waypoint.name || 'Destino', 1.2);
   }
   drawPlayerArrow(ctx, px, py, cam.yaw, 1.4);
-  ctx.fillStyle = 'rgba(0,0,0,.6)';
-  ctx.fillRect(10, size - 34, 430, 24);
-  ctx.fillStyle = '#cfe8ff';
-  ctx.font = '12px monospace';
-  ctx.fillText('X ' + Math.round(player.x) + '  Z ' + Math.round(player.z) + '   ZOOM ' + Math.round(view.zoom * 100) + '%   RUEDA: zoom ? ARRASTRA: mover', 18, size - 22);
+  const layerLabel = layer === 'relief' ? 'RELIEVE' : (layer === 'satellite' ? 'SATÉLITE' : 'CALLES');
+  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(8,14,24,0.72)';
+  ctx.fillRect(10, size - 32, 470, 22);
+  ctx.fillStyle = isLight ? '#1e293b' : '#cfe8ff';
+  ctx.font = '700 11px monospace';
+  ctx.fillText(`CAPA: ${layerLabel}   X ${Math.round(player.x)}  Z ${Math.round(player.z)}   ZOOM ${Math.round(view.zoom * 100)}%   RUEDA: zoom · ARRASTRA: mover`, 18, size - 21);
   updateMapZoomLabel();
 }
 
