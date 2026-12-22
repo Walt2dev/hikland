@@ -5515,10 +5515,33 @@ function bindEvents() {
       if (d < bestD) { bestD = d; best = lm; }
     }
     if (best) {
+      const step = ROAD_SPACING || 48;
+      const ewName = getStreetName('ew', Math.round(best.z / step));
+      const nsName = getStreetName('ns', Math.round(best.x / step));
+      const kindLabel = best.type === 'music' ? 'Lutería / Música'
+        : (best.type === 'shop' ? 'Tienda especializada'
+          : (best.wonder ? 'Maravilla de Hikland' : (best.main ? 'Lugar principal' : 'Punto de interés')));
+      state.selectedMapPlace = {
+        name: best.name,
+        kind: kindLabel,
+        street: `${ewName} × ${nsName}`,
+        x: Math.round(best.x),
+        z: Math.round(best.z)
+      };
       selectMapDestination({ x: best.x, z: best.z, name: best.name });
     } else {
+      const step = ROAD_SPACING || 48;
+      const ewName = getStreetName('ew', Math.round(p.z / step));
+      const nsName = getStreetName('ns', Math.round(p.x / step));
+      state.selectedMapPlace = {
+        name: 'Punto marcado',
+        kind: 'Ubicación libre',
+        street: `${ewName} × ${nsName}`,
+        x: Math.round(p.x),
+        z: Math.round(p.z)
+      };
       selectMapDestination({ x: p.x, z: p.z, name: 'Punto marcado' });
-      showClueToast('Marcador', 'Punto marcado. Pulsa Auto para ir.');
+      showClueToast('Marcador', 'Punto marcado. Pulsa Ir en automático para llegar.');
     }
   });
   $('map-auto-btn').addEventListener('click', () => {
@@ -12374,11 +12397,18 @@ function updateMapFocusBar() {
   if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
   if (distEl) {
     const dist = Math.round(waypointDistance());
-    distEl.textContent = dist + ' m · ' + (state.autopilotActive ? 'piloto activo · toca Parar' : 'toca Auto para ir');
+    const info = state.selectedMapPlace && Math.hypot(state.selectedMapPlace.x - state.waypoint.x, state.selectedMapPlace.z - state.waypoint.z) < 6
+      ? state.selectedMapPlace
+      : null;
+    if (info) {
+      distEl.textContent = `${info.kind} · ${dist} m · ${info.street} · (${info.x}, ${info.z})`;
+    } else {
+      distEl.textContent = dist + ' m · ' + (state.autopilotActive ? 'piloto activo · toca Parar' : 'toca Ir en automático');
+    }
   }
   const autoBtn = $('map-auto-btn');
   if (autoBtn) {
-    const autoLabel = state.autopilotActive ? 'En ruta' : 'Auto';
+    const autoLabel = state.autopilotActive ? 'En ruta' : 'Ir en automático';
     autoBtn.disabled = state.autopilotActive;
     if (autoBtn.textContent !== autoLabel) autoBtn.textContent = autoLabel;
   }
@@ -12665,44 +12695,55 @@ function drawFullMap() {
   const zoom = Number(view.zoom) || 1;
   const markerScale = clamp(1 / Math.pow(zoom, 0.42), 0.58, 1);
 
-  // Nombres de calles (Nobel alfabético E-O incl. Carl Sagan y Michael Faraday / Artistas N-S)
-  if (zoom >= 1.75) {
+  // Señalamientos viales de calles (placas verdes estilo vial) visibles desde zoom >= 1.15
+  if (zoom >= 1.15) {
     const step = ROAD_SPACING || 48;
     const minI = Math.floor(view.minX / step);
     const maxI = Math.ceil((view.minX + view.viewW) / step);
     const minJ = Math.floor(view.minZ / step);
     const maxJ = Math.ceil((view.minZ + view.viewH) / step);
+    const stride = zoom >= 2.1 ? 1 : (zoom >= 1.55 ? 2 : 3);
+    const signFont = Math.max(9, Math.round(10.5 * Math.min(1.2, 0.72 + zoom * 0.16)));
     ctx.save();
-    ctx.font = `700 ${Math.max(9, Math.round(11.5 * Math.min(1.15, zoom * 0.48)))}px system-ui,sans-serif`;
+    ctx.font = `700 ${signFont}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textCol = isLight ? '#3f5166' : 'rgba(240,247,255,0.88)';
-    const haloCol = isLight ? 'rgba(255,255,255,0.9)' : 'rgba(8,14,24,0.8)';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = haloCol;
-    ctx.fillStyle = textCol;
-    // Calles Este–Oeste (Premios Nobel en orden alfabético)
+    const drawSign = (label, sx, sy, vertical = false) => {
+      const tw = ctx.measureText(label).width;
+      const pw = tw + 12;
+      const ph = signFont + 8;
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (vertical) ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = isLight ? 'rgba(20, 108, 72, 0.92)' : 'rgba(13, 92, 62, 0.9)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 5);
+      else ctx.rect(-pw / 2, -ph / 2, pw, ph);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(label, 0, 0.5);
+      ctx.restore();
+    };
+    // Calles Este–Oeste (Premios Nobel en orden alfabético; Carl Sagan=0 y Michael Faraday=1)
     for (let j = minJ; j <= maxJ; j++) {
+      const isSpecial = j === 0 || j === 1;
+      if (!isSpecial && (((j % stride) + stride) % stride) !== 0) continue;
       const gz = j * step;
       const [, cy] = toCanvas(0, gz);
-      if (cy < 20 || cy > size - 44) continue;
-      const label = getStreetName('ew', j);
-      const lx = size * 0.5;
-      ctx.strokeText(label, lx, cy - 6);
-      ctx.fillText(label, lx, cy - 6);
+      if (cy < 28 || cy > size - 52) continue;
+      drawSign(getStreetName('ew', j), size * 0.5, cy, false);
     }
     // Avenidas Norte–Sur (Artistas)
     for (let i = minI; i <= maxI; i++) {
+      const isSpecial = i === 0;
+      if (!isSpecial && (((i % stride) + stride) % stride) !== 0) continue;
       const gx = i * step;
       const [cx] = toCanvas(gx, 0);
-      if (cx < 26 || cx > size - 26) continue;
-      const label = getStreetName('ns', i);
-      ctx.save();
-      ctx.translate(cx - 7, size * 0.5);
-      ctx.rotate(-Math.PI / 2);
-      ctx.strokeText(label, 0, 0);
-      ctx.fillText(label, 0, 0);
-      ctx.restore();
+      if (cx < 32 || cx > size - 32) continue;
+      drawSign(getStreetName('ns', i), cx, size * 0.5, true);
     }
     ctx.restore();
   }
