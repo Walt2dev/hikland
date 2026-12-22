@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hikland Arena · Combate Vehicular (Vigilante 8)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b1320; color: #f1f5f9; font-family: system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #lobby, #end {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(16,32,56,.92), rgba(6,10,18,.97)); padding: 20px;
+  }
+  #end { display: none; }
+  .card {
+    width: min(640px, 100%); background: #132036; border: 1px solid rgba(94,231,255,.35);
+    border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+  }
+  h1 { margin: 0; font-size: 1.45rem; color: #ffd166; }
+  .sub { margin: 0; color: #9fc0e8; font-size: .88rem; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .opt {
+    padding: 10px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.15);
+    background: #1a2b46; color: #e2e8f0; cursor: pointer; text-align: left; font-size: .78rem;
+  }
+  .opt b { display: block; font-size: .88rem; color: #fff; margin-bottom: 2px; }
+  .opt.active { border-color: #ffd166; background: rgba(255,209,102,.16); }
+  .play-btn {
+    padding: 12px; border-radius: 12px; border: none; font-weight: 900; font-size: 1rem;
+    background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #14171d; cursor: pointer;
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+  .hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; background: rgba(6,12,22,.82); padding: 7px 16px; border-radius: 12px; border: 1px solid rgba(94,231,255,.3); font: 800 13px monospace; }
+  .hud-bot { position: absolute; bottom: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .box { background: rgba(6,12,22,.84); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 10px 14px; font: 700 12px monospace; }
+  .bar { width: 160px; height: 10px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; background: #22c55e; }
+  #hit { position: fixed; top: 50%; left: 50%; width: 22px; height: 22px; transform: translate(-50%,-50%) rotate(45deg); border: 3px solid #fde047; opacity: 0; pointer-events: none; z-index: 15; transition: opacity .12s; }
+  #hit.on { opacity: 1; }
+  .back { position: fixed; top: 12px; left: 12px; z-index: 25; background: rgba(12,20,34,.85); color: #e2e8f0; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; padding: 6px 12px; text-decoration: none; font: 700 12px system-ui; }
+</style>
+</head>
+<body>
+<a class="back" href="./sandbox.html">← Volver al Sandbox</a>
+<div id="stage"></div>
+<div id="hit"></div>
+
+<div id="hud">
+  <div class="hud-top">
+    <span id="h-time">03:00</span>
+    <span id="h-score" style="color:#ffd166;">0 PTS</span>
+    <span id="h-kills" style="color:#5ee7ff;">0 BAJAS</span>
+    <span id="h-combo" style="color:#7dffae;"></span>
+  </div>
+  <div class="hud-bot">
+    <div class="box">
+      <div id="h-hp-txt">HP 100/100</div>
+      <div class="bar"><i id="h-hp-bar"></i></div>
+      <div id="h-spd" style="margin-top:5px;color:#5ee7ff;">0 KM/H</div>
+    </div>
+    <div class="box" style="text-align:right;">
+      <div id="h-wpn" style="color:#fde047;">Cañón Rápido · 18</div>
+      <div id="h-spc" style="color:#7dffae;margin-top:4px;">Especial (E/Shift): LISTO</div>
+      <div style="color:#94a3b8;font-size:10px;margin-top:4px;">WASD manejar · Espacio/F disparar · E especial</div>
+    </div>
+  </div>
+</div>
+
+<div id="lobby">
+  <div class="card">
+    <div>
+      <h1>Hikland Arena · Vigilante 8</h1>
+      <p class="sub">Arena compacta 60 Hz · Bots instantáneos · Destrucción por capas · Recompensas cosméticas</p>
+    </div>
+    <div>
+      <small style="color:#5ee7ff;font:800 11px monospace;">ARQUETIPO</small>
+      <div class="row" id="arch-row">
+        <button class="opt" data-arch="tanque"><b>🛡 Tanque</b>Onda de Choque · 165 HP</button>
+        <button class="opt active" data-arch="interceptor"><b>⚡ Interceptor</b>Turbo Evasivo · 105 HP</button>
+        <button class="opt" data-arch="soporte"><b>📡 Soporte</b>Pulso EMP · 125 HP</button>
+      </div>
+    </div>
+    <div>
+      <small style="color:#ffd166;font:800 11px monospace;">MODO (3 MIN)</small>
+      <div class="row" id="mode-row">
+        <button class="opt active" data-mode="zone"><b>Rey de la Zona</b>FFA vs 5 bots</button>
+        <button class="opt" data-mode="cores"><b>Cacería 3v3</b>Equipo con bots</button>
+        <button class="opt" data-mode="demo"><b>Demolición</b>Contrarreloj solo</button>
+      </div>
+    </div>
+    <div>
+      <small style="color:#7dffae;font:800 11px monospace;">CALIDAD</small>
+      <div class="row" id="qual-row">
+        <button class="opt" data-qual="eco"><b>Eco</b>Rápida</button>
+        <button class="opt active" data-qual="standard"><b>Estándar</b>Equilibrada</button>
+        <button class="opt" data-qual="high"><b>Alto</b>Máxima nitidez</button>
+      </div>
+    </div>
+    <button class="play-btn" id="play-btn">Entrar a la Arena</button>
+  </div>
+</div>
+
+<div id="end">
+  <div class="card" style="text-align:center;">
+    <h1>¡Partida terminada!</h1>
+    <p class="sub" id="end-stats"></p>
+    <button class="play-btn" onclick="location.reload()">Jugar otra vez</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "../libs/three/r152/build/three.module.js" } }
+</script>
+<script type="module">
+import { ArenaGame } from './engine/arenaEngine.js';
+
+let arch = 'interceptor', mode = 'zone', qual = 'standard', game = null;
+const pick = (sel, cb) => document.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll(sel).forEach((x) => x.classList.remove('active'));
+  b.classList.add('active');
+  cb(b);
+}));
+pick('[data-arch]', (b) => { arch = b.dataset.arch; });
+pick('[data-mode]', (b) => { mode = b.dataset.mode; });
+pick('[data-qual]', (b) => { qual = b.dataset.qual; });
+
+document.getElementById('play-btn').addEventListener('click', () => {
+  document.getElementById('lobby').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  const hitEl = document.getElementById('hit');
+  let hitT = null;
+  game = new ArenaGame(document.getElementById('stage'), {
+    archetype: arch, mode, quality: qual,
+    onHit: () => {
+      hitEl.classList.add('on');
+      clearTimeout(hitT);
+      hitT = setTimeout(() => hitEl.classList.remove('on'), 120);
+    },
+    onHud: (h) => {
+      const m = String(Math.floor(h.time / 60)).padStart(2, '0');
+      const s = String(h.time % 60).padStart(2, '0');
+      document.getElementById('h-time').textContent = `${m}:${s}`;
+      document.getElementById('h-score').textContent = `${h.score} PTS`;
+      document.getElementById('h-kills').textContent = `${h.kills} BAJAS`;
+      document.getElementById('h-combo').textContent = h.combo > 1 ? `COMBO x${Math.min(5, h.combo)}` : '';
+      document.getElementById('h-hp-txt').textContent = `HP ${h.hp}/${h.maxHp}`;
+      const bar = document.getElementById('h-hp-bar');
+      bar.style.width = `${Math.round((h.hp / h.maxHp) * 100)}%`;
+      bar.style.background = h.hp > 50 ? '#22c55e' : (h.hp > 25 ? '#f59e0b' : '#ef4444');
+      document.getElementById('h-spd').textContent = `${h.speed} KM/H`;
+      document.getElementById('h-wpn').textContent = `${h.weapon} · ${h.ammo}`;
+      document.getElementById('h-spc').textContent = h.specialCd > 0 ? `${h.specialName}: ${h.specialCd.toFixed(1)}s` : `${h.specialName} (E/Shift): LISTO`;
+    },
+    onEnd: (res) => {
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('end').style.display = 'flex';
+      document.getElementById('end-stats').textContent = `Puntos: ${res.score} · Bajas: ${res.kills} · Recompensa cosmética: +${res.reward} DracCoins`;
+    }
+  });
+  game.start();
+});
+</script>
+</body>
+</html>
