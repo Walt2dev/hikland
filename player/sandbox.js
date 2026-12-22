@@ -12693,71 +12693,101 @@ function drawFullMap() {
     ((z - view.minZ) / view.viewH) * size
   ];
   const zoom = Number(view.zoom) || 1;
-  const markerScale = clamp(1 / Math.pow(zoom, 0.42), 0.58, 1);
+  // Al hacer zoom in, los íconos y etiquetas mantienen tamaño legible (nunca se encogen).
+  const markerScale = clamp(0.85 + Math.min(0.25, (zoom - 1) * 0.08), 0.85, 1.1);
 
-  // Señalamientos viales de calles (placas verdes estilo vial) visibles desde zoom >= 1.15
-  if (zoom >= 1.15) {
-    const step = ROAD_SPACING || 48;
-    const minI = Math.floor(view.minX / step);
-    const maxI = Math.ceil((view.minX + view.viewW) / step);
-    const minJ = Math.floor(view.minZ / step);
-    const maxJ = Math.ceil((view.minZ + view.viewH) / step);
-    const stride = zoom >= 2.1 ? 1 : (zoom >= 1.55 ? 2 : 3);
-    const signFont = Math.max(9, Math.round(10.5 * Math.min(1.2, 0.72 + zoom * 0.16)));
+  // Control anti-solapamiento de etiquetas (estilo Google Maps)
+  const placedLabels = [];
+  const canPlaceLabel = (x, y, w, h, pad = 4) => {
+    for (let k = 0; k < placedLabels.length; k++) {
+      const b = placedLabels[k];
+      if (x < b.x + b.w + pad && x + w + pad > b.x && y < b.y + b.h + pad && y + h + pad > b.y) return false;
+    }
+    placedLabels.push({ x, y, w, h });
+    return true;
+  };
+
+  // Señalamientos viales REALES sobre terrain.roads (y fallback a rejilla en mundos procedurales).
+  {
+    const signFont = zoom >= 2.2 ? 12 : (zoom >= 1.5 ? 11 : 10);
     ctx.save();
     ctx.font = `700 ${signFont}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const drawSign = (label, sx, sy, vertical = false) => {
+    const drawSign = (label, sx, sy, angle = 0) => {
       const tw = ctx.measureText(label).width;
       const pw = tw + 12;
       const ph = signFont + 8;
+      // Caja de colisión horizontal/vertical aproximada
+      const isVert = Math.abs(Math.sin(angle)) > 0.65;
+      const bw = isVert ? ph : pw;
+      const bh = isVert ? pw : ph;
+      if (!canPlaceLabel(sx - bw / 2, sy - bh / 2, bw, bh, 6)) return false;
       ctx.save();
       ctx.translate(sx, sy);
-      if (vertical) ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = isLight ? 'rgba(20, 108, 72, 0.92)' : 'rgba(13, 92, 62, 0.9)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.rotate(angle);
+      ctx.fillStyle = isLight ? 'rgba(18, 106, 70, 0.94)' : 'rgba(12, 92, 60, 0.92)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 5);
       else ctx.rect(-pw / 2, -ph / 2, pw, ph);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#ffffff';
       ctx.fillText(label, 0, 0.5);
       ctx.restore();
+      return true;
     };
-    // Calles Este–Oeste (Premios Nobel en orden alfabético; Carl Sagan=0 y Michael Faraday=1)
-    for (let j = minJ; j <= maxJ; j++) {
-      const isSpecial = j === 0 || j === 1;
-      if (!isSpecial && (((j % stride) + stride) % stride) !== 0) continue;
-      const gz = j * step;
-      const [, cy] = toCanvas(0, gz);
-      if (cy < 28 || cy > size - 52) continue;
-      drawSign(getStreetName('ew', j), size * 0.5, cy, false);
-    }
-    // Avenidas Norte–Sur (Artistas)
-    for (let i = minI; i <= maxI; i++) {
-      const isSpecial = i === 0;
-      if (!isSpecial && (((i % stride) + stride) % stride) !== 0) continue;
-      const gx = i * step;
-      const [cx] = toCanvas(gx, 0);
-      if (cx < 32 || cx > size - 32) continue;
-      drawSign(getStreetName('ns', i), cx, size * 0.5, true);
+
+    const hasRealRoads = !!(terrain && Array.isArray(terrain.roads) && terrain.roads.length > 0);
+    if (hasRealRoads) {
+      let ewIdx = 0;
+      let nsIdx = 0;
+      let drawn = 0;
+      const maxSigns = zoom >= 2.2 ? 26 : (zoom >= 1.5 ? 16 : 10);
+      for (let ri = 0; ri < terrain.roads.length && drawn < maxSigns; ri++) {
+        const road = terrain.roads[ri];
+        const pts = road && road.points;
+        if (!pts || pts.length < 2) continue;
+        // Tomar el primer punto visible cercano al centro del tramo
+        const mid = pts[Math.floor(pts.length / 2)];
+        const prev = pts[Math.max(0, Math.floor(pts.length / 2) - 1)];
+        const next = pts[Math.min(pts.length - 1, Math.floor(pts.length / 2) + 1)];
+        const [sx, sy] = toCanvas(mid[0], mid[1]);
+        if (sx < 40 || sx > size - 40 || sy < 40 || sy > size - 56) continue;
+        const dx = next[0] - prev[0];
+        const dz = next[1] - prev[1];
+        const isEW = Math.abs(dx) >= Math.abs(dz);
+        const label = isEW ? getStreetName('ew', ewIdx++) : getStreetName('ns', nsIdx++);
+        let ang = Math.atan2(dz, dx);
+        if (ang > Math.PI / 2) ang -= Math.PI;
+        if (ang < -Math.PI / 2) ang += Math.PI;
+        // Solo rotar si el ángulo es suave o casi vertical
+        if (Math.abs(ang) < 0.25) ang = 0;
+        if (drawSign(label, sx, sy, ang)) drawn++;
+      }
+    } else {
+      const step = ROAD_SPACING || 48;
+      const minI = Math.floor(view.minX / step);
+      const maxI = Math.ceil((view.minX + view.viewW) / step);
+      const minJ = Math.floor(view.minZ / step);
+      const maxJ = Math.ceil((view.minZ + view.viewH) / step);
+      for (let j = minJ; j <= maxJ; j++) {
+        const gz = j * step;
+        const [, cy] = toCanvas(0, gz);
+        if (cy < 32 || cy > size - 56) continue;
+        drawSign(getStreetName('ew', j), size * 0.5, cy, 0);
+      }
+      for (let i = minI; i <= maxI; i++) {
+        const gx = i * step;
+        const [cx] = toCanvas(gx, 0);
+        if (cx < 32 || cx > size - 32) continue;
+        drawSign(getStreetName('ns', i), cx, size * 0.5, -Math.PI / 2);
+      }
     }
     ctx.restore();
   }
-
-  // Control anti-solapamiento de etiquetas (estilo Google Maps)
-  const placedLabels = [];
-  const canPlaceLabel = (x, y, w, h) => {
-    for (let k = 0; k < placedLabels.length; k++) {
-      const b = placedLabels[k];
-      if (x < b.x + b.w + 4 && x + w + 4 > b.x && y < b.y + b.h + 3 && y + h + 3 > b.y) return false;
-    }
-    placedLabels.push({ x, y, w, h });
-    return true;
-  };
 
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
     ctx.save();
@@ -12853,7 +12883,7 @@ function drawFullMap() {
       const tw = ctx.measureText(label).width;
       const lx = cx + 11;
       const ly = cy - 9;
-      if (isSelected || canPlaceLabel(lx, ly, tw + 6, 18)) {
+      if (isSelected || zoom >= 2.0 || canPlaceLabel(lx, ly, tw + 6, 18)) {
         ctx.save();
         ctx.lineWidth = 3.2;
         ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.94)' : 'rgba(6,10,18,0.88)';
