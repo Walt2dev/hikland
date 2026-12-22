@@ -10830,7 +10830,7 @@ function gaugeSVG(cfg) {
     '<defs>',
     '<radialGradient id="' + cfg.id + '-bezel" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="#7d8898"/><stop offset="45%" stop-color="#2a303a"/><stop offset="100%" stop-color="#0d0f12"/></radialGradient>',
     '<radialGradient id="' + cfg.id + '-face" cx="50%" cy="42%" r="70%"><stop offset="0%" stop-color="#161a22"/><stop offset="70%" stop-color="#0d0f12"/><stop offset="100%" stop-color="#07090d"/></radialGradient>',
-    '<linearGradient id="' + cfg.id + '-needle" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + cfg.needleColor + '"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>',
+    '<linearGradient id="' + cfg.id + '-needle-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="' + cfg.needleColor + '"/><stop offset="100%" stop-color="#ffffff"/></linearGradient>',
     '<linearGradient id="' + cfg.id + '-glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".10"/><stop offset="45%" stop-color="#fff" stop-opacity="0"/><stop offset="100%" stop-color="#fff" stop-opacity=".04"/></linearGradient>',
     '</defs>',
     '<circle cx="100" cy="100" r="97" fill="url(#' + cfg.id + '-bezel)"/>',
@@ -10840,9 +10840,9 @@ function gaugeSVG(cfg) {
     redlineArc,
     '<g>' + t.ticks + '</g>',
     '<g>' + t.numbers + '</g>',
-    '<g class="needle" id="' + cfg.id + '-needle" transform="rotate(-135 100 100)" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 6px ' + cfg.needleColor + '55)">',
-    '<path d="M 100 96 L 96.2 100 L 100 124 L 103.8 100 Z" fill="#0d0f12" stroke="#000" stroke-width=".6"/>',
-    '<path d="M 100 92 L 97 100 L 100 120 L 103 100 Z" fill="url(#' + cfg.id + '-needle)" stroke="none" opacity=".95"/>',
+    '<g class="needle" id="' + cfg.id + '-needle" transform="rotate(45 100 100)" style="filter: drop-shadow(0 3px 4px rgba(0,0,0,.65)) drop-shadow(0 0 6px ' + cfg.needleColor + '55)">',
+    '<path d="M 100 84 L 96 100 L 100 172 L 104 100 Z" fill="#0d0f12" stroke="#000" stroke-width=".6"/>',
+    '<path d="M 100 88 L 97.2 100 L 100 168 L 102.8 100 Z" fill="url(#' + cfg.id + '-needle-grad)" stroke="none" opacity=".95"/>',
     '</g>',
     '<circle cx="100" cy="100" r="8" fill="#0d0f12" stroke="#5a667a" stroke-width="1.2"/>',
     '<circle cx="100" cy="100" r="3" fill="' + cfg.needleColor + '" opacity=".85"/>',
@@ -10853,7 +10853,8 @@ function gaugeSVG(cfg) {
 function setNeedle(el, ratio) {
   if (!el) return;
   const deg = GAUGE_START + dashClamp(ratio, 0, 1) * GAUGE_SWEEP;
-  el.setAttribute('transform', 'rotate(' + (deg - 270) + ' 100 100)');
+  // La aguja apunta hacia abajo (+90°); restar 90° la alinea con GAUGE_START (135°) hasta 405°.
+  el.setAttribute('transform', 'rotate(' + (deg - 90) + ' 100 100)');
 }
 
 function niceCeil(v, step) { return Math.max(step, Math.ceil(v / step) * step); }
