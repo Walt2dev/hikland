@@ -12693,12 +12693,12 @@ function drawFullMap() {
     ((z - view.minZ) / view.viewH) * size
   ];
   const zoom = Number(view.zoom) || 1;
-  // Al hacer zoom in, los íconos y etiquetas mantienen tamaño legible (nunca se encogen).
-  const markerScale = clamp(0.85 + Math.min(0.25, (zoom - 1) * 0.08), 0.85, 1.1);
+  // Escala pensada para canvas 900x900 reducido en pantalla de laptop (~0.55x): texto grande y legible.
+  const markerScale = clamp(1.0 + Math.min(0.25, (zoom - 1) * 0.06), 1.0, 1.25);
 
   // Control anti-solapamiento de etiquetas (estilo Google Maps)
   const placedLabels = [];
-  const canPlaceLabel = (x, y, w, h, pad = 4) => {
+  const canPlaceLabel = (x, y, w, h, pad = 6) => {
     for (let k = 0; k < placedLabels.length; k++) {
       const b = placedLabels[k];
       if (x < b.x + b.w + pad && x + w + pad > b.x && y < b.y + b.h + pad && y + h + pad > b.y) return false;
@@ -12707,35 +12707,34 @@ function drawFullMap() {
     return true;
   };
 
-  // Señalamientos viales REALES sobre terrain.roads (y fallback a rejilla en mundos procedurales).
+  // Señalamientos viales REALES sobre terrain.roads (siempre elige el punto visible más cercano al centro!).
   {
-    const signFont = zoom >= 2.2 ? 12 : (zoom >= 1.5 ? 11 : 10);
+    const signFont = zoom >= 2.2 ? 22 : (zoom >= 1.5 ? 20 : 18);
     ctx.save();
-    ctx.font = `700 ${signFont}px system-ui,sans-serif`;
+    ctx.font = `800 ${signFont}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const drawSign = (label, sx, sy, angle = 0) => {
       const tw = ctx.measureText(label).width;
-      const pw = tw + 12;
-      const ph = signFont + 8;
-      // Caja de colisión horizontal/vertical aproximada
+      const pw = tw + 18;
+      const ph = signFont + 12;
       const isVert = Math.abs(Math.sin(angle)) > 0.65;
       const bw = isVert ? ph : pw;
       const bh = isVert ? pw : ph;
-      if (!canPlaceLabel(sx - bw / 2, sy - bh / 2, bw, bh, 6)) return false;
+      if (!canPlaceLabel(sx - bw / 2, sy - bh / 2, bw, bh, 8)) return false;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(angle);
-      ctx.fillStyle = isLight ? 'rgba(18, 106, 70, 0.94)' : 'rgba(12, 92, 60, 0.92)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.lineWidth = 1.4;
+      ctx.fillStyle = isLight ? 'rgba(16, 108, 68, 0.95)' : 'rgba(12, 96, 62, 0.94)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 5);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 7);
       else ctx.rect(-pw / 2, -ph / 2, pw, ph);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, 0, 0.5);
+      ctx.fillText(label, 0, 1);
       ctx.restore();
       return true;
     };
@@ -12745,17 +12744,24 @@ function drawFullMap() {
       let ewIdx = 0;
       let nsIdx = 0;
       let drawn = 0;
-      const maxSigns = zoom >= 2.2 ? 26 : (zoom >= 1.5 ? 16 : 10);
+      const maxSigns = zoom >= 2.2 ? 18 : (zoom >= 1.5 ? 12 : 8);
       for (let ri = 0; ri < terrain.roads.length && drawn < maxSigns; ri++) {
         const road = terrain.roads[ri];
         const pts = road && road.points;
         if (!pts || pts.length < 2) continue;
-        // Tomar el primer punto visible cercano al centro del tramo
-        const mid = pts[Math.floor(pts.length / 2)];
-        const prev = pts[Math.max(0, Math.floor(pts.length / 2) - 1)];
-        const next = pts[Math.min(pts.length - 1, Math.floor(pts.length / 2) + 1)];
-        const [sx, sy] = toCanvas(mid[0], mid[1]);
-        if (sx < 40 || sx > size - 40 || sy < 40 || sy > size - 56) continue;
+        // Buscar el punto visible MÁS CERCANO al centro de la pantalla (evita que desaparezcan al hacer zoom in!)
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        let bestSx = 0, bestSy = 0;
+        for (let pi = 0; pi < pts.length; pi++) {
+          const [pxC, pyC] = toCanvas(pts[pi][0], pts[pi][1]);
+          if (pxC < 50 || pxC > size - 50 || pyC < 50 || pyC > size - 68) continue;
+          const d = Math.hypot(pxC - size * 0.5, pyC - size * 0.5);
+          if (d < bestDist) { bestDist = d; bestIdx = pi; bestSx = pxC; bestSy = pyC; }
+        }
+        if (bestIdx < 0) continue;
+        const prev = pts[Math.max(0, bestIdx - 1)];
+        const next = pts[Math.min(pts.length - 1, bestIdx + 1)];
         const dx = next[0] - prev[0];
         const dz = next[1] - prev[1];
         const isEW = Math.abs(dx) >= Math.abs(dz);
@@ -12763,9 +12769,8 @@ function drawFullMap() {
         let ang = Math.atan2(dz, dx);
         if (ang > Math.PI / 2) ang -= Math.PI;
         if (ang < -Math.PI / 2) ang += Math.PI;
-        // Solo rotar si el ángulo es suave o casi vertical
-        if (Math.abs(ang) < 0.25) ang = 0;
-        if (drawSign(label, sx, sy, ang)) drawn++;
+        if (Math.abs(ang) < 0.28) ang = 0;
+        if (drawSign(label, bestSx, bestSy, ang)) drawn++;
       }
     } else {
       const step = ROAD_SPACING || 48;
@@ -12776,13 +12781,13 @@ function drawFullMap() {
       for (let j = minJ; j <= maxJ; j++) {
         const gz = j * step;
         const [, cy] = toCanvas(0, gz);
-        if (cy < 32 || cy > size - 56) continue;
+        if (cy < 48 || cy > size - 72) continue;
         drawSign(getStreetName('ew', j), size * 0.5, cy, 0);
       }
       for (let i = minI; i <= maxI; i++) {
         const gx = i * step;
         const [cx] = toCanvas(gx, 0);
-        if (cx < 32 || cx > size - 32) continue;
+        if (cx < 48 || cx > size - 48) continue;
         drawSign(getStreetName('ns', i), cx, size * 0.5, -Math.PI / 2);
       }
     }
@@ -12791,27 +12796,25 @@ function drawFullMap() {
 
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
     ctx.save();
-    ctx.font = `800 ${Math.max(12, Math.round(18 * markerScale))}px system-ui,sans-serif`;
+    ctx.font = `900 ${Math.round(28 * markerScale)}px system-ui,sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
       const [rx, ry] = toCanvas(reg.center.x, reg.center.z);
-      if (rx < -80 || ry < -80 || rx > size + 80 || ry > size + 80) continue;
-      const labelY = ry - 26;
-      const tw = ctx.measureText(reg.name).width;
-      if (!canPlaceLabel(rx - tw / 2 - 6, labelY - 12, tw + 12, 24)) continue;
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(6,12,20,0.85)';
+      if (rx < -120 || ry < -120 || rx > size + 120 || ry > size + 120) continue;
+      const labelY = ry - 34;
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(6,12,20,0.92)';
       ctx.strokeText(reg.name, rx, labelY);
-      ctx.fillStyle = isLight ? '#1e2f42' : '#ffffff';
+      ctx.fillStyle = isLight ? '#152436' : '#ffffff';
       ctx.fillText(reg.name, rx, labelY);
     }
     ctx.restore();
   }
 
   const fullMarks = currentMapMarks();
-  const markerFont = Math.max(10, Math.round(13.5 * markerScale));
-  ctx.font = `700 ${markerFont}px system-ui,sans-serif`;
+  const markerFont = Math.round(21 * markerScale);
+  ctx.font = `800 ${markerFont}px system-ui,sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
@@ -12822,73 +12825,73 @@ function drawFullMap() {
     const isSelected = !!state.waypoint && Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3;
     const isMajor = isSelected || lm.main || lm.wonder;
 
-    // Filtrado progresivo por zoom para evitar saturación de puntos
-    if (zoom < 1.25 && !isMajor) continue;
-    if (zoom < 1.75 && !isMajor && !isShop && !isMusic) continue;
+    // Filtrado progresivo suave: al hacer zoom in SIEMPRE se muestra más información
+    if (zoom < 1.2 && !isMajor) continue;
+    if (zoom < 1.6 && !isMajor && !isShop && !isMusic) continue;
 
     if (isMusic) {
-      const ms = Math.max(9, 13 * markerScale);
+      const ms = Math.round(18 * markerScale);
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = lm.color || '#f59e0b';
       ctx.fillRect(-ms / 2, -ms / 2, ms, ms);
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.4;
       ctx.strokeRect(-ms / 2, -ms / 2, ms, ms);
       ctx.restore();
     } else if (isShop) {
       ctx.save();
-      const s = Math.max(14, 18 * markerScale);
+      const s = Math.round(24 * markerScale);
       ctx.fillStyle = lm.color || '#0ea5e9';
       ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 5);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 6);
       else ctx.rect(cx - s / 2, cy - s / 2, s, s);
       ctx.fill();
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
       ctx.fillStyle = '#08101e';
-      ctx.font = `800 ${Math.max(8, Math.round(11 * markerScale))}px monospace`;
+      ctx.font = `900 ${Math.round(14 * markerScale)}px monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
       ctx.restore();
-      ctx.font = `700 ${markerFont}px system-ui,sans-serif`;
+      ctx.font = `800 ${markerFont}px system-ui,sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
     } else {
-      const radius = Math.max(4, (lm.main ? 7.5 : 5) * markerScale);
+      const radius = Math.round((lm.main ? 10 : 7.5) * markerScale);
       ctx.fillStyle = lm.color || '#0ea5e9';
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     }
 
     if (isSelected) {
       const pulse = 1 + 0.12 * Math.sin(performance.now() / 260);
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(13, 16 * markerScale) * pulse, 0, Math.PI * 2);
+      ctx.arc(cx, cy, Math.round(22 * markerScale) * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
     }
 
-    const wantLabel = isSelected || isMajor || (zoom >= 1.5 && (isShop || isMusic)) || zoom >= 2.2;
+    const wantLabel = isSelected || isMajor || (zoom >= 1.4 && (isShop || isMusic)) || zoom >= 1.8;
     if (wantLabel) {
       const label = lm.name;
       const tw = ctx.measureText(label).width;
-      const lx = cx + 11;
-      const ly = cy - 9;
-      if (isSelected || zoom >= 2.0 || canPlaceLabel(lx, ly, tw + 6, 18)) {
+      const lx = cx + 16;
+      const ly = cy - 12;
+      if (isSelected || zoom >= 1.5 || canPlaceLabel(lx, ly, tw + 8, markerFont + 4)) {
         ctx.save();
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.94)' : 'rgba(6,10,18,0.88)';
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(6,10,18,0.92)';
         ctx.strokeText(label, lx + 2, cy);
-        ctx.fillStyle = isSelected ? '#059669' : (isLight ? '#1e293b' : '#f1f5f9');
+        ctx.fillStyle = isSelected ? '#059669' : (isLight ? '#152436' : '#f8fafc');
         ctx.fillText(label, lx + 2, cy);
         ctx.restore();
       }
@@ -12915,11 +12918,11 @@ function drawFullMap() {
   }
   drawPlayerArrow(ctx, px, py, cam.yaw, 1.4);
   const layerLabel = layer === 'relief' ? 'RELIEVE' : (layer === 'satellite' ? 'SATÉLITE' : 'CALLES');
-  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.88)' : 'rgba(8,14,24,0.72)';
-  ctx.fillRect(10, size - 32, 470, 22);
-  ctx.fillStyle = isLight ? '#1e293b' : '#cfe8ff';
-  ctx.font = '700 11px monospace';
-  ctx.fillText(`CAPA: ${layerLabel}   X ${Math.round(player.x)}  Z ${Math.round(player.z)}   ZOOM ${Math.round(view.zoom * 100)}%   RUEDA: zoom · ARRASTRA: mover`, 18, size - 21);
+  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(8,14,24,0.82)';
+  ctx.fillRect(10, size - 44, 720, 34);
+  ctx.fillStyle = isLight ? '#152436' : '#cfe8ff';
+  ctx.font = '800 17px monospace';
+  ctx.fillText(`CAPA: ${layerLabel}  ·  X ${Math.round(player.x)}  Z ${Math.round(player.z)}  ·  ZOOM ${Math.round(view.zoom * 100)}%`, 20, size - 26);
   updateMapZoomLabel();
 }
 
