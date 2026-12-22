@@ -5615,6 +5615,9 @@ function bindEvents() {
 
   document.addEventListener('pointerlockchange', () => {
     state.pointerLocked = document.pointerLockElement === renderer.domElement;
+    if (state.pointerLocked) { hidePause(); return; }
+    // Nunca abrir pausa automáticamente recién al cerrar un diálogo o modal
+    if (state._suppressPauseUntil && performance.now() < state._suppressPauseUntil) return;
     const resOpen = !!(resilienceLoop && resilienceLoop.opened);
     const bizOpen = !!(livingCommerce && livingCommerce.opened);
     const wsOpen = !!(vehicleWorkshop && vehicleWorkshop.opened);
@@ -5623,8 +5626,11 @@ function bindEvents() {
     const soulOpen = !!(soulSystem && soulSystem.opened);
     const ecoOpen = !!(coreEconomy && coreEconomy.opened);
     const dirOpen = !!(goldenDirector && goldenDirector.panelOpen);
-    if (!state.pointerLocked && state.started && state.mode !== 'talk' && !state.journalOpen && !resOpen && !bizOpen && !wsOpen && !ceOpen && !csOpen && !soulOpen && !ecoOpen && !dirOpen && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
-    else if (state.pointerLocked) hidePause();
+    const cmOpen = !!(citizenMarket && citizenMarket._modal && citizenMarket._modal.classList.contains('show'));
+    const jobOpen = !!document.getElementById('hk-job-neg-modal');
+    const bagOpen = !!(document.getElementById('hk-rpg-bag') && !document.getElementById('hk-rpg-bag').classList.contains('hidden'));
+    const anyModal = resOpen || bizOpen || wsOpen || ceOpen || csOpen || soulOpen || ecoOpen || dirOpen || cmOpen || jobOpen || bagOpen || !!state.realEstateOpen || !!state.customizerOpen;
+    if (state.started && state.mode !== 'talk' && !state.journalOpen && !anyModal && !state.chatOpen && !state.mapOpen && !state.controlsOpen && !state.codexOpen && !state.galleryOpen && !state.photoMode && !state.tutorialOpen && !state.touchControlsActive && !state.musicShopOpen && !state.shopOpen && !state.autopilotActive) showPause();
   });
 
   window.addEventListener('blur', () => {
@@ -10617,6 +10623,8 @@ function closeDialogue(completed) {
   state.dialogueState = null;
   state.dialogueTarget = null;
   state.mode = 'foot';
+  // Evita que pointerlockchange abra Pausa justo al terminar una conversación
+  state._suppressPauseUntil = performance.now() + 900;
   $('crosshair').classList.remove('hidden');
   if (completed && d && typeof d.onComplete === 'function') d.onComplete();
   if (completed && d && d.node && !d.locked) {

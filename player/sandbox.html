@@ -1761,35 +1761,57 @@
   <div id="inventory-modal" class="inventory-modal"><div id="inventory-content"></div></div>
 
   <div id="pause">
-    <div class="panel">
-      <h2 style="color:#ffd966;">Pausa</h2>
-      <p class="sub">El mundo sigue vivo. Vuelve al juego para recuperar el control del raton.</p>
-      <button class="btn" id="resume-btn">Volver al juego</button>
-      <button class="btn ghost" id="pause-restart">Reiniciar partida</button>
-      <div class="pause-pair">
-        <button class="btn ghost" id="pause-save">Guardar (.hik)</button>
-        <button class="btn ghost" id="pause-load">Cargar (.hik)</button>
+    <div class="panel" style="width:min(680px,94vw);max-height:90dvh;overflow-y:auto;padding:20px 22px;border-radius:18px;border:1px solid rgba(94,231,255,.28);background:linear-gradient(160deg,rgba(14,24,42,.97),rgba(8,14,24,.97));display:flex;flex-direction:column;gap:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:10px;">
+        <div>
+          <h2 style="color:#ffd966;margin:0;font-size:1.35rem;letter-spacing:.03em;">Pausa</h2>
+          <p class="sub" style="margin:2px 0 0;font-size:.78rem;">El mundo sigue vivo mientras eliges a dónde ir.</p>
+        </div>
+        <button class="btn" id="resume-btn" style="padding:10px 18px;font-weight:800;white-space:nowrap;">▶ Volver al juego</button>
       </div>
-      <button class="btn ghost" id="pause-codex">Códice / Libros (C)</button>
-      <button class="btn ghost" id="pause-parallel-log">Bitácora de Planes y Código Exo (J)</button>
-      <button class="btn ghost" id="pause-map">Mapa / Destinos (M)</button>
-      <button class="btn ghost" id="pause-collections">Colecciones · Casas, Mascotas y Minerales</button>
-      <button class="btn ghost" id="pause-workshop">Taller Hikland (Vehículos)</button>
-      <button class="btn ghost" id="pause-core-econ">⚒️ Núcleo Económico · Minero→Herrero→Mecánico (7)</button>
-      <button class="btn ghost" id="pause-circular">Economía Circular · Decenio 10 Años (8)</button>
-      <button class="btn ghost" id="pause-soul">📖 Crónica · El tiempo que falta (9)</button>
-      <button class="btn ghost" id="pause-commerce">12 Profesiones y Comercio (4 Eras)</button>
-      <button class="btn ghost" id="pause-minerals">Registro de Minerales y Geología</button>
-      <button class="btn ghost" id="pause-discoveries">Descubrimientos astronómicos</button>
-      <button class="btn ghost" id="pause-tutorial">Guía / Tutorial</button>
-      <button class="btn ghost" id="pause-arrow">Flecha de misión: ON</button>
-      <button class="btn ghost" id="pause-controls">Controles / Mando</button>
-      <button class="btn ghost" id="pause-graphics">Configuración gráfica</button>
-      <button class="btn ghost" id="pause-director">Director Estético · φ / Fractales (Alt+G)</button>
-      <button class="btn ghost" id="pause-audio">Configuración de audio</button>
-      <button class="btn ghost" id="pause-multiplayer">Multijugador local · 2 mandos</button>
-      <button class="btn ghost" id="pause-taller">Taller de Vehículos</button>
-      <button class="btn ghost" id="pause-back">Salir al launcher</button>
+
+      <div class="pause-pair" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="btn ghost" id="pause-save">💾 Guardar (.hik)</button>
+        <button class="btn ghost" id="pause-load">📂 Cargar (.hik)</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;">
+          <small style="color:#5ee7ff;font:800 .64rem monospace;letter-spacing:.1em;">EXPLORACIÓN Y MUNDO</small>
+          <button class="btn ghost small" id="pause-map">🗺 Mapa / Destinos (M)</button>
+          <button class="btn ghost small" id="pause-codex">📚 Códice / Libros (C)</button>
+          <button class="btn ghost small" id="pause-parallel-log">📋 Bitácora (J)</button>
+          <button class="btn ghost small" id="pause-collections">🏆 Colecciones</button>
+          <button class="btn ghost small" id="pause-soul">📖 Crónica · El tiempo (9)</button>
+          <button class="btn ghost small" id="pause-discoveries">🔭 Astronomía</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;">
+          <small style="color:#ffd166;font:800 .64rem monospace;letter-spacing:.1em;">ECONOMÍA Y VEHÍCULOS</small>
+          <button class="btn ghost small" id="pause-workshop">🔧 Taller Hikland</button>
+          <button class="btn ghost small" id="pause-taller">🚗 Catálogo de Vehículos</button>
+          <button class="btn ghost small" id="pause-core-econ">⚒️ Núcleo Económico (7)</button>
+          <button class="btn ghost small" id="pause-circular">♻️ Economía Circular (8)</button>
+          <button class="btn ghost small" id="pause-commerce">💼 12 Profesiones</button>
+          <button class="btn ghost small" id="pause-minerals">💎 Minerales</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;">
+          <small style="color:#7dffae;font:800 .64rem monospace;letter-spacing:.1em;">AJUSTES Y SISTEMA</small>
+          <button class="btn ghost small" id="pause-controls">🎮 Controles / Mando</button>
+          <button class="btn ghost small" id="pause-graphics">🖥 Gráficos</button>
+          <button class="btn ghost small" id="pause-audio">🔊 Audio</button>
+          <button class="btn ghost small" id="pause-arrow">🧭 Flecha de misión: ON</button>
+          <button class="btn ghost small" id="pause-tutorial">❓ Guía / Tutorial</button>
+          <button class="btn ghost small" id="pause-director">✨ Director Estético (Alt+G)</button>
+          <button class="btn ghost small" id="pause-multiplayer">👥 Multijugador local</button>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.1);padding-top:10px;">
+        <button class="btn ghost small" id="pause-restart" style="color:#ffb4a2;">Reiniciar partida</button>
+        <button class="btn ghost small" id="pause-back">Salir al launcher</button>
+      </div>
     </div>
   </div>
 
