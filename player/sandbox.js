@@ -131,6 +131,7 @@ import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
+import { MomentsOfWonder } from './engine/momentsOfWonder.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -480,6 +481,7 @@ let livingTerritory = null;
 let societyNetwork = null;
 let enterpriseMarket = null;
 let mexicanLore = null;
+const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
 let workshopDeliveredCar = null;
@@ -2458,9 +2460,12 @@ function adventureHaloProgress() {
 }
 
 function syncHaloProgress() {
+  const halo = adventureHaloProgress();
   if (principadoExpansion && typeof principadoExpansion.setHaloProgress === 'function') {
-    const halo = adventureHaloProgress();
     principadoExpansion.setHaloProgress(halo.completed, halo.total);
+  }
+  if (momentsOfWonder && state.started) {
+    momentsOfWonder.checkRingProgress(halo.completed, halo.total);
   }
 }
 
@@ -7180,6 +7185,7 @@ function loop(external = false) {
         state._skyLookTime = (state._skyLookTime || 0) + dt;
         if (state._skyLookTime >= 1.15) {
           soulSystem.markSunNoticed('sky');
+          if (momentsOfWonder) momentsOfWonder.triggerSkyAwakening();
           state._skyLookTime = 0;
         }
       } else {
@@ -15117,6 +15123,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => {
     if (!state.started || state.mode !== 'foot' || !mexicanLore) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space' && momentsOfWonder && momentsOfWonder.active) {
+      momentsOfWonder.close();
+      return;
+    }
     if (e.code === 'KeyR' && mexicanLore.emptyBottles > 0) {
       mexicanLore.refillBottles();
     } else if (e.code === 'KeyF' && (mexicanLore.filledBottles > 0 || mexicanLore.warActive)) {
