@@ -132,6 +132,7 @@ import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
 import { MomentsOfWonder } from './engine/momentsOfWonder.js';
+import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -481,6 +482,7 @@ let livingTerritory = null;
 let societyNetwork = null;
 let enterpriseMarket = null;
 let mexicanLore = null;
+let ensenaruaCity = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1923,6 +1925,8 @@ async function buildWorld(opts = {}) {
     addMoney: (amt) => { if (player) player.draccoins = (player.draccoins || 0) + amt; updateHUD(); },
     onToast: (title, text) => showClueToast(title, text)
   });
+  if (ensenaruaCity) { ensenaruaCity.dispose(); ensenaruaCity = null; }
+  ensenaruaCity = new EnsenaruaCitySystem({ scene, terrain });
   syncCommunityMonuments();
   if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
     houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
@@ -7028,6 +7032,7 @@ function loop(external = false) {
   if (houseInterior && houseInterior.active) houseInterior.update(dt, player);
   if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
   if (mexicanLore && !paused) mexicanLore.update(dt, player);
+  if (ensenaruaCity && !paused) ensenaruaCity.update(dt);
   if (petFollowers) {
     const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
     petFollowers.update(dt, player, player.yaw, showPets);
@@ -11642,8 +11647,9 @@ function currentMapMarks() {
   const wsMark = vehicleWorkshop ? [vehicleWorkshop.getMapLandmark()] : [];
   const clothMarks = clothingShops ? clothingShops.getMapLandmarks() : [];
   const loreMarks = mexicanLore ? mexicanLore.getLandmarks() : [];
-  return (bizMarks.length || wsMark.length || clothMarks.length || loreMarks.length)
-    ? [...base, ...wsMark, ...clothMarks, ...bizMarks, ...loreMarks]
+  const ensMarks = ensenaruaCity ? ensenaruaCity.getLandmarks() : [];
+  return (bizMarks.length || wsMark.length || clothMarks.length || loreMarks.length || ensMarks.length)
+    ? [...base, ...wsMark, ...clothMarks, ...bizMarks, ...loreMarks, ...ensMarks]
     : base;
 }
 
