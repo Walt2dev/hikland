@@ -62,6 +62,7 @@
     <div class="box" style="text-align:right;">
       <div id="h-wpn" style="color:#fde047;">Cañón Rápido · 18</div>
       <div id="h-spc" style="color:#7dffae;margin-top:4px;">Especial (E/Shift): LISTO</div>
+      <div id="h-pu" style="color:#facc15;margin-top:4px;font-size:11px;"></div>
       <div style="color:#94a3b8;font-size:10px;margin-top:4px;">WASD manejar · Espacio/F disparar · E especial</div>
     </div>
   </div>
@@ -90,6 +91,10 @@
       </div>
     </div>
     <div>
+      <small style="color:#ffd166;font:800 11px monospace;">VEHÍCULO (60 MODELOS 3D REALES DE HIKLAND)</small>
+      <select id="veh-select" style="width:100%;margin-top:4px;padding:9px 12px;border-radius:10px;border:1px solid rgba(94,231,255,.35);background:#17243a;color:#fff;font-size:.86rem;font-weight:700;"></select>
+    </div>
+    <div>
       <small style="color:#7dffae;font:800 11px monospace;">CALIDAD</small>
       <div class="row" id="qual-row">
         <button class="opt" data-qual="eco"><b>Eco</b>Rápida</button>
@@ -114,8 +119,19 @@
 </script>
 <script type="module">
 import { ArenaGame } from './engine/arenaEngine.js';
+import { OFFICIAL_VEHICLES } from './engine/vehicleCatalog.js';
 
-let arch = 'interceptor', mode = 'zone', qual = 'standard', game = null;
+let arch = 'interceptor', mode = 'zone', qual = 'standard', vehicleId = OFFICIAL_VEHICLES[0]?.id || 'sedan', game = null;
+const vehSelect = document.getElementById('veh-select');
+if (vehSelect) {
+  OFFICIAL_VEHICLES.forEach((v) => {
+    const opt = document.createElement('option');
+    opt.value = v.id;
+    opt.textContent = `${v.name} · ${v.category || 'Vehículo'}`;
+    vehSelect.appendChild(opt);
+  });
+  vehSelect.addEventListener('change', () => { vehicleId = vehSelect.value; });
+}
 const pick = (sel, cb) => document.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll(sel).forEach((x) => x.classList.remove('active'));
   b.classList.add('active');
@@ -131,7 +147,7 @@ document.getElementById('play-btn').addEventListener('click', () => {
   const hitEl = document.getElementById('hit');
   let hitT = null;
   game = new ArenaGame(document.getElementById('stage'), {
-    archetype: arch, mode, quality: qual,
+    archetype: arch, mode, quality: qual, vehicleId,
     onHit: () => {
       hitEl.classList.add('on');
       clearTimeout(hitT);
@@ -151,6 +167,13 @@ document.getElementById('play-btn').addEventListener('click', () => {
       document.getElementById('h-spd').textContent = `${h.speed} KM/H`;
       document.getElementById('h-wpn').textContent = `${h.weapon} · ${h.ammo}`;
       document.getElementById('h-spc').textContent = h.specialCd > 0 ? `${h.specialName}: ${h.specialCd.toFixed(1)}s` : `${h.specialName} (E/Shift): LISTO`;
+      const pu = h.activePowerups || {};
+      const puList = [];
+      if (pu.bigwheels > 0) puList.push(`🛞 Llantas Gigantes ${pu.bigwheels.toFixed(0)}s`);
+      if (pu.super_turbo > 0) puList.push(`⚡ Turbo ${pu.super_turbo.toFixed(0)}s`);
+      if (pu.bullet_mode > 0) puList.push(`🔫 Modo Bala ${pu.bullet_mode.toFixed(0)}s`);
+      const puEl = document.getElementById('h-pu');
+      if (puEl) puEl.textContent = puList.join(' · ');
     },
     onEnd: (res) => {
       document.getElementById('hud').style.display = 'none';

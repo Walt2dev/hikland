@@ -3,6 +3,15 @@
 // 3 arquetipos reales, 3 armas pickup, destrucción por capas, bots instantáneos y 3 modos cortos (3-5 min).
 
 import * as THREE from 'three';
+import { createVehicle } from './vehicleFactory.js';
+import { OFFICIAL_VEHICLES } from './vehicleCatalog.js';
+import { createTerrain } from './terrain.js';
+
+export const POWERUP_TYPES = {
+  bigwheels:   { id: 'bigwheels',   name: 'Llantas Gigantes', color: 0xf43f5e, icon: '🛞', dur: 10 },
+  super_turbo: { id: 'super_turbo', name: 'Turbo Especial',   color: 0x38bdf8, icon: '⚡', dur: 8 },
+  bullet_mode: { id: 'bullet_mode', name: 'Modo Bala',        color: 0xfacc15, icon: '🔫', dur: 8 }
+};
 
 export const FIXED_DT = 1 / 60;
 export const ARENA_HALF = 48;
@@ -79,6 +88,33 @@ function makeVehicleMesh(arch, isPlayer = false) {
   return g;
 }
 
+function makeRealVehicleMesh(vehicleDef, arch, isPlayer = false) {
+  const def = vehicleDef || OFFICIAL_VEHICLES[0];
+  let g = null;
+  try {
+    g = createVehicle(THREE, {
+      ...(def.params || {}),
+      style: def.style || def.bodyStyle || (def.params && def.params.style) || 'sedan',
+      color: isPlayer ? (def.color || arch.color) : (def.color || arch.color),
+      primaryColor: def.color || arch.color
+    });
+  } catch (e) {
+    g = makeVehicleMesh(arch, isPlayer);
+  }
+  if (!g) g = makeVehicleMesh(arch, isPlayer);
+
+  // Guardar referencias a ruedas para el power-up "Llantas Gigantes"
+  const wheels = [];
+  g.traverse((o) => {
+    if (o.isMesh && /wheel|tire|rim|llanta/i.test(o.name || (o.parent && o.parent.name) || '')) {
+      wheels.push(o);
+    }
+  });
+  g.userData.arenaWheels = wheels;
+  g.userData.arenaWheelBase = wheels.map((w) => w.scale.clone());
+  return g;
+}
+
 export class ArenaGame {
   constructor(container, opts = {}) {
     this.container = container;
@@ -88,7 +124,10 @@ export class ArenaGame {
 
     this.mode = opts.mode || 'zone';       // 'zone' | 'cores' | 'demo'
     this.archetypeId = opts.archetype || 'interceptor';
+    this.vehicleId = opts.vehicleId || (OFFICIAL_VEHICLES[0] && OFFICIAL_VEHICLES[0].id) || 'sedan';
     this.qualityId = opts.quality || 'standard';
+    try { this.terrain = createTerrain('marcopolo'); } catch (e) { this.terrain = null; }
+    this.powerupPickups = [];
 
     this.running = false;
     this.paused = false;
@@ -231,6 +270,36 @@ export class ArenaGame {
       this.scene.add(m);
       this.pickups.push({ mesh: m, x: px, z: pz, type: t, cd: 0 });
     });
+
+    // Power-ups arcade: Llantas Gigantes, Turbo Especial y Modo Bala
+    const puGeo = new THREE.TorusKnotGeometry(0.65, 0.2, 18, 6);
+    const puKeys = ['bigwheels', 'super_turbo', 'bullet_mode'];
+    puKeys.forEach((k, i) => {
+      const a = (i / puKeys.length) * Math.PI * 2 + 0.8;
+      const px = Math.cos(a) * 18;
+      const pz = Math.sin(a) * 18;
+      const m = new THREE.Mesh(puGeo, new THREE.MeshBasicMaterial({ color: POWERUP_TYPES[k].color }));
+      m.position.set(px, 1.5, pz);
+      this.scene.add(m);
+      this.powerupPickups.push({ mesh: m, x: px, z: pz, type: k, cd: 0 });
+    });
+
+    // Horizonte real de Hikland (terreno suave exterior alrededor de la arena)
+    const hillGeo = new THREE.PlaneGeometry(340, 340, 26, 26);
+    hillGeo.rotateX(-Math.PI / 2);
+    const pos = hillGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const hx = pos.getX(i), hz = pos.getZ(i);
+      const dist = Math.hypot(hx, hz);
+      if (dist > ARENA_HALF + 8) {
+        const y = this.terrain && this.terrain.heightAt ? Math.max(0.2, Math.min(28, this.terrain.heightAt(hx, hz) * 0.65)) : (dist - ARENA_HALF) * 0.14;
+        pos.setY(i, y - 1.5);
+      } else {
+        pos.setY(i, -0.35);
+      }
+    }
+    hillGeo.computeVertexNormals();
+    this.scene.add(new THREE.Mesh(hillGeo, new THREE.MeshLambertMaterial({ color: 0x6b9468, flatShading: true })));
   }
 
   _initPools() {
@@ -251,22 +320,26 @@ export class ArenaGame {
   }
 
   _spawnMatch() {
-    const makeCar = (id, archId, x, z, angle, team, isPlayer = false) => {
+    const makeCar = (id, archId, x, z, angle, team, isPlayer = false, vId = null) => {
       const arch = ARCHETYPES[archId] || ARCHETYPES.interceptor;
-      const mesh = makeVehicleMesh(arch, isPlayer);
+      const vDef = (vId && OFFICIAL_VEHICLES.find((v) => v.id === vId))
+        || OFFICIAL_VEHICLES[Math.floor(Math.random() * OFFICIAL_VEHICLES.length)]
+        || OFFICIAL_VEHICLES[0];
+      const mesh = makeRealVehicleMesh(vDef, arch, isPlayer);
       mesh.position.set(x, 0, z);
       mesh.rotation.y = angle;
       this.scene.add(mesh);
       return {
-        id, arch, team, isPlayer, mesh,
+        id, arch, team, isPlayer, mesh, vehicleName: vDef ? vDef.name : arch.name,
         x, y: 0, z, vy: 0, speed: 0, angle, steer: 0,
         hp: arch.hp, maxHp: arch.hp,
         weapon: 'canon', ammo: WEAPON_TYPES.canon.ammo, fireCd: 0,
-        specialCd: 0, empTimer: 0, respawn: 0, aiTimer: Math.random()
+        specialCd: 0, empTimer: 0, respawn: 0, aiTimer: Math.random(),
+        powerups: { bigwheels: 0, super_turbo: 0, bullet_mode: 0 }
       };
     };
 
-    this.cars = [makeCar('player', this.archetypeId, 0, 32, Math.PI, 'blue', true)];
+    this.cars = [makeCar('player', this.archetypeId, 0, 32, Math.PI, 'blue', true, this.vehicleId)];
     if (this.mode !== 'demo') {
       const archKeys = Object.keys(ARCHETYPES);
       const count = 5;
@@ -309,11 +382,14 @@ export class ArenaGame {
 
   _fire(car) {
     if (car.fireCd > 0 || car.respawn > 0 || car.empTimer > 0) return;
-    const w = WEAPON_TYPES[car.weapon] || WEAPON_TYPES.canon;
+    const isBullet = car.powerups && car.powerups.bullet_mode > 0;
+    const w = isBullet
+      ? { id: 'bullet_mode', name: 'Modo Bala', color: 0xfacc15, dmg: 22, speed: 112, cd: 0.09 }
+      : (WEAPON_TYPES[car.weapon] || WEAPON_TYPES.canon);
     const m = this.projPool.pop();
     if (!m) return;
     car.fireCd = w.cd;
-    if (car.weapon !== 'canon') {
+    if (!isBullet && car.weapon !== 'canon') {
       car.ammo--;
       if (car.ammo <= 0) { car.weapon = 'canon'; car.ammo = WEAPON_TYPES.canon.ammo; }
     }
@@ -413,7 +489,22 @@ export class ArenaGame {
       }
 
       if (car.empTimer > 0) throttle *= 0.25;
-      car.speed += (throttle * car.arch.maxSpeed - car.speed) * Math.min(1, dt * (throttle ? 2.8 : 2.1));
+      if (car.powerups) {
+        if (car.powerups.bigwheels > 0) car.powerups.bigwheels = Math.max(0, car.powerups.bigwheels - dt);
+        if (car.powerups.super_turbo > 0) car.powerups.super_turbo = Math.max(0, car.powerups.super_turbo - dt);
+        if (car.powerups.bullet_mode > 0) car.powerups.bullet_mode = Math.max(0, car.powerups.bullet_mode - dt);
+        // Efecto visual "Llantas Gigantes"
+        const wheels = car.mesh.userData && car.mesh.userData.arenaWheels;
+        const base = car.mesh.userData && car.mesh.userData.arenaWheelBase;
+        if (wheels && base && wheels.length) {
+          const mul = car.powerups.bigwheels > 0 ? 1.85 : 1.0;
+          for (let wi = 0; wi < wheels.length; wi++) {
+            wheels[wi].scale.set(base[wi].x * mul, base[wi].y * mul, base[wi].z * mul);
+          }
+        }
+      }
+      const turboMul = car.powerups && car.powerups.super_turbo > 0 ? 1.65 : 1.0;
+      car.speed += (throttle * car.arch.maxSpeed * turboMul - car.speed) * Math.min(1, dt * (throttle ? (turboMul > 1 ? 4.4 : 2.8) : 2.1));
       car.angle += steerIn * car.arch.turn * (car.speed >= 0 ? 1 : -1) * Math.min(1, Math.abs(car.speed) / 8 + 0.25) * dt;
       car.x += Math.sin(car.angle) * car.speed * dt;
       car.z += Math.cos(car.angle) * car.speed * dt;
@@ -431,11 +522,27 @@ export class ArenaGame {
       car.y += car.vy * dt;
       if (car.y < 0) { car.y = 0; car.vy = 0; }
 
-      // Daño visual simple (tinte humo/oscurecimiento según HP)
-      const hpRatio = Math.max(0, car.hp / car.maxHp);
-      car.mesh.userData.bodyMat.color.setHex(car.arch.color).multiplyScalar(0.45 + hpRatio * 0.55);
+      // Daño visual simple (tinte humo/oscurecimiento según HP si usa material simple)
+      if (car.mesh.userData && car.mesh.userData.bodyMat) {
+        const hpRatio = Math.max(0, car.hp / car.maxHp);
+        car.mesh.userData.bodyMat.color.setHex(car.arch.color).multiplyScalar(0.45 + hpRatio * 0.55);
+      }
       car.mesh.position.set(car.x, car.y, car.z);
       car.mesh.rotation.y = car.angle;
+
+      // Recoger power-ups: Llantas Gigantes, Turbo Especial y Modo Bala
+      for (const pu of this.powerupPickups) {
+        if (pu.cd > 0) { pu.cd -= dt; pu.mesh.visible = pu.cd <= 0; continue; }
+        pu.mesh.rotation.y += dt * 2.6;
+        pu.mesh.rotation.x += dt * 1.4;
+        if (Math.hypot(car.x - pu.x, car.z - pu.z) < 3.4) {
+          const def = POWERUP_TYPES[pu.type];
+          if (car.powerups && def) car.powerups[pu.type] = def.dur;
+          pu.cd = 14;
+          pu.mesh.visible = false;
+          if (car.isPlayer) this.shake = 0.25;
+        }
+      }
 
       if (wantFire) this._fire(car);
       if (wantSpecial) this._useSpecial(car);
@@ -578,7 +685,9 @@ export class ArenaGame {
         combo: this.combo,
         score: this.score,
         kills: this.kills,
-        time: Math.ceil(this.matchTime)
+        time: Math.ceil(this.matchTime),
+        activePowerups: this.player && this.player.powerups ? { ...this.player.powerups } : {},
+        vehicleName: this.player ? this.player.vehicleName : ''
       });
     };
     this.raf = requestAnimationFrame(tick);
