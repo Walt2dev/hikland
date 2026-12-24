@@ -884,26 +884,27 @@ export function createDixarHumanoid(opts = {}) {
     headParts.add(ear);
   }
 
-  // Ojos grandes estilo anime "cute & fancy" (0 texturas externas, doble brillo, iris alto con aro oscuro)
-  const scleraMat = getSharedEyeMat('sclera', 0xfbf7f2);
-  const irisMat = getSharedEyeMat('iris', mixHex(cfg.eyeColor, 0xffffff, 0.16));
-  const limbalMat = getSharedEyeMat('limbal', mixHex(cfg.eyeColor, 0x0b0e18, 0.68));
-  const irisGlowMat = getSharedEyeMat('irisGlow', mixHex(cfg.eyeColor, 0xffffff, 0.50));
-  const pupilMat = getSharedEyeMat('pupil', 0x0b0d14);
+  // Ojos estilizados semi-realistas (estilo Vice City moderno / low-poly nítido de las referencias)
+  const scleraMat = getSharedEyeMat('sclera', 0xf6f1ea);
+  const irisMat = getSharedEyeMat('iris', mixHex(cfg.eyeColor, 0xffffff, 0.06));
+  const limbalMat = getSharedEyeMat('limbal', mixHex(cfg.eyeColor, 0x0b0e18, 0.74));
+  const irisGlowMat = getSharedEyeMat('irisGlow', mixHex(cfg.eyeColor, 0xffffff, 0.28));
+  const pupilMat = getSharedEyeMat('pupil', 0x090b10);
   const catchMat = getSharedEyeMat('catch', 0xffffff);
-  const lashMat = getSharedEyeMat('lash', 0x161114);
+  const lashMat = getSharedEyeMat('lash', 0x181316);
 
-  const scleraGeo = cachedGeo('animeSclera', () => { const g = new THREE.SphereGeometry(0.032, 10, 8); g.scale(1.06, 1.02, 0.72); return g; });
-  const limbalGeo = cachedGeo('animeLimbal', () => { const g = new THREE.CircleGeometry(0.0215, 12); g.scale(0.88, 1.12, 1); return g; });
-  const irisGeo = cachedGeo('animeIris', () => { const g = new THREE.CircleGeometry(0.0188, 12); g.scale(0.88, 1.12, 1); return g; });
-  const irisGlowGeo = cachedGeo('animeIrisGlow', () => { const g = new THREE.CircleGeometry(0.0112, 10); g.scale(1.1, 0.65, 1); return g; });
-  const pupilGeo = cachedGeo('animePupil', () => { const g = new THREE.CircleGeometry(0.0086, 10); g.scale(0.86, 1.10, 1); return g; });
-  const catchBigGeo = cachedGeo('animeCatchBig', () => new THREE.CircleGeometry(0.0056, 7));
-  const catchTinyGeo = cachedGeo('animeCatchTiny', () => new THREE.CircleGeometry(0.0026, 6));
-  const lashGeo = cachedGeo('animeLash', () => { const g = new THREE.TorusGeometry(0.0315, 0.0044, 5, 12, Math.PI); g.scale(1.08, 0.96, 1); return g; });
-  const lidGeo = cachedGeo('animeLid', () => {
-    const g = new THREE.SphereGeometry(0.0342, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.54);
-    g.scale(1.08, 1.04, 0.78);
+  // Escala almendrada nítida (evita ojos gigantes de globo y se integra a la cuenca)
+  const scleraGeo = cachedGeo('stylizedSclera', () => { const g = new THREE.SphereGeometry(0.025, 10, 8); g.scale(1.18, 0.66, 0.56); return g; });
+  const limbalGeo = cachedGeo('stylizedLimbal', () => { const g = new THREE.CircleGeometry(0.0138, 10); g.scale(0.98, 0.96, 1); return g; });
+  const irisGeo = cachedGeo('stylizedIris', () => { const g = new THREE.CircleGeometry(0.0122, 10); g.scale(0.98, 0.96, 1); return g; });
+  const irisGlowGeo = cachedGeo('stylizedIrisGlow', () => { const g = new THREE.CircleGeometry(0.0068, 8); g.scale(1.05, 0.55, 1); return g; });
+  const pupilGeo = cachedGeo('stylizedPupil', () => { const g = new THREE.CircleGeometry(0.0058, 8); g.scale(0.95, 1.0, 1); return g; });
+  const catchBigGeo = cachedGeo('stylizedCatchBig', () => new THREE.CircleGeometry(0.0032, 6));
+  const catchTinyGeo = cachedGeo('stylizedCatchTiny', () => new THREE.CircleGeometry(0.0016, 5));
+  const lashGeo = cachedGeo('stylizedLash', () => { const g = new THREE.TorusGeometry(0.0245, 0.0036, 5, 10, Math.PI); g.scale(1.18, 0.58, 1); return g; });
+  const lidGeo = cachedGeo('stylizedLid', () => {
+    const g = new THREE.SphereGeometry(0.0272, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.54);
+    g.scale(1.16, 0.72, 0.64);
     return g;
   });
 
@@ -911,16 +912,16 @@ export function createDixarHumanoid(opts = {}) {
   if (facePreset && facePreset.eye && facePreset.eye.iris && !opts.eyeColor) {
     irisMat.color.setHex(facePreset.eye.iris);
   }
-  const eyeScale = facePreset ? facePreset.eye.scale : 1;
-  const eyeTall = facePreset ? facePreset.eye.tall : 1;
+  const eyeScale = facePreset ? Math.min(1.02, facePreset.eye.scale * 0.88) : 0.94;
+  const eyeTall = facePreset ? Math.min(1.02, facePreset.eye.tall * 0.86) : 0.92;
   const eyeTilt = facePreset ? facePreset.eye.tilt : 0;
-  const eyeSpacing = facePreset ? facePreset.eye.spacing : 0.052;
-  const eyeY = facePreset ? facePreset.eye.y : 0.006;
+  const eyeSpacing = facePreset ? facePreset.eye.spacing : 0.050;
+  const eyeY = facePreset ? facePreset.eye.y : 0.010;
 
   const eyelids = [];
   for (const s of [-1, 1]) {
     const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(s * eyeSpacing, eyeY, headRadius * 0.83);
+    eyeGroup.position.set(s * eyeSpacing, eyeY, headRadius * 0.855);
     eyeGroup.scale.set(eyeScale, eyeScale * eyeTall, 1);
     eyeGroup.rotation.z = s * eyeTilt;
     eyeGroup.add(sharedMesh(scleraGeo, scleraMat));
