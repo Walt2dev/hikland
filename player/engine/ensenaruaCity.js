@@ -69,6 +69,8 @@ export class EnsenaruaCitySystem {
     this.time = 0;
     this.flagMesh = null;
     this.rivieraJet = null;
+    this.miradorBirds = [];
+    this.miradorPennant = null;
     this.bufadoraSpray = [];
     this.bufadoraTimer = 0;
 
@@ -459,12 +461,112 @@ export class EnsenaruaCitySystem {
     const { x, z } = this.coords.mirador;
     const baseY = this._gy(x, z);
     const g = new THREE.Group();
-    const hill = new THREE.Mesh(new THREE.CylinderGeometry(14, 24, 18, 8), this.mats.stone);
-    hill.position.set(x, baseY + 9, z);
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 10), this.mats.plaza);
-    deck.position.set(x, baseY + 18.2, z);
-    g.add(hill, deck);
-    this._addSign(g, 'MIRADOR DE ENSENARUA', 'CERRO DE CHAPULTEPEC', x, baseY + 21.0, z - 4.8, 6.4, 1.4);
+    g.name = 'cerro_chapultepec_mirador';
+
+    // === 1. CERRO ESCALONADO (tierra seca ocre, roca y matorral costero) ===
+    const t1 = new THREE.Mesh(new THREE.CylinderGeometry(24, 34, 6.5, 9), this.mats.stone);
+    t1.position.set(x, baseY + 3.25, z);
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(18, 25, 6.5, 9), this.mats.stuccoWarm);
+    t2.position.set(x, baseY + 9.4, z);
+    const t3 = new THREE.Mesh(new THREE.CylinderGeometry(12.5, 18.5, 6.0, 9), this.mats.stone);
+    t3.position.set(x, baseY + 15.2, z);
+    g.add(t1, t2, t3);
+
+    // Sendero ascendente en rampa/escalones de piedra desde la ciudad hacia la cima
+    const stepGeo = new THREE.BoxGeometry(4.2, 0.7, 2.8);
+    for (let i = 0; i < 14; i++) {
+      const u = i / 13;
+      const ang = Math.PI * 0.45 + u * Math.PI * 1.15;
+      const rad = 26 - u * 15;
+      const step = new THREE.Mesh(stepGeo, this.mats.plaza);
+      step.position.set(x + Math.cos(ang) * rad, baseY + 0.8 + u * 17.0, z + Math.sin(ang) * rad);
+      step.rotation.y = -ang;
+      g.add(step);
+    }
+
+    // Rocas irregulares y matorral costero en las laderas
+    const rockGeo = new THREE.DodecahedronGeometry(1.8, 0);
+    const bushGeo = new THREE.DodecahedronGeometry(1.3, 0);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.2;
+      const layer = i % 3;
+      const rad = layer === 0 ? 27 : (layer === 1 ? 20.5 : 14.2);
+      const ry = baseY + (layer === 0 ? 4.8 : (layer === 1 ? 11.2 : 16.4));
+      if (i % 2 === 0) {
+        const rock = new THREE.Mesh(rockGeo, this.mats.stoneDark);
+        rock.position.set(x + Math.cos(a) * rad, ry, z + Math.sin(a) * rad);
+        rock.scale.set(1.1 + (i % 3) * 0.3, 0.65 + (i % 2) * 0.35, 1.0);
+        rock.rotation.set(i * 0.3, i * 0.7, 0);
+        g.add(rock);
+      } else {
+        const bush = new THREE.Mesh(bushGeo, i % 4 === 1 ? this.mats.sage : this.mats.lawn);
+        bush.position.set(x + Math.cos(a) * (rad - 0.8), ry + 0.5, z + Math.sin(a) * (rad - 0.8));
+        bush.scale.set(1.15, 0.62, 1.05);
+        g.add(bush);
+      }
+    }
+
+    // === 2. MIRADOR 24 HORAS (balcón abierto sin paredes ni techo sobre el puerto) ===
+    const topY = baseY + 18.2;
+    const deck = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 12.2, 0.9, 12), this.mats.plaza);
+    deck.position.set(x, topY, z);
+    // Voladizo / balcón natural proyectado hacia el puerto/bahía (-Z)
+    const balcony = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.85, 6.2), this.mats.plaza);
+    balcony.position.set(x, topY + 0.02, z - 8.5);
+    g.add(deck, balcony);
+
+    // Barandal ligero perimetral (mantiene la vista abierta al mar!)
+    const railPosts = 10;
+    for (let i = 0; i < railPosts; i++) {
+      const a = Math.PI * 0.15 + (i / (railPosts - 1)) * Math.PI * 0.70;
+      const px = x + Math.cos(a) * 10.8;
+      const pz = z - Math.sin(a) * 10.8;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.15, 5), this.mats.steel);
+      post.position.set(px, topY + 0.95, pz);
+      g.add(post);
+    }
+    const railBar = new THREE.Mesh(new THREE.TorusGeometry(10.8, 0.08, 5, 18, Math.PI * 0.70), this.mats.steel);
+    railBar.rotation.x = Math.PI / 2;
+    railBar.rotation.z = -Math.PI * 0.85;
+    railBar.position.set(x, topY + 1.48, z);
+    g.add(railBar);
+
+    // 2 telescopios panorámicos apuntando hacia la bahía
+    for (const sx of [-2.8, 2.8]) {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.35, 6), this.mats.steel);
+      stand.position.set(x + sx, topY + 1.1, z - 9.8);
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.09, 0.95, 7), this.mats.steel);
+      scope.rotation.x = Math.PI * 0.45;
+      scope.position.set(x + sx, topY + 1.82, z - 10.0);
+      g.add(stand, scope);
+    }
+
+    // 2 bancas de piedra para contemplar la ciudad y el mar
+    for (const sx of [-5.2, 5.2]) {
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 0.9), this.mats.stuccoWarm);
+      bench.position.set(x + sx, topY + 0.68, z + 2.2);
+      g.add(bench);
+    }
+
+    // Mástil pequeño con banderín de viento costero
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.6, 6), this.mats.steel);
+    mast.position.set(x + 7.2, topY + 2.6, z - 4.0);
+    const pennant = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.65), this.mats.containerA);
+    pennant.material.side = THREE.DoubleSide;
+    pennant.position.set(x + 8.2, topY + 4.4, z - 4.0);
+    this.miradorPennant = pennant;
+    g.add(mast, pennant);
+
+    // Aves costeras volando suavemente alrededor de la cima
+    const birdGeo = new THREE.ConeGeometry(0.32, 0.9, 3);
+    birdGeo.rotateX(Math.PI / 2);
+    for (let bi = 0; bi < 4; bi++) {
+      const bird = new THREE.Mesh(birdGeo, this.mats.sailCream);
+      g.add(bird);
+      this.miradorBirds.push({ mesh: bird, phase: bi * (Math.PI * 0.5), rad: 12 + bi * 2.4, h: topY + 7 + (bi % 2) * 3 });
+    }
+
+    this._addSign(g, 'MIRADOR DE ENSENARUA · 24 HRS', 'CERRO DE CHAPULTEPEC', x, topY + 3.2, z + 5.8, 6.8, 1.35);
     this.group.add(g);
   }
 
@@ -493,6 +595,19 @@ export class EnsenaruaCitySystem {
     // Bandera monumental ondeando suavemente con el viento del Pacífico
     if (this.flagMesh) {
       this.flagMesh.rotation.y = Math.sin(this.time * 2.2) * 0.14;
+    }
+    // Banderín del viento costero y aves planeando sobre el Cerro de Chapultepec
+    if (this.miradorPennant) {
+      this.miradorPennant.rotation.y = Math.sin(this.time * 3.1) * 0.28;
+    }
+    if (this.miradorBirds.length) {
+      const mc = this.coords.mirador;
+      for (let i = 0; i < this.miradorBirds.length; i++) {
+        const b = this.miradorBirds[i];
+        const a = this.time * 0.38 + b.phase;
+        b.mesh.position.set(mc.x + Math.cos(a) * b.rad, b.h + Math.sin(this.time * 1.4 + b.phase) * 0.9, mc.z + Math.sin(a) * b.rad);
+        b.mesh.rotation.y = -a;
+      }
     }
     // Chorro suave de la fuente del Jardín Misional del Riviera
     if (this.rivieraJet) {

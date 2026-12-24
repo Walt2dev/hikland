@@ -132,7 +132,7 @@ import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
 import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.js?v=20261231clickfix';
-import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js?v=20261231riviera';
+import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js?v=20261231mirador';
 import { GolemsCitySystem } from './engine/golemsCity.js';
 import { ChessPlazaSystem } from './engine/chessPlaza.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
