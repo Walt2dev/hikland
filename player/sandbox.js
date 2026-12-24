@@ -1016,16 +1016,7 @@ async function spawnGarageVehicle() {
 async function startGame() {
   if (state.starting || state.started) return;
   if (state.questMode) { await startQuest(); return; }
-  // Documento Nacional de Arua Rua Rua: solo se pide la primera vez y se guarda en caché/sesión.
-  try {
-    const sessUser = localStorage.getItem('hikland_session_user') || (state.activeAvatar && state.activeAvatar.id) || '';
-    const citizenDoc = await ensureAruaRuaId({ sessionKey: sessUser });
-    if (citizenDoc) {
-      state.citizenDoc = citizenDoc;
-      if (!loadAruaRuaId(sessUser)) state.citizenDoc = citizenDoc;
-      showClueToast('Arua Rua Rua', `¡Bienvenido, ${citizenDoc.name}! Folio ${citizenDoc.folio}`);
-    }
-  } catch (e) { /* noop */ }
+  // Registro Arua Rua Rua desactivado al inicio a petición del usuario para entrar directo al mundo.
   if (nahualGuide) { nahualGuide.dispose(); nahualGuide = null; }
   state.starting = true;
   if (state.nahual !== 'none') applyNahual('none');
