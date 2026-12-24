@@ -1108,19 +1108,52 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
       const doneCount = s.missionLights ? s.missionLights.filter((l) => l.on).length : 0;
       const totalCount = (s.missionLights && s.missionLights.length) || 1;
       const progressRatio = s.activated ? 1 : Math.max(0, Math.min(1, doneCount / totalCount));
+      // Secuencia de tensión mágica: anticipación -> encendido -> tambaleo -> giro majestuoso
+      let pulseBoost = 0;
+      let wobbleX = 0;
+      let wobbleY = 0;
+      let spinBonus = 0;
+      if (s.wakeTimer > 0) {
+        s.wakeElapsed = (s.wakeElapsed || 0) + step;
+        s.wakeTimer = Math.max(0, s.wakeTimer - step);
+        const t = s.wakeElapsed;
+        const dur = Math.max(0.5, s.wakeDuration || 6.0);
+        const norm = Math.min(1, t / dur);
+        if (norm < 0.34) {
+          // Fase 1: tensión creciente (brillo azul sube lentamente)
+          pulseBoost = (norm / 0.34) * 0.45;
+        } else if (norm < 0.62) {
+          // Fase 2: ignición + tambaleo mecánico delicado del anillo gigante
+          const wt = (norm - 0.34) / 0.28;
+          const env = Math.sin(wt * Math.PI) * (1 - wt * 0.35);
+          pulseBoost = 0.85 * env + 0.35;
+          wobbleX = Math.sin(t * 24) * 0.035 * env;
+          wobbleY = Math.cos(t * 19) * 0.028 * env;
+          spinBonus = 0.015 * wt;
+        } else {
+          // Fase 3: liberación suave hacia el giro constante
+          const rt = (norm - 0.62) / 0.38;
+          pulseBoost = 0.35 * (1 - rt);
+          spinBonus = 0.02 * (1 - rt * 0.4);
+        }
+      }
       // Cada misión completada ilumina un poco más en azul y acelera suavemente el giro (sin exagerar).
-      const targetActivation = s.activated ? 1 : progressRatio;
+      const targetActivation = Math.min(1, (s.activated ? 1 : progressRatio) + pulseBoost * 0.38);
       s.activation += (targetActivation - s.activation) * Math.min(1, step * 1.4);
       if (s.activation < 0.001 && targetActivation === 0) s.activation = 0;
-      const targetSpin = progressRatio > 0 ? (0.18 + progressRatio * 0.82) : 0;
+      const targetSpin = (progressRatio > 0 ? (0.18 + progressRatio * 0.82) : 0) + (pulseBoost > 0.2 ? 0.14 : 0);
       s.spin += (targetSpin - s.spin) * Math.min(1, step * 0.9);
-      const spinSpeed = s.spin * 0.095;
-      if (s.ringRoot) s.ringRoot.rotation.z += step * spinSpeed * 0.35;
+      const spinSpeed = s.spin * 0.095 + spinBonus;
+      if (s.ringRoot) {
+        s.ringRoot.rotation.z += step * spinSpeed * 0.35;
+        s.ringRoot.rotation.x = wobbleX;
+        s.ringRoot.rotation.y = wobbleY;
+      }
       if (s.outer) s.outer.rotation.z += step * spinSpeed * 0.8;
       if (s.inner) s.inner.rotation.z -= step * spinSpeed;
       if (s.missionLightsGroup) s.missionLightsGroup.rotation.z += step * spinSpeed * 0.45;
       const pulse = 0.85 + Math.sin(time * 1.25) * 0.15;
-      const activation = s.activation;
+      const activation = Math.min(1.25, s.activation + pulseBoost * 0.25);
       for (const entry of s.structuralLights) {
         const material = entry.material;
         material.color.copy(entry.offColor).lerp(entry.onColor, activation);
@@ -1206,6 +1239,18 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
         return magitechState.setHaloProgress(completed, total);
       }
       return null;
+    },
+    getRingTarget() {
+      if (!magitechState || !magitechState.ringRoot) return { x: 0, y: 210, z: -1220, radius: 130 };
+      const p = magitechState.ringRoot.position;
+      return { x: p.x, y: p.y, z: p.z, radius: 130 };
+    },
+    triggerRingAwakeningPulse(durationSec = 6.2) {
+      if (!magitechState) return false;
+      magitechState.wakeDuration = Math.max(1.5, Number(durationSec) || 6.2);
+      magitechState.wakeElapsed = 0;
+      magitechState.wakeTimer = magitechState.wakeDuration;
+      return true;
     }
   };
 }

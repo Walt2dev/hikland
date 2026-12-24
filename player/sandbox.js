@@ -131,7 +131,7 @@ import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
-import { MomentsOfWonder } from './engine/momentsOfWonder.js';
+import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.js';
 import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js';
 import { GolemsCitySystem } from './engine/golemsCity.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
@@ -2472,8 +2472,39 @@ function syncHaloProgress() {
   if (principadoExpansion && typeof principadoExpansion.setHaloProgress === 'function') {
     principadoExpansion.setHaloProgress(halo.completed, halo.total);
   }
+  const svgBox = $('pause-ring-svg');
+  const txtBox = $('pause-ring-status');
+  if (svgBox) svgBox.innerHTML = buildRingProgressSvg(halo.completed, halo.total, 72);
+  if (txtBox) txtBox.textContent = `${halo.completed} / ${halo.total} luces encendidas`;
   if (momentsOfWonder && state.started) {
-    momentsOfWonder.checkRingProgress(halo.completed, halo.total);
+    momentsOfWonder.checkRingProgress(halo.completed, halo.total, {
+      onStart: ({ duration }) => {
+        const tgt = principadoExpansion && principadoExpansion.getRingTarget
+          ? principadoExpansion.getRingTarget()
+          : { x: 0, y: 210, z: -1220, radius: 130 };
+        if (principadoExpansion && principadoExpansion.triggerRingAwakeningPulse) {
+          principadoExpansion.triggerRingAwakeningPulse(duration / 1000);
+        }
+        state._ringCinema = {
+          target: tgt,
+          elapsed: 0,
+          duration: duration / 1000,
+          prevFar: camera ? camera.far : 270
+        };
+        if (camera && camera.far < 1800) {
+          camera.far = 1800;
+          camera.updateProjectionMatrix();
+        }
+      },
+      onEnd: () => {
+        if (state._ringCinema && camera) {
+          camera.far = state._ringCinema.prevFar || 270;
+          camera.updateProjectionMatrix();
+        }
+        state._ringCinema = null;
+        state.snapCamera = true;
+      }
+    });
   }
 }
 
@@ -7106,6 +7137,20 @@ function loop(external = false) {
   if (tracers) tracers.update(dt);
   updateNpcMarkers(dt);
   updateCamera(dt);
+  if (state._ringCinema && camera) {
+    const rc = state._ringCinema;
+    rc.elapsed += dt;
+    const p = Math.min(1, rc.elapsed / Math.max(0.5, rc.duration));
+    const t = rc.target;
+    // Órbita heroica lenta mirando hacia el Anillo Gigante 3D real mientras se ilumina y tambalea
+    const ang = -0.36 + p * 0.72;
+    const dist = 340 - p * 55;
+    const cx = t.x + Math.sin(ang) * dist;
+    const cz = t.z + Math.cos(ang) * dist;
+    const cy = t.y - 42 + Math.sin(p * Math.PI) * 28;
+    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 3.5));
+    camera.lookAt(t.x, t.y, t.z);
+  }
   if (observatory) observatory.update(dt, getAimDirection(), camera ? camera.far : 600);
   updateTelescopeUI();
   updatePrompt();

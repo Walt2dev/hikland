@@ -27,7 +27,7 @@ function saveSeen(seen) {
   } catch (e) { /* noop */ }
 }
 
-function playWonderChord(step = 1, isFinal = false) {
+function playWonderChord(step = 1, isFinal = false, isRingCinema = false) {
   if (typeof window === 'undefined') return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -35,23 +35,76 @@ function playWonderChord(step = 1, isFinal = false) {
     const ctx = new Ctx();
     const now = ctx.currentTime;
     const base = isFinal ? 261.63 : 220 * Math.pow(1.06, Math.min(10, step));
+
+    // Hilo de tensión previo (zumbido grave de anticipación antes del destello azul)
+    if (isRingCinema) {
+      const hum = ctx.createOscillator();
+      const humGain = ctx.createGain();
+      hum.type = 'sawtooth';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(90, now);
+      lp.frequency.exponentialRampToValueAtTime(340, now + 1.85);
+      hum.frequency.setValueAtTime(55, now);
+      hum.frequency.exponentialRampToValueAtTime(110, now + 1.85);
+      humGain.gain.setValueAtTime(0.0001, now);
+      humGain.gain.linearRampToValueAtTime(0.055, now + 1.75);
+      humGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.5);
+      hum.connect(lp);
+      lp.connect(humGain);
+      humGain.connect(ctx.destination);
+      hum.start(now);
+      hum.stop(now + 2.6);
+    }
+
+    const releaseOffset = isRingCinema ? 1.85 : 0;
     const ratios = isFinal ? [1, 1.25, 1.5, 2, 2.5] : [1, 1.25, 1.5, 2];
     ratios.forEach((r, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-      const t0 = now + idx * 0.14;
+      const t0 = now + releaseOffset + idx * 0.14;
       osc.frequency.setValueAtTime(base * r, t0);
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(0.08 / ratios.length, t0 + 0.35);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.0);
+      gain.gain.linearRampToValueAtTime(0.09 / ratios.length, t0 + 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t0);
-      osc.stop(t0 + 3.1);
+      osc.stop(t0 + 3.2);
     });
-    setTimeout(() => { try { ctx.close(); } catch (e) { /* noop */ } }, 3600);
+    setTimeout(() => { try { ctx.close(); } catch (e) { /* noop */ } }, 5600);
   } catch (e) { /* audio bloqueado hasta interacción */ }
+}
+
+// Exportado para mostrar el anillo 2D SVG dentro del menú de Pausa desde cualquier lugar.
+export function buildRingProgressSvg(completed, total, sizePx = 88) {
+  const n = Math.max(1, Number(total) || 10);
+  const done = Math.max(0, Math.min(n, Number(completed) || 0));
+  const ratio = done / n;
+  const spinSec = done > 0 ? Math.max(6, 26 - ratio * 18).toFixed(1) : '0';
+  const cx = 110, cy = 110, r = 82;
+  const segs = [];
+  for (let i = 0; i < n; i++) {
+    const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2 + 0.04;
+    const a1 = -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 - 0.04;
+    const x1 = cx + Math.cos(a0) * r, y1 = cy + Math.sin(a0) * r;
+    const x2 = cx + Math.cos(a1) * r, y2 = cy + Math.sin(a1) * r;
+    const lit = i < done;
+    const isNew = i === done - 1;
+    const color = isNew ? '#67f2ff' : (lit ? '#00b8ff' : 'rgba(255,255,255,0.16)');
+    const width = isNew ? 14 : (lit ? 10 : 7);
+    segs.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`);
+  }
+  const anim = done > 0 ? `animation:hkRingSpin ${spinSec}s linear infinite;` : '';
+  return `<style>@keyframes hkRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+  <div style="position:relative;width:${sizePx}px;height:${sizePx}px;flex:0 0 ${sizePx}px;">
+    <svg width="${sizePx}" height="${sizePx}" viewBox="0 0 220 220" aria-label="Anillo del Principado" style="${anim}filter:drop-shadow(0 0 8px rgba(0,184,255,${(0.18 + ratio * 0.55).toFixed(2)}));">
+      <circle cx="${cx}" cy="${cy}" r="62" fill="rgba(6,22,42,0.75)" stroke="rgba(42,223,255,0.35)" stroke-width="2"/>
+      ${segs.join('')}
+    </svg>
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#67f2ff;font:900 ${Math.round(sizePx * 0.22)}px monospace;pointer-events:none;">${done}/${n}</div>
+  </div>`;
 }
 
 export class MomentsOfWonder {
@@ -87,37 +140,10 @@ export class MomentsOfWonder {
   }
 
   _buildRingSvg(completed, total) {
-    const n = Math.max(1, Number(total) || 10);
-    const done = Math.max(0, Math.min(n, Number(completed) || 0));
-    const ratio = done / n;
-    const spinSec = Math.max(6, 26 - ratio * 18).toFixed(1);
-    const cx = 110, cy = 110, r = 82;
-    const segs = [];
-    for (let i = 0; i < n; i++) {
-      const a0 = -Math.PI / 2 + (i / n) * Math.PI * 2 + 0.04;
-      const a1 = -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 - 0.04;
-      const x1 = cx + Math.cos(a0) * r, y1 = cy + Math.sin(a0) * r;
-      const x2 = cx + Math.cos(a1) * r, y2 = cy + Math.sin(a1) * r;
-      const lit = i < done;
-      const isNew = i === done - 1;
-      const color = isNew ? '#67f2ff' : (lit ? '#00b8ff' : 'rgba(255,255,255,0.16)');
-      const width = isNew ? 14 : (lit ? 10 : 7);
-      segs.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${isNew ? ' style="filter:drop-shadow(0 0 10px #2adfff)"' : ''}/>`);
-    }
-    return `<style>@keyframes hkRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
-    <div style="position:relative;width:220px;height:220px;">
-      <svg width="220" height="220" viewBox="0 0 220 220" aria-label="Anillo gigante" style="animation:hkRingSpin ${spinSec}s linear infinite;filter:drop-shadow(0 0 16px rgba(0,184,255,${(0.2 + ratio * 0.55).toFixed(2)}));">
-        <circle cx="${cx}" cy="${cy}" r="62" fill="rgba(6,22,42,0.7)" stroke="rgba(42,223,255,0.35)" stroke-width="2"/>
-        ${segs.join('')}
-      </svg>
-      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
-        <div style="color:#67f2ff;font:900 28px monospace;text-shadow:0 0 14px #00b8ff;">${done}/${n}</div>
-        <div style="color:#bfefff;font:800 10px monospace;letter-spacing:.14em;">AZUL · EN GIRO</div>
-      </div>
-    </div>`;
+    return buildRingProgressSvg(completed, total, 200);
   }
 
-  _show({ key, kicker, title, visualHtml = '', rewardTag = '', rewardText = '', hook = '', duration = 5600, chordStep = 1, isFinal = false }) {
+  _show({ key, kicker, title, visualHtml = '', rewardTag = '', rewardText = '', hook = '', duration = 6200, chordStep = 1, isFinal = false, isRingCinema = false, onClose = null }) {
     const el = this._ensureOverlay();
     if (!el) return;
     if (key) {
@@ -125,6 +151,12 @@ export class MomentsOfWonder {
       saveSeen(this.seen);
     }
     this.active = true;
+    this._onClose = typeof onClose === 'function' ? onClose : null;
+    const center = el.querySelector('.hw-center');
+    if (center) {
+      center.style.marginTop = isRingCinema ? 'auto' : '0';
+      center.style.marginBottom = isRingCinema ? '22px' : '0';
+    }
     el.querySelector('.hw-kicker').textContent = kicker || 'MOMENT OF WONDER';
     el.querySelector('.hw-visual').innerHTML = visualHtml;
     el.querySelector('.hw-title').textContent = title || '';
@@ -134,7 +166,7 @@ export class MomentsOfWonder {
     el.style.opacity = '1';
     el.querySelector('.hw-bar-top').style.transform = 'translateY(0)';
     el.querySelector('.hw-bar-bot').style.transform = 'translateY(0)';
-    playWonderChord(chordStep, isFinal);
+    playWonderChord(chordStep, isFinal, isRingCinema);
     if (this._timer) clearTimeout(this._timer);
     this._timer = setTimeout(() => this.close(), duration);
   }
@@ -142,6 +174,11 @@ export class MomentsOfWonder {
   close() {
     if (this._timer) { clearTimeout(this._timer); this._timer = null; }
     this.active = false;
+    if (this._onClose) {
+      const cb = this._onClose;
+      this._onClose = null;
+      try { cb(); } catch (e) { /* noop */ }
+    }
     if (!this._el) return;
     this._el.style.opacity = '0';
     this._el.style.pointerEvents = 'none';
@@ -168,8 +205,9 @@ export class MomentsOfWonder {
     return true;
   }
 
-  // CINEMÁTICA DEL ANILLO GIGANTE: se enciende una luz nueva cada vez que completas una misión.
-  checkRingProgress(completed, total) {
+  // CINEMÁTICA REAL 3D DEL ANILLO GIGANTE: deja el centro despejado para admirar el anillo 3D
+  // iluminándose, tambaleándose y empezando a girar rumbo a Espiga.
+  checkRingProgress(completed, total, hooks = {}) {
     const done = Number(completed) || 0;
     const tot = Math.max(1, Number(total) || 10);
     if (this._lastHaloCompleted === null) {
@@ -187,19 +225,23 @@ export class MomentsOfWonder {
     const isFinal = done >= tot;
     const rw = VARIABLE_REWARDS[done % VARIABLE_REWARDS.length];
     const left = Math.max(0, tot - done);
+    const duration = isFinal ? 7800 : 6600;
+    if (hooks.onStart) hooks.onStart({ done, tot, duration, isFinal });
     this._show({
       key,
-      kicker: isFinal ? 'ANILLO DEL PRINCIPADO · RUMBO A ESPIGA' : 'ANILLO DEL PRINCIPADO · LUZ AZUL ACTIVADA',
-      title: isFinal ? 'El anillo gira por completo hacia Espiga' : `Luz azul ${done} de ${tot} · el anillo acelera`,
-      visualHtml: this._buildRingSvg(done, tot),
+      kicker: isFinal ? 'ANILLO DEL PRINCIPADO · RUMBO A ESPIGA' : `LUZ AZUL ${done}/${tot} · EL ANILLO DESPIERTA`,
+      title: isFinal ? 'El anillo gira por completo hacia Espiga' : 'Se ilumina… tambalea… y comienza a girar',
+      visualHtml: '',
       rewardTag: rw.tag,
       rewardText: rw.text,
       hook: isFinal
-        ? 'Hikland ya puede viajar hacia las dos estrellas de Espiga para compartir comercio con las civilizaciones vecinas.'
-        : `Faltan ${left} ${left === 1 ? 'luz' : 'luces'} para viajar hacia Espiga y compartir comercio con sus 2 estrellas.`,
-      duration: isFinal ? 7600 : 6000,
+        ? 'Hikland ya puede avanzar hacia las dos estrellas de Espiga y compartir comercio con las civilizaciones que viven allá.'
+        : `Faltan ${left} ${left === 1 ? 'luz' : 'luces'} para avanzar hacia Espiga. (Ve tu progreso 2D en el menú de Pausa)`,
+      duration,
       chordStep: done,
-      isFinal
+      isFinal,
+      isRingCinema: true,
+      onClose: () => { if (hooks.onEnd) hooks.onEnd(); }
     });
     return true;
   }

@@ -1770,6 +1770,15 @@
         <button class="btn" id="resume-btn" style="padding:10px 18px;font-weight:800;white-space:nowrap;">▶ Volver al juego</button>
       </div>
 
+      <div id="pause-ring-widget" style="display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(8,30,54,.85),rgba(6,16,30,.92));border:1px solid rgba(42,223,255,.35);border-radius:14px;padding:10px 14px;">
+        <div id="pause-ring-svg"></div>
+        <div style="min-width:0;">
+          <div style="color:#5ee7ff;font:800 .66rem monospace;letter-spacing:.12em;">ANILLO DEL PRINCIPADO · ESPIGA</div>
+          <div id="pause-ring-status" style="color:#eef7ff;font:800 .88rem system-ui;margin:2px 0;">0 / 10 luces encendidas</div>
+          <div style="color:#9fc2e6;font-size:.74rem;line-height:1.3;">Haz girar todo el anillo azul para avanzar hacia las 2 estrellas de Espiga y comerciar con sus civilizaciones.</div>
+        </div>
+      </div>
+
       <div class="pause-pair" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button class="btn ghost" id="pause-save">💾 Guardar (.hik)</button>
         <button class="btn ghost" id="pause-load">📂 Cargar (.hik)</button>
