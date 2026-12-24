@@ -2466,11 +2466,15 @@ function countCompletedStoryVoices() {
     ? dialogue.story.nodes.filter((n) => n && /^av\d+_/i.test(String(n.id || '')))
     : [];
   if (!nodes.length) return { done: 0, total: 12, next: null };
+  const skyAwakened = !!(soulSystem && soulSystem.state && soulSystem.state.sunNoticed)
+    || !!(momentsOfWonder && momentsOfWonder.seen && momentsOfWonder.seen.has('wonder_sky_0655'));
   let done = 0;
   let next = null;
   for (const n of nodes) {
     const flags = n.effects && Array.isArray(n.effects.setFlags) ? n.effects.setFlags : [];
-    const ok = flags.length > 0 && flags.every((f) => dialogue.hasFlag(f));
+    let ok = flags.length > 0 && flags.every((f) => dialogue.hasFlag(f));
+    // Una vez que el tiempo vuelve a avanzar (06:55 -> 06:56), la primera voz (Vigía) ya quedó superada.
+    if (!ok && n.id === 'av1_vigia' && skyAwakened) ok = true;
     if (ok) done++;
     else if (!next) next = n;
   }
@@ -2510,7 +2514,9 @@ function advanceMiztliToNextMission(silent = false) {
       });
       if (!silent) {
         setWaypoint(coords[0], coords[1], info.next.name, false);
-        showClueToast('🐱 Miztli · Nueva misión', `¡Luz ${info.done}/${info.total} encendida! Ahora sígueme hacia ${info.next.name}.`);
+        showClueToast('🐱 Miztli · Nueva pista', `¡Luz ${info.done}/${info.total} encendida! Ahora sígueme hacia ${info.next.name}.`);
+      } else if (!state.waypoint || state.waypoint.name === 'Vigía del Amanecer') {
+        setWaypoint(coords[0], coords[1], info.next.name, false);
       }
     }
   } else {
@@ -7417,7 +7423,11 @@ function loop(external = false) {
         state._skyLookTime = (state._skyLookTime || 0) + dt;
         if (state._skyLookTime >= 1.15) {
           soulSystem.markSunNoticed('sky');
+          if (dialogue && !dialogue.hasFlag('hablo_vigia')) {
+            dialogue.setFlag('hablo_vigia', true);
+          }
           if (momentsOfWonder) momentsOfWonder.triggerSkyAwakening();
+          advanceMiztliToNextMission(false);
           state._skyLookTime = 0;
         }
       } else {
@@ -10856,7 +10866,12 @@ function buildNpcMemoryLine() {
 
 function applyChoices(choice) {
   if (choice.action === 'askPetClue') {
+    const d = state.dialogueState;
+    if (d && d.node && dialogue && typeof dialogue.completeNode === 'function') {
+      dialogue.completeNode(d.node);
+    }
     closeDialogue(true);
+    advanceMiztliToNextMission(false);
     setTimeout(() => { tryAskPetClue(); }, 60);
     return;
   }
