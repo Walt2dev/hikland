@@ -1105,12 +1105,16 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
     }
     if (magitechState) {
       const s = magitechState;
-      const targetActivation = s.activated ? 1 : 0;
-      s.activation += (targetActivation - s.activation) * Math.min(1, step * 1.6);
-      if (s.activation < 0.001 && !s.activated) s.activation = 0;
-      const targetSpin = s.activated ? 1 : 0;
-      s.spin += (targetSpin - s.spin) * Math.min(1, step * 1.1);
-      const spinSpeed = s.spin * 0.075;
+      const doneCount = s.missionLights ? s.missionLights.filter((l) => l.on).length : 0;
+      const totalCount = (s.missionLights && s.missionLights.length) || 1;
+      const progressRatio = s.activated ? 1 : Math.max(0, Math.min(1, doneCount / totalCount));
+      // Cada misión completada ilumina un poco más en azul y acelera suavemente el giro (sin exagerar).
+      const targetActivation = s.activated ? 1 : progressRatio;
+      s.activation += (targetActivation - s.activation) * Math.min(1, step * 1.4);
+      if (s.activation < 0.001 && targetActivation === 0) s.activation = 0;
+      const targetSpin = progressRatio > 0 ? (0.18 + progressRatio * 0.82) : 0;
+      s.spin += (targetSpin - s.spin) * Math.min(1, step * 0.9);
+      const spinSpeed = s.spin * 0.095;
       if (s.ringRoot) s.ringRoot.rotation.z += step * spinSpeed * 0.35;
       if (s.outer) s.outer.rotation.z += step * spinSpeed * 0.8;
       if (s.inner) s.inner.rotation.z -= step * spinSpeed;
@@ -1142,10 +1146,7 @@ export function createPrincipadoExpansion({ scene, terrain, world, camera = null
       if (s.baseRing) s.baseRing.visible = activation > 0.02;
       if (s.beaconLight) s.beaconLight.intensity = s.beaconLightBase * activation * pulse;
     }
-    if (camera && camera.far < 2200) {
-      camera.far = 2200;
-      camera.updateProjectionMatrix();
-    }
+    // Respeta camera.far configurado por graphics.js (evita expandir el frustum a 2200m cada frame).
   }
 
   function dispose() {

@@ -89,6 +89,8 @@ export class MomentsOfWonder {
   _buildRingSvg(completed, total) {
     const n = Math.max(1, Number(total) || 10);
     const done = Math.max(0, Math.min(n, Number(completed) || 0));
+    const ratio = done / n;
+    const spinSec = Math.max(6, 26 - ratio * 18).toFixed(1);
     const cx = 110, cy = 110, r = 82;
     const segs = [];
     for (let i = 0; i < n; i++) {
@@ -98,16 +100,21 @@ export class MomentsOfWonder {
       const x2 = cx + Math.cos(a1) * r, y2 = cy + Math.sin(a1) * r;
       const lit = i < done;
       const isNew = i === done - 1;
-      const color = isNew ? '#ffd166' : (lit ? '#5ee7ff' : 'rgba(255,255,255,0.16)');
-      const width = isNew ? 13 : (lit ? 10 : 7);
-      segs.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${isNew ? ' style="filter:drop-shadow(0 0 8px #ffd166)"' : ''}/>`);
+      const color = isNew ? '#67f2ff' : (lit ? '#00b8ff' : 'rgba(255,255,255,0.16)');
+      const width = isNew ? 14 : (lit ? 10 : 7);
+      segs.push(`<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"${isNew ? ' style="filter:drop-shadow(0 0 10px #2adfff)"' : ''}/>`);
     }
-    return `<svg width="220" height="220" viewBox="0 0 220 220" aria-label="Anillo gigante">
-      <circle cx="${cx}" cy="${cy}" r="62" fill="rgba(6,16,30,0.65)" stroke="rgba(94,231,255,0.22)" stroke-width="1.5"/>
-      ${segs.join('')}
-      <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#ffe6b0" font-family="monospace" font-size="28" font-weight="800">${done}/${n}</text>
-      <text x="${cx}" y="${cy + 18}" text-anchor="middle" fill="#8fd8ff" font-family="monospace" font-size="10" font-weight="700" letter-spacing="1.5">LUCES</text>
-    </svg>`;
+    return `<style>@keyframes hkRingSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+    <div style="position:relative;width:220px;height:220px;">
+      <svg width="220" height="220" viewBox="0 0 220 220" aria-label="Anillo gigante" style="animation:hkRingSpin ${spinSec}s linear infinite;filter:drop-shadow(0 0 16px rgba(0,184,255,${(0.2 + ratio * 0.55).toFixed(2)}));">
+        <circle cx="${cx}" cy="${cy}" r="62" fill="rgba(6,22,42,0.7)" stroke="rgba(42,223,255,0.35)" stroke-width="2"/>
+        ${segs.join('')}
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+        <div style="color:#67f2ff;font:900 28px monospace;text-shadow:0 0 14px #00b8ff;">${done}/${n}</div>
+        <div style="color:#bfefff;font:800 10px monospace;letter-spacing:.14em;">AZUL · EN GIRO</div>
+      </div>
+    </div>`;
   }
 
   _show({ key, kicker, title, visualHtml = '', rewardTag = '', rewardText = '', hook = '', duration = 5600, chordStep = 1, isFinal = false }) {
@@ -182,13 +189,15 @@ export class MomentsOfWonder {
     const left = Math.max(0, tot - done);
     this._show({
       key,
-      kicker: isFinal ? 'ANILLO DEL ETERNO AHORA · COMPLETADO' : 'MOMENT OF WONDER · NUEVA LUZ ENCENDIDA',
-      title: isFinal ? 'Todas las luces del anillo despiertan' : `Luz ${done} de ${tot} encendida`,
+      kicker: isFinal ? 'ANILLO DEL PRINCIPADO · RUMBO A ESPIGA' : 'ANILLO DEL PRINCIPADO · LUZ AZUL ACTIVADA',
+      title: isFinal ? 'El anillo gira por completo hacia Espiga' : `Luz azul ${done} de ${tot} · el anillo acelera`,
       visualHtml: this._buildRingSvg(done, tot),
       rewardTag: rw.tag,
       rewardText: rw.text,
-      hook: isFinal ? 'Ve al corazón del Anillo para descubrir qué aguarda.' : `Faltan ${left} ${left === 1 ? 'luz' : 'luces'} para despertar el Anillo completo.`,
-      duration: isFinal ? 7000 : 5400,
+      hook: isFinal
+        ? 'Hikland ya puede viajar hacia las dos estrellas de Espiga para compartir comercio con las civilizaciones vecinas.'
+        : `Faltan ${left} ${left === 1 ? 'luz' : 'luces'} para viajar hacia Espiga y compartir comercio con sus 2 estrellas.`,
+      duration: isFinal ? 7600 : 6000,
       chordStep: done,
       isFinal
     });
