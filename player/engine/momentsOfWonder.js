@@ -120,10 +120,10 @@ export class MomentsOfWonder {
     if (this._el || typeof document === 'undefined') return this._el;
     const wrap = document.createElement('div');
     wrap.id = 'hk-wonder-overlay';
-    wrap.style.cssText = 'position:fixed;inset:0;z-index:19000;pointer-events:none;opacity:0;transition:opacity 0.55s ease;display:flex;flex-direction:column;justify-content:space-between;font-family:system-ui,sans-serif;';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:19000;pointer-events:none;visibility:hidden;opacity:0;transition:opacity 0.55s ease;display:flex;flex-direction:column;justify-content:space-between;font-family:system-ui,sans-serif;';
     wrap.innerHTML = `
       <div class="hw-bar-top" style="height:11vh;background:linear-gradient(180deg,rgba(4,7,14,.96),rgba(4,7,14,.82));transform:translateY(-100%);transition:transform .55s ease;"></div>
-      <div class="hw-center" style="text-align:center;padding:0 24px;color:#fff7e6;text-shadow:0 4px 24px rgba(0,0,0,.9);pointer-events:auto;">
+      <div class="hw-center" style="text-align:center;padding:0 24px;color:#fff7e6;text-shadow:0 4px 24px rgba(0,0,0,.9);pointer-events:none;">
         <div class="hw-kicker" style="font:800 11px monospace;letter-spacing:.26em;color:#5ee7ff;margin-bottom:8px;"></div>
         <div class="hw-visual" style="margin:0 auto 12px;display:flex;justify-content:center;"></div>
         <h2 class="hw-title" style="margin:0 0 8px;font-size:clamp(1.4rem,3vw,2.2rem);font-weight:800;color:#ffe6b0;"></h2>
@@ -162,7 +162,9 @@ export class MomentsOfWonder {
     el.querySelector('.hw-title').textContent = title || '';
     el.querySelector('.hw-reward').innerHTML = rewardTag ? `<b style="color:#ffd166;">${rewardTag}:</b> ${rewardText}` : rewardText;
     el.querySelector('.hw-hook').textContent = hook || '';
+    el.style.visibility = 'visible';
     el.style.pointerEvents = 'auto';
+    if (center) center.style.pointerEvents = 'auto';
     el.style.opacity = '1';
     el.querySelector('.hw-bar-top').style.transform = 'translateY(0)';
     el.querySelector('.hw-bar-bot').style.transform = 'translateY(0)';
@@ -182,6 +184,9 @@ export class MomentsOfWonder {
     if (!this._el) return;
     this._el.style.opacity = '0';
     this._el.style.pointerEvents = 'none';
+    this._el.style.visibility = 'hidden';
+    const center = this._el.querySelector('.hw-center');
+    if (center) center.style.pointerEvents = 'none';
     this._el.querySelector('.hw-bar-top').style.transform = 'translateY(-100%)';
     this._el.querySelector('.hw-bar-bot').style.transform = 'translateY(100%)';
   }

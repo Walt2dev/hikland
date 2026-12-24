@@ -131,7 +131,7 @@ import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';
 import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
-import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.js';
+import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.js?v=20261231clickfix';
 import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js';
 import { GolemsCitySystem } from './engine/golemsCity.js';
 import { ChessPlazaSystem } from './engine/chessPlaza.js';
