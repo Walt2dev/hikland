@@ -114,6 +114,26 @@ export class NahualGuide {
     this.skyStareTimer = 0;
     this.valleyMeowTimer = 4;
     this.valleyLitAmount = 0;
+    this._trailGeo = new THREE.CircleGeometry(0.32, 10);
+    this._trailGeo.rotateX(-Math.PI / 2);
+    this._trailDots = [];
+    this._trailTimer = 0;
+    this._trailCursor = 0;
+    for (let i = 0; i < 28; i++) {
+      const m = new THREE.Mesh(
+        this._trailGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0x2adfff,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      m.visible = false;
+      this.scene.add(m);
+      this._trailDots.push({ mesh: m, life: 0, maxLife: 7.5 });
+    }
 
     this.api = createNahualForm('gato', { seed: 7, variant: options.variant ?? 0 });
     this.group = this.api.group;
@@ -366,11 +386,27 @@ export class NahualGuide {
     }
 
     const yaw = Number.isFinite(p.yaw) ? p.yaw : 0;
-    // Distancia emocional: muy cerca si tocas música o está cariñosa; lejos si está asustada
-    const followDist = ctx.playingMusic ? 0.95 : (mood === 'carinoso' ? 1.15 : (mood === 'asustado' ? 4.4 : 1.75));
-    const sideOff = ctx.playingMusic ? 0.45 : (mood === 'asustado' ? 1.8 : 0.95);
-    const tx = p.x - Math.sin(yaw) * followDist + Math.cos(yaw) * sideOff;
-    const tz = p.z - Math.cos(yaw) * followDist - Math.sin(yaw) * sideOff;
+    // Guía fluorescente: si hay objetivo activo, Miztli se adelanta hacia él dejando un rastro luminoso en el suelo.
+    const rawTarget = (this.objective && Array.isArray(this.objective.target) && this.objective.target.length >= 2)
+      ? this.objective.target
+      : null;
+    const gdx = rawTarget ? (rawTarget[0] - p.x) : 0;
+    const gdz = rawTarget ? (rawTarget[1] - p.z) : 0;
+    const gDist = rawTarget ? Math.hypot(gdx, gdz) : Infinity;
+    const guiding = !!(rawTarget && gDist > 4.2 && gDist < 260 && !ctx.playingMusic);
+
+    let tx, tz;
+    if (guiding) {
+      const lead = Math.min(gDist - 1.2, 8.5);
+      tx = p.x + (gdx / gDist) * lead;
+      tz = p.z + (gdz / gDist) * lead;
+    } else {
+      // Distancia emocional: muy cerca si tocas música o está cariñosa; lejos si está asustada
+      const followDist = ctx.playingMusic ? 0.95 : (mood === 'carinoso' ? 1.15 : (mood === 'asustado' ? 4.4 : 1.75));
+      const sideOff = ctx.playingMusic ? 0.45 : (mood === 'asustado' ? 1.8 : 0.95);
+      tx = p.x - Math.sin(yaw) * followDist + Math.cos(yaw) * sideOff;
+      tz = p.z - Math.cos(yaw) * followDist - Math.sin(yaw) * sideOff;
+    }
     let ground = p.y;
     try {
       ground = this.world && this.world.getGround ? this.world.getGround(tx, tz, p.y + 2) : p.y;
@@ -386,7 +422,7 @@ export class NahualGuide {
     if (dist > 34) {
       this.group.position.set(tx, ty, tz);
     } else if (dist > 0.08) {
-      const speed = dist > 8 ? 12 : 5.2;
+      const speed = guiding ? 6.8 : (dist > 8 ? 12 : 5.2);
       const step = Math.min(dist, speed * dt);
       this.group.position.x += (dx / dist) * step;
       this.group.position.z += (dz / dist) * step;
@@ -396,6 +432,41 @@ export class NahualGuide {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.group.rotation.y += diff * Math.min(1, dt * 9);
+    } else if (guiding) {
+      // Espera al jugador mirándolo para invitarlo a seguir el rastro
+      const lookYaw = Math.atan2(p.x - this.group.position.x, p.z - this.group.position.z);
+      let diff = lookYaw - this.group.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.group.rotation.y += diff * Math.min(1, dt * 6);
+    }
+
+    // Rastro fluorescente en el suelo mientras Miztli guía al objetivo
+    if (this._trailDots && this._trailDots.length) {
+      this._trailTimer += dt;
+      if (guiding && this._trailTimer >= 0.36) {
+        this._trailTimer = 0;
+        const dot = this._trailDots[this._trailCursor];
+        this._trailCursor = (this._trailCursor + 1) % this._trailDots.length;
+        const gy = this.group.position.y + 0.06;
+        dot.mesh.position.set(this.group.position.x, gy, this.group.position.z);
+        dot.mesh.scale.setScalar(0.9);
+        dot.mesh.visible = true;
+        dot.life = 0;
+      }
+      for (let i = 0; i < this._trailDots.length; i++) {
+        const d = this._trailDots[i];
+        if (!d.mesh.visible) continue;
+        d.life += dt;
+        const frac = d.life / d.maxLife;
+        if (frac >= 1) {
+          d.mesh.visible = false;
+          d.mesh.material.opacity = 0;
+        } else {
+          d.mesh.material.opacity = (1 - frac) * 0.78;
+          d.mesh.scale.setScalar(0.85 + Math.sin(this.time * 5 + i) * 0.14);
+        }
+      }
     }
     this.group.scale.setScalar(0.42);
     if (this.api) {
@@ -450,6 +521,17 @@ export class NahualGuide {
       this.revealBeacon.geometry.dispose();
       this.revealBeacon.material.dispose();
       this.revealBeacon = null;
+    }
+    if (this._trailDots) {
+      for (const d of this._trailDots) {
+        if (d.mesh.parent) d.mesh.parent.remove(d.mesh);
+        if (d.mesh.material) d.mesh.material.dispose();
+      }
+      this._trailDots = [];
+    }
+    if (this._trailGeo) {
+      this._trailGeo.dispose();
+      this._trailGeo = null;
     }
     if (this.light) this.light = null;
     if (this.chip) this.chip.remove();

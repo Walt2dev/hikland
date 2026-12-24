@@ -1631,7 +1631,9 @@ async function buildWorld(opts = {}) {
         'Rescata mascotas de noche, déjalas en casas (Aura Verde) y véndelas (Aura Morada).',
         'Lee las 7 constelaciones en el Observatorio y escucha a los nahuales.'
       ],
-      hint: 'Miztli reacciona a tus decisiones, guarda memoria de tus últimas 5 acciones y te traerá pistas si cuidas del mundo.'
+      hint: 'Sigue el rastro fluorescente de Miztli hasta el Vigía del Amanecer (22, -12) para despertar la primera luz azul del Anillo.',
+      target: [22, -12],
+      targetName: 'Vigía del Amanecer'
     });
   }
   houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate, soul: soulSystem });
