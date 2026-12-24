@@ -3,7 +3,7 @@
 // cabello 3D fluido, ojos, ropa superior/inferior, calzado y accesorios).
 
 import * as THREE from 'three';
-import { createDixarHumanoid } from './dixarHumanoid.js?v=20261224dixar3d';
+import { createDixarHumanoid } from './dixarHumanoid.js?v=20261230pop3d';
 
 const STORAGE_KEY = 'hikland_player_dixar_profile_v1';
 

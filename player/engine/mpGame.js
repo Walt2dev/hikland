@@ -30,7 +30,7 @@ import { PerformanceMonitor } from './performance.js';
 import { createSky } from './sky.js';
 import { dampAngle } from './cameraFollow.js';
 import { SeasonClock, seasonFromDayTime } from './seasons.js';
-import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './nahual.js?v=20261210';
+import { createNahualForm, NAHUAL_FORMS, NAHUAL_INFO } from './nahual.js?v=20261230pop3d';
 import { createWeather } from './weather.js';
 import { AudioManager } from './audio.js';
 import { loadAudio, saveAudio, normalizeAudio } from './audioSettings.js';

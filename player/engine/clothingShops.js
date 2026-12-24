@@ -10,7 +10,7 @@ import {
   CSS_PATTERN_OPTIONS,
   CLOTH_SWATCHES,
   cssPatternStyle
-} from './playerCustomizer.js?v=20261224customizer';
+} from './playerCustomizer.js?v=20261230pop3d';
 
 const STORAGE_PREFIX = 'hikland_clothing_shops_v2_';
 
