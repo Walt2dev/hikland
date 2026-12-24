@@ -298,6 +298,7 @@ function buildGato(mat, opts = {}) {
   const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const noseMat = new THREE.MeshBasicMaterial({ color: 0xff7da8 });
 
+  const eyePairs = [];
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(geos.ear, mat);
     ear.position.set(s * 0.115, 0.76, 0.35);
@@ -310,7 +311,7 @@ function buildGato(mat, opts = {}) {
     innerEar.rotation.z = s * 0.26;
     motionRoot.add(innerEar);
 
-    // Ojos grandes tiernos estilo Pop 3D + brillo blanco
+    // Ojos grandes tiernos estilo Pop 3D + brillo blanco (animables para parpadeo lento)
     const eye = new THREE.Mesh(geos.eye, eyeMat);
     eye.position.set(s * 0.088, 0.605, 0.535);
     eye.rotation.y = s * 0.24;
@@ -319,6 +320,7 @@ function buildGato(mat, opts = {}) {
     const hi = new THREE.Mesh(geos.catchlight, sparkleMat);
     hi.position.set(s * 0.082 + 0.012, 0.622, 0.552);
     motionRoot.add(hi);
+    eyePairs.push({ eye, hi });
   }
 
   // Nariz triangular rosita
@@ -354,13 +356,29 @@ function buildGato(mat, opts = {}) {
     }
   }
 
+  // Mariposa/luciérnaga brillante para la conducta "chase_bug" (geometría mínima, 0 luces)
+  const butterfly = new THREE.Group();
+  butterfly.visible = false;
+  const wingGeo = new THREE.CircleGeometry(0.085, 6);
+  const wingMat = new THREE.MeshBasicMaterial({ color: 0xffe066, side: THREE.DoubleSide });
+  const wL = new THREE.Mesh(wingGeo, wingMat); wL.position.x = -0.055;
+  const wR = new THREE.Mesh(wingGeo, wingMat); wR.position.x = 0.055;
+  butterfly.add(wL, wR);
+  group.add(butterfly);
+
   finishGroup(group);
 
+  const IDLE_BEHAVIORS = ['slow_blink', 'belly_sleep', 'kneading', 'groom_back', 'chase_bug'];
+  let idleTime = 0;
+  let idleIdx = Math.floor(Math.random() * IDLE_BEHAVIORS.length);
+  let idleCycle = 0;
+  let activeBehavior = null;
   let phase = 0;
   let time = 0;
   return {
     group,
     variant,
+    getIdleBehavior: () => activeBehavior,
     update: (dt, motion = {}) => {
       time += dt;
       // Pulso lento de color neón alebrije con fase propia (sin luces dinámicas ni bloom).
@@ -374,10 +392,82 @@ function buildGato(mat, opts = {}) {
       const speed = motion.speed || 0;
       phase += speed * dt * 4.1;
 
+      const isCalmIdle = state === 'idle' && speed < 0.15;
+      if (isCalmIdle) {
+        idleTime += dt;
+        if (idleTime > 2.2) {
+          idleCycle += dt;
+          if (idleCycle > 6.5) {
+            idleCycle = 0;
+            idleIdx = (idleIdx + 1) % IDLE_BEHAVIORS.length;
+          }
+          activeBehavior = IDLE_BEHAVIORS[idleIdx];
+        } else {
+          activeBehavior = null;
+        }
+      } else {
+        idleTime = 0;
+        idleCycle = 0;
+        activeBehavior = null;
+      }
+
       let bob = 0;
       let legSwing = 0;
       let crouch = 0;
-      if (state === 'walk') {
+      let rollZ = 0;
+      let yawY = 0;
+      let eyeScaleY = 1;
+      let bodyScaleX = 1;
+      let bodyScaleZ = 1;
+      let flRot = null; // patas delanteras: indices 1 (izq) y 3 (der)
+      let frRot = null;
+      butterfly.visible = false;
+
+      if (activeBehavior === 'slow_blink') {
+        // 1) Te mira y cierra lentamente los ojos en señal de confianza
+        bob = -0.04 + Math.sin(time * 1.4) * 0.01;
+        crouch = 0.08;
+        const slow = 0.5 + 0.5 * Math.sin(idleCycle * 1.7);
+        eyeScaleY = 0.12 + slow * 0.88;
+      } else if (activeBehavior === 'belly_sleep') {
+        // 2) Se duerme exponiendo el abdomen
+        bob = -0.11 + Math.sin(time * 1.3) * 0.012;
+        rollZ = 2.08;
+        eyeScaleY = 0.10;
+        const br = Math.sin(time * 1.35);
+        bodyScaleX = 1 + br * 0.05;
+        bodyScaleZ = 1 + br * 0.04;
+      } else if (activeBehavior === 'kneading') {
+        // 3) Amasa con sus patitas delanteras
+        bob = -0.05 + Math.sin(time * 2.2) * 0.012;
+        flRot = -0.25 + Math.sin(time * 4.2) * 0.42;
+        frRot = -0.25 - Math.sin(time * 4.2) * 0.42;
+        eyeScaleY = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 1.1));
+      } else if (activeBehavior === 'groom_back') {
+        // 4) Se sienta dándote la espalda y se acicala con la patita
+        bob = -0.055;
+        yawY = Math.PI;
+        crouch = 0.16;
+        frRot = -1.25 + Math.sin(time * 5.2) * 0.34;
+        eyeScaleY = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time * 1.5));
+      } else if (activeBehavior === 'chase_bug') {
+        // 5) Persigue jugando una mariposa / insecto luminoso
+        butterfly.visible = true;
+        const ba = time * 2.4;
+        const bx = Math.sin(ba) * 0.85;
+        const bz = 0.65 + Math.sin(ba * 2) * 0.32;
+        const by = 0.82 + Math.sin(ba * 3.1) * 0.18;
+        butterfly.position.set(bx, by, bz);
+        butterfly.rotation.y = Math.atan2(Math.cos(ba) * 0.85, Math.cos(ba * 2) * 0.64);
+        const flap = Math.sin(time * 26) * 0.85;
+        wL.rotation.y = flap;
+        wR.rotation.y = -flap;
+        yawY = Math.atan2(bx, bz) * 0.7;
+        bob = Math.abs(Math.sin(time * 6.0)) * 0.11;
+        flRot = -0.65 + Math.sin(time * 7.2) * 0.45;
+        frRot = -0.45 - Math.sin(time * 7.2) * 0.45;
+        crouch = -0.10;
+      } else if (state === 'walk') {
         legSwing = Math.sin(phase) * 0.45;
         bob = Math.abs(Math.sin(phase)) * 0.035;
       } else if (state === 'run') {
@@ -392,13 +482,22 @@ function buildGato(mat, opts = {}) {
         bob = Math.sin(time * 1.6) * 0.012;
       }
 
+      for (const ep of eyePairs) {
+        ep.eye.scale.y = lerpAngle(ep.eye.scale.y, eyeScaleY, dt * 8);
+        ep.hi.visible = ep.eye.scale.y > 0.35;
+      }
+
       legs[0].rotation.x = lerpAngle(legs[0].rotation.x, legSwing, dt * 11);
-      legs[1].rotation.x = lerpAngle(legs[1].rotation.x, -legSwing, dt * 11);
+      legs[1].rotation.x = lerpAngle(legs[1].rotation.x, flRot !== null ? flRot : -legSwing, dt * 11);
       legs[2].rotation.x = lerpAngle(legs[2].rotation.x, -legSwing, dt * 11);
-      legs[3].rotation.x = lerpAngle(legs[3].rotation.x, legSwing, dt * 11);
-      tail.rotation.z = lerpAngle(tail.rotation.z, Math.sin(time * 2.6) * 0.5, dt * 9);
-      motionRoot.position.y = bob;
-      motionRoot.rotation.x = lerpAngle(motionRoot.rotation.x, crouch, dt * 8);
+      legs[3].rotation.x = lerpAngle(legs[3].rotation.x, frRot !== null ? frRot : legSwing, dt * 11);
+      tail.rotation.z = lerpAngle(tail.rotation.z, Math.sin(time * (activeBehavior === 'chase_bug' ? 6.0 : 2.6)) * 0.5, dt * 9);
+      motionRoot.position.y = lerpAngle(motionRoot.position.y, bob, dt * 7);
+      motionRoot.rotation.x = lerpAngle(motionRoot.rotation.x, crouch, dt * 6);
+      motionRoot.rotation.z = lerpAngle(motionRoot.rotation.z, rollZ, dt * 4.5);
+      motionRoot.rotation.y = lerpAngle(motionRoot.rotation.y, yawY, dt * 4.5);
+      motionRoot.scale.x = lerpAngle(motionRoot.scale.x, bodyScaleX, dt * 5);
+      motionRoot.scale.z = lerpAngle(motionRoot.scale.z, bodyScaleZ, dt * 5);
     },
     dispose: () => group.traverse(disposeNode)
   };

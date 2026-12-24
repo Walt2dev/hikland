@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createNahualForm } from './nahual.js?v=20261230pop3d';
+import { createNahualForm } from './nahual.js?v=20261231miztli';
 
 const GUIDE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9 5.5 3 10 7h4l4.5-4L20 9v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><circle cx="9" cy="13" r=".8" fill="currentColor"/><circle cx="15" cy="13" r=".8" fill="currentColor"/><path d="M10 16h4"/></svg>';
 
