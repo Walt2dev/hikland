@@ -134,12 +134,34 @@ let _sharedGatoGeos = null;
 function getSharedGatoGeometries() {
   if (_sharedGatoGeos) return _sharedGatoGeos;
   const mark = (g) => { g.userData.shared = true; return g; };
+  // Geometrías Low-Poly Pop 3D compartidas por las 8 variantes alebrije (cero duplicación de buffers).
+  const body = new THREE.SphereGeometry(0.24, 10, 8);
+  body.scale(0.88, 0.72, 1.56);
+  const head = new THREE.SphereGeometry(0.185, 10, 8);
+  head.scale(1.12, 0.96, 1.02);
+  const ear = new THREE.ConeGeometry(0.068, 0.165, 4);
+  const innerEar = new THREE.ConeGeometry(0.036, 0.10, 4);
+  const eye = new THREE.SphereGeometry(0.036, 8, 6);
+  eye.scale(0.95, 1.15, 0.45);
+  const catchlight = new THREE.SphereGeometry(0.012, 6, 5);
+  const nose = new THREE.ConeGeometry(0.022, 0.026, 3);
+  nose.rotateX(Math.PI * 0.5);
+  const tailSeg = new THREE.CylinderGeometry(0.028, 0.038, 0.24, 6);
+  tailSeg.rotateX(Math.PI * 0.42);
+  const leg = new THREE.CylinderGeometry(0.044, 0.034, 0.30, 6);
+  const paw = new THREE.SphereGeometry(0.042, 7, 5);
+  paw.scale(1.0, 0.62, 1.22);
   _sharedGatoGeos = {
-    body: mark(new THREE.BoxGeometry(0.4, 0.3, 0.74)),
-    head: mark(new THREE.BoxGeometry(0.26, 0.24, 0.26)),
-    ear: mark(new THREE.ConeGeometry(0.07, 0.16, 4)),
-    tail: mark(new THREE.BoxGeometry(0.07, 0.07, 0.4)),
-    leg: mark(new THREE.BoxGeometry(0.09, 0.34, 0.09))
+    body: mark(body),
+    head: mark(head),
+    ear: mark(ear),
+    innerEar: mark(innerEar),
+    eye: mark(eye),
+    catchlight: mark(catchlight),
+    nose: mark(nose),
+    tail: mark(tailSeg),
+    leg: mark(leg),
+    paw: mark(paw)
   };
   return _sharedGatoGeos;
 }
@@ -263,34 +285,70 @@ function buildGato(mat, opts = {}) {
   group.add(motionRoot);
 
   const body = new THREE.Mesh(geos.body, mat);
-  body.position.y = 0.44;
+  body.position.set(0, 0.42, -0.02);
   motionRoot.add(body);
 
   const head = new THREE.Mesh(geos.head, mat);
-  head.position.set(0, 0.58, 0.42);
+  head.position.set(0, 0.59, 0.37);
   motionRoot.add(head);
+
+  // Materiales expresivos ligeros (compartidos en el gatito, sin texturas ni luces)
+  const earPinkMat = new THREE.MeshBasicMaterial({ color: 0xffa8c5 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0b1220 });
+  const sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const noseMat = new THREE.MeshBasicMaterial({ color: 0xff7da8 });
+
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(geos.ear, mat);
-    ear.position.set(s * 0.09, 0.76, 0.4);
-    ear.rotation.z = s * 0.18;
+    ear.position.set(s * 0.115, 0.76, 0.35);
+    ear.rotation.z = s * 0.26;
+    ear.rotation.y = s * 0.2;
     motionRoot.add(ear);
+
+    const innerEar = new THREE.Mesh(geos.innerEar, earPinkMat);
+    innerEar.position.set(s * 0.118, 0.75, 0.382);
+    innerEar.rotation.z = s * 0.26;
+    motionRoot.add(innerEar);
+
+    // Ojos grandes tiernos estilo Pop 3D + brillo blanco
+    const eye = new THREE.Mesh(geos.eye, eyeMat);
+    eye.position.set(s * 0.088, 0.605, 0.535);
+    eye.rotation.y = s * 0.24;
+    motionRoot.add(eye);
+
+    const hi = new THREE.Mesh(geos.catchlight, sparkleMat);
+    hi.position.set(s * 0.082 + 0.012, 0.622, 0.552);
+    motionRoot.add(hi);
   }
 
+  // Nariz triangular rosita
+  const nose = new THREE.Mesh(geos.nose, noseMat);
+  nose.position.set(0, 0.555, 0.562);
+  motionRoot.add(nose);
+
+  // Cola grácil articulada en 2 segmentos
   const tail = new THREE.Group();
-  tail.position.set(0, 0.5, -0.4);
-  const tailMesh = new THREE.Mesh(geos.tail, mat);
-  tailMesh.position.z = -0.18;
-  tail.add(tailMesh);
+  tail.position.set(0, 0.48, -0.35);
+  const tailBase = new THREE.Mesh(geos.tail, mat);
+  tailBase.position.set(0, 0.06, -0.10);
+  const tailTip = new THREE.Mesh(geos.tail, mat);
+  tailTip.position.set(0, 0.20, -0.22);
+  tailTip.rotation.x = 0.58;
+  tailTip.scale.setScalar(0.82);
+  tail.add(tailBase, tailTip);
   motionRoot.add(tail);
 
+  // Patas estilizadas con almohadillas suaves
   const legs = [];
   for (const s of [-1, 1]) {
     for (const f of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(s * 0.14, 0.32, f * 0.26);
+      pivot.position.set(s * 0.125, 0.30, f * 0.22);
       const leg = new THREE.Mesh(geos.leg, mat);
-      leg.position.y = -0.17;
-      pivot.add(leg);
+      leg.position.y = -0.15;
+      const paw = new THREE.Mesh(geos.paw, mat);
+      paw.position.set(0, -0.29, 0.025);
+      pivot.add(leg, paw);
       motionRoot.add(pivot);
       legs.push(pivot);
     }
