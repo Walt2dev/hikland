@@ -221,6 +221,9 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
 
   const upperBody = new THREE.Group();
   upperBody.position.set(0, 0.07, 0);
+  // Solo chestGroup se expande al respirar (brazos, cuello y cabeza NO se deforman!)
+  const chestGroup = new THREE.Group();
+  upperBody.add(chestGroup);
   const innerRings = isF ? [
     { y: 0, rx: 0.130 * b, rz: 0.094 * b, oz: -0.004 }, { y: 0.13, rx: 0.152 * b, rz: 0.118 * b, oz: 0.008 },
     { y: 0.25, rx: 0.180 * b, rz: 0.152 * b, oz: 0.024 }, { y: 0.38, rx: sh * 0.92, rz: 0.118 * b, oz: 0.004 }, { y: 0.44, rx: 0.114 * b, rz: 0.090 * b, oz: -0.004 }
@@ -230,28 +233,28 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   ];
 
   if (isCasual) {
-    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, jacketHex, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
-    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat); rib.position.set(0, 0.44, 0.002); upperBody.add(rib);
+    chestGroup.add(new THREE.Mesh(tubeAO(innerRings, 12, jacketHex, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
+    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat); rib.position.set(0, 0.44, 0.002); chestGroup.add(rib);
   } else {
-    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.inner, (x, y) => 0.94 + y * 0.16), innerMat));
+    chestGroup.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.inner, (x, y) => 0.94 + y * 0.16), innerMat));
     const openHalf = isFormal ? 16 : 28;
-    upperBody.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, jacketHex, (x, y) => 0.88 + y * 0.25), jackMat));
+    chestGroup.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, jacketHex, (x, y) => 0.88 + y * 0.25), jackMat));
     for (const s of [-1, 1]) {
       const lapel = new THREE.Mesh(beveledBox(isFormal ? 0.062 : 0.052, isFormal ? 0.175 : 0.135, 0.032, 0.012, 0.007, jacketHex, () => 1.02), jackMat);
       lapel.position.set(s * (isFormal ? 0.064 : 0.088), isFormal ? 0.355 : 0.375, 0.120 * b);
       lapel.rotation.z = s * (isFormal ? 0.20 : 0.26); lapel.rotation.y = s * 0.32;
-      upperBody.add(lapel);
+      chestGroup.add(lapel);
     }
     const backCollar = new THREE.Mesh(beveledBox(0.19, 0.062, 0.048, 0.018, 0.009, jacketHex, () => 0.94), jackMat);
-    backCollar.position.set(0, 0.435, -0.095); upperBody.add(backCollar);
+    backCollar.position.set(0, 0.435, -0.095); chestGroup.add(backCollar);
     if (isFormal) {
       const tieMat = makeMat(accentHex, { roughness: 0.45 });
       if (isF) {
         const nk = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.009, 6, 14), tieMat);
-        nk.rotation.x = Math.PI * 0.42; nk.position.set(0, 0.415, 0.028); upperBody.add(nk);
+        nk.rotation.x = Math.PI * 0.42; nk.position.set(0, 0.415, 0.028); chestGroup.add(nk);
       } else {
         const blade = new THREE.Mesh(beveledBox(0.036, 0.23, 0.018, 0.008, 0.004), tieMat);
-        blade.position.set(0, 0.28, 0.132 * b); upperBody.add(blade);
+        blade.position.set(0, 0.28, 0.132 * b); chestGroup.add(blade);
       }
     }
   }
@@ -411,7 +414,7 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   upperBody.add(head);
   pelvisPivot.add(upperBody);
 
-  // Estado biomecánico continuo (Idle -> Walk -> Jog -> Run)
+  // Estado biomecánico continuo (Idle -> Walk -> Jog -> Run) + gestos humanos en reposo
   let phase = Math.random() * Math.PI * 2;
   let breathPhase = Math.random() * Math.PI * 2;
   let blinkTimer = 2.4 + Math.random() * 2.8;
@@ -421,6 +424,11 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   let accelImpulse = 0;
   let scarfPitch = 0.08;
   let scarfRoll = 0;
+
+  const FIDGETS = ['scratch_head', 'hand_stretch', 'look_around', 'adjust_collar'];
+  let fidgetCooldown = 3.2 + Math.random() * 4.0;
+  let fidgetT = 0;
+  let activeFidget = null;
 
   const damp = (cur, tgt, rate, dt) => cur + (tgt - cur) * (1 - Math.exp(-rate * dt));
 
@@ -447,10 +455,10 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
       phase += cadence * safeDt;
       breathPhase += safeDt * (1.65 + moveWeight * 1.1 + runWeight * 1.8);
 
-      // Respiración orgánica (activa incluso al descansar)
+      // Respiración orgánica SOLO en el tórax (NO escala brazos, cuello ni cabeza!)
       const br = Math.sin(breathPhase);
-      const brAmp = 1 + runWeight * 0.65;
-      upperBody.scale.set(1 + br * 0.010 * brAmp, 1 + br * 0.014 * brAmp, 1 + br * 0.022 * brAmp);
+      const brAmp = 1 + runWeight * 0.55;
+      chestGroup.scale.set(1 + br * 0.018 * brAmp, 1 + br * 0.010 * brAmp, 1 + br * 0.036 * brAmp);
 
       // Parpadeo natural independiente
       blinkTimer -= safeDt;
@@ -466,48 +474,79 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
       }
       for (const eg of eyeGroups) eg.scale.y = eyeScaleY;
 
+      // Gestos humanos espontáneos cuando el personaje está quieto
+      if (moveWeight < 0.08 && !state.talking) {
+        if (activeFidget) {
+          fidgetT += safeDt;
+          if (fidgetT > 2.4) {
+            activeFidget = null;
+            fidgetT = 0;
+            fidgetCooldown = 4.2 + Math.random() * 4.8;
+          }
+        } else {
+          fidgetCooldown -= safeDt;
+          if (fidgetCooldown <= 0) {
+            activeFidget = FIDGETS[Math.floor(Math.random() * FIDGETS.length)];
+            fidgetT = 0;
+          }
+        }
+      } else {
+        activeFidget = null;
+        fidgetT = 0;
+      }
+      const fEnv = activeFidget ? Math.sin(Math.min(1, fidgetT / 2.4) * Math.PI) : 0;
+
       // Biomecánica de cadera, torso y piernas (heel-strike -> stance -> toe-off -> swing)
       const sinP = Math.sin(phase);
       const cosP = Math.cos(phase);
       const ampLeg = (0.44 + jogWeight * 0.20 + runWeight * 0.24) * moveWeight;
 
       for (let i = 0; i < 2; i++) {
-        const sSign = i === 0 ? 1 : -1;
         const pLeg = phase + (i === 1 ? Math.PI : 0);
         const sp = Math.sin(pLeg);
         const cp = Math.cos(pLeg);
 
-        // Muslo: extensión hacia atrás al empujar, flexión hacia adelante al oscilar
         const thighX = -sp * ampLeg;
-        // Rodilla: flexión pronunciada en fase de balanceo (cp > 0), ligera flexión amortiguando impacto
         const swingLift = Math.max(0, cp);
         const impactBend = Math.max(0, -cp) * 0.18;
         const kneeBend = (swingLift * (0.62 + jogWeight * 0.42 + runWeight * 0.52) + impactBend) * moveWeight;
-        // Tobillo/pie: contacto de talón (negativo al llegar), impulso plantar (positivo al despegar)
         const heelToToe = Math.sin(pLeg + 0.55) * (0.26 + runWeight * 0.16) * moveWeight;
 
         legs[i].thigh.rotation.x = damp(legs[i].thigh.rotation.x, thighX, 18, safeDt);
         legs[i].knee.rotation.x = damp(legs[i].knee.rotation.x, kneeBend, 18, safeDt);
         legs[i].foot.rotation.x = damp(legs[i].foot.rotation.x, heelToToe, 18, safeDt);
 
-        // Brazos en coordinación contralateral + flexión natural del codo
-        const oppLeg = -sp * sSign * (i === 0 ? 1 : -1); // opuesto a la pierna del mismo lado
+        // Brazos RELAJADOS en reposo (caen suaves a los lados con ligera flexión natural)
         const armAmp = (0.36 + jogWeight * 0.28 + runWeight * 0.34) * moveWeight;
-        const armX = (sp * armAmp);
-        const elbowBend = -0.18 - moveWeight * (0.18 + jogWeight * 0.52 + runWeight * 0.56) - Math.max(0, -sp) * 0.28 * moveWeight;
-        arms[i].rotation.x = damp(arms[i].rotation.x, armX, 18, safeDt);
-        arms[i].rotation.z = damp(arms[i].rotation.z, (i === 0 ? -1 : 1) * (0.16 + moveWeight * 0.03), 14, safeDt);
-        elbows[i].rotation.x = damp(elbows[i].rotation.x, elbowBend, 18, safeDt);
+        let armX = sp * armAmp + (1 - moveWeight) * (0.04 + Math.sin(breathPhase * 0.8 + i) * 0.025);
+        let armZ = (i === 0 ? -1 : 1) * (0.095 + moveWeight * 0.075);
+        let elbowBend = -0.26 - moveWeight * (0.12 + jogWeight * 0.50 + runWeight * 0.54) - Math.max(0, -sp) * 0.26 * moveWeight;
+
+        // Aplicar gesto natural de reposo si toca
+        if (activeFidget === 'scratch_head' && i === 1) {
+          armX = -1.65 * fEnv + armX * (1 - fEnv);
+          armZ = 0.24 * fEnv + armZ * (1 - fEnv);
+          elbowBend = (-1.15 + Math.sin(fidgetT * 14) * 0.20) * fEnv + elbowBend * (1 - fEnv);
+        } else if (activeFidget === 'hand_stretch') {
+          armX = (-0.36 + Math.sin(fidgetT * 4.5 + i) * 0.12) * fEnv + armX * (1 - fEnv);
+          elbowBend = (-0.75 + Math.cos(fidgetT * 5.0 + i) * 0.18) * fEnv + elbowBend * (1 - fEnv);
+        } else if (activeFidget === 'adjust_collar' && i === 0) {
+          armX = -0.92 * fEnv + armX * (1 - fEnv);
+          armZ = -0.22 * fEnv + armZ * (1 - fEnv);
+          elbowBend = (-1.28 + Math.sin(fidgetT * 6.0) * 0.08) * fEnv + elbowBend * (1 - fEnv);
+        }
+
+        arms[i].rotation.x = damp(arms[i].rotation.x, armX, 14, safeDt);
+        arms[i].rotation.z = damp(arms[i].rotation.z, armZ, 12, safeDt);
+        elbows[i].rotation.x = damp(elbows[i].rotation.x, elbowBend, 14, safeDt);
       }
 
       // Centro de masa: apoyo doble + fase aérea ligera al trotar/correr
       const groundBob = Math.abs(sinP) * (0.030 + jogWeight * 0.032 + runWeight * 0.045) * moveWeight;
       const aerialLift = runWeight * Math.max(0, Math.abs(sinP) - 0.55) * 0.14;
-      const idleBob = br * 0.008 * (1 - moveWeight);
+      const idleBob = br * 0.004 * (1 - moveWeight);
       pelvisPivot.position.y = damp(pelvisPivot.position.y, 0.88 + groundBob + aerialLift + idleBob - moveWeight * 0.015, 16, safeDt);
-      // Transferencia lateral de peso sobre la pierna de apoyo
       pelvisPivot.position.x = damp(pelvisPivot.position.x, -cosP * 0.022 * moveWeight * (1 - runWeight * 0.35), 14, safeDt);
-      // Rotación y caída sutil de pelvis
       pelvisPivot.rotation.y = damp(pelvisPivot.rotation.y, sinP * (0.09 + runWeight * 0.06) * moveWeight, 14, safeDt);
       pelvisPivot.rotation.z = damp(pelvisPivot.rotation.z, cosP * 0.042 * moveWeight, 14, safeDt);
 
@@ -516,15 +555,17 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
       upperBody.rotation.y = damp(upperBody.rotation.y, -sinP * (0.16 + runWeight * 0.09) * moveWeight, 14, safeDt);
       upperBody.rotation.x = damp(upperBody.rotation.x, forwardLean, 12, safeDt);
       upperBody.rotation.z = damp(upperBody.rotation.z, -cosP * 0.028 * moveWeight, 14, safeDt);
-      upperBody.position.y = 0.07 + br * 0.006;
 
-      // Estabilización natural de cabeza y cuello (mantiene la vista al frente)
+      // Estabilización natural de cabeza + mirar alrededor / rascarse en reposo
       const talkNod = state.talking ? Math.sin(breathPhase * 2.4) * 0.05 : 0;
       const talkTurn = state.talking ? Math.sin(breathPhase * 1.1) * 0.10 : 0;
-      head.rotation.x = damp(head.rotation.x, -forwardLean * 0.68 + talkNod + br * 0.012 * (1 - moveWeight), 14, safeDt);
-      head.rotation.y = damp(head.rotation.y, sinP * 0.07 * moveWeight + talkTurn, 14, safeDt);
+      const lookYaw = activeFidget === 'look_around' ? Math.sin(fidgetT * 2.1) * 0.42 * fEnv : 0;
+      const scratchTilt = activeFidget === 'scratch_head' ? -0.14 * fEnv : 0;
+      head.rotation.x = damp(head.rotation.x, -forwardLean * 0.68 + talkNod + br * 0.008 * (1 - moveWeight), 14, safeDt);
+      head.rotation.y = damp(head.rotation.y, sinP * 0.07 * moveWeight + talkTurn + lookYaw, 10, safeDt);
+      head.rotation.z = damp(head.rotation.z, scratchTilt, 10, safeDt);
 
-      // Física secundaria de la bufanda (reacciona a velocidad, aceleración y frenada)
+      // Física secundaria de la bufanda
       if (scarfTail) {
         const tgtPitch = 0.08 + smoothSpeed * 0.095 + Math.max(0, accelImpulse) * 0.35 + Math.sin(phase * 1.3) * 0.07 * moveWeight;
         const tgtRoll = -sinP * 0.10 * moveWeight + Math.sin(breathPhase * 0.8) * 0.03;

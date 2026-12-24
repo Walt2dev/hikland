@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { SEA_LEVEL } from './terrain.js';
-import { createNpcHumanoid, faceCategoryForRole } from './npcAppearance.js?v=20261231loco';
+import { createNpcHumanoid, faceCategoryForRole } from './npcAppearance.js?v=20261231idle';
 
 const COLORS = ['#c9a07a', '#a97b5c', '#e0b48f', '#8d6a52', '#d8c3a5', '#b98d6f'];
 
