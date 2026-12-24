@@ -5710,36 +5710,31 @@ function bindEvents() {
     if (!mapDrag || e.pointerId !== mapDrag.id || !state.mapOpen) return;
     const dx = e.clientX - mapDrag.x;
     const dy = e.clientY - mapDrag.y;
-    if (Math.hypot(dx, dy) > 4) state.mapDragMoved = true;
+    // Tolerancia táctil de 12 px para no confundir un tap en celular con un arrastre
+    if (Math.hypot(dx, dy) > 12) state.mapDragMoved = true;
+    if (!state.mapDragMoved) return;
     if ((Number(state.mapZoom) || 1) <= 1.001) return;
     const rect = fullMapCanvas.getBoundingClientRect();
-    const scale = Math.min(rect.width / fullMapCanvas.width, rect.height / fullMapCanvas.height);
+    if (!rect.width || !rect.height) return;
     const span = mapDrag.view;
-    state.mapCenterX = mapDrag.cx - (dx / (fullMapCanvas.width * scale)) * span.viewW;
-    state.mapCenterZ = mapDrag.cz - (dy / (fullMapCanvas.height * scale)) * span.viewH;
+    state.mapCenterX = mapDrag.cx - (dx / rect.width) * span.viewW;
+    state.mapCenterZ = mapDrag.cz - (dy / rect.height) * span.viewH;
     clampMapView();
     drawFullMap();
   });
-  const endMapDrag = () => {
-    if (!mapDrag) return;
-    mapDrag = null;
-    state.mapDragging = false;
-    if (state.mapDragMoved) setTimeout(() => { state.mapDragMoved = false; }, 250);
-  };
-  fullMapCanvas.addEventListener('pointerup', endMapDrag);
-  fullMapCanvas.addEventListener('pointercancel', endMapDrag);
-  fullMapCanvas.addEventListener('lostpointercapture', endMapDrag);
-  fullMapCanvas.addEventListener('click', e => {
-    if (state.mapDragMoved) { state.mapDragMoved = false; return; }
+  let lastMapTapAt = 0;
+  const handleMapTap = (e) => {
+    const now = performance.now();
+    if (now - lastMapTapAt < 280) return;
+    lastMapTapAt = now;
     const p = fullMapPointFromEvent(e);
     if (!p) return;
     const canvas = $('full-map');
-    // Prioridad 1: detectar clic sobre cualquier letrero/señalamiento vial de calle
     const signs = Array.isArray(state._mapStreetSigns) ? state._mapStreetSigns : [];
     let hitSign = null;
     for (let si = signs.length - 1; si >= 0; si--) {
       const s = signs[si];
-      if (Math.abs(p.cx - s.cx) <= s.hw + 8 && Math.abs(p.cy - s.cy) <= s.hh + 8) {
+      if (Math.abs(p.cx - s.cx) <= s.hw + 12 && Math.abs(p.cy - s.cy) <= s.hh + 12) {
         hitSign = s;
         break;
       }
@@ -5753,12 +5748,12 @@ function bindEvents() {
         z: Math.round(hitSign.z)
       };
       selectMapDestination({ x: hitSign.x, z: hitSign.z, name: hitSign.label });
-      showClueToast('Street View', `${hitSign.label}: pulsa Street View para teletransportarte o Ir en automático.`);
+      drawFullMap();
       return;
     }
     const marks = currentMapMarks();
     let best = null;
-    let bestD = 20;
+    let bestD = 28;
     for (const lm of marks) {
       const lx = ((lm.x - p.bounds.minX) / (p.bounds.maxX - p.bounds.minX)) * canvas.width;
       const ly = ((lm.z - p.bounds.minZ) / (p.bounds.maxZ - p.bounds.minZ)) * canvas.height;
@@ -5780,20 +5775,39 @@ function bindEvents() {
         z: Math.round(best.z)
       };
       selectMapDestination({ x: best.x, z: best.z, name: best.name });
+      drawFullMap();
     } else {
       const step = ROAD_SPACING || 48;
       const ewName = getStreetName('ew', Math.round(p.z / step));
       const nsName = getStreetName('ns', Math.round(p.x / step));
       state.selectedMapPlace = {
-        name: 'Punto marcado',
+        name: 'Destino marcado',
         kind: 'Ubicación libre',
         street: `${ewName} × ${nsName}`,
         x: Math.round(p.x),
         z: Math.round(p.z)
       };
-      selectMapDestination({ x: p.x, z: p.z, name: 'Punto marcado' });
-      showClueToast('Marcador', 'Punto marcado. Pulsa Ir en automático para llegar.');
+      selectMapDestination({ x: p.x, z: p.z, name: 'Destino marcado' });
+      drawFullMap();
     }
+  };
+  const endMapDrag = (e) => {
+    if (!mapDrag) return;
+    const wasMoved = state.mapDragMoved;
+    mapDrag = null;
+    state.mapDragging = false;
+    if (!wasMoved && e && e.type === 'pointerup') {
+      handleMapTap(e);
+    } else if (wasMoved) {
+      setTimeout(() => { state.mapDragMoved = false; }, 250);
+    }
+  };
+  fullMapCanvas.addEventListener('pointerup', endMapDrag);
+  fullMapCanvas.addEventListener('pointercancel', endMapDrag);
+  fullMapCanvas.addEventListener('lostpointercapture', endMapDrag);
+  fullMapCanvas.addEventListener('click', (e) => {
+    if (state.mapDragMoved) { state.mapDragMoved = false; return; }
+    handleMapTap(e);
   });
   const svBtn = $('map-streetview-btn');
   if (svBtn) {

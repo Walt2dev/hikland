@@ -1155,6 +1155,50 @@
       flex: 0 0 132px; min-height: 80px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px;
       background: #f8f9fa; border: 1px solid #dadce0; border-radius: 12px; color: #3c4043;
     }
+    /* Responsive móvil (celular) para la vista tipo Google Maps */
+    @media (max-width: 720px) {
+      .map-head {
+        top: calc(env(safe-area-inset-top) + 8px);
+        left: 8px; right: 8px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .map-search-wrap { width: 100%; flex: 0 0 auto; }
+      .map-search-box { height: 40px; }
+      .map-search-results { top: 44px; max-height: 44vh; }
+      .map-head-actions {
+        width: 100%;
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .map-head-actions::-webkit-scrollbar { display: none; }
+      .map-head-actions .btn, .map-zoom-label { min-height: 34px; padding: 0 10px; font-size: .7rem; flex: 0 0 auto; }
+      #map-layers { flex: 0 0 auto; }
+      #map-layers .btn { min-height: 26px; padding: 0 9px; font-size: .68rem; }
+      .map-focus-bar {
+        top: auto;
+        left: 8px; right: 8px;
+        bottom: calc(env(safe-area-inset-bottom) + 68px);
+        width: auto;
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .map-dock {
+        left: 8px; right: 8px;
+        bottom: calc(env(safe-area-inset-bottom) + 8px);
+        padding: 6px 10px 8px;
+        border-radius: 14px;
+      }
+      .map-dock-tabs { min-height: 30px; }
+      .map-tab { min-height: 30px; padding: 0 11px; font-size: .7rem; }
+      .map-card-track { min-height: 70px; }
+      .map-card { flex: 0 0 118px; min-height: 68px; }
+      .map-legend { top: calc(env(safe-area-inset-top) + 98px); right: 8px; width: min(220px, 78vw); }
+    }
       text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(142,172,220,.22);
       background: rgba(3,8,16,.7); color: #cfe0fb; font: 700 .68rem monospace; cursor: pointer; overflow: hidden;
     }
