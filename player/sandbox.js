@@ -1628,7 +1628,7 @@ async function buildWorld(opts = {}) {
       target: [22, -12],
       targetName: 'Vigía del Amanecer'
     });
-    setTimeout(() => advanceMiztliToNextMission(true), 600);
+    setTimeout(() => advanceMiztliToNextMission(true), 1200);
   }
   houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate, soul: soulSystem });
   if (world && world.getLoadedChunks) {
@@ -2473,8 +2473,9 @@ function countCompletedStoryVoices() {
   for (const n of nodes) {
     const flags = n.effects && Array.isArray(n.effects.setFlags) ? n.effects.setFlags : [];
     let ok = flags.length > 0 && flags.every((f) => dialogue.hasFlag(f));
-    // Una vez que el tiempo vuelve a avanzar (06:55 -> 06:56), la primera voz (Vigía) ya quedó superada.
-    if (!ok && n.id === 'av1_vigia' && skyAwakened) ok = true;
+    // Al completar el 1er anillo (o cualquier luz del Anillo), asegúrate de avanzar también si av1_vigia aún faltaba.
+    const haloNow = adventureHaloProgress();
+    if (!ok && n.id === 'av1_vigia' && (skyAwakened || haloNow.completed >= 1)) ok = true;
     if (ok) done++;
     else if (!next) next = n;
   }
@@ -2483,11 +2484,10 @@ function countCompletedStoryVoices() {
 
 function resolveStoryNodeCoords(node) {
   if (!node) return null;
-  if (Array.isArray(npcs)) {
-    const found = npcs.find((npc) => npc && npc.storyId === node.id && Number.isFinite(npc.x) && Number.isFinite(npc.z));
-    if (found) return [found.x, found.z];
-  }
-  if (node.placement && Number.isFinite(node.placement.x) && Number.isFinite(node.placement.z)) {
+  const list = (state && Array.isArray(state.npcs)) ? state.npcs : [];
+  const found = list.find((npc) => npc && npc.storyId === node.id && Number.isFinite(npc.x) && Number.isFinite(npc.z));
+  if (found) return [found.x, found.z];
+  if (node.placement && node.placement.zone === 'city' && Number.isFinite(node.placement.x) && Number.isFinite(node.placement.z)) {
     return [node.placement.x, node.placement.z];
   }
   return null;
@@ -2540,9 +2540,19 @@ function advanceMiztliToNextMission(silent = false) {
 
 function adventureHaloProgress() {
   const base = getAdventureHaloProgress(adventureTotalSlides());
-  const story = countCompletedStoryVoices();
-  const total = Math.max(base.total || 12, story.total || 12);
-  const completed = Math.max(base.completed || 0, story.done || 0);
+  const nodes = (dialogue && dialogue.story && Array.isArray(dialogue.story.nodes))
+    ? dialogue.story.nodes.filter((n) => n && /^av\d+_/i.test(String(n.id || '')))
+    : [];
+  const skyAwakened = !!(soulSystem && soulSystem.state && soulSystem.state.sunNoticed)
+    || !!(momentsOfWonder && momentsOfWonder.seen && momentsOfWonder.seen.has('wonder_sky_0655'));
+  let storyDone = 0;
+  for (const n of nodes) {
+    const flags = n.effects && Array.isArray(n.effects.setFlags) ? n.effects.setFlags : [];
+    const ok = (flags.length > 0 && flags.every((f) => dialogue.hasFlag(f))) || (n.id === 'av1_vigia' && skyAwakened);
+    if (ok) storyDone++;
+  }
+  const total = Math.max(base.total || 12, nodes.length || 12);
+  const completed = Math.max(base.completed || 0, storyDone);
   return { completed: Math.min(total, completed), total };
 }
 

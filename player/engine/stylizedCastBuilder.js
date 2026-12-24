@@ -300,10 +300,10 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   const elbows = [];
   for (const s of [-1, 1]) {
     const arm = new THREE.Group();
-    // Hombro claramente separado del torso y rotation.z POSITIVO*s (abre hacia AFUERA, nunca hacia adentro!)
-    arm.position.set(s * (sh + 0.042), 0.382, 0);
-    arm.rotation.z = s * 0.16;
-    const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.0, 0.96, 0.96); cap.position.set(-s * 0.010, 0.004, 0);
+    // Hombro integrado limpiamente sin hueco oscuro y brazos relajados afuera del torso
+    arm.position.set(s * (sh + 0.020), 0.380, 0);
+    arm.rotation.z = s * 0.12;
+    const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.16, 1.0, 1.0); cap.position.set(-s * 0.016, 0.004, 0);
     arm.add(cap, new THREE.Mesh(upperArmGeo, sleeveMat));
     const fore = new THREE.Group(); fore.position.set(0, -0.245, 0); fore.rotation.x = -0.20;
     fore.add(new THREE.Mesh(foreArmGeo, shortSleeve ? skinMat : sleeveMat));

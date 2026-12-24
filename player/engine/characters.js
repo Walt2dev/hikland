@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIN_LAYOUT } from './skinTemplate.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
 import { createDixarHumanoid } from './dixarHumanoid.js?v=20261231sharp';
-import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231idle';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231shoulder';
 
 const gltfLoader = new GLTFLoader();
 let textureLoader = null;

@@ -2,7 +2,7 @@
 // Usa los 19 personajes aprobados (6.8 HEADS) de stylizedCastBuilder.js para el elenco oficial,
 // y paletas armoniosas deterministas para transeúntes ambientales (0 fugas de VRAM).
 import { createCustomHumanoid } from './characters.js?v=20261231idle';
-import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231idle';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231shoulder';
 
 let initPromise = null;
 
