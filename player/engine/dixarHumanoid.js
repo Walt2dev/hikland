@@ -601,24 +601,26 @@ export function createDixarHumanoid(opts = {}) {
   const bodyGeo = cachedGeo(`torso_v2|${gTag}`, () => {
     // El torso se viste con el material de la prenda superior (topMat), garantizando
     // que la ropa siga exactamente el contorno corporal sin que el cuerpo se salga.
+    // Proporciones de "Anatomy for 3D Artists" en estilo Low-Poly Pop 3D (mismo conteo de vértices, 0 costo extra):
+    // curva S suave en la columna (pecho +, lumbar -, pelvis equilibrada) y hombros masculinos ≈ 2 cabezas.
     const torsoRings = isF
       ? [
-          { y: 0.40, rx: 0.142, rz: 0.098 },
-          { y: 0.34, rx: 0.178, rz: 0.126, offsetZ: 0.006 },
-          { y: 0.25, rx: 0.204, rz: 0.168, offsetZ: 0.022 }, // línea de busto femenina
-          { y: 0.16, rx: 0.178, rz: 0.142, offsetZ: 0.010 }, // bajo busto
-          { y: 0.04, rx: 0.140, rz: 0.104 },                  // cintura definida
-          { y: -0.09, rx: 0.184, rz: 0.130 },                 // cadera alta
-          { y: -0.22, rx: 0.214, rz: 0.148 }                  // cadera femenina
+          { y: 0.40, rx: 0.140, rz: 0.098, offsetZ: -0.004 }, // base del cuello
+          { y: 0.34, rx: 0.180, rz: 0.128, offsetZ: 0.008 },  // clavícula / hombros suaves
+          { y: 0.25, rx: 0.208, rz: 0.172, offsetZ: 0.026 },  // caja torácica / busto
+          { y: 0.16, rx: 0.174, rz: 0.138, offsetZ: 0.006 },  // bajo busto
+          { y: 0.04, rx: 0.136, rz: 0.102, offsetZ: -0.014 }, // cintura (curva lumbar S)
+          { y: -0.09, rx: 0.188, rz: 0.132, offsetZ: -0.008 },// cadera alta
+          { y: -0.22, rx: 0.218, rz: 0.152, offsetZ: -0.004 } // pelvis pop-3D equilibrada
         ]
       : [
-          { y: 0.41, rx: 0.194, rz: 0.118 },
-          { y: 0.33, rx: 0.246, rz: 0.156, offsetZ: 0.008 }, // hombros anchos
-          { y: 0.22, rx: 0.244, rz: 0.166, offsetZ: 0.014 }, // pecho masculino
-          { y: 0.10, rx: 0.206, rz: 0.142, offsetZ: 0.004 }, // costillas
-          { y: -0.04, rx: 0.180, rz: 0.126 },                 // cintura atlética
-          { y: -0.14, rx: 0.188, rz: 0.130 },
-          { y: -0.22, rx: 0.196, rz: 0.134 }                  // cadera recta masculina
+          { y: 0.41, rx: 0.198, rz: 0.120, offsetZ: -0.004 }, // trapecio / base cuello
+          { y: 0.33, rx: 0.258, rz: 0.160, offsetZ: 0.012 },  // hombros anchos (~2 alturas de cabeza)
+          { y: 0.22, rx: 0.248, rz: 0.168, offsetZ: 0.020 },  // pecho / caja torácica
+          { y: 0.10, rx: 0.204, rz: 0.140, offsetZ: 0.002 },  // costillas
+          { y: -0.04, rx: 0.176, rz: 0.124, offsetZ: -0.008 },// cintura (curva S contenida)
+          { y: -0.14, rx: 0.186, rz: 0.130, offsetZ: -0.004 },
+          { y: -0.22, rx: 0.194, rz: 0.134, offsetZ: 0.0 }    // pelvis masculina compacta
         ];
     return buildLoftedTubeGeometry(torsoRings, {
       radialSegs: torsoSegs,
@@ -1108,7 +1110,7 @@ export function createDixarHumanoid(opts = {}) {
   // =========================================================================
   const longSleeve = cfg.topStyle === 'chamarra' || cfg.topStyle === 'cuadros' || cfg.topStyle === 'royal_coat';
   const sleeveless = cfg.topStyle === 'tunic';
-  const shoulderX = isF ? 0.228 : 0.288;
+  const shoulderX = isF ? 0.224 : 0.298;
   const armRBase = isF ? 0.054 : 0.072;
 
   const armL = new THREE.Group();
