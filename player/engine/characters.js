@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIN_LAYOUT } from './skinTemplate.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
 import { createDixarHumanoid } from './dixarHumanoid.js?v=20261231sharp';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231hero';
 
 const gltfLoader = new GLTFLoader();
 let textureLoader = null;
@@ -101,10 +102,20 @@ function makeSkinnedBox(w, h, d, layout, atlasSize = 64) {
 }
 
 export function createCustomHumanoid(texture, opts = {}) {
-  // Por defecto usa el humanoide 3D realista esculpido de Dixar3D con cabello y ropa fluidos.
-  // Se conserva el fallback cubico solo si se solicita explicitamente opts.legacyBlocky = true.
+  // Por defecto usa el modelo oficial 6.8 HEADS del elenco Hikland para el protagonista
+  // (con su bufanda, color de ropa, brazos separados, respiración y parpadeo de ojos).
   if (!opts.legacyBlocky) {
     const isNpc = !!opts.isNpc;
+    if (!isNpc) {
+      const heroCfg = findCastForNpc({ id: 'player_hero' });
+      if (heroCfg) {
+        return createStylizedCastHumanoid(heroCfg, {
+          ...opts,
+          isPlayer: true,
+          hasScarf: opts.hasScarf !== undefined ? !!opts.hasScarf : true
+        });
+      }
+    }
     return createDixarHumanoid({
       ...opts,
       isPlayer: opts.isPlayer !== undefined ? !!opts.isPlayer : !isNpc,

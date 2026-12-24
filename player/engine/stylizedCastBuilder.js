@@ -138,16 +138,20 @@ function makeJacketShell(rings, openStartDeg, openEndDeg, segs, baseHex, shadeFn
   return geo;
 }
 
-export function createStylizedCastHumanoid(cfg) {
-  const isF = cfg.gender === 'female';
+export function createStylizedCastHumanoid(cfg, opts = {}) {
+  const isF = (opts.gender ? opts.gender === 'female' : cfg.gender === 'female');
   const g = new THREE.Group();
   g.name = 'hikland_cast_' + cfg.id;
   const b = (cfg.build || 1) * (isF ? 0.93 : 1.0);
-  const sh = (isF ? 0.182 : 0.214) * (cfg.shoulder || 1);
+  const sh = (isF ? 0.184 : 0.218) * (cfg.shoulder || 1);
+
+  const jacketHex = opts.topColor !== undefined ? opts.topColor : (opts.color !== undefined ? new THREE.Color(opts.color).getHex() : cfg.jacket);
+  const accentHex = opts.accentColor !== undefined ? opts.accentColor : cfg.accent;
+  const hasScarf = opts.hasScarf !== undefined ? !!opts.hasScarf : (cfg.id === 'player_hero' || !!opts.isPlayer);
 
   const skinMat = makeMat(cfg.skin, { vertexColors: true, roughness: 0.66 });
   const innerMat = makeMat(cfg.inner, { vertexColors: true, roughness: 0.84 });
-  const jackMat = makeMat(cfg.jacket, { vertexColors: true, roughness: 0.68 });
+  const jackMat = makeMat(jacketHex, { vertexColors: true, roughness: 0.68 });
   const pantsMat = makeMat(cfg.pants, { vertexColors: true, roughness: 0.82 });
   const hairMat = makeMat(cfg.hair, { vertexColors: true, roughness: 0.72 });
 
@@ -196,22 +200,22 @@ export function createStylizedCastHumanoid(cfg) {
   ];
 
   if (isCasual) {
-    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.jacket, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
+    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, jacketHex, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
     const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat); rib.position.set(0, 0.44, 0.002); upperBody.add(rib);
   } else {
     upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.inner, (x, y) => 0.94 + y * 0.16), innerMat));
     const openHalf = isFormal ? 16 : 28;
-    upperBody.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, cfg.jacket, (x, y) => 0.88 + y * 0.25), jackMat));
+    upperBody.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, jacketHex, (x, y) => 0.88 + y * 0.25), jackMat));
     for (const s of [-1, 1]) {
-      const lapel = new THREE.Mesh(beveledBox(isFormal ? 0.062 : 0.052, isFormal ? 0.175 : 0.135, 0.032, 0.012, 0.007, cfg.jacket, () => 1.02), jackMat);
+      const lapel = new THREE.Mesh(beveledBox(isFormal ? 0.062 : 0.052, isFormal ? 0.175 : 0.135, 0.032, 0.012, 0.007, jacketHex, () => 1.02), jackMat);
       lapel.position.set(s * (isFormal ? 0.064 : 0.088), isFormal ? 0.355 : 0.375, 0.120 * b);
       lapel.rotation.z = s * (isFormal ? 0.20 : 0.26); lapel.rotation.y = s * 0.32;
       upperBody.add(lapel);
     }
-    const backCollar = new THREE.Mesh(beveledBox(0.19, 0.062, 0.048, 0.018, 0.009, cfg.jacket, () => 0.94), jackMat);
+    const backCollar = new THREE.Mesh(beveledBox(0.19, 0.062, 0.048, 0.018, 0.009, jacketHex, () => 0.94), jackMat);
     backCollar.position.set(0, 0.435, -0.095); upperBody.add(backCollar);
     if (isFormal) {
-      const tieMat = makeMat(cfg.accent, { roughness: 0.45 });
+      const tieMat = makeMat(accentHex, { roughness: 0.45 });
       if (isF) {
         const nk = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.009, 6, 14), tieMat);
         nk.rotation.x = Math.PI * 0.42; nk.position.set(0, 0.415, 0.028); upperBody.add(nk);
@@ -222,21 +226,52 @@ export function createStylizedCastHumanoid(cfg) {
     }
   }
 
+  // Bufanda icónica del protagonista (cuello + cola fluida animada)
+  let scarfTail = null;
+  if (hasScarf) {
+    const scarfMat = makeMat(accentHex, { roughness: 0.78 });
+    const collarRing = new THREE.Mesh(new THREE.TorusGeometry(isF ? 0.105 : 0.118, 0.034, 7, 14), scarfMat);
+    collarRing.rotation.x = Math.PI * 0.5;
+    collarRing.position.set(0, 0.448, 0.008);
+    upperBody.add(collarRing);
+
+    const knot = new THREE.Mesh(beveledBox(0.088, 0.064, 0.068, 0.018, 0.009), scarfMat);
+    knot.position.set(0.035, 0.428, 0.122 * b);
+    upperBody.add(knot);
+
+    scarfTail = new THREE.Group();
+    scarfTail.position.set(0.045, 0.418, -0.108 * b);
+    const tailMain = new THREE.Mesh(beveledBox(0.095, 0.34, 0.024, 0.010, 0.005), scarfMat);
+    tailMain.position.set(0, -0.17, -0.025);
+    const tailTip = new THREE.Mesh(beveledBox(0.086, 0.18, 0.020, 0.008, 0.004), scarfMat);
+    tailTip.position.set(0, -0.39, -0.048);
+    tailTip.rotation.x = 0.16;
+    scarfTail.add(tailMain, tailTip);
+    upperBody.add(scarfTail);
+
+    const frontTail = new THREE.Mesh(beveledBox(0.072, 0.22, 0.020, 0.008, 0.004), scarfMat);
+    frontTail.position.set(-0.042, 0.325, 0.140 * b);
+    frontTail.rotation.z = -0.12;
+    frontTail.rotation.x = -0.08;
+    upperBody.add(frontTail);
+  }
+
   const shortSleeve = isBeach || cfg.style === 'vest';
-  const sleeveHex = cfg.style === 'vest' && !isFormal && !isCasual ? cfg.skin : cfg.jacket;
+  const sleeveHex = cfg.style === 'vest' && !isFormal && !isCasual ? cfg.skin : jacketHex;
   const sleeveMat = sleeveHex === cfg.skin ? skinMat : jackMat;
-  const armJointGeo = new THREE.SphereGeometry(0.068 * b, 8, 6);
-  const upperArmGeo = tubeAO([{ y: 0, rx: 0.062 * b, rz: 0.062 * b }, { y: -0.14, rx: 0.060 * b, rz: 0.058 * b, oz: 0.005 }, { y: -0.25, rx: 0.050 * b, rz: 0.050 * b }], 8, sleeveHex, (x, y) => (y > -0.06 ? 0.88 : 0.98));
-  const foreArmGeo = tubeAO([{ y: 0, rx: 0.050 * b, rz: 0.050 * b }, { y: -0.14, rx: 0.044 * b, rz: 0.044 * b }, { y: -0.24, rx: 0.036 * b, rz: 0.036 * b }], 8, shortSleeve ? cfg.skin : sleeveHex, (x, y) => 0.92 + (y + 0.24) * 0.28);
+  const armJointGeo = new THREE.SphereGeometry(0.066 * b, 8, 6);
+  const upperArmGeo = tubeAO([{ y: 0, rx: 0.058 * b, rz: 0.058 * b }, { y: -0.14, rx: 0.056 * b, rz: 0.054 * b, oz: 0.005 }, { y: -0.25, rx: 0.048 * b, rz: 0.048 * b }], 8, sleeveHex, (x, y) => (y > -0.06 ? 0.88 : 0.98));
+  const foreArmGeo = tubeAO([{ y: 0, rx: 0.048 * b, rz: 0.048 * b }, { y: -0.14, rx: 0.042 * b, rz: 0.042 * b }, { y: -0.24, rx: 0.035 * b, rz: 0.035 * b }], 8, shortSleeve ? cfg.skin : sleeveHex, (x, y) => 0.92 + (y + 0.24) * 0.28);
 
   const arms = [];
   for (const s of [-1, 1]) {
     const arm = new THREE.Group();
-    arm.position.set(s * (sh + 0.010), 0.375, 0);
-    arm.rotation.z = s * -0.16;
-    const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.04, 0.96, 0.98); cap.position.set(-s * 0.012, 0.006, 0);
+    // Hombro claramente separado del torso y rotation.z POSITIVO*s (abre hacia AFUERA, nunca hacia adentro!)
+    arm.position.set(s * (sh + 0.042), 0.382, 0);
+    arm.rotation.z = s * 0.16;
+    const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.0, 0.96, 0.96); cap.position.set(-s * 0.010, 0.004, 0);
     arm.add(cap, new THREE.Mesh(upperArmGeo, sleeveMat));
-    const fore = new THREE.Group(); fore.position.set(0, -0.245, 0); fore.rotation.x = -0.22;
+    const fore = new THREE.Group(); fore.position.set(0, -0.245, 0); fore.rotation.x = -0.20;
     fore.add(new THREE.Mesh(foreArmGeo, shortSleeve ? skinMat : sleeveMat));
     const hand = new THREE.Mesh(beveledBox(0.062, 0.086, 0.042, 0.018, 0.008, cfg.skin, () => 0.96), skinMat);
     hand.position.set(0, -0.285, 0.006);
@@ -260,6 +295,7 @@ export function createStylizedCastHumanoid(cfg) {
   nose.position.set(0, -0.018, 0.112); nose.rotation.x = -0.18; head.add(nose);
 
   const isSerious = cfg.expression === 'serious';
+  const eyeGroups = [];
   for (const s of [-1, 1]) {
     const eg = new THREE.Group(); eg.position.set(s * 0.044, 0.008, 0.099); eg.rotation.y = s * 0.18;
     const sc = new THREE.Mesh(new THREE.CircleGeometry(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xfbf8f2 })); sc.scale.set(1.06, isSerious ? 0.88 : (isF ? 1.14 : 1.02), 1);
@@ -267,7 +303,7 @@ export function createStylizedCastHumanoid(cfg) {
     const pu = new THREE.Mesh(new THREE.CircleGeometry(0.0088, 7), new THREE.MeshBasicMaterial({ color: 0x151820 })); pu.position.set(0, -0.001, 0.003);
     const gl = new THREE.Mesh(new THREE.CircleGeometry(0.0052, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); gl.position.set(0.0055, 0.0065, 0.0042);
     const lid = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0x201916 })); lid.position.set(0, isSerious ? 0.019 : (isF ? 0.025 : 0.022), 0.003); lid.rotation.z = s * (isSerious ? -0.14 : -0.07);
-    eg.add(sc, ir, pu, gl, lid); head.add(eg);
+    eg.add(sc, ir, pu, gl, lid); eyeGroups.push(eg); head.add(eg);
     const brow = new THREE.Mesh(beveledBox(0.046, 0.012, 0.014, 0.004, 0.002, cfg.hair, () => 0.94), hairMat);
     brow.position.set(s * 0.045, isSerious ? 0.036 : 0.044, 0.100); brow.rotation.y = s * 0.18; brow.rotation.z = s * (isSerious ? -0.18 : 0.09);
     head.add(brow);
@@ -345,31 +381,67 @@ export function createStylizedCastHumanoid(cfg) {
   g.add(upperBody);
 
   let phase = Math.random() * Math.PI * 2;
+  let breathPhase = Math.random() * Math.PI * 2;
+  let blinkTimer = 2.4 + Math.random() * 2.8;
+  let blinkT = 0;
+
   return {
     group: g,
     castId: cfg.id,
+    isStylizedCast: true,
     update(dt = 0.016, state = {}) {
+      const safeDt = Math.min(0.1, Math.max(0, dt || 0.016));
       const spd = Number(state.speed) || 0;
-      const walking = state.state === 'walk' && spd > 0.08;
-      phase += dt * (walking ? Math.max(4, spd * 3.8) : 1.8);
+      const walking = (state.state === 'walk' || state.state === 'run') && spd > 0.08;
+      phase += safeDt * (walking ? Math.max(4, spd * 3.8) : 1.8);
+      breathPhase += safeDt * (walking ? 3.2 : 1.65);
+
+      // Respiración orgánica en pecho y hombros
+      const br = Math.sin(breathPhase);
+      upperBody.scale.set(1 + br * 0.010, 1 + br * 0.014, 1 + br * 0.022);
+
+      // Parpadeo natural de ojos cada 2.4 - 5.2 s
+      blinkTimer -= safeDt;
+      if (blinkTimer <= 0 && blinkT <= 0) {
+        blinkT = 0.15;
+        blinkTimer = 2.4 + Math.random() * 2.8;
+      }
+      let eyeScaleY = 1;
+      if (blinkT > 0) {
+        blinkT = Math.max(0, blinkT - safeDt);
+        const u = 1 - blinkT / 0.15;
+        eyeScaleY = u < 0.5 ? 1 - u * 1.85 : 0.075 + (u - 0.5) * 1.85;
+      }
+      for (const eg of eyeGroups) eg.scale.y = eyeScaleY;
+
+      if (scarfTail) {
+        scarfTail.rotation.x = walking ? Math.min(0.75, 0.22 + spd * 0.09) + Math.sin(phase * 1.4) * 0.08 : 0.08 + br * 0.04;
+        scarfTail.rotation.z = Math.sin(phase * 0.9) * (walking ? 0.12 : 0.04);
+      }
+
       if (walking) {
-        const sw = Math.sin(phase) * 0.42;
+        const sw = Math.sin(phase) * (state.state === 'run' ? 0.58 : 0.42);
         legs[0].rotation.x = sw;
         legs[1].rotation.x = -sw;
-        arms[0].rotation.x = -sw * 0.65;
-        arms[1].rotation.x = sw * 0.65;
-        upperBody.position.y = 0.95 + Math.abs(Math.sin(phase)) * 0.025;
+        arms[0].rotation.x = -sw * 0.62;
+        arms[1].rotation.x = sw * 0.62;
+        upperBody.position.y = 0.95 + Math.abs(Math.sin(phase)) * 0.026;
         head.rotation.x = 0;
       } else {
         legs[0].rotation.x *= 0.85;
         legs[1].rotation.x *= 0.85;
         arms[0].rotation.x *= 0.85;
         arms[1].rotation.x *= 0.85;
-        upperBody.position.y = 0.95 + Math.sin(phase) * 0.008;
-        head.rotation.x = state.talking ? Math.sin(phase * 2.2) * 0.06 : 0;
+        upperBody.position.y = 0.95 + br * 0.010;
+        head.rotation.x = state.talking ? Math.sin(phase * 2.2) * 0.06 : br * 0.018;
         head.rotation.y = state.talking ? Math.sin(phase * 1.1) * 0.12 : 0;
       }
     },
+    setPhysique() {},
+    getPhysique() { return { muscle: 0, fat: 0 }; },
+    applyOutfit() {},
+    setExpression() {},
+    setTalking() {},
     dispose() {
       g.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
