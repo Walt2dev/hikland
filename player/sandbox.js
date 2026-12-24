@@ -10540,9 +10540,13 @@ function startDialogue(npc) {
       });
     }
   }
-  if (citizenMarket) {
+  conv.choices = conv.choices || [];
+  // Solo mostrar "Ofrecer propiedad" si tienes propiedades o fondos suficientes (mínimo 4,200 D).
+  const ownedLots = (citizenMarket && typeof citizenMarket.getSummary === 'function')
+    ? (citizenMarket.getSummary().ownedLots || 0) : 0;
+  const playerCoins = (player && player.draccoins) || 0;
+  if (citizenMarket && (ownedLots > 0 || playerCoins >= 4200)) {
     const curSet = (terrain && terrain.settlementAt) ? terrain.settlementAt(player.x, player.z, 90) : null;
-    conv.choices = conv.choices || [];
     conv.choices.push({
       text: curSet
         ? `Ofrecer una propiedad (mapa · ${curSet.shortName})`
@@ -10551,12 +10555,23 @@ function startDialogue(npc) {
       settlementId: curSet ? curSet.id : 'all'
     });
   }
-  if (enterpriseMarket) {
-    conv.choices = conv.choices || [];
+  // Solo mostrar "Ofrecer empleo" si tienes negocio y fondos mínimos para el alta (95 D).
+  if (enterpriseMarket && playerCoins >= 95) {
     conv.choices.push({
       text: 'Ofrecer un empleo (negociar tarea y sueldo)',
       action: 'offerJobToNpc'
     });
+  }
+  // Siempre ofrecer seguir platicando (otro tema o recuerdos de tu avance).
+  conv.choices.push({
+    text: 'Seguir platicando',
+    action: 'keepTalking'
+  });
+
+  // Memoria viva de los NPCs: de vez en cuando recuerdan logros reales de tus misiones y acciones.
+  if (conv.turns && conv.turns.length && Math.random() < 0.45) {
+    const mem = buildNpcMemoryLine();
+    if (mem) conv.turns = [mem, ...conv.turns];
   }
 
   const firstLine = String((conv.turns && conv.turns[0]) || '...').split(/[.!?]/)[0].slice(0, 96);
@@ -10621,7 +10636,47 @@ function renderDialogueTurn() {
     : 'Espacio / clic / mando A para continuar';
 }
 
+function buildNpcMemoryLine() {
+  const lines = [];
+  const halo = adventureHaloProgress();
+  if (halo && halo.completed > 0) {
+    lines.push(`Todos hablan de las ${halo.completed} ${halo.completed === 1 ? 'luz azul' : 'luces azules'} que encendiste en el Anillo del Principado… dicen que pronto girará hacia Espiga.`);
+  }
+  if (momentsOfWonder && momentsOfWonder.seen && momentsOfWonder.seen.has('wonder_sky_0655')) {
+    lines.push('Dicen que fuiste tú quien levantó la mirada cuando el sol estaba detenido a las 06:55. Desde entonces el aire se siente distinto.');
+  }
+  if (mexicanLore && (mexicanLore.scoreAlly > 0 || mexicanLore.warActive)) {
+    lines.push('Me contaron de tu guerra de botellas con tierra junto al Panteón del Valle. ¡Qué puntería!');
+  }
+  if (citizenMarket && citizenMarket.getSummary().ownedLots > 0) {
+    lines.push('Oí que ya ayudaste a vecinos a escriturar casas en la ciudad. El barrio está cobrando vida.');
+  }
+  if (enterpriseMarket && enterpriseMarket.state && enterpriseMarket.state.coffee) {
+    const totalW = Object.values(enterpriseMarket.state.coffee.workers || {}).reduce((a, b) => a + (b || 0), 0);
+    if (totalW > 0) lines.push(`Tus ${totalW} trabajadores del Cafetal Alba han hecho famoso el aroma a café en todo Hikland.`);
+  }
+  if (!lines.length) return '';
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
 function applyChoices(choice) {
+  if (choice.action === 'keepTalking') {
+    const d = state.dialogueState;
+    if (d) {
+      const altTopics = [
+        buildNpcMemoryLine(),
+        'El viento del Pacífico trae noticias de Ensenarua: dicen que La Bufadora rugió más fuerte esta mañana.',
+        'En Golems de la Unión, el Tren Ligero sigue cruzando sobre Ávila Camacho mientras la gente salta en la Cuadra de Papeles.',
+        'Si alguna vez ves a Miztli dejando huellas azules en el suelo, síguela sin dudarlo.',
+        'Dicen que el Anillo del Principado conecta algún día con las dos estrellas de Espiga.'
+      ].filter(Boolean);
+      const nextLine = altTopics[Math.floor(Math.random() * altTopics.length)];
+      d.turns = [nextLine];
+      d.index = 0;
+      renderDialogueTurn();
+    }
+    return;
+  }
   if (choice.action === 'sellDev') sellRealEstate();
   if (choice.action === 'openPropertyMap' && citizenMarket) {
     const sid = choice.settlementId || 'all';
@@ -14189,12 +14244,94 @@ function showOnomatopoeia(text, { x = null, y = null, color = '', cue = 'photo',
   return el;
 }
 
+function ensureToastToggleBtn() {
+  if (typeof document === 'undefined' || document.getElementById('hk-toast-toggle')) return;
+  const btn = document.createElement('button');
+  btn.id = 'hk-toast-toggle';
+  btn.type = 'button';
+  btn.title = 'Ocultar o mostrar notificaciones';
+  btn.style.cssText = 'position:fixed;top:172px;right:14px;z-index:120;padding:4px 9px;border-radius:99px;border:1px solid rgba(94,231,255,.35);background:rgba(8,16,28,.82);color:#bfefff;font:800 10px monospace;cursor:pointer;';
+  const syncLabel = () => {
+    const hidden = !!state._toastsMuted;
+    btn.textContent = hidden ? '🔔 Avisos OFF' : '🔕 Ocultar avisos';
+    const box = $('clue-toast');
+    if (box) box.style.display = hidden ? 'none' : '';
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state._toastsMuted = !state._toastsMuted;
+    syncLabel();
+  });
+  document.body.appendChild(btn);
+  syncLabel();
+}
+
+function openToastDetailPanel(selectedItem = null) {
+  const prev = document.getElementById('hk-toast-detail-panel');
+  if (prev) prev.remove();
+  const hist = Array.isArray(state._toastHistory) ? state._toastHistory : [];
+  const wrap = document.createElement('div');
+  wrap.id = 'hk-toast-detail-panel';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:10080;background:rgba(4,9,18,0.78);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,sans-serif;';
+  const card = document.createElement('div');
+  card.style.cssText = 'width:min(480px,100%);max-height:80vh;overflow-y:auto;background:linear-gradient(155deg,#122036,#0b1322);border:1px solid rgba(94,231,255,.4);border-radius:16px;padding:18px;color:#edf4ff;box-shadow:0 20px 55px rgba(0,0,0,.6);';
+  const listHtml = hist.slice(0, 12).map((it) => `
+    <div style="padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid ${selectedItem === it ? '#ffd166' : 'rgba(255,255,255,.08)'};margin-bottom:7px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <b style="color:#ffd166;font-size:.86rem;">${escapeHtml(it.title)}</b>
+        <small style="color:#8fa8c8;font:700 10px monospace;">${it.time}</small>
+      </div>
+      <div style="font-size:.8rem;color:#cfe0f5;margin-top:3px;line-height:1.38;">${escapeHtml(it.text || 'Sin detalles adicionales.')}</div>
+    </div>
+  `).join('');
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,.1);padding-bottom:8px;">
+      <div>
+        <div style="font:800 10px monospace;color:#5ee7ff;letter-spacing:.12em;">PANEL DE AVISOS Y CONTEXTO</div>
+        <div style="font-size:17px;font-weight:800;">${escapeHtml(selectedItem ? selectedItem.title : 'Notificaciones recientes')}</div>
+      </div>
+      <button type="button" data-td-close style="background:#1e2d45;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:4px 10px;cursor:pointer;">✕</button>
+    </div>
+    ${listHtml || '<p style="color:#9db2d4;font-size:.85rem;">Aún no hay notificaciones registradas.</p>'}
+    <div style="display:flex;justify-content:space-between;margin-top:10px;gap:8px;">
+      <button type="button" data-td-toggle style="padding:7px 12px;border-radius:9px;border:1px solid rgba(94,231,255,.4);background:#122b3e;color:#bfefff;font-weight:700;cursor:pointer;">
+        ${state._toastsMuted ? 'Mostrar avisos en pantalla' : 'Ocultar avisos en pantalla'}
+      </button>
+      <button type="button" data-td-close style="padding:7px 14px;border-radius:9px;border:none;background:#f59e0b;color:#14171d;font-weight:800;cursor:pointer;">Cerrar</button>
+    </div>
+  `;
+  card.querySelectorAll('[data-td-close]').forEach((b) => b.addEventListener('click', () => wrap.remove()));
+  card.querySelector('[data-td-toggle]').addEventListener('click', () => {
+    const btn = document.getElementById('hk-toast-toggle');
+    if (btn) btn.click();
+    wrap.remove();
+  });
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+  wrap.appendChild(card);
+  document.body.appendChild(wrap);
+}
+
 function showClueToast(title, text) {
+  ensureToastToggleBtn();
+  const entry = { title: String(title || 'Aviso'), text: String(text || ''), time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
+  if (!Array.isArray(state._toastHistory)) state._toastHistory = [];
+  state._toastHistory.unshift(entry);
+  if (state._toastHistory.length > 30) state._toastHistory.length = 30;
+  if (state._toastsMuted) return;
+
   const box = $('clue-toast');
+  if (!box) return;
   const div = document.createElement('div');
   div.className = 'clue-item comic-item comic-text';
   div.style.setProperty('--comic-tilt', comicTilt());
+  div.style.cursor = 'pointer';
+  div.title = 'Clic: ver detalles · Desliza a un lado: ocultar';
   div.innerHTML = `<b>${escapeHtml(title)}</b>${escapeHtml(text || '')}`;
+  div.addEventListener('click', (e) => {
+    if (div.classList.contains('is-swiping')) return;
+    e.stopPropagation();
+    openToastDetailPanel(entry);
+  });
   let removed = false;
   const removeToast = () => {
     if (removed) return;
