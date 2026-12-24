@@ -11,13 +11,11 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = 'hikland-guide-style';
   style.textContent = `
-    .guide-chip { position: fixed; left: 14px; bottom: 198px; z-index: 130; display: flex; align-items: center; gap: 8px; padding: 7px 11px 7px 8px; border-radius: 13px; border: 1px solid rgba(94,231,255,.45); background: rgba(8,16,28,.82); color: #dffaff; font: 800 .62rem monospace; letter-spacing: .05em; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 8px 24px rgba(0,0,0,.38); pointer-events: auto; }
-    .guide-chip:hover { border-color: rgba(255,209,102,.6); color: #fff; }
-    .guide-chip .gc-icon { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: rgba(94,231,255,.14); color: #8df4ff; }
-    .guide-chip .gc-icon svg, .guide-panel .gp-avatar svg { width: 18px; height: 18px; }
-    .guide-chip .gc-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-    .guide-chip .gc-copy b { color: #8df4ff; font-size: .66rem; }
-    .guide-chip .gc-copy small { color: #9fb0d0; font-size: .5rem; font-weight: 600; letter-spacing: .08em; }
+    .guide-chip { position: fixed; left: 14px; bottom: 198px; z-index: 130; width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1.5px solid rgba(94,231,255,.55); background: rgba(8,16,28,.82); color: #8df4ff; cursor: pointer; backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,.38); pointer-events: auto; }
+    .guide-chip:hover { border-color: rgba(255,209,102,.75); color: #fff; transform: scale(1.06); }
+    .guide-chip .gc-icon { width: 24px; height: 24px; display: grid; place-items: center; color: inherit; }
+    .guide-chip .gc-icon svg, .guide-panel .gp-avatar svg { width: 20px; height: 20px; }
+    .guide-chip .gc-copy { display: none; }
     .guide-panel { position: fixed; left: 14px; bottom: 250px; z-index: 131; width: min(340px, calc(100vw - 28px)); max-height: min(52vh, 420px); overflow-y: auto; padding: 14px 15px 13px; border-radius: 16px; border: 1px solid rgba(94,231,255,.38); background: linear-gradient(155deg, rgba(12,24,38,.96), rgba(5,10,18,.96)); color: #e9eefb; box-shadow: 0 18px 50px rgba(0,0,0,.55); backdrop-filter: blur(12px); pointer-events: auto; }
     .guide-panel.hidden { display: none; }
     .guide-panel .gp-head { display: flex; align-items: center; gap: 9px; }
@@ -188,7 +186,9 @@ export class NahualGuide {
     this.chip = document.createElement('button');
     this.chip.type = 'button';
     this.chip.className = 'guide-chip';
-    this.chip.innerHTML = '<span class="gc-icon">' + GUIDE_ICON + '</span><span class="gc-copy"><b>' + esc(this.name) + '</b><small>PEDIR AYUDA · U</small></span>';
+    this.chip.title = this.name + ' · Pedir ayuda (U)';
+    this.chip.setAttribute('aria-label', this.name);
+    this.chip.innerHTML = '<span class="gc-icon">' + GUIDE_ICON + '</span>';
     document.body.appendChild(this.chip);
     this.panel = document.createElement('div');
     this.panel.className = 'guide-panel hidden';
@@ -231,8 +231,7 @@ export class NahualGuide {
     const mood = (this.soul && this.soul.state && this.soul.state.miztliMood) || 'curioso';
     const moodText = mood === 'carinoso' ? 'CARIÑOSO' : (mood === 'asustado' ? 'ASUSTADO' : 'CURIOSO');
     if (this.chip) {
-      const sm = this.chip.querySelector('.gc-copy small');
-      if (sm) sm.textContent = moodText + ' · EL TIEMPO QUE FALTA';
+      this.chip.title = this.name + ' · ' + moodText + ' (U)';
     }
     this.panel.innerHTML = `
       <div class="gp-head">
