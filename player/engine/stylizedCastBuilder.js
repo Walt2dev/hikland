@@ -1,0 +1,380 @@
+// stylizedCastBuilder.js - Constructor oficial 6.8 HEADS del elenco Hikland (cast_v2).
+// Genera personajes estilizados con ojos centrados + brillo, cejas, sonrisa, 10 peinados,
+// barbas/bigotes, lentes, 4 estilos de ropa (urbano/casual/formal/playero), manos mitón y AO.
+import * as THREE from 'three';
+
+export const HIKLAND_CAST = [
+  { id: 'player_hero', name: 'Viajero (Protagonista)', castRole: 'protagonist', gender: 'male', outfitStyle: 'urban', facialHair: 'none', glasses: 'none', skin: 14855042, blush: 15505288, jacket: 3563645, inner: 16249578, pants: 4486051, hair: 3351580, shoes: 5061683, sole: 15525594, accent: 7054294, eye: 2838638, build: 1, shoulder: 1.06, headScale: 1.13, style: 'jacket', hairType: 'pomp', pose: 'relaxed', expression: 'smile' },
+  { id: 'npc_guia', name: 'La Guía', castRole: 'ally', gender: 'female', outfitStyle: 'casual', facialHair: 'none', glasses: 'none', skin: 15448724, blush: 15505288, jacket: 2984582, inner: 16249578, pants: 4608870, hair: 3351580, shoes: 5061683, sole: 15525594, accent: 7262445, eye: 2903634, build: 0.96, shoulder: 1, headScale: 1.14, style: 'jacket', hairType: 'long', pose: 'open', expression: 'warm' },
+  { id: 'npc_artesano', name: 'El Artesano', castRole: 'npc', gender: 'male', outfitStyle: 'urban', facialHair: 'beard', glasses: 'none', skin: 13932140, blush: 14250854, jacket: 14058806, inner: 3555666, pants: 4741230, hair: 2366487, shoes: 6045484, sole: 14669768, accent: 14919767, eye: 3877408, build: 1.06, shoulder: 1.1, headScale: 1.12, style: 'vest', hairType: 'short', pose: 'pocket', expression: 'grin' },
+  { id: 'npc_explorador', name: 'El Explorador', castRole: 'ally', gender: 'male', outfitStyle: 'formal', facialHair: 'stubble', glasses: 'classic', skin: 13932140, blush: 13200222, jacket: 7031930, inner: 15265269, pants: 5720130, hair: 4862498, shoes: 4863273, sole: 15525594, accent: 10980346, eye: 4807539, build: 0.98, shoulder: 1.03, headScale: 1.13, style: 'jacket', hairType: 'swept', pose: 'stride', expression: 'smile' },
+  { id: 'av1_vigia', name: 'Vigía del Amanecer', castRole: 'npc', gender: 'male', outfitStyle: 'beach', facialHair: 'stubble', glasses: 'shades', skin: 12946266, blush: 13200222, jacket: 12088900, inner: 16249578, pants: 14272422, hair: 2366487, shoes: 5061683, sole: 15525594, accent: 16096779, eye: 3877408, build: 1.02, shoulder: 1.06, headScale: 1.12, style: 'vest', hairType: 'spiky', pose: 'look', expression: 'warm' },
+  { id: 'av2_tejedora', name: 'Tejedora del Espinazo', castRole: 'npc', gender: 'female', outfitStyle: 'casual', facialHair: 'none', glasses: 'classic', skin: 12813402, blush: 13200222, jacket: 8219471, inner: 16116956, pants: 5720130, hair: 3951452, shoes: 4863273, sole: 14669768, accent: 14919767, eye: 3877408, build: 0.97, shoulder: 1, headScale: 1.13, style: 'jacket', hairType: 'bun', pose: 'open', expression: 'warm' },
+  { id: 'av3_ninera', name: 'Niñera Seis Risas', castRole: 'ally', gender: 'female', outfitStyle: 'beach', facialHair: 'none', glasses: 'none', skin: 15777431, blush: 15505288, jacket: 10046566, inner: 15916256, pants: 14272422, hair: 4862498, shoes: 7031347, sole: 16052454, accent: 12739954, eye: 2581150, build: 0.94, shoulder: 0.98, headScale: 1.15, style: 'jacket', hairType: 'ponytail', pose: 'hip', expression: 'grin' },
+  { id: 'av4_guardian_valle', name: 'Guardián del Valle', castRole: 'npc', gender: 'male', outfitStyle: 'urban', facialHair: 'goatee', glasses: 'none', skin: 13932140, blush: 14250854, jacket: 3563645, inner: 15265269, pants: 4082526, hair: 2303536, shoes: 3816775, sole: 14935788, accent: 7054294, eye: 2838638, build: 1.05, shoulder: 1.08, headScale: 1.12, style: 'jacket', hairType: 'buzz', pose: 'relaxed', expression: 'serious' },
+  { id: 'av5_laudero', name: 'Laudero del Lucero', castRole: 'npc', gender: 'male', outfitStyle: 'formal', facialHair: 'mustache', glasses: 'none', skin: 13602918, blush: 13398622, jacket: 10383162, inner: 15918281, pants: 6056273, hair: 3351580, shoes: 6045484, sole: 15525594, accent: 14919767, eye: 6044968, build: 1, shoulder: 1.04, headScale: 1.13, style: 'jacket', hairType: 'swept', pose: 'pocket', expression: 'smile' },
+  { id: 'av6_pastor', name: 'Pastor Tres Piedras', castRole: 'npc', gender: 'male', outfitStyle: 'casual', facialHair: 'beard', glasses: 'none', skin: 12090965, blush: 13200222, jacket: 5665613, inner: 16116956, pants: 6707790, hair: 2366487, shoes: 4863273, sole: 14669768, accent: 9089149, eye: 3023128, build: 1.04, shoulder: 1.07, headScale: 1.12, style: 'vest', hairType: 'short', pose: 'stride', expression: 'warm' },
+  { id: 'av7_astronoma', name: 'Astrónoma Cara Rota', castRole: 'ally', gender: 'female', outfitStyle: 'formal', facialHair: 'none', glasses: 'classic', skin: 14855042, blush: 14910580, jacket: 4157026, inner: 14413544, pants: 3886435, hair: 2303536, shoes: 3029838, sole: 14935788, accent: 7262445, eye: 2903634, build: 0.95, shoulder: 0.99, headScale: 1.14, style: 'jacket', hairType: 'bob', pose: 'look', expression: 'smile' },
+  { id: 'av8_mensajera', name: 'Mensajera Sol Devorado', castRole: 'ally', gender: 'female', outfitStyle: 'urban', facialHair: 'none', glasses: 'shades', skin: 14393462, blush: 13925739, jacket: 7031930, inner: 15916256, pants: 4608870, hair: 5842470, shoes: 3816775, sole: 15525594, accent: 10980346, eye: 4017766, build: 0.96, shoulder: 1.01, headScale: 1.13, style: 'jacket', hairType: 'wavy', pose: 'hip', expression: 'warm' },
+  { id: 'av9_remera', name: 'Remera de la Serpiente', castRole: 'npc', gender: 'female', outfitStyle: 'beach', facialHair: 'none', glasses: 'none', skin: 12813402, blush: 13200222, jacket: 2974842, inner: 16249578, pants: 14272422, hair: 2366487, shoes: 6045484, sole: 16052454, accent: 5940157, eye: 2838638, build: 0.98, shoulder: 1.02, headScale: 1.13, style: 'vest', hairType: 'long', pose: 'open', expression: 'smile' },
+  { id: 'av10_guardian_torre', name: 'Guardián de la Torre', castRole: 'antagonist', gender: 'male', outfitStyle: 'formal', facialHair: 'goatee', glasses: 'shades', skin: 14066814, blush: 14250854, jacket: 9189958, inner: 15265269, pants: 4082526, hair: 2303536, shoes: 3816775, sole: 14935788, accent: 12739954, eye: 4017766, build: 1.03, shoulder: 1.08, headScale: 1.12, style: 'jacket', hairType: 'pomp', pose: 'look', expression: 'serious' },
+  { id: 'av11_jardinera', name: 'Jardinera del Buitre', castRole: 'npc', gender: 'female', outfitStyle: 'casual', facialHair: 'none', glasses: 'none', skin: 15448724, blush: 15505288, jacket: 6060606, inner: 16116956, pants: 6056273, hair: 7227179, shoes: 4863273, sole: 15525594, accent: 9089149, eye: 2903634, build: 0.95, shoulder: 0.99, headScale: 1.14, style: 'vest', hairType: 'ponytail', pose: 'relaxed', expression: 'warm' },
+  { id: 'av12_guardian_anillo', name: 'Guardián del Anillo', castRole: 'ally', gender: 'male', outfitStyle: 'formal', facialHair: 'none', glasses: 'none', skin: 15976613, blush: 14977912, jacket: 3380149, inner: 16777215, pants: 4486051, hair: 3951452, shoes: 3029838, sole: 16052454, accent: 7262445, eye: 2581150, build: 1.02, shoulder: 1.06, headScale: 1.14, style: 'jacket', hairType: 'swept', pose: 'open', expression: 'smile' },
+  { id: 'npc_sepulturero', name: 'El Sepulturero', castRole: 'npc', gender: 'male', outfitStyle: 'urban', facialHair: 'beard', glasses: 'none', skin: 11038537, blush: 13200222, jacket: 4537144, inner: 3555666, pants: 5720130, hair: 2366487, shoes: 3816775, sole: 14669768, accent: 16096779, eye: 3877408, build: 1.07, shoulder: 1.08, headScale: 1.12, style: 'jacket', hairType: 'buzz', pose: 'pocket', expression: 'serious' },
+  { id: 'npc_ajedrez', name: 'Rival de Ensenarua', castRole: 'npc', gender: 'female', outfitStyle: 'formal', facialHair: 'none', glasses: 'none', skin: 14855042, blush: 14910580, jacket: 12884538, inner: 16249578, pants: 4486051, hair: 3351580, shoes: 6045484, sole: 15525594, accent: 7054294, eye: 2838638, build: 0.96, shoulder: 1, headScale: 1.14, style: 'jacket', hairType: 'bob', pose: 'hip', expression: 'smile' },
+  { id: 'npc_arena', name: 'Campeón Arena', castRole: 'antagonist', gender: 'male', outfitStyle: 'urban', facialHair: 'stubble', glasses: 'shades', skin: 13602918, blush: 14250854, jacket: 12079677, inner: 15265269, pants: 3886435, hair: 2303536, shoes: 7221810, sole: 14935788, accent: 16096779, eye: 4807539, build: 1.08, shoulder: 1.12, headScale: 1.12, style: 'vest', hairType: 'spiky', pose: 'stride', expression: 'grin' }
+];
+
+const CAST_BY_ID = new Map(HIKLAND_CAST.map((c) => [c.id, c]));
+
+export function findCastForNpc(opts = {}) {
+  const direct = opts.castId || opts.storyId || opts.loreId || opts.id;
+  if (direct && CAST_BY_ID.has(direct)) return CAST_BY_ID.get(direct);
+  const hay = [opts.seed, opts.name, opts.storyId, opts.loreId].filter(Boolean).join(' ').toLowerCase();
+  if (!hay) return null;
+  for (const c of HIKLAND_CAST) {
+    if (c.id === 'player_hero' && !hay.includes('player_hero')) continue;
+    if (hay.includes(c.id.toLowerCase())) return c;
+  }
+  const byName = [
+    ['la guía', 'npc_guia'], ['la guia', 'npc_guia'], ['el artesano', 'npc_artesano'],
+    ['el explorador', 'npc_explorador'], ['vigía', 'av1_vigia'], ['vigia', 'av1_vigia'],
+    ['tejedora', 'av2_tejedora'], ['niñera', 'av3_ninera'], ['ninera', 'av3_ninera'],
+    ['guardián del valle', 'av4_guardian_valle'], ['laudero', 'av5_laudero'],
+    ['pastor', 'av6_pastor'], ['astrónoma', 'av7_astronoma'], ['astronoma', 'av7_astronoma'],
+    ['mensajera', 'av8_mensajera'], ['remera', 'av9_remera'],
+    ['guardián de la torre', 'av10_guardian_torre'], ['jardinera', 'av11_jardinera'],
+    ['guardián del anillo', 'av12_guardian_anillo'], ['sepulturero', 'npc_sepulturero'],
+    ['ajedrez', 'npc_ajedrez'], ['campeón arena', 'npc_arena']
+  ];
+  for (const [kw, id] of byName) {
+    if (hay.includes(kw)) return CAST_BY_ID.get(id);
+  }
+  return null;
+}
+
+function applyVertexColors(geo, baseHex, shadeFn) {
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const base = new THREE.Color(baseHex), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const f = shadeFn ? shadeFn(pos.getX(i), pos.getY(i), pos.getZ(i)) : 1.0;
+    tmp.copy(base).multiplyScalar(f);
+    if (f < 0.9) { tmp.r *= 0.96; tmp.b *= 1.04; }
+    col[i * 3] = Math.min(1, tmp.r); col[i * 3 + 1] = Math.min(1, tmp.g); col[i * 3 + 2] = Math.min(1, tmp.b);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+function makeMat(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({
+    color: opts.vertexColors ? 0xffffff : color,
+    vertexColors: !!opts.vertexColors,
+    roughness: opts.roughness ?? 0.78,
+    metalness: opts.metalness ?? 0.02,
+    flatShading: true
+  });
+}
+function tubeAO(rings, segs, baseHex, shadeFn, capTop = true, capBottom = true) {
+  const verts = [], idx = [];
+  for (let i = 0; i < rings.length; i++) {
+    const r = rings[i], ox = r.ox || 0, oz = r.oz || 0;
+    for (let j = 0; j < segs; j++) {
+      const a = (j / segs) * Math.PI * 2;
+      verts.push(Math.cos(a) * r.rx + ox, r.y, Math.sin(a) * r.rz + oz);
+    }
+  }
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < segs; j++) {
+    const jn = (j + 1) % segs, a = i * segs + j, b = i * segs + jn, c = (i + 1) * segs + j, d = (i + 1) * segs + jn;
+    idx.push(a, c, b, b, c, d);
+  }
+  if (capBottom) { const r0 = rings[0], ct = verts.length / 3; verts.push(r0.ox || 0, r0.y, r0.oz || 0); for (let j = 0; j < segs; j++) idx.push(ct, j, (j + 1) % segs); }
+  if (capTop) { const rt = rings[rings.length - 1], bs = (rings.length - 1) * segs, ct = verts.length / 3; verts.push(rt.ox || 0, rt.y, rt.oz || 0); for (let j = 0; j < segs; j++) idx.push(ct, bs + (j + 1) % segs, bs + j); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  if (baseHex !== null) applyVertexColors(geo, baseHex, shadeFn);
+  return geo;
+}
+function beveledBox(w, h, d, r = 0.014, bevel = 0.010, baseHex = null, shadeFn = null) {
+  const hw = w * 0.5, hh = h * 0.5, rr = Math.min(r, hw * 0.45, hh * 0.45), s = new THREE.Shape();
+  s.moveTo(-hw + rr, -hh); s.lineTo(hw - rr, -hh); s.quadraticCurveTo(hw, -hh, hw, -hh + rr);
+  s.lineTo(hw, hh - rr); s.quadraticCurveTo(hw, hh, hw - rr, hh);
+  s.lineTo(-hw + rr, hh); s.quadraticCurveTo(-hw, hh, -hw, hh - rr);
+  s.lineTo(-hw, -hh + rr); s.quadraticCurveTo(-hw, -hh, -hw + rr, -hh);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.004, d - bevel * 2), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 2 });
+  geo.center(); geo.computeVertexNormals();
+  if (baseHex !== null) applyVertexColors(geo, baseHex, shadeFn);
+  return geo;
+}
+function makeJacketShell(rings, openStartDeg, openEndDeg, segs, baseHex, shadeFn) {
+  const start = (openEndDeg * Math.PI) / 180, sweep = Math.PI * 2 - ((openEndDeg - openStartDeg) * Math.PI) / 180;
+  const thick = 0.019, cols = segs + 1, verts = [], idx = [], totalOuter = rings.length * cols;
+  for (let layer = 0; layer < 2; layer++) {
+    const tOff = layer === 0 ? thick : 0;
+    for (let i = 0; i < rings.length; i++) {
+      const r = rings[i];
+      for (let j = 0; j < cols; j++) {
+        const a = start + (j / segs) * sweep;
+        verts.push(Math.cos(a) * (r.rx + tOff) + (r.ox || 0), r.y, Math.sin(a) * (r.rz + tOff) + (r.oz || 0));
+      }
+    }
+  }
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < segs; j++) {
+    const a = i * cols + j, b = a + 1, c = (i + 1) * cols + j, d = c + 1;
+    idx.push(a, c, b, b, c, d, totalOuter + a, totalOuter + b, totalOuter + c, totalOuter + b, totalOuter + d, totalOuter + c);
+  }
+  for (let i = 0; i < rings.length - 1; i++) {
+    const o0 = i * cols, o1 = (i + 1) * cols, ro0 = o0 + segs, ro1 = o1 + segs;
+    idx.push(o0, totalOuter + o0, o1, o1, totalOuter + o0, totalOuter + o1, ro0, ro1, totalOuter + ro0, ro1, totalOuter + ro1, totalOuter + ro0);
+  }
+  for (let j = 0; j < segs; j++) {
+    const top = (rings.length - 1) * cols;
+    idx.push(j, j + 1, totalOuter + j, j + 1, totalOuter + j + 1, totalOuter + j, top + j, totalOuter + top + j, top + j + 1, top + j + 1, totalOuter + top + j, totalOuter + top + j + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setIndex(idx); geo.computeVertexNormals();
+  applyVertexColors(geo, baseHex, shadeFn);
+  return geo;
+}
+
+export function createStylizedCastHumanoid(cfg) {
+  const isF = cfg.gender === 'female';
+  const g = new THREE.Group();
+  g.name = 'hikland_cast_' + cfg.id;
+  const b = (cfg.build || 1) * (isF ? 0.93 : 1.0);
+  const sh = (isF ? 0.182 : 0.214) * (cfg.shoulder || 1);
+
+  const skinMat = makeMat(cfg.skin, { vertexColors: true, roughness: 0.66 });
+  const innerMat = makeMat(cfg.inner, { vertexColors: true, roughness: 0.84 });
+  const jackMat = makeMat(cfg.jacket, { vertexColors: true, roughness: 0.68 });
+  const pantsMat = makeMat(cfg.pants, { vertexColors: true, roughness: 0.82 });
+  const hairMat = makeMat(cfg.hair, { vertexColors: true, roughness: 0.72 });
+
+  const outfit = cfg.outfitStyle || 'urban';
+  const isBeach = outfit === 'beach';
+  const isFormal = outfit === 'formal';
+  const isCasual = outfit === 'casual';
+
+  const legUpperGeo = tubeAO([{ y: 0.42, rx: 0.086 * b, rz: 0.088 * b }, { y: 0.58, rx: 0.098 * b, rz: 0.100 * b, oz: 0.004 }, { y: 0.78, rx: 0.104 * b, rz: 0.104 * b }], 10, cfg.pants, (x, y) => 0.88 + y * 0.16);
+  const legSkinGeo = tubeAO([{ y: 0, rx: 0.052 * b, rz: 0.056 * b }, { y: 0.16, rx: 0.068 * b, rz: 0.072 * b, oz: -0.006 }, { y: 0.35, rx: 0.066 * b, rz: 0.068 * b, oz: 0.008 }, { y: 0.45, rx: 0.078 * b, rz: 0.080 * b }], 10, cfg.skin, (x, y) => 0.90 + y * 0.20);
+  const legFullGeo = tubeAO([{ y: 0, rx: 0.056 * b, rz: 0.060 * b }, { y: 0.16, rx: 0.072 * b, rz: 0.076 * b, oz: -0.006 }, { y: 0.35, rx: 0.070 * b, rz: 0.072 * b, oz: 0.008 }, { y: 0.58, rx: 0.094 * b, rz: 0.096 * b, oz: 0.004 }, { y: 0.78, rx: 0.102 * b, rz: 0.102 * b }], 10, cfg.pants, (x, y) => 0.86 + y * 0.22);
+
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const lg = new THREE.Group();
+    lg.position.set(s * (isF ? 0.098 : 0.106), 0.86, 0);
+    if (isBeach) {
+      const a = new THREE.Mesh(legUpperGeo, pantsMat); a.position.y = -0.78;
+      const sk = new THREE.Mesh(legSkinGeo, skinMat); sk.position.y = -0.78;
+      lg.add(a, sk);
+    } else {
+      const leg = new THREE.Mesh(legFullGeo, pantsMat); leg.position.y = -0.78;
+      lg.add(leg);
+    }
+    const sole = new THREE.Mesh(beveledBox(0.112, 0.030, 0.242, 0.028, 0.006), makeMat(cfg.sole, { roughness: 0.88 }));
+    sole.position.set(0, -0.84, 0.034);
+    const upper = new THREE.Mesh(beveledBox(0.104, 0.064, 0.222, 0.026, 0.011, cfg.shoes, (x, y) => 0.84 + (y + 0.03) * 3), makeMat(cfg.shoes, { vertexColors: true, roughness: 0.62 }));
+    upper.position.set(0, -0.803, 0.030);
+    lg.add(sole, upper);
+    legs.push(lg);
+    g.add(lg);
+  }
+
+  g.add(new THREE.Mesh(tubeAO([{ y: 0.81, rx: (isF ? 0.194 : 0.172) * b, rz: (isF ? 0.128 : 0.120) * b }, { y: 0.94, rx: (isF ? 0.160 : 0.160) * b, rz: 0.112 * b }], 10, cfg.pants, (x, y) => y < 0.84 ? 0.84 : 0.96), pantsMat));
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.162 * b, 0.166 * b, 0.042, 12), makeMat(0x2d2420, { roughness: 0.56 }));
+  belt.scale.set(1, 1, 0.72); belt.position.set(0, 0.94, 0); g.add(belt);
+
+  const upperBody = new THREE.Group();
+  upperBody.position.set(0, 0.95, 0);
+  const innerRings = isF ? [
+    { y: 0, rx: 0.130 * b, rz: 0.094 * b, oz: -0.004 }, { y: 0.13, rx: 0.152 * b, rz: 0.118 * b, oz: 0.008 },
+    { y: 0.25, rx: 0.180 * b, rz: 0.152 * b, oz: 0.024 }, { y: 0.38, rx: sh * 0.92, rz: 0.118 * b, oz: 0.004 }, { y: 0.44, rx: 0.114 * b, rz: 0.090 * b, oz: -0.004 }
+  ] : [
+    { y: 0, rx: 0.154 * b, rz: 0.106 * b, oz: -0.004 }, { y: 0.14, rx: 0.174 * b, rz: 0.122 * b, oz: 0.006 },
+    { y: 0.27, rx: 0.200 * b, rz: 0.136 * b, oz: 0.014 }, { y: 0.39, rx: sh * 0.94, rz: 0.122 * b, oz: 0.006 }, { y: 0.45, rx: 0.126 * b, rz: 0.096 * b, oz: -0.002 }
+  ];
+
+  if (isCasual) {
+    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.jacket, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
+    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat); rib.position.set(0, 0.44, 0.002); upperBody.add(rib);
+  } else {
+    upperBody.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.inner, (x, y) => 0.94 + y * 0.16), innerMat));
+    const openHalf = isFormal ? 16 : 28;
+    upperBody.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, cfg.jacket, (x, y) => 0.88 + y * 0.25), jackMat));
+    for (const s of [-1, 1]) {
+      const lapel = new THREE.Mesh(beveledBox(isFormal ? 0.062 : 0.052, isFormal ? 0.175 : 0.135, 0.032, 0.012, 0.007, cfg.jacket, () => 1.02), jackMat);
+      lapel.position.set(s * (isFormal ? 0.064 : 0.088), isFormal ? 0.355 : 0.375, 0.120 * b);
+      lapel.rotation.z = s * (isFormal ? 0.20 : 0.26); lapel.rotation.y = s * 0.32;
+      upperBody.add(lapel);
+    }
+    const backCollar = new THREE.Mesh(beveledBox(0.19, 0.062, 0.048, 0.018, 0.009, cfg.jacket, () => 0.94), jackMat);
+    backCollar.position.set(0, 0.435, -0.095); upperBody.add(backCollar);
+    if (isFormal) {
+      const tieMat = makeMat(cfg.accent, { roughness: 0.45 });
+      if (isF) {
+        const nk = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.009, 6, 14), tieMat);
+        nk.rotation.x = Math.PI * 0.42; nk.position.set(0, 0.415, 0.028); upperBody.add(nk);
+      } else {
+        const blade = new THREE.Mesh(beveledBox(0.036, 0.23, 0.018, 0.008, 0.004), tieMat);
+        blade.position.set(0, 0.28, 0.132 * b); upperBody.add(blade);
+      }
+    }
+  }
+
+  const shortSleeve = isBeach || cfg.style === 'vest';
+  const sleeveHex = cfg.style === 'vest' && !isFormal && !isCasual ? cfg.skin : cfg.jacket;
+  const sleeveMat = sleeveHex === cfg.skin ? skinMat : jackMat;
+  const armJointGeo = new THREE.SphereGeometry(0.068 * b, 8, 6);
+  const upperArmGeo = tubeAO([{ y: 0, rx: 0.062 * b, rz: 0.062 * b }, { y: -0.14, rx: 0.060 * b, rz: 0.058 * b, oz: 0.005 }, { y: -0.25, rx: 0.050 * b, rz: 0.050 * b }], 8, sleeveHex, (x, y) => (y > -0.06 ? 0.88 : 0.98));
+  const foreArmGeo = tubeAO([{ y: 0, rx: 0.050 * b, rz: 0.050 * b }, { y: -0.14, rx: 0.044 * b, rz: 0.044 * b }, { y: -0.24, rx: 0.036 * b, rz: 0.036 * b }], 8, shortSleeve ? cfg.skin : sleeveHex, (x, y) => 0.92 + (y + 0.24) * 0.28);
+
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(s * (sh + 0.010), 0.375, 0);
+    arm.rotation.z = s * -0.16;
+    const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.04, 0.96, 0.98); cap.position.set(-s * 0.012, 0.006, 0);
+    arm.add(cap, new THREE.Mesh(upperArmGeo, sleeveMat));
+    const fore = new THREE.Group(); fore.position.set(0, -0.245, 0); fore.rotation.x = -0.22;
+    fore.add(new THREE.Mesh(foreArmGeo, shortSleeve ? skinMat : sleeveMat));
+    const hand = new THREE.Mesh(beveledBox(0.062, 0.086, 0.042, 0.018, 0.008, cfg.skin, () => 0.96), skinMat);
+    hand.position.set(0, -0.285, 0.006);
+    fore.add(hand); arm.add(fore); arms.push(arm); upperBody.add(arm);
+  }
+
+  const neck = new THREE.Mesh(tubeAO([{ y: 0, rx: 0.068, rz: 0.064 }, { y: 0.11, rx: 0.056, rz: 0.054 }], 8, cfg.skin, (x, y) => (y > 0.07 ? 0.80 : 0.92)), skinMat);
+  neck.position.set(0, 0.435, -0.004); upperBody.add(neck);
+
+  // Cabeza 6.8 HEADS
+  const head = new THREE.Group();
+  head.position.set(0, 0.615, 0.014);
+  head.scale.setScalar(cfg.headScale || 1.13);
+  head.add(new THREE.Mesh(tubeAO([
+    { y: -0.098, rx: 0.042, rz: 0.040, oz: 0.020 }, { y: -0.072, rx: 0.082, rz: 0.076, oz: 0.016 },
+    { y: -0.028, rx: 0.108, rz: 0.100, oz: 0.010 }, { y: 0.022, rx: 0.114, rz: 0.106, oz: 0.002 },
+    { y: 0.078, rx: 0.106, rz: 0.102, oz: -0.004 }, { y: 0.116, rx: 0.068, rz: 0.066, oz: -0.008 }
+  ], 10, cfg.skin, (x, y, z) => (y < -0.06 ? 0.88 : 1) * (y > 0.068 ? 0.92 : 1) * (z < -0.05 ? 0.93 : 1)), skinMat));
+
+  const nose = new THREE.Mesh(beveledBox(0.022, 0.032, 0.026, 0.008, 0.004, cfg.skin, () => 1.04), skinMat);
+  nose.position.set(0, -0.018, 0.112); nose.rotation.x = -0.18; head.add(nose);
+
+  const isSerious = cfg.expression === 'serious';
+  for (const s of [-1, 1]) {
+    const eg = new THREE.Group(); eg.position.set(s * 0.044, 0.008, 0.099); eg.rotation.y = s * 0.18;
+    const sc = new THREE.Mesh(new THREE.CircleGeometry(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xfbf8f2 })); sc.scale.set(1.06, isSerious ? 0.88 : (isF ? 1.14 : 1.02), 1);
+    const ir = new THREE.Mesh(new THREE.CircleGeometry(0.0155, 8), new THREE.MeshBasicMaterial({ color: cfg.eye })); ir.position.set(0, -0.001, 0.0015);
+    const pu = new THREE.Mesh(new THREE.CircleGeometry(0.0088, 7), new THREE.MeshBasicMaterial({ color: 0x151820 })); pu.position.set(0, -0.001, 0.003);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.0052, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); gl.position.set(0.0055, 0.0065, 0.0042);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0x201916 })); lid.position.set(0, isSerious ? 0.019 : (isF ? 0.025 : 0.022), 0.003); lid.rotation.z = s * (isSerious ? -0.14 : -0.07);
+    eg.add(sc, ir, pu, gl, lid); head.add(eg);
+    const brow = new THREE.Mesh(beveledBox(0.046, 0.012, 0.014, 0.004, 0.002, cfg.hair, () => 0.94), hairMat);
+    brow.position.set(s * 0.045, isSerious ? 0.036 : 0.044, 0.100); brow.rotation.y = s * 0.18; brow.rotation.z = s * (isSerious ? -0.18 : 0.09);
+    head.add(brow);
+  }
+  const mouthMat = new THREE.MeshBasicMaterial({ color: isF ? 0xaa4f4a : 0x8f453e });
+  const mw = cfg.expression === 'grin' ? 0.032 : 0.026, mh = cfg.expression === 'grin' ? 0.011 : 0.008;
+  for (const s of [-1, 1]) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 0.010), mouthMat);
+    seg.position.set(s * (mw * 0.44), -0.056 + (isSerious ? 0 : 0.003), 0.095); seg.rotation.z = s * (isSerious ? -0.06 : 0.16); seg.rotation.y = s * 0.16;
+    head.add(seg);
+  }
+
+  // Barba / bigote
+  const fh = cfg.facialHair || 'none';
+  if (fh !== 'none' && !isF) {
+    if (fh === 'mustache' || fh === 'goatee' || fh === 'beard') {
+      const m = new THREE.Mesh(beveledBox(0.068, 0.017, 0.022, 0.006, 0.004, cfg.hair, () => 0.90), hairMat);
+      m.position.set(0, -0.042, 0.104); head.add(m);
+    }
+    if (fh === 'goatee' || fh === 'beard') {
+      const ch = new THREE.Mesh(beveledBox(fh === 'beard' ? 0.118 : 0.056, fh === 'beard' ? 0.062 : 0.044, 0.052, 0.016, 0.008, cfg.hair, () => 0.86), hairMat);
+      ch.position.set(0, -0.082, 0.072); head.add(ch);
+    }
+    if (fh === 'beard') for (const s of [-1, 1]) {
+      const jb = new THREE.Mesh(beveledBox(0.040, 0.078, 0.098, 0.014, 0.007, cfg.hair, () => 0.84), hairMat);
+      jb.position.set(s * 0.086, -0.052, 0.036); jb.rotation.z = s * -0.14; head.add(jb);
+    }
+  }
+  // Lentes
+  const gl = cfg.glasses || 'none';
+  if (gl !== 'none') {
+    const fMat = makeMat(gl === 'shades' ? 0x171a22 : 0x3b2f26, { roughness: 0.35, metalness: 0.4 });
+    const lMat = gl === 'shades'
+      ? new THREE.MeshStandardMaterial({ color: 0x162230, roughness: 0.15, metalness: 0.75, transparent: true, opacity: 0.84 })
+      : new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.22, depthWrite: false });
+    for (const s of [-1, 1]) {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.034, 0.008), lMat); lens.position.set(s * 0.044, 0.009, 0.114);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.008, 0.012), fMat); top.position.set(s * 0.044, 0.027, 0.114);
+      head.add(lens, top);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.007, 0.012), fMat); br.position.set(0, 0.014, 0.114); head.add(br);
+  }
+
+  // Cabello (10 estilos)
+  const ht = cfg.hairType || 'short', hs = (x, y, z) => 0.86 + Math.max(0, y + 0.05) * 1.4 + (z > 0 ? 0.06 : -0.05);
+  const cap = new THREE.Mesh(beveledBox(ht === 'buzz' ? 0.232 : 0.250, ht === 'buzz' ? 0.086 : 0.118, 0.238, 0.056, ht === 'buzz' ? 0.010 : 0.018, cfg.hair, hs), hairMat);
+  cap.position.set(0, ht === 'buzz' ? 0.082 : 0.088, -0.008); head.add(cap);
+  if (ht !== 'buzz') {
+    const back = new THREE.Mesh(beveledBox(ht === 'long' ? 0.252 : 0.236, ht === 'long' ? 0.34 : (ht === 'bob' || isF ? 0.22 : 0.15), 0.105, 0.036, 0.016, cfg.hair, hs), hairMat);
+    back.position.set(0, ht === 'long' ? -0.065 : (ht === 'bob' || isF ? -0.008 : 0.022), -0.082); head.add(back);
+    for (const s of [-1, 1]) {
+      const lock = new THREE.Mesh(beveledBox(0.048, ht === 'long' ? 0.295 : (ht === 'bob' || ht === 'wavy' ? 0.195 : 0.098), 0.074, 0.016, 0.009, cfg.hair, hs), hairMat);
+      lock.position.set(s * 0.110, ht === 'long' ? -0.050 : (ht === 'bob' || ht === 'wavy' ? -0.002 : 0.032), 0.024); head.add(lock);
+    }
+  }
+  if (ht === 'pomp') {
+    const p = new THREE.Mesh(beveledBox(0.185, 0.078, 0.145, 0.028, 0.014, cfg.hair, hs), hairMat); p.position.set(0.012, 0.132, 0.056); p.rotation.x = -0.20; head.add(p);
+  } else if (ht === 'spiky') {
+    for (let k = -1; k <= 1; k++) {
+      const sp = new THREE.Mesh(beveledBox(0.062, 0.088, 0.072, 0.014, 0.007, cfg.hair, hs), hairMat);
+      sp.position.set(k * 0.056, 0.146 + (k === 0 ? 0.018 : 0), 0.036); sp.rotation.z = k * -0.28; head.add(sp);
+    }
+  } else if (ht === 'ponytail') {
+    const tail = new THREE.Mesh(beveledBox(0.082, 0.245, 0.072, 0.028, 0.012, cfg.hair, hs), hairMat);
+    tail.position.set(0, -0.025, -0.165); tail.rotation.x = 0.22; head.add(tail);
+  } else if (ht === 'bun') {
+    const bun = new THREE.Mesh(beveledBox(0.118, 0.106, 0.108, 0.044, 0.018, cfg.hair, hs), hairMat);
+    bun.position.set(0, 0.165, -0.042); head.add(bun);
+  } else if (ht !== 'buzz') {
+    const fr = new THREE.Mesh(beveledBox(0.185, 0.056, 0.068, 0.020, 0.010, cfg.hair, hs), hairMat);
+    fr.position.set(0.018, 0.094, 0.084); fr.rotation.z = -0.12; head.add(fr);
+  }
+
+  upperBody.add(head);
+  g.add(upperBody);
+
+  let phase = Math.random() * Math.PI * 2;
+  return {
+    group: g,
+    castId: cfg.id,
+    update(dt = 0.016, state = {}) {
+      const spd = Number(state.speed) || 0;
+      const walking = state.state === 'walk' && spd > 0.08;
+      phase += dt * (walking ? Math.max(4, spd * 3.8) : 1.8);
+      if (walking) {
+        const sw = Math.sin(phase) * 0.42;
+        legs[0].rotation.x = sw;
+        legs[1].rotation.x = -sw;
+        arms[0].rotation.x = -sw * 0.65;
+        arms[1].rotation.x = sw * 0.65;
+        upperBody.position.y = 0.95 + Math.abs(Math.sin(phase)) * 0.025;
+        head.rotation.x = 0;
+      } else {
+        legs[0].rotation.x *= 0.85;
+        legs[1].rotation.x *= 0.85;
+        arms[0].rotation.x *= 0.85;
+        arms[1].rotation.x *= 0.85;
+        upperBody.position.y = 0.95 + Math.sin(phase) * 0.008;
+        head.rotation.x = state.talking ? Math.sin(phase * 2.2) * 0.06 : 0;
+        head.rotation.y = state.talking ? Math.sin(phase * 1.1) * 0.12 : 0;
+      }
+    },
+    dispose() {
+      g.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material && !Array.isArray(o.material)) o.material.dispose();
+      });
+    }
+  };
+}

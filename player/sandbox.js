@@ -21,7 +21,7 @@ import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId,
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
-import { AmbientCrowd } from './engine/crowd.js?v=20261231urban';
+import { AmbientCrowd } from './engine/crowd.js?v=20261231cast';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
 import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224ensenada';
 import { MirrorSystem } from './engine/mirrors.js';
@@ -122,7 +122,7 @@ import {
   loadAutoSave,
   clearAutoSave
 } from './engine/saveGame.js?v=20261224bolsa';
-import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261227physique';
+import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './engine/npcAppearance.js?v=20261231cast';
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
@@ -4414,7 +4414,7 @@ function npcFaceCategory(x, z, role) {
 function createNpc(opts) {
   const category = opts.faceCategory !== undefined ? opts.faceCategory : npcFaceCategory(opts.x, opts.z, opts.role);
   const seed = [opts.name, opts.role, opts.loreId, opts.storyId, opts.x, opts.z].filter(Boolean).join(':');
-  const modelApi = category ? createNpcHumanoid({ category, seed, color: opts.color, role: opts.role }) : null;
+  const modelApi = category ? createNpcHumanoid({ category, seed, color: opts.color, role: opts.role, name: opts.name, loreId: opts.loreId, storyId: opts.storyId }) : null;
   let group;
   if (modelApi) {
     group = modelApi.group;

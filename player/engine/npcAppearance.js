@@ -1,6 +1,8 @@
-// npcAppearance.js - Genera humanos 3D Dixar sin cargar imágenes PNG encima de texturas.
-// Usa paletas armoniosas deterministas por rol y región para máximo rendimiento y 0 fugas de VRAM.
+// npcAppearance.js - Genera humanos 3D Hikland:
+// Usa los 19 personajes aprobados (6.8 HEADS) de stylizedCastBuilder.js para el elenco oficial,
+// y paletas armoniosas deterministas para transeúntes ambientales (0 fugas de VRAM).
 import { createCustomHumanoid } from './characters.js?v=20261227physique';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231cast';
 
 let initPromise = null;
 
@@ -45,6 +47,16 @@ export function initNpcAppearance() {
 export function createNpcHumanoid(opts = {}) {
   const category = opts.category === undefined ? 'random' : opts.category;
   if (!category) return null;
+
+  // Si coincide con uno de los 19 personajes oficiales elegidos en hikland_cast_v2, usa su modelo 6.8 HEADS exacto!
+  const castCfg = findCastForNpc(opts);
+  if (castCfg) {
+    const castApi = createStylizedCastHumanoid(castCfg, opts);
+    castApi.faceCategory = category;
+    castApi.castId = castCfg.id;
+    return castApi;
+  }
+
   const seedText = String(opts.seed || opts.name || opts.role || 'npc') + ':' + category;
   const seed = hashStr(seedText);
   const skinColor = opts.skinColor || SKINS[seed % SKINS.length];
