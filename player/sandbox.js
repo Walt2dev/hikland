@@ -21,7 +21,7 @@ import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId,
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
 import { LoreMissions } from './engine/loreMissions.js';
-import { AmbientCrowd } from './engine/crowd.js?v=20261224talkcine';
+import { AmbientCrowd } from './engine/crowd.js?v=20261231urban';
 import { LoreArtifactSystem } from './engine/loreArtifacts.js';
 import { openControlsPanel, closeControlsPanel } from './engine/controls.js?v=20261224ensenada';
 import { MirrorSystem } from './engine/mirrors.js';
