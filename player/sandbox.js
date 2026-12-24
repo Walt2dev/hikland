@@ -10738,6 +10738,11 @@ function startDialogue(npc) {
       action: 'offerJobToNpc'
     });
   }
+  // Opción táctil / móvil y PC para preguntar por mascotas perdidas sin necesitar la tecla K.
+  conv.choices.push({
+    text: '🐾 Preguntar por mascotas',
+    action: 'askPetClue'
+  });
   // Siempre ofrecer seguir platicando (otro tema o recuerdos de tu avance).
   conv.choices.push({
     text: 'Seguir platicando',
@@ -10836,6 +10841,11 @@ function buildNpcMemoryLine() {
 }
 
 function applyChoices(choice) {
+  if (choice.action === 'askPetClue') {
+    closeDialogue(true);
+    setTimeout(() => { tryAskPetClue(); }, 60);
+    return;
+  }
   if (choice.action === 'keepTalking') {
     const d = state.dialogueState;
     if (d) {
