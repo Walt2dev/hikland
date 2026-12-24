@@ -5803,10 +5803,17 @@ function bindEvents() {
         x: Math.round(p.x),
         z: Math.round(p.z)
       };
-      selectMapDestination({ x: p.x, z: p.z, name: 'Destino marcado' });
+      selectMapDestination({ x: p.x, z: p.z, name: 'Destino marcado' }, true);
       drawFullMap();
     }
   };
+  fullMapCanvas.addEventListener('dblclick', (e) => {
+    const p = fullMapPointFromEvent(e);
+    if (!p) return;
+    selectMapDestination({ x: p.x, z: p.z, name: 'Destino marcado' }, true);
+    const sv = $('map-streetview-btn');
+    if (sv) sv.click();
+  });
   const endMapDrag = (e) => {
     if (!mapDrag) return;
     const wasMoved = state.mapDragMoved;
@@ -12811,10 +12818,18 @@ function focusMapOn(x, z, targetZoom, duration = 420) {
   state.mapFocusAnim = requestAnimationFrame(step);
 }
 
-function selectMapDestination(item) {
+function selectMapDestination(item, skipZoom = false) {
   if (!item) return;
   setWaypoint(item.x, item.z, item.name, false);
-  focusMapOn(item.x, item.z, Math.max(Number(state.mapZoom) || 1, 2.2));
+  if (!skipZoom) focusMapOn(item.x, item.z, Math.max(Number(state.mapZoom) || 1, 2.0));
+  const bar = $('map-focus-bar');
+  if (bar) {
+    bar.classList.remove('hidden', 'swiped-hidden', 'swiped-hidden-left');
+  }
+  if (mapFocusSwipeCtrl && typeof mapFocusSwipeCtrl.show === 'function') {
+    mapFocusSwipeCtrl.show();
+  }
+  try { localStorage.removeItem('hikland_hud_mapbar_swiped'); } catch (e) { /* noop */ }
   updateMapFocusBar();
   drawFullMap();
 }
