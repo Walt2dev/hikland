@@ -145,7 +145,7 @@ import { FloraSystem } from './engine/flora.js?v=20261224perf';
 import { Anomalies } from './engine/anomalies.js?v=20261217shops';
 import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HTML, getFloraSpecimen } from './engine/shopCatalogs.js?v=20261222curiosidad';
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
-import { NahualGuide } from './engine/nahualGuide.js?v=20261231miztli';
+import { NahualGuide } from './engine/nahualGuide.js?v=20261231guide';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
 import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
@@ -1628,6 +1628,7 @@ async function buildWorld(opts = {}) {
       target: [22, -12],
       targetName: 'Vigía del Amanecer'
     });
+    setTimeout(() => advanceMiztliToNextMission(true), 600);
   }
   houseAuras = new HouseAuraSystem(scene, { world, terrain, realEstate, soul: soulSystem });
   if (world && world.getLoadedChunks) {
@@ -2460,8 +2461,83 @@ function adventureTotalSlides() {
   return (save && save.totalSlides) || ADVENTURE_TOTAL_SLIDES;
 }
 
+function countCompletedStoryVoices() {
+  const nodes = (dialogue && dialogue.story && Array.isArray(dialogue.story.nodes))
+    ? dialogue.story.nodes.filter((n) => n && /^av\d+_/i.test(String(n.id || '')))
+    : [];
+  if (!nodes.length) return { done: 0, total: 12, next: null };
+  let done = 0;
+  let next = null;
+  for (const n of nodes) {
+    const flags = n.effects && Array.isArray(n.effects.setFlags) ? n.effects.setFlags : [];
+    const ok = flags.length > 0 && flags.every((f) => dialogue.hasFlag(f));
+    if (ok) done++;
+    else if (!next) next = n;
+  }
+  return { done, total: nodes.length, next };
+}
+
+function resolveStoryNodeCoords(node) {
+  if (!node) return null;
+  if (Array.isArray(npcs)) {
+    const found = npcs.find((npc) => npc && npc.storyId === node.id && Number.isFinite(npc.x) && Number.isFinite(npc.z));
+    if (found) return [found.x, found.z];
+  }
+  if (node.placement && Number.isFinite(node.placement.x) && Number.isFinite(node.placement.z)) {
+    return [node.placement.x, node.placement.z];
+  }
+  return null;
+}
+
+function advanceMiztliToNextMission(silent = false) {
+  if (!nahualGuide || isAdventureMode()) return;
+  const info = countCompletedStoryVoices();
+  syncHaloProgress();
+  if (info.next) {
+    const coords = resolveStoryNodeCoords(info.next);
+    if (coords) {
+      nahualGuide.setObjective({
+        chapter: `ANILLO DORMIDO · ${info.done}/${info.total} LUCES`,
+        title: `Siguiente voz: ${info.next.name}`,
+        objectives: [
+          `Encuentra a ${info.next.name} siguiendo el rastro fluorescente de Miztli.`,
+          `Luces del Anillo encendidas: ${info.done} de ${info.total}.`,
+          'Al completar las 12 voces, el Anillo girará hacia Espiga.'
+        ],
+        hint: `Sigue el rastro turquesa de Miztli hacia ${info.next.name} (${Math.round(coords[0])}, ${Math.round(coords[1])}).`,
+        target: coords,
+        targetName: info.next.name
+      });
+      if (!silent) {
+        setWaypoint(coords[0], coords[1], info.next.name, false);
+        showClueToast('🐱 Miztli · Nueva misión', `¡Luz ${info.done}/${info.total} encendida! Ahora sígueme hacia ${info.next.name}.`);
+      }
+    }
+  } else {
+    nahualGuide.setObjective({
+      chapter: `ANILLO DESPIERTO · ${info.total}/${info.total} LUCES`,
+      title: '¡Todas las voces han despertado!',
+      objectives: [
+        'Dirígete al Anillo Gigante en el Principado (0, -1220).',
+        'Hikland está listo para avanzar rumbo a Espiga.'
+      ],
+      hint: 'Sigue el rastro de Miztli hacia el Anillo Gigante para contemplarlo girar.',
+      target: [0, -1220],
+      targetName: 'Anillo Gigante del Principado'
+    });
+    if (!silent) {
+      setWaypoint(0, -1220, 'Anillo Gigante', false);
+      showClueToast('🐱 Miztli · ¡Anillo completo!', 'Las 12 luces brillan. Sígueme al Anillo Gigante en el Principado.');
+    }
+  }
+}
+
 function adventureHaloProgress() {
-  return getAdventureHaloProgress(adventureTotalSlides());
+  const base = getAdventureHaloProgress(adventureTotalSlides());
+  const story = countCompletedStoryVoices();
+  const total = Math.max(base.total || 12, story.total || 12);
+  const completed = Math.max(base.completed || 0, story.done || 0);
+  return { completed: Math.min(total, completed), total };
 }
 
 function syncHaloProgress() {
@@ -10786,6 +10862,7 @@ function closeDialogue(completed) {
     } else {
       adventureFlag('av2_talked', 'Miztli: Bien. Escuchar también es avanzar.');
     }
+    advanceMiztliToNextMission(false);
     updateJournal();
     updateHUD();
   }

@@ -393,7 +393,7 @@ export class NahualGuide {
     const gdx = rawTarget ? (rawTarget[0] - p.x) : 0;
     const gdz = rawTarget ? (rawTarget[1] - p.z) : 0;
     const gDist = rawTarget ? Math.hypot(gdx, gdz) : Infinity;
-    const guiding = !!(rawTarget && gDist > 4.2 && gDist < 260 && !ctx.playingMusic);
+    const guiding = !!(rawTarget && gDist > 4.2 && gDist < 2400 && !ctx.playingMusic);
 
     let tx, tz;
     if (guiding) {
