@@ -1,8 +1,8 @@
 // npcAppearance.js - Genera humanos 3D Hikland:
 // Usa los 19 personajes aprobados (6.8 HEADS) de stylizedCastBuilder.js para el elenco oficial,
 // y paletas armoniosas deterministas para transeúntes ambientales (0 fugas de VRAM).
-import { createCustomHumanoid } from './characters.js?v=20261231hero';
-import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231hero';
+import { createCustomHumanoid } from './characters.js?v=20261231loco';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231loco';
 
 let initPromise = null;
 
