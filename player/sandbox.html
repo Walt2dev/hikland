@@ -917,6 +917,100 @@
       color: #ffd966; font-size: .62rem; font-weight: bold; text-shadow: 0 0 6px #000;
       pointer-events: none;
     }
+    /* HUD minimalista por defecto: solo barra de vida, DracCoins, mapa, controles, Miztli y pads móviles */
+    #hk-perf-tracer,
+    #hud .hud-extra,
+    #hud .hud-weapon,
+    #hud .hud-ammo,
+    #weapon-slots,
+    #hud-econ-pill,
+    #zone-info,
+    #lore-tracker,
+    #nahual-hud,
+    #quest-panel,
+    #mission-arrow {
+      display: none !important;
+    }
+    #hud-left-stack { top: 12px !important; left: 12px !important; }
+    #hud {
+      background: rgba(12, 18, 28, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
+      border-radius: 999px !important;
+      padding: 6px 14px !important;
+      backdrop-filter: blur(10px) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 12px !important;
+    }
+    #hud .hud-hp {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+      color: #fff !important;
+      font: 800 0.88rem system-ui, -apple-system, sans-serif !important;
+    }
+    #hud .hud-ic.hp {
+      color: #ff5c7a !important;
+      filter: drop-shadow(0 0 6px rgba(255, 92, 122, 0.55));
+    }
+    #hud .hud-stamina {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 6px !important;
+    }
+    #stamina-track {
+      width: 68px !important;
+      height: 7px !important;
+      border-radius: 99px !important;
+      background: rgba(255, 255, 255, 0.16) !important;
+      overflow: hidden !important;
+    }
+    #stamina-bar {
+      background: linear-gradient(90deg, #34d399, #5ee7ff) !important;
+      border-radius: 99px !important;
+    }
+    #top-right-stack {
+      top: 12px !important;
+      right: 12px !important;
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    #money-card {
+      background: rgba(12, 18, 28, 0.72) !important;
+      border: 1px solid rgba(255, 209, 102, 0.42) !important;
+      border-radius: 999px !important;
+      padding: 5px 14px 5px 7px !important;
+      backdrop-filter: blur(10px) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+    }
+    #money-card .money-symbol {
+      width: 26px !important;
+      height: 26px !important;
+      border-radius: 50% !important;
+      background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+      color: #1c1917 !important;
+      font: 900 0.8rem system-ui, sans-serif !important;
+      display: grid !important;
+      place-items: center !important;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.45) !important;
+    }
+    #money-card .money-body { display: flex !important; flex-direction: column !important; line-height: 1.05 !important; }
+    #money-card .money-body small { font-size: 0.56rem !important; letter-spacing: 0.1em !important; color: #fcd34d !important; font-weight: 800 !important; }
+    #money-card .money-body b { font: 800 0.92rem system-ui, sans-serif !important; color: #ffffff !important; }
+    #hud-menu-btn {
+      width: 40px !important;
+      height: 40px !important;
+      border-radius: 50% !important;
+      background: rgba(12, 18, 28, 0.72) !important;
+      border: 1px solid rgba(255, 255, 255, 0.18) !important;
+      backdrop-filter: blur(10px) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+    }
     #clue-toast { top: 330px; }
 
     #map-overlay {

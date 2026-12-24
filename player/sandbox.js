@@ -126,7 +126,7 @@ import { initNpcAppearance, createNpcHumanoid, faceCategoryForRole } from './eng
 import { PhysiqueSystem } from './engine/physiqueSystem.js?v=20261227physique';
 import { RpgInventorySystem, getVehiclePrice, formatCurrency } from './engine/rpgInventory.js?v=20261227rpgbag';
 import { TrafficSystem } from './engine/trafficSystem.js?v=20261227traffic';
-import { PerfTracer } from './engine/perfTracer.js?v=20261229fase2';
+import { PerfTracer } from './engine/perfTracer.js?v=20261231clean';
 import { COZY_PALETTE } from './engine/cozyPalette.js';
 import { getStreetName } from './engine/streetNames.js';
 import { MexicanLoreSystem } from './engine/mexicanLore.js';

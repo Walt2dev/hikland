@@ -192,64 +192,11 @@ export class PerfTracer {
   }
 
   _mountUi() {
-    const box = document.createElement('div');
-    box.id = 'hk-perf-tracer';
-    box.style.cssText = [
-      'position:fixed', 'top:8px', 'left:8px', 'z-index:99999',
-      'background:rgba(8,12,20,0.88)', 'color:#e6f1ff',
-      'border:1px solid rgba(94,231,255,0.45)', 'border-radius:10px',
-      'padding:7px 10px', 'font:700 11px/1.35 monospace',
-      'pointer-events:auto', 'max-width:340px', 'user-select:text'
-    ].join(';');
-
-    const body = document.createElement('div');
-    body.textContent = 'PERF: iniciando...';
-    const row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:6px;margin-top:5px;';
-
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.textContent = 'Copiar Log';
-    copyBtn.style.cssText = 'padding:3px 8px;border-radius:6px;border:1px solid #ffd166;background:#2a220c;color:#ffe599;font:700 10px monospace;cursor:pointer;';
-    copyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const txt = this.formatReport();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(() => {
-          copyBtn.textContent = '¡Copiado!';
-          setTimeout(() => { copyBtn.textContent = 'Copiar Log'; }, 1400);
-        }).catch(() => { console.log(txt); copyBtn.textContent = 'En Consola'; });
-      } else {
-        console.log(txt);
-        copyBtn.textContent = 'En Consola';
-      }
-    });
-
-    const clearBtn = document.createElement('button');
-    clearBtn.type = 'button';
-    clearBtn.textContent = 'Limpiar';
-    clearBtn.style.cssText = 'padding:3px 8px;border-radius:6px;border:1px solid rgba(255,255,255,0.25);background:#1b2434;color:#cbd5e1;font:700 10px monospace;cursor:pointer;';
-    clearBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.hitches = [];
-      this.worstMs = 0;
-    });
-
-    const hideBtn = document.createElement('button');
-    hideBtn.type = 'button';
-    hideBtn.textContent = '×';
-    hideBtn.style.cssText = 'margin-left:auto;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.2);background:transparent;color:#94a3b8;font:700 11px monospace;cursor:pointer;';
-    hideBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      box.style.display = 'none';
-    });
-
-    row.append(copyBtn, clearBtn, hideBtn);
-    box.append(body, row);
-    document.body.appendChild(box);
-    this.el = box;
-    this._body = body;
-    this._copyBtn = copyBtn;
+    // Ventana de log desactivada para mantener el HUD limpio.
+    // El culling por distancia sigue funcionando de forma silenciosa en segundo plano.
+    this.el = null;
+    this._body = null;
+    this._copyBtn = null;
   }
 
   beginFrame() {
