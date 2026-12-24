@@ -921,78 +921,146 @@
 
     #map-overlay {
       position: fixed; inset: 0; z-index: 1550; display: flex; align-items: stretch; justify-content: normal;
-      height: 100dvh; width: 100vw; max-width: 100vw; overflow: hidden; background: rgba(3,6,12,.94); padding: 0;
+      height: 100dvh; width: 100vw; max-width: 100vw; overflow: hidden; background: #aadaff; padding: 0;
       overscroll-behavior: contain;
     }
     #map-overlay.hidden { display: none; }
     .map-panel {
-      width: 100%; height: 100dvh; max-height: none; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-      min-height: 0; min-width: 0; overflow: hidden; background: linear-gradient(160deg, #0b1728, #060d18);
-      padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+      position: relative; width: 100%; height: 100dvh; max-height: none; display: block;
+      min-height: 0; min-width: 0; overflow: hidden; background: #aadaff;
     }
-    .map-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0;
-      padding: 8px 10px; border-bottom: 1px solid rgba(102,217,255,.16); background: rgba(6,13,24,.72);
-    }
-    .map-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .map-head h2 { color: #66d9ff; font-size: 1rem; letter-spacing: .03em; white-space: nowrap; }
-    .map-zoom-label { min-height: 44px; min-width: 58px; padding: 0 8px; border-radius: 9px; border: 1px solid rgba(255,209,102,.3); background: rgba(255,209,102,.06); color: #ffd166; font: 800 .66rem monospace; cursor: pointer; }
-    .map-zoom-label:hover { border-color: rgba(255,209,102,.6); }
-    .map-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
-    .map-head-actions .btn { min-height: 44px; min-width: 44px; padding: 0 10px; font-size: .7rem; }
-    .map-stage { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #05070f; }
-    #full-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; cursor: grab; touch-action: none; image-rendering: auto; }
+    .map-stage { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; background: #aadaff; }
+    #full-map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     #full-map:active { cursor: grabbing; }
+
+    /* HUD flotante claro estilo Google Maps */
+    .map-head {
+      position: absolute; top: 12px; left: 12px; right: 12px; z-index: 6;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: nowrap;
+      pointer-events: none; background: transparent; border: none; padding: 0;
+    }
+    .map-search-wrap {
+      position: relative; pointer-events: auto; width: min(360px, calc(100vw - 120px)); flex: 0 1 360px;
+    }
+    .map-search-box {
+      display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px;
+      background: #ffffff; border-radius: 24px; border: 1px solid rgba(60,64,67,.12);
+      box-shadow: 0 2px 10px rgba(0,0,0,.18); color: #3c4043;
+    }
+    .map-search-box svg { flex: 0 0 18px; color: #5f6368; }
+    .map-search-box input {
+      flex: 1; min-width: 0; border: none; outline: none; background: transparent;
+      color: #3c4043; font: 500 .88rem system-ui, -apple-system, sans-serif;
+    }
+    .map-search-box input::placeholder { color: #70757a; }
+    .map-search-clear {
+      border: none; background: transparent; color: #5f6368; font-size: 1rem; font-weight: 700;
+      cursor: pointer; padding: 4px 6px; border-radius: 50%; display: none;
+    }
+    .map-search-clear.show { display: inline-flex; align-items: center; justify-content: center; }
+    .map-search-clear:hover { background: #f1f3f4; color: #202124; }
+    .map-search-results {
+      position: absolute; top: 50px; left: 0; right: 0; max-height: 290px; overflow-y: auto;
+      background: #fff; border-radius: 14px; border: 1px solid rgba(60,64,67,.12);
+      box-shadow: 0 6px 20px rgba(0,0,0,.18); display: none; z-index: 8;
+    }
+    .map-search-results.show { display: block; }
+    .map-sr-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer;
+      border-bottom: 1px solid #f1f3f4; color: #3c4043; font-size: .82rem;
+    }
+    .map-sr-item:last-child { border-bottom: none; }
+    .map-sr-item:hover { background: #f1f3f4; }
+    .map-sr-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 10px; }
+    .map-sr-item b { display: block; font-weight: 600; color: #202124; }
+    .map-sr-item small { display: block; font-size: .72rem; color: #70757a; }
+
+    .map-head-actions {
+      pointer-events: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+    }
+    .map-head-actions .btn, .map-zoom-label {
+      min-height: 38px; min-width: 38px; padding: 0 12px; border-radius: 20px;
+      border: 1px solid rgba(60,64,67,.14); background: #ffffff; color: #3c4043;
+      box-shadow: 0 2px 8px rgba(0,0,0,.14); font: 600 .74rem system-ui, sans-serif;
+      cursor: pointer; text-transform: none; letter-spacing: 0;
+    }
+    .map-head-actions .btn:hover, .map-zoom-label:hover { background: #f8f9fa; color: #1a73e8; border-color: rgba(26,115,232,.35); }
+    #map-layers {
+      display: inline-flex; gap: 2px; background: #ffffff; border: 1px solid rgba(60,64,67,.14);
+      border-radius: 20px; padding: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.14);
+    }
+    #map-layers .btn {
+      min-height: 30px; padding: 0 11px; border: none; box-shadow: none; background: transparent; color: #5f6368; border-radius: 16px;
+    }
+    #map-layers .btn:not(.ghost) { background: #1a73e8; color: #ffffff; }
+    #map-close { background: #ffffff; color: #3c4043; font-weight: 700; }
+    .map-zoom-label { color: #1a73e8; font-weight: 700; }
+
     .map-legend {
-      position: absolute; top: 10px; right: 10px; z-index: 3; width: min(250px, 70vw); max-height: 52%;
-      display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 10px 12px;
-      border-radius: 12px; border: 1px solid rgba(102,217,255,.28); background: rgba(6,12,20,.92); font-size: .66rem; color: #b7c8de; overscroll-behavior: contain;
+      position: absolute; top: 64px; right: 12px; z-index: 6; width: min(240px, 72vw); max-height: 52%;
+      display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 12px 14px;
+      border-radius: 14px; border: 1px solid rgba(60,64,67,.14); background: #ffffff;
+      box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: .74rem; color: #3c4043; overscroll-behavior: contain;
     }
     .map-legend.collapsed { display: none; }
-    .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .map-legend span { display: inline-flex; align-items: center; gap: 8px; }
     .map-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: 0 0 10px; }
+
+    /* Tarjeta flotante GPS (Destino + distancia + tiempo) */
     .map-focus-bar {
-      position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 4;
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px;
-      border: 1px solid rgba(125,255,174,.4); background: rgba(6,14,24,.94);
-      box-shadow: 0 10px 26px rgba(0,0,0,.5);
-      cursor: grab; touch-action: none;
-      transition: transform .25s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+      position: absolute; left: 12px; top: 68px; z-index: 7; width: min(360px, calc(100vw - 24px));
+      display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px;
+      border: 1px solid rgba(60,64,67,.12); background: #ffffff;
+      box-shadow: 0 6px 22px rgba(0,0,0,.18); color: #3c4043;
+      cursor: default; touch-action: auto;
+      transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
     }
-    .map-focus-bar:active { cursor: grabbing; }
     .map-focus-bar.is-swiping { transition: none !important; user-select: none; }
     .map-focus-bar.swiped-hidden { transform: translateX(calc(100% + 48px)) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
     .map-focus-bar.swiped-hidden-left { transform: translateX(calc(-100% - 48px)) !important; opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
     .map-focus-bar.hidden { display: none; }
-    .mfb-grip {
-      flex: 0 0 6px; align-self: stretch; border-radius: 99px;
-      background: repeating-linear-gradient(180deg, rgba(125,255,174,.5) 0 3px, transparent 3px 6px);
-      opacity: .75; pointer-events: none;
+    .mfb-grip { display: none; }
+    .map-focus-bar .mfb-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .mfb-info b { color: #202124; font: 700 .94rem system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mfb-info span { color: #1a73e8; font: 600 .78rem system-ui, sans-serif; }
+    .mfb-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mfb-actions .btn {
+      min-height: 34px; padding: 0 12px; border-radius: 18px; font: 600 .74rem system-ui, sans-serif;
+      border: 1px solid rgba(60,64,67,.16); background: #ffffff; color: #3c4043; box-shadow: none; text-transform: none;
     }
-    .map-focus-bar .mfb-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-    .mfb-info b { color: #b8ffd6; font: 800 .76rem monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .mfb-info span { color: #9fb0d0; font: 700 .66rem monospace; }
-    .mfb-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-    .mfb-actions .btn { min-height: 44px; padding: 0 12px; font-size: .7rem; }
+    #map-auto-btn, #map-streetview-btn { background: #1a73e8; color: #ffffff; border-color: #1a73e8; }
+    #map-auto-btn:hover, #map-streetview-btn:hover { background: #1557b0; }
+
+    /* Bottom sheet flotante y colapsable para Tiendas / Destinos */
     .map-dock {
-      display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; overflow: hidden;
-      padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
-      border-top: 1px solid rgba(102,217,255,.16); background: #08111f;
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 6;
+      display: flex; flex-direction: column; gap: 8px; max-width: 780px; margin: 0 auto;
+      padding: 8px 12px 10px; border-radius: 18px;
+      border: 1px solid rgba(60,64,67,.12); background: rgba(255,255,255,.97);
+      box-shadow: 0 6px 24px rgba(0,0,0,.18); color: #3c4043;
+      transition: transform .22s ease;
     }
-    .map-dock-tabs { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; overflow: hidden; }
+    .map-dock.collapsed .map-card-track { display: none; }
+    .map-dock-tabs { display: flex; align-items: center; gap: 6px; min-height: 34px; min-width: 0; }
     .map-tab {
-      min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(142,172,220,.24);
-      background: rgba(255,255,255,.03); color: #9fb0d0; font: 700 .7rem monospace; cursor: pointer;
+      min-height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid #dadce0;
+      background: #f8f9fa; color: #3c4043; font: 600 .74rem system-ui, sans-serif; cursor: pointer;
     }
-    .map-tab.active { border-color: #ffd166; color: #ffd166; background: rgba(255,209,102,.1); }
-    .map-dock-count { margin-left: auto; color: #9fb4cf; font: 700 .62rem monospace; white-space: nowrap; }
+    .map-tab.active { border-color: #1a73e8; color: #ffffff; background: #1a73e8; }
+    .map-dock-toggle {
+      margin-left: 6px; min-height: 30px; min-width: 30px; border-radius: 50%; border: 1px solid #dadce0;
+      background: #fff; color: #3c4043; cursor: pointer; font-weight: 700;
+    }
+    .map-dock-count { margin-left: auto; color: #70757a; font: 600 .7rem system-ui, sans-serif; white-space: nowrap; }
     .map-card-track {
-      display: flex; gap: 8px; width: 100%; min-width: 0; max-width: 100%; min-height: 90px; overflow-x: auto; overflow-y: hidden;
+      display: flex; gap: 8px; width: 100%; min-width: 0; max-width: 100%; min-height: 82px; overflow-x: auto; overflow-y: hidden;
       scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; padding-bottom: 2px; scrollbar-width: none;
     }
     .map-card-track::-webkit-scrollbar { display: none; }
     .map-card {
-      flex: 0 0 132px; min-height: 86px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 5px;
+      flex: 0 0 132px; min-height: 80px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px;
+      background: #f8f9fa; border: 1px solid #dadce0; border-radius: 12px; color: #3c4043;
+    }
       text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(142,172,220,.22);
       background: rgba(3,8,16,.7); color: #cfe0fb; font: 700 .68rem monospace; cursor: pointer; overflow: hidden;
     }
@@ -1837,65 +1905,62 @@
 
   <div id="map-overlay" class="hidden">
     <div class="map-panel">
-      <div class="map-head">
-        <div class="map-title">
-          <h2>Mapa de Hikland</h2>
-          <button id="map-zoom-label" class="map-zoom-label" type="button" title="Volver al 100%">100%</button>
-        </div>
-        <div class="map-head-actions">
-          <div id="map-layers" style="display:inline-flex;gap:3px;background:rgba(12,20,34,.85);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:2px;margin-right:6px;">
-            <button id="map-layer-streets" class="btn small" type="button" data-map-layer="streets" title="Vista de calles">Calles</button>
-            <button id="map-layer-relief" class="btn small ghost" type="button" data-map-layer="relief" title="Vista de relieve">Relieve</button>
-            <button id="map-layer-satellite" class="btn small ghost" type="button" data-map-layer="satellite" title="Vista satélite">Satélite</button>
-          </div>
-          <button id="map-zoom-out" class="btn small ghost" type="button" title="Alejar" aria-label="Alejar">−</button>
-          <button id="map-zoom-in" class="btn small ghost" type="button" title="Acercar" aria-label="Acercar">+</button>
-          <button id="map-zoom-reset" class="btn small ghost" type="button" title="Centrar en tu posición">Centrar</button>
-          <button id="map-legend-btn" class="btn small ghost" type="button" aria-expanded="false">Simbología</button>
-          <button id="map-close" class="btn small ghost" type="button">Cerrar</button>
-        </div>
-      </div>
       <div class="map-stage">
-        <canvas id="full-map" width="900" height="900"></canvas>
-        <div id="map-legend" class="map-legend collapsed">
-          <span><i class="map-dot" style="background:#66d9ff"></i> Tu</span>
-          <span><i class="map-dot" style="background:#ff5a5a"></i> Antena de radio</span>
-          <span><i class="map-dot" style="background:#2f6b4a"></i> Torre de San Uriel</span>
-          <span><i class="map-dot" style="background:#ffd966"></i> Gasolinera</span>
-          <span><i class="map-dot" style="background:#ffb45e"></i> Lutería / tienda de música</span>
-          <span><i class="map-dot" style="background:#7ddc8a"></i> Boticario (B)</span>
-          <span><i class="map-dot" style="background:#c58bff"></i> Ilusionismo (I)</span>
-          <span><i class="map-dot" style="background:#5ee7ff"></i> Aeronáutica (A)</span>
-          <span><i class="map-dot" style="background:#6ea8ff"></i> Óptica (O)</span>
-          <span><i class="map-dot" style="background:#ffb45e"></i> Tecno (T)</span>
-          <span><i class="map-dot" style="background:#d9a066"></i> Cafetería (C)</span>
-          <span><i class="map-dot" style="background:#8fd0ff"></i> Observatorio</span>
-          <span><i class="map-dot" style="background:#3a8a4a"></i> Aldea</span>
-          <span><i class="map-dot" style="background:#4a3a6a"></i> Cueva</span>
-          <span><i class="map-dot" style="background:#8a8f96"></i> Edificios</span>
-          <span><i class="map-dot" style="background:#7dffae"></i> Destino / Auto</span>
+        <canvas id="full-map"></canvas>
+        <div class="map-head">
+          <div class="map-search-wrap" onclick="event.stopPropagation()">
+            <div class="map-search-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="map-search-input" type="text" placeholder="Buscar en el mapa..." autocomplete="off" />
+              <button id="map-search-clear" class="map-search-clear" type="button" title="Limpiar búsqueda">×</button>
+            </div>
+            <div id="map-search-results" class="map-search-results"></div>
+          </div>
+          <div class="map-head-actions" onclick="event.stopPropagation()">
+            <div id="map-layers">
+              <button id="map-layer-streets" class="btn small" type="button" data-map-layer="streets" title="Vista de calles">Calles</button>
+              <button id="map-layer-relief" class="btn small ghost" type="button" data-map-layer="relief" title="Vista de relieve">Relieve</button>
+              <button id="map-layer-satellite" class="btn small ghost" type="button" data-map-layer="satellite" title="Vista satélite">Satélite</button>
+            </div>
+            <button id="map-zoom-out" class="btn small ghost" type="button" title="Alejar" aria-label="Alejar">−</button>
+            <button id="map-zoom-label" class="map-zoom-label" type="button" title="Volver al 100%">100%</button>
+            <button id="map-zoom-in" class="btn small ghost" type="button" title="Acercar" aria-label="Acercar">+</button>
+            <button id="map-zoom-reset" class="btn small ghost" type="button" title="Centrar en tu posición">Centrar</button>
+            <button id="map-legend-btn" class="btn small ghost" type="button" aria-expanded="false">Capas</button>
+            <button id="map-close" class="btn small ghost" type="button">Cerrar</button>
+          </div>
         </div>
-        <div id="map-focus-bar" class="map-focus-bar hidden" title="Desliza hacia un lado para ocultar">
+        <div id="map-legend" class="map-legend collapsed" onclick="event.stopPropagation()">
+          <span><i class="map-dot" style="background:#1a73e8"></i> Tú / Ruta activa</span>
+          <span><i class="map-dot" style="background:#ea4335"></i> Destino</span>
+          <span><i class="map-dot" style="background:#fbbc04"></i> Gasolinera</span>
+          <span><i class="map-dot" style="background:#ff9800"></i> Lutería / música</span>
+          <span><i class="map-dot" style="background:#34a853"></i> Boticario / Aldea</span>
+          <span><i class="map-dot" style="background:#a142f4"></i> Ilusionismo / Cueva</span>
+          <span><i class="map-dot" style="background:#24c1e0"></i> Aeronáutica / Observatorio</span>
+          <span><i class="map-dot" style="background:#4285f4"></i> Óptica / Tecno</span>
+        </div>
+        <div id="map-focus-bar" class="map-focus-bar hidden" onclick="event.stopPropagation()">
           <span class="mfb-grip" aria-hidden="true"></span>
           <div class="mfb-info">
             <b id="map-focus-name">Destino</b>
             <span id="map-focus-dist">—</span>
-            <span class="hud-swipe-hint" style="text-align:left;">⇄ desliza a un lado para ocultar</span>
           </div>
           <div class="mfb-actions">
             <button class="btn small" id="map-streetview-btn" type="button" title="Teletransportarte a este punto en Street View">Street View</button>
-            <button class="btn small" id="map-auto-btn" type="button">Auto</button>
+            <button class="btn small" id="map-auto-btn" type="button">Ir</button>
             <button class="btn small ghost" id="map-stop-btn" type="button">Parar</button>
-            <button class="btn small ghost" id="map-clear-btn" type="button">Limpiar</button>
+            <button class="btn small ghost" id="map-clear-btn" type="button">Cerrar</button>
           </div>
         </div>
-        <button type="button" id="map-focus-peek" class="hud-peek-tab hidden" title="Mostrar aviso de destino marcado">◀ Destino</button>
+        <button type="button" id="map-focus-peek" class="hud-peek-tab hidden" title="Mostrar destino marcado">◀ Destino</button>
       </div>
-      <div class="map-dock">
+      <div id="map-dock" class="map-dock" onclick="event.stopPropagation()">
         <div class="map-dock-tabs">
           <button type="button" class="map-tab active" data-map-tab="shops">Tiendas</button>
           <button type="button" class="map-tab" data-map-tab="destinations">Destinos</button>
           <span id="map-shops-count" class="map-dock-count"></span>
+          <button type="button" id="map-dock-toggle" class="map-dock-toggle" title="Colapsar / expandir panel">▾</button>
         </div>
         <div id="map-card-track" class="map-card-track"></div>
       </div>

@@ -5555,6 +5555,96 @@ function bindEvents() {
     }
   });
   $('map-close').addEventListener('click', () => toggleMap(false));
+  // Toggle colapsable del bottom sheet Tiendas / Destinos
+  const dockToggle = $('map-dock-toggle');
+  const mapDockEl = $('map-dock');
+  if (dockToggle && mapDockEl) {
+    dockToggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const col = mapDockEl.classList.toggle('collapsed');
+      dockToggle.textContent = col ? '▴' : '▾';
+    });
+  }
+  // Buscador flotante estilo Google Maps (filtra POIs, tiendas y calles)
+  const searchInput = $('map-search-input');
+  const searchClear = $('map-search-clear');
+  const searchResults = $('map-search-results');
+  if (searchInput && searchResults) {
+    const buildSearchIndex = () => {
+      const items = [];
+      const seen = new Set();
+      for (const lm of currentMapMarks()) {
+        const key = 'poi:' + lm.name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        items.push({
+          name: lm.name,
+          sub: lm.type === 'music' ? 'Lutería / Música' : (lm.type === 'shop' ? 'Tienda' : (lm.wonder ? 'Maravilla' : 'Lugar / POI')),
+          color: lm.color || '#1a73e8',
+          x: lm.x, z: lm.z, zoom: 2.6
+        });
+      }
+      if (terrain && Array.isArray(terrain.roads)) {
+        let ewI = 0, nsI = 0;
+        for (const r of terrain.roads) {
+          if (!r || !r.points || r.points.length < 2) continue;
+          const mid = r.points[Math.floor(r.points.length / 2)];
+          const p0 = r.points[0], p1 = r.points[r.points.length - 1];
+          const isEW = Math.abs(p1[0] - p0[0]) >= Math.abs(p1[1] - p0[1]);
+          const nm = isEW ? getStreetName('ew', ewI++) : getStreetName('ns', nsI++);
+          const key = 'st:' + nm.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          items.push({ name: nm, sub: 'Avenida / Calle', color: '#5f6368', x: mid[0], z: mid[1], zoom: 2.8 });
+        }
+      }
+      return items;
+    };
+    const renderResults = () => {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      if (searchClear) searchClear.classList.toggle('show', q.length > 0);
+      if (!q) { searchResults.classList.remove('show'); searchResults.innerHTML = ''; return; }
+      const matches = buildSearchIndex().filter((it) => it.name.toLowerCase().includes(q) || it.sub.toLowerCase().includes(q)).slice(0, 8);
+      if (!matches.length) {
+        searchResults.innerHTML = '<div class="map-sr-item"><span><small>Sin resultados para "' + q.replace(/[<>&]/g, '') + '"</small></span></div>';
+        searchResults.classList.add('show');
+        return;
+      }
+      searchResults.innerHTML = '';
+      for (const it of matches) {
+        const row = document.createElement('div');
+        row.className = 'map-sr-item';
+        const d = Math.round(Math.hypot(it.x - player.x, it.z - player.z));
+        row.innerHTML = `<i class="map-sr-dot" style="background:${it.color}"></i><span><b>${it.name}</b><small>${it.sub} · ${d} m</small></span>`;
+        row.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          searchInput.value = it.name;
+          searchResults.classList.remove('show');
+          state.mapZoom = Math.max(state.mapZoom || 1, it.zoom);
+          state.mapCenterX = it.x;
+          state.mapCenterZ = it.z;
+          clampMapView();
+          state.selectedMapPlace = { name: it.name, kind: it.sub, street: it.name, x: Math.round(it.x), z: Math.round(it.z) };
+          selectMapDestination({ x: it.x, z: it.z, name: it.name });
+          drawFullMap();
+        });
+        searchResults.appendChild(row);
+      }
+      searchResults.classList.add('show');
+    };
+    searchInput.addEventListener('input', renderResults);
+    searchInput.addEventListener('focus', () => { if (searchInput.value.trim()) renderResults(); });
+    searchInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { searchResults.classList.remove('show'); searchInput.blur(); } });
+    if (searchClear) {
+      searchClear.addEventListener('click', (e) => {
+        e.stopPropagation();
+        searchInput.value = '';
+        searchClear.classList.remove('show');
+        searchResults.classList.remove('show');
+        searchResults.innerHTML = '';
+      });
+    }
+  }
   $('map-zoom-in').addEventListener('click', () => adjustMapZoom(0.5));
   $('map-zoom-out').addEventListener('click', () => adjustMapZoom(-0.5));
   $('map-zoom-reset').addEventListener('click', () => { resetMapView(); drawFullMap(); });
@@ -11560,8 +11650,14 @@ function currentMapView() {
   const fullW = Math.max(1, bounds.maxX - bounds.minX);
   const fullH = Math.max(1, bounds.maxZ - bounds.minZ);
   const zoom = clamp(Number(state.mapZoom) || 1, MAP_ZOOM_MIN, MAP_ZOOM_MAX);
-  const viewW = fullW / zoom;
-  const viewH = fullH / zoom;
+  const canvas = $('full-map');
+  const stage = canvas && canvas.parentElement ? canvas.parentElement : null;
+  const cw = stage && stage.clientWidth ? stage.clientWidth : (canvas && canvas.clientWidth ? canvas.clientWidth : 900);
+  const ch = stage && stage.clientHeight ? stage.clientHeight : (canvas && canvas.clientHeight ? canvas.clientHeight : 900);
+  const aspect = clamp(cw / Math.max(1, ch), 0.5, 3.0);
+  let viewH = fullH / zoom;
+  let viewW = viewH * aspect;
+  if (viewW > fullW) { viewW = fullW; viewH = viewW / aspect; }
   const cx = Number.isFinite(state.mapCenterX) ? state.mapCenterX : player.x;
   const cz = Number.isFinite(state.mapCenterZ) ? state.mapCenterZ : player.z;
   const minX = clamp(cx - viewW / 2, bounds.minX, bounds.maxX - viewW);
@@ -11627,17 +11723,17 @@ function buildMapStatic() {
     state.mapStaticCanvas = canvas;
   }
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = layer === 'streets' ? '#a9cce3' : (layer === 'relief' ? '#7ea8c4' : '#0f3554');
+  ctx.fillStyle = layer === 'streets' ? '#aadaff' : (layer === 'relief' ? '#95c4e6' : '#0f3554');
   ctx.fillRect(0, 0, size, size);
   const res = 128;
   const streetsZones = {
-    city: '#e7e5dd',
-    village: '#eef0e6',
-    mountain: '#dfd9cc',
-    coast: '#f3ead3',
-    sea: '#a9cce3',
-    rural: '#dce8d3',
-    sector: '#dce8d3'
+    city: '#f1f3f4',
+    village: '#eef2eb',
+    mountain: '#e8e4da',
+    coast: '#f7efd8',
+    sea: '#aadaff',
+    rural: '#cfe8cf',
+    sector: '#cfe8cf'
   };
   const satZones = {
     city: '#4c5652',
@@ -12687,18 +12783,22 @@ function updateMapFocusBar() {
   if (nameEl && nameEl.textContent !== name) nameEl.textContent = name;
   if (distEl) {
     const dist = Math.round(waypointDistance());
+    const distLabel = dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : dist + ' m';
+    const speedMps = state.mode === 'vehicle' ? 14 : 4.8;
+    const mins = Math.max(1, Math.round(dist / speedMps / 60));
+    const eta = `${mins} min`;
     const info = state.selectedMapPlace && Math.hypot(state.selectedMapPlace.x - state.waypoint.x, state.selectedMapPlace.z - state.waypoint.z) < 6
       ? state.selectedMapPlace
       : null;
     if (info) {
-      distEl.textContent = `${info.kind} · ${dist} m · ${info.street} · (${info.x}, ${info.z})`;
+      distEl.textContent = `${distLabel} · ${eta} · ${info.kind}`;
     } else {
-      distEl.textContent = dist + ' m · ' + (state.autopilotActive ? 'piloto activo · toca Parar' : 'toca Ir en automático');
+      distEl.textContent = `${distLabel} · ${eta} · ${state.autopilotActive ? 'en ruta' : 'toca Ir'}`;
     }
   }
   const autoBtn = $('map-auto-btn');
   if (autoBtn) {
-    const autoLabel = state.autopilotActive ? 'En ruta' : 'Ir en automático';
+    const autoLabel = state.autopilotActive ? 'En ruta' : 'Ir';
     autoBtn.disabled = state.autopilotActive;
     if (autoBtn.textContent !== autoLabel) autoBtn.textContent = autoLabel;
   }
@@ -12710,18 +12810,16 @@ function fullMapPointFromEvent(e) {
   if (!canvas) return null;
   const view = currentMapView();
   const rect = canvas.getBoundingClientRect();
-  const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
-  const dispW = canvas.width * scale;
-  const dispH = canvas.height * scale;
-  const offX = rect.left + (rect.width - dispW) / 2;
-  const offY = rect.top + (rect.height - dispH) / 2;
-  const cx = (e.clientX - offX) / scale;
-  const cy = (e.clientY - offY) / scale;
-  if (cx < 0 || cy < 0 || cx > canvas.width || cy > canvas.height) return null;
+  if (!rect.width || !rect.height) return null;
+  const u = (e.clientX - rect.left) / rect.width;
+  const v = (e.clientY - rect.top) / rect.height;
+  if (u < 0 || v < 0 || u > 1 || v > 1) return null;
   return {
-    x: view.minX + (cx / canvas.width) * view.viewW,
-    z: view.minZ + (cy / canvas.height) * view.viewH,
-    cx, cy, bounds: view
+    x: view.minX + u * view.viewW,
+    z: view.minZ + v * view.viewH,
+    cx: u * canvas.width,
+    cy: v * canvas.height,
+    bounds: view
   };
 }
 function minimapPointFromEvent(e) {
@@ -12963,124 +13061,129 @@ function drawMinimap(now) {
 function drawFullMap() {
   const canvas = $('full-map');
   if (!canvas) return;
+  const stage = canvas.parentElement;
+  const w = Math.max(320, Math.round((stage && stage.clientWidth) || window.innerWidth || 900));
+  const h = Math.max(320, Math.round((stage && stage.clientHeight) || window.innerHeight || 700));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
   const ctx = canvas.getContext('2d');
-  const size = 900;
-  canvas.width = size;
-  canvas.height = size;
   const layer = state.mapLayer || 'streets';
   const isLight = layer === 'streets' || layer === 'relief';
   if (!state.mapStaticCanvas) buildMapStatic();
   const view = clampMapView();
   const staticCanvas = state.mapStaticCanvas;
   const bounds = view.bounds;
+  ctx.fillStyle = isLight ? '#aadaff' : '#0f3554';
+  ctx.fillRect(0, 0, w, h);
   const srcX = ((view.minX - bounds.minX) / view.fullW) * staticCanvas.width;
   const srcY = ((view.minZ - bounds.minZ) / view.fullH) * staticCanvas.height;
   const srcW = Math.max(1, (view.viewW / view.fullW) * staticCanvas.width);
   const srcH = Math.max(1, (view.viewH / view.fullH) * staticCanvas.height);
-  ctx.drawImage(staticCanvas, srcX, srcY, srcW, srcH, 0, 0, size, size);
+  ctx.drawImage(staticCanvas, srcX, srcY, srcW, srcH, 0, 0, w, h);
   const toCanvas = (x, z) => [
-    ((x - view.minX) / view.viewW) * size,
-    ((z - view.minZ) / view.viewH) * size
+    ((x - view.minX) / view.viewW) * w,
+    ((z - view.minZ) / view.viewH) * h
   ];
   const zoom = Number(view.zoom) || 1;
-  // Escala pensada para canvas 900x900 reducido en pantalla de laptop (~0.55x): texto grande y legible.
-  const markerScale = clamp(1.0 + Math.min(0.25, (zoom - 1) * 0.06), 1.0, 1.25);
+  const markerScale = clamp(0.95 + Math.min(0.25, (zoom - 1) * 0.05), 0.95, 1.2);
 
-  // Control anti-solapamiento de etiquetas (estilo Google Maps)
+  // Control anti-solapamiento y deduplicación de etiquetas (estilo Google Maps)
   const placedLabels = [];
-  const canPlaceLabel = (x, y, w, h, pad = 6) => {
+  const canPlaceLabel = (x, y, lw, lh, pad = 10) => {
     for (let k = 0; k < placedLabels.length; k++) {
       const b = placedLabels[k];
-      if (x < b.x + b.w + pad && x + w + pad > b.x && y < b.y + b.h + pad && y + h + pad > b.y) return false;
+      if (x < b.x + b.w + pad && x + lw + pad > b.x && y < b.y + b.h + pad && y + lh + pad > b.y) return false;
     }
-    placedLabels.push({ x, y, w, h });
+    placedLabels.push({ x, y, w: lw, h: lh });
     return true;
   };
 
-  // Señalamientos viales REALES sobre terrain.roads (siempre elige el punto visible más cercano al centro!).
+  // Calles reales en estilo Google Maps: texto plano sutil con halo blanco + deduplicación
   state._mapStreetSigns = [];
   {
-    const signFont = zoom >= 2.2 ? 22 : (zoom >= 1.5 ? 20 : 18);
+    const hasRealRoads = !!(terrain && Array.isArray(terrain.roads) && terrain.roads.length > 0);
+    if (hasRealRoads && layer !== 'satellite') {
+      // Trazo blanco con contorno gris fino estilo Google Maps
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const roadW = clamp(zoom * 3.8, 3.2, 14);
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass === 0 ? '#dadce0' : '#ffffff';
+        ctx.lineWidth = pass === 0 ? roadW + 2.2 : roadW;
+        for (let ri = 0; ri < terrain.roads.length; ri++) {
+          const pts = terrain.roads[ri] && terrain.roads[ri].points;
+          if (!pts || pts.length < 2) continue;
+          ctx.beginPath();
+          for (let pi = 0; pi < pts.length; pi++) {
+            const [pxC, pyC] = toCanvas(pts[pi][0], pts[pi][1]);
+            if (pi === 0) ctx.moveTo(pxC, pyC);
+            else ctx.lineTo(pxC, pyC);
+          }
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    const signFont = zoom >= 2.2 ? 13 : 12;
     ctx.save();
-    ctx.font = `800 ${signFont}px system-ui,sans-serif`;
+    ctx.font = `600 ${signFont}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const drawSign = (label, sx, sy, angle = 0, worldX = 0, worldZ = 0) => {
+    const seenStreetNames = new Map();
+    const minSameDist = 340;
+    const drawPlainStreetLabel = (label, sx, sy, angle, worldX, worldZ) => {
+      const prev = seenStreetNames.get(label);
+      if (prev && Math.hypot(sx - prev.x, sy - prev.y) < minSameDist) return false;
       const tw = ctx.measureText(label).width;
-      const pw = tw + 18;
-      const ph = signFont + 12;
       const isVert = Math.abs(Math.sin(angle)) > 0.65;
-      const bw = isVert ? ph : pw;
-      const bh = isVert ? pw : ph;
-      if (!canPlaceLabel(sx - bw / 2, sy - bh / 2, bw, bh, 8)) return false;
+      const bw = isVert ? signFont + 8 : tw + 12;
+      const bh = isVert ? tw + 12 : signFont + 8;
+      if (!canPlaceLabel(sx - bw / 2, sy - bh / 2, bw, bh, 12)) return false;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(angle);
-      ctx.fillStyle = isLight ? 'rgba(16, 108, 68, 0.95)' : 'rgba(12, 96, 62, 0.94)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 7);
-      else ctx.rect(-pw / 2, -ph / 2, pw, ph);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, 0, 1);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.94)' : 'rgba(15,23,42,0.88)';
+      ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = isLight ? '#5f6368' : '#e2e8f0';
+      ctx.fillText(label, 0, 0);
       ctx.restore();
+      seenStreetNames.set(label, { x: sx, y: sy });
       state._mapStreetSigns.push({ label, x: worldX, z: worldZ, cx: sx, cy: sy, hw: bw / 2, hh: bh / 2 });
       return true;
     };
 
-    const hasRealRoads = !!(terrain && Array.isArray(terrain.roads) && terrain.roads.length > 0);
     if (hasRealRoads) {
-      let ewIdx = 0;
-      let nsIdx = 0;
-      let drawn = 0;
-      const maxSigns = zoom >= 2.2 ? 18 : (zoom >= 1.5 ? 12 : 8);
+      let ewIdx = 0, nsIdx = 0, drawn = 0;
+      const maxSigns = zoom >= 2.2 ? 14 : (zoom >= 1.5 ? 9 : 6);
       for (let ri = 0; ri < terrain.roads.length && drawn < maxSigns; ri++) {
-        const road = terrain.roads[ri];
-        const pts = road && road.points;
+        const pts = terrain.roads[ri] && terrain.roads[ri].points;
         if (!pts || pts.length < 2) continue;
-        // Buscar el punto visible MÁS CERCANO al centro de la pantalla (evita que desaparezcan al hacer zoom in!)
-        let bestIdx = -1;
-        let bestDist = Infinity;
-        let bestSx = 0, bestSy = 0;
+        let bestIdx = -1, bestDist = Infinity, bestSx = 0, bestSy = 0;
         for (let pi = 0; pi < pts.length; pi++) {
           const [pxC, pyC] = toCanvas(pts[pi][0], pts[pi][1]);
-          if (pxC < 50 || pxC > size - 50 || pyC < 50 || pyC > size - 68) continue;
-          const d = Math.hypot(pxC - size * 0.5, pyC - size * 0.5);
+          if (pxC < 70 || pxC > w - 70 || pyC < 80 || pyC > h - 135) continue;
+          const d = Math.hypot(pxC - w * 0.5, pyC - h * 0.5);
           if (d < bestDist) { bestDist = d; bestIdx = pi; bestSx = pxC; bestSy = pyC; }
         }
         if (bestIdx < 0) continue;
         const prev = pts[Math.max(0, bestIdx - 1)];
         const next = pts[Math.min(pts.length - 1, bestIdx + 1)];
-        const dx = next[0] - prev[0];
-        const dz = next[1] - prev[1];
+        const dx = next[0] - prev[0], dz = next[1] - prev[1];
         const isEW = Math.abs(dx) >= Math.abs(dz);
-        const label = isEW ? getStreetName('ew', ewIdx++) : getStreetName('ns', nsIdx++);
+        const rawIdx = isEW ? ewIdx++ : nsIdx++;
+        // Jerarquía: en zoom medio solo avenidas principales (pares); locales en zoom cercano (>= 1.8)
+        if (zoom < 1.8 && rawIdx % 2 === 1) continue;
+        const label = isEW ? getStreetName('ew', rawIdx) : getStreetName('ns', rawIdx);
         let ang = Math.atan2(dz, dx);
         if (ang > Math.PI / 2) ang -= Math.PI;
         if (ang < -Math.PI / 2) ang += Math.PI;
         if (Math.abs(ang) < 0.28) ang = 0;
-        if (drawSign(label, bestSx, bestSy, ang, pts[bestIdx][0], pts[bestIdx][1])) drawn++;
-      }
-    } else {
-      const step = ROAD_SPACING || 48;
-      const minI = Math.floor(view.minX / step);
-      const maxI = Math.ceil((view.minX + view.viewW) / step);
-      const minJ = Math.floor(view.minZ / step);
-      const maxJ = Math.ceil((view.minZ + view.viewH) / step);
-      for (let j = minJ; j <= maxJ; j++) {
-        const gz = j * step;
-        const [, cy] = toCanvas(0, gz);
-        if (cy < 48 || cy > size - 72) continue;
-        drawSign(getStreetName('ew', j), size * 0.5, cy, 0, view.minX + view.viewW * 0.5, gz);
-      }
-      for (let i = minI; i <= maxI; i++) {
-        const gx = i * step;
-        const [cx] = toCanvas(gx, 0);
-        if (cx < 48 || cx > size - 48) continue;
-        drawSign(getStreetName('ns', i), cx, size * 0.5, -Math.PI / 2, gx, view.minZ + view.viewH * 0.5);
+        if (drawPlainStreetLabel(label, bestSx, bestSy, ang, pts[bestIdx][0], pts[bestIdx][1])) drawn++;
       }
     }
     ctx.restore();
@@ -13088,133 +13191,145 @@ function drawFullMap() {
 
   if (terrain && terrain.isRegionWorld && Array.isArray(terrain.regions)) {
     ctx.save();
-    ctx.font = `900 ${Math.round(28 * markerScale)}px system-ui,sans-serif`;
+    ctx.font = `700 ${Math.round(16 * markerScale)}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const reg of terrain.regions) {
       const [rx, ry] = toCanvas(reg.center.x, reg.center.z);
-      if (rx < -120 || ry < -120 || rx > size + 120 || ry > size + 120) continue;
-      const labelY = ry - 34;
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(6,12,20,0.92)';
+      if (rx < -80 || ry < -80 || rx > w + 80 || ry > h + 80) continue;
+      const labelY = ry - 22;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.95)' : 'rgba(6,12,20,0.92)';
       ctx.strokeText(reg.name, rx, labelY);
-      ctx.fillStyle = isLight ? '#152436' : '#ffffff';
+      ctx.fillStyle = isLight ? '#3c4043' : '#f8fafc';
       ctx.fillText(reg.name, rx, labelY);
     }
     ctx.restore();
   }
 
+  // Pines circulares compactos estilo Google Maps con sombra sutil
   const fullMarks = currentMapMarks();
-  const markerFont = Math.round(21 * markerScale);
-  ctx.font = `800 ${markerFont}px system-ui,sans-serif`;
+  const markerFont = Math.round(12.5 * markerScale);
+  ctx.font = `600 ${markerFont}px system-ui, -apple-system, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (const lm of fullMarks) {
     const [cx, cy] = toCanvas(lm.x, lm.z);
-    if (cx < -30 || cy < -30 || cx > size + 30 || cy > size + 30) continue;
+    if (cx < -30 || cy < -30 || cx > w + 30 || cy > h + 30) continue;
     const isMusic = lm.type === 'music';
     const isShop = lm.type === 'shop';
     const isSelected = !!state.waypoint && Math.hypot(lm.x - state.waypoint.x, lm.z - state.waypoint.z) < 3;
     const isMajor = isSelected || lm.main || lm.wonder;
 
-    // Filtrado progresivo suave: al hacer zoom in SIEMPRE se muestra más información
-    if (zoom < 1.2 && !isMajor) continue;
-    if (zoom < 1.6 && !isMajor && !isShop && !isMusic) continue;
+    if (zoom < 1.25 && !isMajor) continue;
+    if (zoom < 1.65 && !isMajor && !isShop && !isMusic) continue;
 
-    if (isMusic) {
-      const ms = Math.round(18 * markerScale);
+    const radius = isSelected ? 12 : (isMajor ? 10 : (isShop || isMusic ? 9 : 7));
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = isSelected ? '#ea4335' : (lm.color || '#1a73e8');
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (isShop || isMusic) {
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = lm.color || '#f59e0b';
-      ctx.fillRect(-ms / 2, -ms / 2, ms, ms);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2.4;
-      ctx.strokeRect(-ms / 2, -ms / 2, ms, ms);
-      ctx.restore();
-    } else if (isShop) {
-      ctx.save();
-      const s = Math.round(24 * markerScale);
-      ctx.fillStyle = lm.color || '#0ea5e9';
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') ctx.roundRect(cx - s / 2, cy - s / 2, s, s, 6);
-      else ctx.rect(cx - s / 2, cy - s / 2, s, s);
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      ctx.fillStyle = '#08101e';
-      ctx.font = `900 ${Math.round(14 * markerScale)}px monospace`;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 9.5px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(SHOP_GLYPHS[lm.shopType] || '•', cx, cy + 0.5);
+      ctx.fillText(isMusic ? '♪' : (SHOP_GLYPHS[lm.shopType] || '•'), cx, cy + 0.5);
       ctx.restore();
-      ctx.font = `800 ${markerFont}px system-ui,sans-serif`;
+      ctx.font = `600 ${markerFont}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-    } else {
-      const radius = Math.round((lm.main ? 10 : 7.5) * markerScale);
-      ctx.fillStyle = lm.color || '#0ea5e9';
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
     }
 
-    if (isSelected) {
-      const pulse = 1 + 0.12 * Math.sin(performance.now() / 260);
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.round(22 * markerScale) * pulse, 0, Math.PI * 2);
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3.5;
-      ctx.stroke();
-    }
-
-    const wantLabel = isSelected || isMajor || (zoom >= 1.4 && (isShop || isMusic)) || zoom >= 1.8;
+    const wantLabel = isSelected || isMajor || (zoom >= 1.5 && (isShop || isMusic)) || zoom >= 2.0;
     if (wantLabel) {
       const label = lm.name;
       const tw = ctx.measureText(label).width;
-      const lx = cx + 16;
-      const ly = cy - 12;
-      if (isSelected || zoom >= 1.5 || canPlaceLabel(lx, ly, tw + 8, markerFont + 4)) {
+      const lx = cx + radius + 5;
+      const ly = cy - markerFont * 0.5;
+      if (isSelected || canPlaceLabel(lx, ly, tw + 6, markerFont + 4, 8)) {
         ctx.save();
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 3.5;
         ctx.strokeStyle = isLight ? 'rgba(255,255,255,0.96)' : 'rgba(6,10,18,0.92)';
-        ctx.strokeText(label, lx + 2, cy);
-        ctx.fillStyle = isSelected ? '#059669' : (isLight ? '#152436' : '#f8fafc');
-        ctx.fillText(label, lx + 2, cy);
+        ctx.strokeText(label, lx, cy);
+        ctx.fillStyle = isSelected ? '#c5221f' : (isLight ? '#202124' : '#f8fafc');
+        ctx.fillText(label, lx, cy);
         ctx.restore();
       }
     }
   }
+
+  // Ruta azul estilo Google Maps desde tu posición actual hasta el destino
   const [px, py] = toCanvas(player.x, player.z);
   if (state.waypoint) {
     const [wx, wy] = toCanvas(state.waypoint.x, state.waypoint.z);
-    ctx.strokeStyle = isLight ? 'rgba(16,185,129,0.9)' : 'rgba(125,255,174,.85)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 6]);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.lineTo(wx, wy);
     ctx.stroke();
-    ctx.setLineDash([]);
-    const waypointPulse = 1 + 0.12 * Math.sin(performance.now() / 260);
+
+    ctx.strokeStyle = '#1a73e8';
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.arc(wx, wy, Math.max(16, 22 * markerScale) * waypointPulse, 0, Math.PI * 2);
-    ctx.strokeStyle = isLight ? 'rgba(16,185,129,0.95)' : 'rgba(125,255,174,.9)';
-    ctx.lineWidth = 2.8;
+    ctx.moveTo(px, py);
+    ctx.lineTo(wx, wy);
     ctx.stroke();
-    drawWaypointFlag(ctx, wx, wy, '#10b981', state.waypoint.name || 'Destino', 1.2);
+    ctx.restore();
+
+    // Pin rojo Google Maps en destino
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.28)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#ea4335';
+    ctx.beginPath();
+    ctx.arc(wx, wy - 10, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(wx - 7, wy - 4);
+    ctx.lineTo(wx + 7, wy - 4);
+    ctx.lineTo(wx, wy + 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(wx, wy - 10, 3.6, 0, Math.PI * 2);
+    ctx.fill();
   }
-  drawPlayerArrow(ctx, px, py, cam.yaw, 1.4);
-  const layerLabel = layer === 'relief' ? 'RELIEVE' : (layer === 'satellite' ? 'SATÉLITE' : 'CALLES');
-  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.92)' : 'rgba(8,14,24,0.82)';
-  ctx.fillRect(10, size - 44, 720, 34);
-  ctx.fillStyle = isLight ? '#152436' : '#cfe8ff';
-  ctx.font = '800 17px monospace';
-  ctx.fillText(`CAPA: ${layerLabel}  ·  X ${Math.round(player.x)}  Z ${Math.round(player.z)}  ·  ZOOM ${Math.round(view.zoom * 100)}%`, 20, size - 26);
+
+  // Punto azul de ubicación del jugador estilo Google Maps
+  ctx.save();
+  ctx.fillStyle = 'rgba(26,115,232,0.18)';
+  ctx.beginPath();
+  ctx.arc(px, py, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1a73e8';
+  ctx.beginPath();
+  ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+
   updateMapZoomLabel();
 }
 
