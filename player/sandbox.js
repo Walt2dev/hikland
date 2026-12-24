@@ -134,6 +134,7 @@ import { ensureAruaRuaId, loadAruaRuaId } from './engine/aruaRuaId.js';
 import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.js';
 import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js';
 import { GolemsCitySystem } from './engine/golemsCity.js';
+import { ChessPlazaSystem } from './engine/chessPlaza.js';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -485,6 +486,7 @@ let enterpriseMarket = null;
 let mexicanLore = null;
 let ensenaruaCity = null;
 let golemsCity = null;
+let chessPlaza = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1924,6 +1926,8 @@ async function buildWorld(opts = {}) {
   ensenaruaCity = new EnsenaruaCitySystem({ scene, terrain });
   if (golemsCity) { golemsCity.dispose(); golemsCity = null; }
   golemsCity = new GolemsCitySystem({ scene, terrain });
+  if (chessPlaza) { chessPlaza.dispose(); chessPlaza = null; }
+  chessPlaza = new ChessPlazaSystem({ scene, terrain, onToast: (t, m) => showClueToast(t, m) });
   syncCommunityMonuments();
   if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
     houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
@@ -8693,6 +8697,12 @@ function interact() {
     return;
   }
 
+  if (chessPlaza && chessPlaza.isNearBoard(player.x, player.z, 14.0)) {
+    document.exitPointerLock();
+    chessPlaza.openModal('Vecino de Ensenarua');
+    return;
+  }
+
   if (enterpriseMarket && enterpriseMarket.isNearCafetal(player.x, player.z, 9.0) && coreEconomy) {
     document.exitPointerLock();
     coreEconomy.openModal('delegacion');
@@ -11747,8 +11757,9 @@ function currentMapMarks() {
   const loreMarks = mexicanLore ? mexicanLore.getLandmarks() : [];
   const ensMarks = ensenaruaCity ? ensenaruaCity.getLandmarks() : [];
   const gdlMarks = golemsCity ? golemsCity.getLandmarks() : [];
-  return (bizMarks.length || wsMark.length || clothMarks.length || loreMarks.length || ensMarks.length || gdlMarks.length)
-    ? [...base, ...wsMark, ...clothMarks, ...bizMarks, ...loreMarks, ...ensMarks, ...gdlMarks]
+  const chessMarks = chessPlaza ? chessPlaza.getLandmarks() : [];
+  return (bizMarks.length || wsMark.length || clothMarks.length || loreMarks.length || ensMarks.length || gdlMarks.length || chessMarks.length)
+    ? [...base, ...wsMark, ...clothMarks, ...bizMarks, ...loreMarks, ...ensMarks, ...gdlMarks, ...chessMarks]
     : base;
 }
 
