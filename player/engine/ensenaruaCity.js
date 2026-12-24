@@ -68,6 +68,7 @@ export class EnsenaruaCitySystem {
 
     this.time = 0;
     this.flagMesh = null;
+    this.rivieraJet = null;
     this.bufadoraSpray = [];
     this.bufadoraTimer = 0;
 
@@ -79,8 +80,14 @@ export class EnsenaruaCitySystem {
       stone: new THREE.MeshLambertMaterial({ color: 0x8e887e }),
       stoneDark: new THREE.MeshLambertMaterial({ color: 0x5c5852 }),
       wood: new THREE.MeshLambertMaterial({ color: 0x7c5334 }),
+      cedar: new THREE.MeshLambertMaterial({ color: 0x5c3621 }),
       steel: new THREE.MeshLambertMaterial({ color: 0x4b5c6e }),
       sage: new THREE.MeshLambertMaterial({ color: 0x6b9468 }),
+      lawn: new THREE.MeshLambertMaterial({ color: 0x5f8f53 }),
+      bougainvillea: new THREE.MeshLambertMaterial({ color: 0xd63384 }),
+      salonRed: new THREE.MeshLambertMaterial({ color: 0x9b2c2c }),
+      sailCream: new THREE.MeshLambertMaterial({ color: 0xfaf4e6, side: THREE.DoubleSide }),
+      windowWarm: new THREE.MeshBasicMaterial({ color: 0xffd28a }),
       plaza: new THREE.MeshLambertMaterial({ color: 0xd9d2c4 }),
       water: new THREE.MeshBasicMaterial({ color: 0x5ee7ff, transparent: true, opacity: 0.72 }),
       foam: new THREE.MeshBasicMaterial({ color: 0xf0fbff, transparent: true, opacity: 0.85 }),
@@ -210,32 +217,163 @@ export class EnsenaruaCitySystem {
     const { x, z } = this.coords.riviera;
     const y = this._gy(x, z);
     const g = new THREE.Group();
-    // Conjunto colonial español californiano (1930): poca altura, muros robustos, arcos y teja
-    const main = new THREE.Mesh(new THREE.BoxGeometry(28, 6.2, 16), this.mats.stucco);
-    main.position.set(x, y + 3.1, z);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(29.2, 1.6, 17.2), this.mats.terracotta);
-    roof.position.set(x, y + 6.9, z);
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(9, 4.8, 10), this.mats.stuccoWarm);
-    wingL.position.set(x - 16, y + 2.4, z + 3);
-    const roofL = new THREE.Mesh(new THREE.BoxGeometry(9.8, 1.1, 10.8), this.mats.terracotta);
-    roofL.position.set(x - 16, y + 5.3, z + 3);
-    const wingR = wingL.clone();
-    wingR.position.x = x + 16;
-    const roofR = roofL.clone();
-    roofR.position.x = x + 16;
-    // Columnata frontal + fuente
+    g.name = 'riviera_ensenarua_1930';
+
+    // === 1. JARDÍN MISIONAL Y SENDEROS AMPLIOS ===
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(58, 0.16, 44), this.mats.lawn);
+    lawn.position.set(x, y + 0.08, z + 6);
+    g.add(lawn);
+    const mainWalk = new THREE.Mesh(new THREE.BoxGeometry(7.5, 0.22, 26), this.mats.plaza);
+    mainWalk.position.set(x, y + 0.11, z + 16);
+    const crossWalk = new THREE.Mesh(new THREE.BoxGeometry(46, 0.21, 5.5), this.mats.plaza);
+    crossWalk.position.set(x, y + 0.105, z + 12.5);
+    g.add(mainWalk, crossWalk);
+
+    // === 2. PALACIO PRINCIPAL · SALÓN ROJO (Recepción y mural) ===
+    const main = new THREE.Mesh(new THREE.BoxGeometry(28, 6.8, 14), this.mats.stucco);
+    main.position.set(x, y + 3.4, z);
+    // Techo inclinado de teja colonial (pirámide rectangular low-poly)
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(21.5, 3.4, 4), this.mats.terracotta);
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(1.0, 1.0, 0.56);
+    roof.position.set(x, y + 8.4, z);
+    // Pórtico / arcada frontal (Salón Rojo con acento interior carmesí)
+    const arcadeBack = new THREE.Mesh(new THREE.BoxGeometry(22, 4.4, 0.5), this.mats.salonRed);
+    arcadeBack.position.set(x, y + 2.2, z + 7.05);
+    const arcadeDeck = new THREE.Mesh(new THREE.BoxGeometry(24, 0.45, 3.4), this.mats.plaza);
+    arcadeDeck.position.set(x, y + 0.22, z + 8.6);
+    const arcadeLintel = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.85, 3.2), this.mats.stuccoWarm);
+    arcadeLintel.position.set(x, y + 4.65, z + 8.6);
+    g.add(main, roof, arcadeBack, arcadeDeck, arcadeLintel);
     for (let i = -3; i <= 3; i++) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 4.2, 7), this.mats.stuccoWarm);
-      col.position.set(x + i * 3.4, y + 2.1, z + 9.0);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 4.3, 8), this.mats.stucco);
+      col.position.set(x + i * 3.4, y + 2.35, z + 9.6);
       g.add(col);
+      // Ventanas cálidas superiores sobre la arcada
+      if (Math.abs(i) <= 2) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 0.16), this.mats.windowWarm);
+        win.position.set(x + i * 4.2, y + 5.7, z + 7.08);
+        g.add(win);
+      }
     }
-    const fountain = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.7, 10), this.mats.plaza);
-    fountain.position.set(x, y + 0.35, z + 13.5);
-    const fWater = new THREE.Mesh(new THREE.CircleGeometry(2.2, 10), this.mats.water);
+
+    // === 3. LA TORRE DEL RIVIERA (campanario esbelto señorial) ===
+    const tx = x - 11.5, tz = z + 5.2;
+    const towerBase = new THREE.Mesh(new THREE.BoxGeometry(5.6, 13.5, 5.6), this.mats.stucco);
+    towerBase.position.set(tx, y + 6.75, tz);
+    const towerBand = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.55, 6.1), this.mats.stuccoWarm);
+    towerBand.position.set(tx, y + 13.6, tz);
+    const belfry = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, 4.4), this.mats.stuccoWarm);
+    belfry.position.set(tx, y + 15.9, tz);
+    const bellVoid = new THREE.Mesh(new THREE.BoxGeometry(4.56, 2.2, 2.0), this.mats.stoneDark);
+    bellVoid.position.set(tx, y + 15.8, tz);
+    const bellVoid2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 4.56), this.mats.stoneDark);
+    bellVoid2.position.set(tx, y + 15.8, tz);
+    const bell = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.0, 7), this.mats.gold);
+    bell.position.set(tx, y + 16.0, tz);
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(4.0, 3.6, 4), this.mats.terracotta);
+    towerRoof.rotation.y = Math.PI / 4;
+    towerRoof.position.set(tx, y + 19.7, tz);
+    g.add(towerBase, towerBand, belfry, bellVoid, bellVoid2, bell, towerRoof);
+
+    // === 4. SALÓN CATEDRAL (antes Emperador: nave alta y techo de cedro) ===
+    const cx = x - 19.5, cz = z + 1.5;
+    const catBody = new THREE.Mesh(new THREE.BoxGeometry(11, 8.6, 15), this.mats.stuccoWarm);
+    catBody.position.set(cx, y + 4.3, cz);
+    const catRoof = new THREE.Mesh(new THREE.ConeGeometry(10.8, 3.8, 4), this.mats.cedar);
+    catRoof.rotation.y = Math.PI / 4;
+    catRoof.scale.set(0.95, 1.0, 1.25);
+    catRoof.position.set(cx, y + 10.4, cz);
+    g.add(catBody, catRoof);
+    for (let k = -1; k <= 1; k++) {
+      const cw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 0.2), this.mats.windowWarm);
+      cw.position.set(cx + k * 3.0, y + 4.8, cz + 7.55);
+      g.add(cw);
+    }
+    this._addSign(g, 'SALÓN CATEDRAL', 'TECHO DE CEDRO · PISTA DE MADERA', cx, y + 9.2, cz + 8.0, 5.6, 1.1);
+
+    // === 5. SALÓN CASINO & SALÓN DORADO (ala derecha) ===
+    const dx = x + 17.5, dz = z + 1.5;
+    const casinoBody = new THREE.Mesh(new THREE.BoxGeometry(10.5, 6.2, 13), this.mats.stuccoWarm);
+    casinoBody.position.set(dx, y + 3.1, dz);
+    const casinoRoof = new THREE.Mesh(new THREE.ConeGeometry(9.6, 2.8, 4), this.mats.terracotta);
+    casinoRoof.rotation.y = Math.PI / 4;
+    casinoRoof.scale.set(0.96, 1.0, 1.15);
+    casinoRoof.position.set(dx, y + 7.5, dz);
+    const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.4, 13.3), this.mats.gold);
+    goldTrim.position.set(dx, y + 6.1, dz);
+    g.add(casinoBody, casinoRoof, goldTrim);
+    this._addSign(g, 'SALÓN CASINO Y DORADO', 'RETRATOS DE ENSENADA', dx, y + 7.0, dz + 7.0, 5.4, 1.1);
+
+    // === 6. PATIO BUGAMBILIAS Y BAR ANDALUZ (1948 · Cuna de la Margarita) ===
+    const bx = x + 16.5, bz = z + 12.2;
+    const patioFloor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.25, 8.5), this.mats.plaza);
+    patioFloor.position.set(bx, y + 0.12, bz);
+    const barCounter = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.1, 1.2), this.mats.cedar);
+    barCounter.position.set(bx, y + 0.72, bz - 2.1);
+    const pergTop = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.24, 7.6), this.mats.wood);
+    pergTop.position.set(bx, y + 3.4, bz);
+    g.add(patioFloor, barCounter, pergTop);
+    for (const sx of [-4.6, 4.6]) for (const sz of [-3.2, 3.2]) {
+      const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.2, 6), this.mats.stucco);
+      pp.position.set(bx + sx, y + 1.7, bz + sz);
+      g.add(pp);
+    }
+    const bugGeo = new THREE.DodecahedronGeometry(0.95, 0);
+    for (let bi = 0; bi < 7; bi++) {
+      const fl = new THREE.Mesh(bugGeo, this.mats.bougainvillea);
+      fl.position.set(bx - 4.5 + bi * 1.5, y + 3.7 + (bi % 2) * 0.25, bz + ((bi % 2) ? 2.6 : -2.6));
+      fl.scale.set(1.2, 0.72, 1.0);
+      g.add(fl);
+    }
+    this._addSign(g, 'BAR ANDALUZ · 1948', 'PATIO BUGAMBILIAS · MARGARITA', bx, y + 4.8, bz + 3.9, 5.6, 1.15);
+
+    // === 7. FUENTE ORIGINAL DEL RIVIERA (Jardín Misional) ===
+    const fx = x, fz = z + 17.5;
+    const fBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 0.78, 8), this.mats.plaza);
+    fBase.position.set(fx, y + 0.39, fz);
+    const fWater = new THREE.Mesh(new THREE.CircleGeometry(2.75, 8), this.mats.water);
     fWater.rotation.x = -Math.PI / 2;
-    fWater.position.set(x, y + 0.72, z + 13.5);
-    g.add(main, roof, wingL, roofL, wingR, roofR, fountain, fWater);
-    this._addSign(g, 'RIVIERA DE ENSENARUA', 'PATRIMONIO CULTURAL · 1930', x, y + 8.6, z + 8.8, 7.6, 1.6);
+    fWater.position.set(fx, y + 0.80, fz);
+    const fPed = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.8, 8), this.mats.stuccoWarm);
+    fPed.position.set(fx, y + 1.25, fz);
+    const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 0.55, 0.38, 8), this.mats.plaza);
+    fBowl.position.set(fx, y + 2.1, fz);
+    const fJet = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 7), this.mats.foam);
+    fJet.position.set(fx, y + 2.95, fz);
+    this.rivieraJet = fJet;
+    g.add(fBase, fWater, fPed, fBowl, fJet);
+
+    // Arbustos de bugambilias flanqueando el camino
+    for (const s of [-1, 1]) {
+      for (let bi = 0; bi < 3; bi++) {
+        const bush = new THREE.Mesh(bugGeo, this.mats.bougainvillea);
+        bush.position.set(x + s * (5.6 + bi * 2.2), y + 0.85, z + 14.5 + bi * 2.4);
+        bush.scale.setScalar(0.85 + (bi % 2) * 0.25);
+        g.add(bush);
+      }
+    }
+
+    // === 8. LA ROTONDA Y TEATRO AL AIRE LIBRE (Concha acústica + velaría) ===
+    const rx = x - 18.0, rz = z + 17.0;
+    const rotFloor = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.1, 0.45, 12), this.mats.plaza);
+    rotFloor.position.set(rx, y + 0.22, rz);
+    g.add(rotFloor);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const rc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.6, 7), this.mats.stucco);
+      rc.position.set(rx + Math.cos(a) * 3.8, y + 2.0, rz + Math.sin(a) * 3.8);
+      g.add(rc);
+    }
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(3.8, 10, 6, 0, Math.PI, 0, Math.PI * 0.55), this.mats.sailCream);
+    shell.position.set(rx, y + 0.5, rz - 1.0);
+    shell.rotation.y = Math.PI;
+    const velaria = new THREE.Mesh(new THREE.ConeGeometry(5.6, 1.35, 6), this.mats.sailCream);
+    velaria.position.set(rx, y + 4.4, rz);
+    g.add(shell, velaria);
+    this._addSign(g, 'LA ROTONDA · TEATRO', 'CONCHA ACÚSTICA Y VELARÍA', rx, y + 5.9, rz + 3.8, 5.2, 1.1);
+
+    this._addSign(g, 'RIVIERA DE ENSENARUA', 'SALÓN ROJO · PATRIMONIO 1930', x, y + 10.6, z + 8.8, 8.2, 1.65);
     this.group.add(g);
   }
 
@@ -355,6 +493,11 @@ export class EnsenaruaCitySystem {
     // Bandera monumental ondeando suavemente con el viento del Pacífico
     if (this.flagMesh) {
       this.flagMesh.rotation.y = Math.sin(this.time * 2.2) * 0.14;
+    }
+    // Chorro suave de la fuente del Jardín Misional del Riviera
+    if (this.rivieraJet) {
+      const pulse = 0.88 + Math.sin(this.time * 5.2) * 0.16;
+      this.rivieraJet.scale.set(0.92 + Math.cos(this.time * 4.0) * 0.08, pulse, 0.92 + Math.cos(this.time * 4.0) * 0.08);
     }
     // Respiración periódica de La Bufadora cada ~4.5 s
     this.bufadoraTimer += dt;
