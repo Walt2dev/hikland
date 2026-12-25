@@ -1,0 +1,79 @@
+/* hikland-logo.css — Logotipo animado HIKLAND (líneas estrictamente enmascaradas al alfa real) */
+.hk-live-logo {
+  display: block;
+  overflow: visible;
+}
+
+.hk-live-logo .hk-ornaments {
+  pointer-events: none;
+}
+
+.hk-live-logo .hk-greek {
+  fill: none;
+  stroke: rgba(23, 21, 18, 0.88);
+  stroke-width: 3.4;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.hk-live-logo .hk-trace {
+  fill: none;
+  stroke: rgba(255, 244, 210, 0.82);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 14 86;
+  stroke-dashoffset: 100;
+  animation: hkSnakeTravel 5.4s linear infinite;
+}
+
+.hk-live-logo .hk-trace.alt {
+  stroke: rgba(120, 236, 224, 0.82);
+  animation-delay: 2.1s;
+}
+
+.hk-live-logo .hk-trace.warm {
+  stroke: rgba(255, 209, 102, 0.88);
+  animation-delay: 1.05s;
+}
+
+.hk-live-logo .hk-spiral {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: hkReveal 7s ease-in-out infinite;
+}
+
+.hk-live-logo .hk-spiral.delay {
+  animation-delay: 2.4s;
+}
+
+.hk-live-logo .hk-snake {
+  stroke-dasharray: 22 78;
+  stroke-dashoffset: 100;
+  animation: hkSnakeTravel 5.2s linear infinite;
+}
+
+.hk-live-logo .hk-snake.second {
+  animation-delay: 2.6s;
+}
+
+@keyframes hkReveal {
+  0% { stroke-dashoffset: 100; opacity: 0; }
+  12% { opacity: 0.95; }
+  62%, 84% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+
+@keyframes hkSnakeTravel {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: -100; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hk-live-logo .hk-spiral,
+  .hk-live-logo .hk-snake,
+  .hk-live-logo .hk-trace {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
