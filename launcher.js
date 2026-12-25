@@ -890,7 +890,20 @@ Views.modos = () => {
     el: root,
     activate: () => {
       if (unmount) unmount();
-      unmount = mountModesOverworld(mountEl, (page) => navigate(page));
+      unmount = mountModesOverworld(mountEl, (page) => {
+        // Lanzamiento directo al mundo 3D sin pantallas intermediarias
+        if (page === 'sandbox') {
+          location.href = sandboxLaunchUrl();
+        } else if (page === 'campana') {
+          location.href = 'player/sandbox.html?quest=aventura&autostart=1';
+        } else if (page === 'rally') {
+          location.href = 'rally/index.html';
+        } else if (page === 'multijugador') {
+          location.href = 'player/multiplayer.html';
+        } else {
+          navigate(page);
+        }
+      });
     },
     deactivate: () => {
       if (unmount) { unmount(); unmount = null; }

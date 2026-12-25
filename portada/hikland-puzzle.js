@@ -1,4 +1,5 @@
 // hikland-puzzle.js — Rompecabezas numérico deslizante compacto (3x3, 4x4, 5x5) con paleta de Hikland.
+// UI minimalista: solo botones de tamaño, tablero, Ordenar y Mezclar.
 (function () {
   const WORDS = [
     '', 'uno', 'dos', 'tres', 'cuatro', 'cinco',
@@ -8,86 +9,35 @@
     'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro'
   ];
 
-  const BEST_KEY = 'hikland_slide_puzzle_best_v1';
-
-  function loadBest() {
-    try { return JSON.parse(localStorage.getItem(BEST_KEY) || '{}') || {}; }
-    catch (e) { return {}; }
-  }
-
-  function saveBest(obj) {
-    try { localStorage.setItem(BEST_KEY, JSON.stringify(obj)); }
-    catch (e) { /* noop */ }
-  }
-
   function initPuzzle() {
     const root = document.getElementById('hk-puzzle-root');
     if (!root) return;
 
-    let size = 5; // 5x5 (1-24) por defecto como en la imagen
+    let size = 5;
     let tiles = [];
-    let moves = 0;
-    let seconds = 0;
-    let timer = null;
-    let started = false;
     let solved = false;
-    let bestMap = loadBest();
 
     root.innerHTML = `
-      <div class="hkp-head">
-        <span class="hkp-kicker">DESAFÍO HIKLAND · MENTE ÁGIL</span>
-        <span class="hkp-tag">1 – <span id="hkp-max">24</span></span>
-      </div>
-      <p class="hkp-sub">Rompecabezas numérico deslizante compacto: ordena las fichas del 1 al final en el menor número de movimientos.</p>
-      <div class="hkp-toolbar">
-        <div class="hkp-sizes" role="group" aria-label="Tamaño del tablero">
+      <div class="hkp-toolbar" style="justify-content:center;">
+        <div class="hkp-sizes" role="group" aria-label="Tamaño">
           <button type="button" class="hkp-size-btn" data-n="3">3×3</button>
           <button type="button" class="hkp-size-btn" data-n="4">4×4</button>
           <button type="button" class="hkp-size-btn active" data-n="5">5×5</button>
-        </div>
-        <div class="hkp-stats">
-          <span>MOV <b id="hkp-moves">0</b></span>
-          <span>⏱ <b id="hkp-time">0:00</b></span>
-          <span title="Mejor marca">★ <b id="hkp-best">—</b></span>
         </div>
       </div>
       <div class="hkp-board-wrap">
         <div class="hkp-board hkp-n5" id="hkp-board" aria-label="Tablero deslizante"></div>
       </div>
-      <div class="hkp-foot">
-        <span class="hkp-status" id="hkp-status">Toca una ficha o usa flechas</span>
+      <div class="hkp-foot" style="justify-content:center;">
         <div class="hkp-actions">
-          <button type="button" class="hkp-btn ghost" id="hkp-order" title="Ver en orden">Ordenar</button>
+          <button type="button" class="hkp-btn ghost" id="hkp-order">Ordenar</button>
           <button type="button" class="hkp-btn" id="hkp-shuffle">Mezclar</button>
         </div>
       </div>
     `;
 
     const boardEl = root.querySelector('#hkp-board');
-    const movesEl = root.querySelector('#hkp-moves');
-    const timeEl = root.querySelector('#hkp-time');
-    const bestEl = root.querySelector('#hkp-best');
-    const maxEl = root.querySelector('#hkp-max');
-    const statusEl = root.querySelector('#hkp-status');
     const sizeBtns = [...root.querySelectorAll('.hkp-size-btn')];
-
-    function fmtTime(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
-    }
-
-    function stopTimer() {
-      if (timer) { clearInterval(timer); timer = null; }
-    }
-
-    function startTimer() {
-      if (timer) return;
-      timer = setInterval(() => {
-        seconds += 1;
-        timeEl.textContent = fmtTime(seconds);
-      }, 1000);
-    }
 
     function makeSolved() {
       const total = size * size;
@@ -103,14 +53,8 @@
     }
 
     function shuffleBoard() {
-      stopTimer();
       makeSolved();
-      moves = 0;
-      seconds = 0;
-      started = false;
       solved = false;
-
-      // Movimientos aleatorios válidos desde el estado resuelto -> 100% resoluble siempre
       const steps = size === 3 ? 60 : size === 4 ? 120 : 180;
       let blank = tiles.length - 1;
       let prev = -1;
@@ -130,17 +74,6 @@
         blank = pick;
       }
       render();
-      updateStats();
-      statusEl.classList.remove('win');
-      statusEl.textContent = 'Toca una ficha o usa flechas';
-    }
-
-    function updateStats() {
-      maxEl.textContent = String(size * size - 1);
-      movesEl.textContent = String(moves);
-      timeEl.textContent = fmtTime(seconds);
-      const b = bestMap[String(size)];
-      bestEl.textContent = b ? `${b} mov` : '—';
     }
 
     function moveTile(idx) {
@@ -150,12 +83,6 @@
       if (r1 !== r0 && c1 !== c0) return false;
       if (idx === blank) return false;
 
-      if (!started) {
-        started = true;
-        startTimer();
-      }
-
-      // Desliza una o varias fichas en la misma fila/columna hacia el espacio vacío
       if (r1 === r0) {
         const dir = c1 < c0 ? -1 : 1;
         for (let c = c0; c !== c1; c += dir) {
@@ -168,25 +95,8 @@
         }
       }
       tiles[idx] = 0;
-      moves += 1;
-
-      if (isSolved()) {
-        solved = true;
-        stopTimer();
-        const key = String(size);
-        if (!bestMap[key] || moves < bestMap[key]) {
-          bestMap[key] = moves;
-          saveBest(bestMap);
-        }
-        statusEl.classList.add('win');
-        statusEl.textContent = `¡Completado en ${moves} mov y ${fmtTime(seconds)}!`;
-      } else {
-        statusEl.classList.remove('win');
-        statusEl.textContent = 'En juego · sigue ordenando';
-      }
-
+      solved = isSolved();
       render();
-      updateStats();
       return true;
     }
 
@@ -202,10 +112,8 @@
           btn.setAttribute('aria-hidden', 'true');
           btn.tabIndex = -1;
         } else {
-          // Patrón cromático diagonal inspirado en la imagen con la paleta de Hikland
           const colorIdx = (val - 1 + Math.floor((val - 1) / size)) % 4;
-          const isOk = val === idx + 1;
-          btn.className = `hkp-tile c${colorIdx}${isOk && solved ? ' correct' : ''}`;
+          btn.className = `hkp-tile c${colorIdx}${solved && val === idx + 1 ? ' correct' : ''}`;
           btn.innerHTML = `<span class="hkp-num">${val}</span>${WORDS[val] ? `<span class="hkp-word">${WORDS[val]}</span>` : ''}`;
           btn.setAttribute('aria-label', `Ficha ${val}`);
           btn.addEventListener('click', () => moveTile(idx));
@@ -228,19 +136,11 @@
 
     root.querySelector('#hkp-shuffle').addEventListener('click', shuffleBoard);
     root.querySelector('#hkp-order').addEventListener('click', () => {
-      stopTimer();
       makeSolved();
-      moves = 0;
-      seconds = 0;
-      started = false;
       solved = true;
       render();
-      updateStats();
-      statusEl.classList.remove('win');
-      statusEl.textContent = 'Vista ordenada · pulsa Mezclar';
     });
 
-    // Teclas de flecha cuando el cursor está sobre la tarjeta o el tablero tiene foco
     root.addEventListener('keydown', (e) => {
       const blank = tiles.indexOf(0);
       const r = Math.floor(blank / size), c = blank % size;
@@ -255,7 +155,6 @@
       }
     });
 
-    // Arranca mezclado listo para jugar
     shuffleBoard();
   }
 

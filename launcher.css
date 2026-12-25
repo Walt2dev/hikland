@@ -1383,3 +1383,103 @@ body.select-mode #main { flex: 1; min-height: 0; padding: 0; overflow-y: auto; }
   .lk-logo-img { height: 24px; max-width: 110px; }
   .sel-brand .brand-logo-img { height: 24px; }
 }
+
+/* =====================================================================
+   TEMA UNIFICADO RETRO / HIKLAND (Estilo mapa SNES + Rompecabezas)
+   Aplicado a todos los menús, submenús, tarjetas y botones del Launcher
+   ===================================================================== */
+.lk-card,
+.lk-ticket,
+.lk-mode-tile,
+.lk-avatar-card,
+.lk-editor-card,
+.cover-promo,
+.sel-panel {
+  border: 2px solid #f5d073 !important;
+  border-radius: 14px !important;
+  background: linear-gradient(170deg, rgba(27, 34, 54, 0.94), rgba(16, 21, 34, 0.96)) !important;
+  box-shadow: 0 0 0 2px #0c101a, 0 10px 26px rgba(0, 0, 0, 0.5) !important;
+}
+
+.lk-ticket.selected,
+.lk-card.hoverable:hover,
+.lk-mode-tile:hover,
+.lk-avatar-card:hover,
+.lk-editor-card:hover,
+.sel-thumb.selected {
+  border-color: #fef08a !important;
+  box-shadow: 0 0 0 2px #1b140d, 0 0 18px rgba(245, 208, 115, 0.42), 0 12px 28px rgba(0, 0, 0, 0.58) !important;
+}
+
+.lk-btn,
+.sel-back,
+.lk-tab,
+.cover-secondary button {
+  border: 2px solid rgba(245, 208, 115, 0.65) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #1f2740, #121728) !important;
+  color: #f6eed8 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 3px 0 #090c14 !important;
+  transition: transform 0.08s ease, border-color 0.12s ease, filter 0.12s ease !important;
+}
+
+.lk-btn:hover,
+.sel-back:hover,
+.lk-tab:hover,
+.cover-secondary button:hover {
+  border-color: #fef08a !important;
+  filter: brightness(1.08);
+}
+
+.lk-btn:active,
+.sel-back:active,
+.lk-tab:active,
+.cover-secondary button:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #090c14 !important;
+}
+
+.lk-btn.primary,
+.cover-primary,
+.lk-tab.active,
+.lk-energy-btn {
+  border: 2px solid #fef08a !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #f59e0b, #c2410c) !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  box-shadow: 0 4px 0 #7c2d12, 0 8px 20px rgba(245, 158, 11, 0.25) !important;
+}
+
+.lk-btn.primary:active,
+.cover-primary:active,
+.lk-energy-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #7c2d12 !important;
+}
+
+.lk-kicker,
+.modes-kicker,
+.sel-slogan {
+  color: #facc15 !important;
+  letter-spacing: 0.12em !important;
+}
+
+.lk-chip {
+  border: 1.5px solid rgba(245, 208, 115, 0.5) !important;
+  background: rgba(16, 21, 34, 0.9) !important;
+  color: #f5efe2 !important;
+}
+
+.sel-footer .hint kbd {
+  border: 1.5px solid #f5d073 !important;
+  background: #1b2236 !important;
+  color: #fef08a !important;
+}
+
+#topbar,
+.sel-head {
+  border-bottom: 2px solid rgba(245, 208, 115, 0.35) !important;
+}
