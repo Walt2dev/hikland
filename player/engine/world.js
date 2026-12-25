@@ -27,7 +27,7 @@ import {
   FURNITURE_OFFSET
 } from './urbanLayout.js?v=20261224ensenada';
 import { URBAN_BIOMES, JETSKI_SPOTS, getLotsInBounds, getPlazasInBounds, getSettlementAt } from './regions.js?v=20261224courts';
-import { buildRegionWonder } from './regionWonders.js?v=20261219wildlife';
+import { buildRegionWonder } from './regionWonders.js?v=20261231zoo';
 import { RoadNetworkBuilder } from './roadNetwork.js?v=20261224perf';
 import { roadClass } from './roadClasses.js';
 import { pickBuildingTemplate, getTemplateFootprint, addPackBuildingBatches } from './buildingPack.js?v=20261224perf';

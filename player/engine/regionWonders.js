@@ -1001,22 +1001,12 @@ function buildZoo(ctx) {
     decorate(cx, cz);
   };
 
-  enclosure(bx - 27, bz - 25, 32, 22, (cx, cz) => {
-    elephant(g, cx - 6, y0 + 0.14, cz, 0.4, 1.05);
-    elephant(g, cx + 7, y0 + 0.14, cz + 2, -1.1, 0.92);
-  });
-  enclosure(bx + 28, bz - 25, 30, 22, (cx, cz) => {
-    giraffe(g, cx - 6, y0 + 0.14, cz, 0.3, 1.0);
-    giraffe(g, cx + 6, y0 + 0.14, cz + 2, -0.7, 0.9);
-  });
-  enclosure(bx - 27, bz + 25, 30, 22, (cx, cz) => {
-    lion(g, cx - 6, y0 + 0.14, cz, 0.5, 1.0);
-    lion(g, cx + 6, y0 + 0.14, cz + 2, -0.9, 0.9);
-  });
-  enclosure(bx + 28, bz + 25, 32, 22, (cx, cz) => {
-    zebra(g, cx - 6, y0 + 0.14, cz, 0.4, 1.0);
-    flamingo(g, cx + 6, y0 + 0.14, cz + 2, -0.5, 1.0);
-  });
+  // Los 6 recintos ahora son poblados y animados dinámicamente por zooAbundancia.js
+  // (modelos low-poly articulados, respiración, reacciones por temperamento y atriles educativos).
+  enclosure(bx - 27, bz - 25, 32, 22, () => {});
+  enclosure(bx + 28, bz - 25, 30, 22, () => {});
+  enclosure(bx - 27, bz + 25, 30, 22, () => {});
+  enclosure(bx + 28, bz + 25, 32, 22, () => {});
 
   cyl(g, 5.6, 6.0, 0.6, 22, stone, bx, y0 + 0.32, bz);
   cyl(g, 4.5, 4.5, 0.16, 22, water, bx, y0 + 0.64, bz, { cast: false });

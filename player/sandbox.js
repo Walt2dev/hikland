@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261231rustic';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261231zoo';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
@@ -135,6 +135,7 @@ import { MomentsOfWonder, buildRingProgressSvg } from './engine/momentsOfWonder.
 import { EnsenaruaCitySystem } from './engine/ensenaruaCity.js?v=20261231geo';
 import { GolemsCitySystem } from './engine/golemsCity.js';
 import { ChessPlazaSystem } from './engine/chessPlaza.js';
+import { ZooAbundanciaSystem } from './engine/zooAbundancia.js?v=20261231zoo';
 import { getInstrument, createInstrumentModel, instrumentHold } from './engine/instruments.js?v=20261216music';
 import { MusicShopSystem } from './engine/musicShop.js?v=20261216music';
 import { MusicShopUI } from './engine/musicShopUI.js?v=20261222curiosidad';
@@ -487,6 +488,7 @@ let mexicanLore = null;
 let ensenaruaCity = null;
 let golemsCity = null;
 let chessPlaza = null;
+let zooAbundancia = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1929,6 +1931,16 @@ async function buildWorld(opts = {}) {
   golemsCity = new GolemsCitySystem({ scene, terrain });
   if (chessPlaza) { chessPlaza.dispose(); chessPlaza = null; }
   chessPlaza = new ChessPlazaSystem({ scene, terrain, onToast: (t, m) => showClueToast(t, m) });
+  if (zooAbundancia) { zooAbundancia.dispose(); zooAbundancia = null; }
+  zooAbundancia = new ZooAbundanciaSystem({
+    scene,
+    terrain,
+    onDiscover: (sp, count, total) => {
+      if (player) { player.draccoins = (player.draccoins || 0) + 10; updateHUD(); }
+      const done = count >= total ? ' ¡Completaste todo el recorrido del Zoológico!' : '';
+      showClueToast(`${sp.icon} ${sp.name} (${count}/${total})`, `+10 D · ${sp.realOrigin}${done}`);
+    }
+  });
   syncCommunityMonuments();
   if (soulSystem && houseInterior && houseInterior.setDawnRestored) {
     houseInterior.setDawnRestored(!!soulSystem.state.dawnRestored);
@@ -7269,6 +7281,7 @@ function loop(external = false) {
   if (mexicanLore && !paused) mexicanLore.update(dt, player);
   if (ensenaruaCity && !paused) ensenaruaCity.update(dt);
   if (golemsCity && !paused) golemsCity.update(dt);
+  if (zooAbundancia && !paused) zooAbundancia.update(dt, { x: focusX, z: focusZ });
   if (petFollowers) {
     const showPets = state.started && state.mode === 'foot' && !(houseInterior && houseInterior.active);
     petFollowers.update(dt, player, player.yaw, showPets);
@@ -8907,6 +8920,12 @@ function interact() {
   if (chessPlaza && chessPlaza.isNearBoard(player.x, player.z, 14.0)) {
     document.exitPointerLock();
     chessPlaza.openModal('Vecino de Ensenarua');
+    return;
+  }
+
+  if (zooAbundancia && zooAbundancia.isNearPlaque(player.x, player.z, 5.8)) {
+    document.exitPointerLock();
+    zooAbundancia.openNearest();
     return;
   }
 
