@@ -17,6 +17,7 @@ import {
 } from './player/engine/avatars.js?v=20261205';
 import { createGamepadManager } from './player/engine/gamepad.js';
 import { loadProfile } from './player/engine/economy.js';
+import { mountModesOverworld } from './portada/smb3-modes-map.js?v=20261231smb3';
 import {
   getAccountUser,
   initAccountUI,
@@ -859,47 +860,42 @@ Views.inicio = () => {
   };
 };
 
-// ---------- Nuevo Juego · selector de modos ----------
+// ---------- Nuevo Juego · selector de modos estilo mapa SMB3 (SNES pixel art) ----------
 Views.modos = () => {
-  const modes = [
-    { page: 'sandbox', icon: 'sandbox', title: 'Mundo Vivo 1.0', desc: 'Economía Minero→Herrero→Mecánico, 4 Territorios, Sociedad y 06:55.', color: '#48e0ff' },
-    { page: 'campana', icon: 'quest', title: 'Aventura', desc: 'Campaña guiada, 12 mitos y capítulos junto a Miztli.', color: '#be6eff' },
-    { page: 'rally', icon: 'rally', title: 'Rally Extremo', desc: 'Circuitos, 12 vehículos personalizables y Villa Hikland.', color: '#ffaa3c' },
-    { page: 'multijugador', icon: 'mp', title: 'Multijugador Local', desc: 'Combate de 3 globos y pantalla dividida con mando.', color: '#2ec4b6' }
-  ];
   const root = el(`
     <section class="view modes-view">
       <header class="sel-head">
         <div class="sel-brand"><span class="sb-arc"></span><div><img class="brand-logo-img" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" decoding="async" /><small>NUEVO JUEGO</small></div></div>
         <div class="sel-head-right">
           <button class="sel-back" id="modes-back" type="button">‹ VOLVER</button>
-          <p class="sel-slogan">ELIGE TU MODO <i></i><i></i><i></i></p>
+          <p class="sel-slogan">ELIGE TU DESTINO <i></i><i></i><i></i></p>
         </div>
       </header>
-      <div class="modes-body">
-        <span class="modes-kicker">NUEVA PARTIDA</span>
-        <h2 class="modes-title">Elige cómo quieres jugar</h2>
-        <div class="mode-grid" id="mode-grid"></div>
+      <div class="modes-body" style="max-width:1120px;width:100%;margin:0 auto;padding:8px 14px 12px;">
+        <span class="modes-kicker">MAPA DEL REINO · 16-BIT</span>
+        <h2 class="modes-title" style="margin-bottom:10px;">Elige cómo quieres jugar</h2>
+        <div id="smb3-modes-root"></div>
       </div>
       <footer class="sel-footer">
+        <span class="hint"><kbd>←</kbd><kbd>→</kbd> Mover caballero</span>
+        <span class="hint"><kbd>Enter</kbd> Entrar</span>
         <span class="hint"><kbd>Esc</kbd> Menú</span>
-        <span class="hint"><kbd>A</kbd> Seleccionar</span>
-        <span class="foot-brand">HIKLAND / NEURAL GAME EXPERIENCE</span>
+        <span class="foot-brand">HIKLAND / SNES OVERWORLD</span>
       </footer>
     </section>`);
   root.querySelector('#modes-back').addEventListener('click', () => navigate('inicio'));
-  const grid = root.querySelector('#mode-grid');
-  for (const m of modes) {
-    const card = el(`
-      <button class="mode-card" type="button" style="--mode:${m.color}">
-        <span class="mc-icon">${ICONS[m.icon] || ''}</span>
-        <span class="mc-copy"><b>${m.title}</b><small>${m.desc}</small></span>
-        <span class="mc-arrow">›</span>
-      </button>`);
-    card.addEventListener('click', () => navigate(m.page));
-    grid.appendChild(card);
-  }
-  return { el: root };
+  const mountEl = root.querySelector('#smb3-modes-root');
+  let unmount = null;
+  return {
+    el: root,
+    activate: () => {
+      if (unmount) unmount();
+      unmount = mountModesOverworld(mountEl, (page) => navigate(page));
+    },
+    deactivate: () => {
+      if (unmount) { unmount(); unmount = null; }
+    }
+  };
 };
 
 async function renderReco(root) {
