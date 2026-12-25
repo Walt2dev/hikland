@@ -100,21 +100,24 @@ export class EnsenaruaCitySystem {
       gold: new THREE.MeshLambertMaterial({ color: 0xc8a464 })
     };
 
-    // Coordenadas de los hitos (junto al puerto/malecón y Playa Hermosa existentes)
+    // Geografía urbana real de Ensenada (Bahía/Puerto al oeste, Centro al interior este,
+    // Riviera entre ambos, Parque Revolución y Bodegas Miramar en la cuadrícula interior,
+    // Cerro de Chapultepec elevado al este, y Playa Hermosa abierta al Pacífico hacia el sur).
     this.coords = {
-      asta: { x: 785, z: 112 },
-      plazaPatria: { x: 815, z: 116 },
-      ventanaMar: { x: 842, z: 108 },
+      bufadora: { x: 724, z: 72 },
       mercadoNegro: { x: 748, z: 120 },
-      riviera: { x: 895, z: 162 },
-      hussongs: { x: 825, z: 178 },
-      museo: { x: 782, z: 184 },
-      bodegas: { x: 942, z: 192 },
-      parqueRev: { x: 860, z: 215 },
-      mirador: { x: 1020, z: 245 },
-      bufadora: { x: 724, z: 72 }
+      ventanaMar: { x: 778, z: 108 },
+      asta: { x: 785, z: 142 },
+      plazaPatria: { x: 806, z: 152 },
+      museo: { x: 812, z: 118 },
+      hussongs: { x: 838, z: 136 },
+      riviera: { x: 862, z: 176 },
+      bodegas: { x: 912, z: 136 },
+      parqueRev: { x: 912, z: 184 },
+      mirador: { x: 1020, z: 205 }
     };
 
+    this._buildUrbanCorridors();
     this._buildAstaBandera();
     this._buildPlazaTresCabezas();
     this._buildVentanaYMercado();
@@ -124,6 +127,39 @@ export class EnsenaruaCitySystem {
     this._buildParqueRevolucion();
     this._buildMirador();
     this._buildLaBufadora();
+  }
+
+  _buildUrbanCorridors() {
+    const g = new THREE.Group();
+    g.name = 'ensenarua_urban_corridors';
+    const asphalt = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+    const addStrip = (x1, z1, x2, z2, width, mat = asphalt) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const mx = (x1 + x2) * 0.5;
+      const mz = (z1 + z2) * 0.5;
+      const my = Math.max(0.2, this._gy(mx, mz)) + 0.14;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.24, width), mat);
+      mesh.position.set(mx, my, mz);
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      g.add(mesh);
+    };
+    // 1. Malecón / Blvd. Costero (eje longitudinal separando el puerto de la ciudad)
+    addStrip(752, 92, 796, 224, 9.5, this.mats.plaza);
+    // 2. Calle Primera — Av. Adolfo López Mateos (paralela al frente marítimo)
+    addStrip(796, 98, 846, 212, 8.0, asphalt);
+    // 3. Av. Miramar (conecta centro histórico con Patio y Cava Miramar 666)
+    addStrip(828, 136, 948, 136, 6.8, asphalt);
+    // 4. Eje interior Calle Sexta / Parque Revolución
+    addStrip(862, 184, 962, 184, 6.8, asphalt);
+    // 5. Prolongación costera al sur hacia Playa Hermosa
+    addStrip(796, 224, 910, 260, 8.5, asphalt);
+
+    this._addSign(g, 'BLVD. COSTERO · MALECÓN', 'BAHÍA DE TODOS SANTOS (OESTE)', 774, this._gy(774, 158) + 3.4, 158, 6.4, 1.15);
+    this._addSign(g, 'AV. MIRAMAR 666', 'ZONA CENTRO · SANTO TOMÁS', 892, this._gy(892, 132) + 3.2, 132, 5.4, 1.05);
+    this._addSign(g, 'CALLE PRIMERA', 'AV. ADOLFO LÓPEZ MATEOS', 822, this._gy(822, 155) + 3.2, 155, 5.6, 1.05);
+    this.group.add(g);
   }
 
   _gy(x, z) {
@@ -638,8 +674,8 @@ export class EnsenaruaCitySystem {
       { id: 'ens_plaza', name: 'Plaza Cívica · Las Tres Cabezas', x: c.plazaPatria.x, z: c.plazaPatria.z, color: '#eab308' },
       { id: 'ens_hussongs', name: "Hussong's Cantina (Av. Ruiz · 1892)", x: c.hussongs.x, z: c.hussongs.z, color: '#b45309' },
       { id: 'ens_museo', name: 'Museo Histórico Regional', x: c.museo.x, z: c.museo.z, color: '#94a3b8' },
-      { id: 'ens_bodegas', name: 'Bodegas de Santo Tomás (1888)', x: c.bodegas.x, z: c.bodegas.z, color: '#991b1b' },
-      { id: 'ens_parque', name: 'Parque Revolución', x: c.parqueRev.x, z: c.parqueRev.z, color: '#22c55e' },
+      { id: 'ens_bodegas', name: 'Bodegas de Santo Tomás · Patio Miramar 666', x: c.bodegas.x, z: c.bodegas.z, color: '#991b1b' },
+      { id: 'ens_parque', name: 'Parque Revolución (Obregón × Sexta)', x: c.parqueRev.x, z: c.parqueRev.z, color: '#22c55e' },
       { id: 'ens_ventana', name: 'Ventana al Mar · Puerto', x: c.ventanaMar.x, z: c.ventanaMar.z, color: '#0ea5e9' },
       { id: 'ens_mercado', name: 'Mercado Negro (Mariscos)', x: c.mercadoNegro.x, z: c.mercadoNegro.z, color: '#38bdf8' },
       { id: 'ens_mirador', name: 'Mirador Cerro de Chapultepec', x: c.mirador.x, z: c.mirador.z, color: '#a855f7' },
