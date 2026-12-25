@@ -30,6 +30,7 @@
   <link rel="preload" as="image" href="./portada/logo-hikland.png" fetchpriority="high" />
   <link rel="stylesheet" href="./landing.css?v=20261224mv3" />
   <link rel="stylesheet" href="./portada/hikland-logo.css?v=20261231logo" />
+  <link rel="stylesheet" href="./portada/hikland-puzzle.css?v=20261231puz" />
 
   <script type="application/ld+json">
     {
@@ -128,44 +129,8 @@
           </dl>
         </div>
 
-        <!-- PANEL INTERACTIVO DEL PULSO 06:55 → 07:00 -->
-        <aside class="clock-console" aria-label="Pulso del Tiempo de Hikland">
-          <div class="clock-head">
-            <span>PULSO DEL TIEMPO · ALMA V2</span>
-            <span class="clock-live-tag">INTERACTIVO</span>
-          </div>
-
-          <div class="clock-face">
-            <div class="clock-ring">
-              <strong id="hero-clock-val">06:55</strong>
-              <small id="hero-clock-phase">SOL DETENIDO</small>
-            </div>
-            <div class="clock-detail">
-              <h2 id="hero-clock-title">El Prólogo del Amanecer Detenido</h2>
-              <p id="hero-clock-desc">
-                Todos los relojes de pared en Hikland se clavaron a las 06:55. Miztli te espera mirando al horizonte mientras el sol permanece inmóvil.
-              </p>
-            </div>
-          </div>
-
-          <div class="clock-bar"><i id="hero-clock-bar" style="width:16%"></i></div>
-
-          <div class="clock-steps" id="clock-steps" role="tablist" aria-label="Hitos del reloj">
-            <button type="button" class="cstep active" data-step="0">06:55</button>
-            <button type="button" class="cstep" data-step="1">06:56</button>
-            <button type="button" class="cstep" data-step="2">06:57</button>
-            <button type="button" class="cstep" data-step="3">06:58</button>
-            <button type="button" class="cstep" data-step="4">06:59</button>
-            <button type="button" class="cstep" data-step="5">07:00</button>
-          </div>
-
-          <div class="clock-keys">
-            <span><kbd>7</kbd> Economía · Sociedad · MMO</span>
-            <span><kbd>9</kbd> Crónica Viva · 12 Casas</span>
-            <span><kbd>H</kbd> Dron / 1.ª / 3.ª</span>
-            <span><kbd>L</kbd> Linterna nocturna</span>
-          </div>
-        </aside>
+        <!-- ROMPECABEZAS NUMÉRICO DESLIZANTE DE HIKLAND -->
+        <aside class="clock-console hk-puzzle-console" id="hk-puzzle-root" aria-label="Juego de rompecabezas numérico deslizante de Hikland"></aside>
       </div>
     </section>
 
@@ -434,6 +399,7 @@
 
   <script src="./landing.js?v=20261224mv2" defer></script>
   <script src="./portada/hikland-logo.js?v=20261231logo" defer></script>
+  <script src="./portada/hikland-puzzle.js?v=20261231puz" defer></script>
   <script type="module">
     import { initAccountUI, startAccountRuntime } from './player/engine/account.js';
     initAccountUI();

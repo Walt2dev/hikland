@@ -1,0 +1,199 @@
+/* hikland-puzzle.css — Rompecabezas numérico deslizante con paleta oficial de Hikland */
+.hk-puzzle-console {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hkp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hkp-kicker {
+  font: 800 .66rem monospace;
+  letter-spacing: .12em;
+  color: #e8b84a;
+  text-transform: uppercase;
+}
+
+.hkp-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(53, 194, 186, 0.55);
+  background: rgba(53, 194, 186, 0.12);
+  color: #6ce3dc;
+  font: 700 .62rem monospace;
+  letter-spacing: .08em;
+}
+
+.hkp-sub {
+  margin: -4px 0 0;
+  font-size: .74rem;
+  color: #c7bba4;
+  line-height: 1.35;
+}
+
+.hkp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hkp-sizes {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.hkp-size-btn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 184, 74, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  color: #eee5ca;
+  font: 700 .66rem monospace;
+  cursor: pointer;
+}
+
+.hkp-size-btn.active {
+  background: #e8a52a;
+  border-color: #f6cf73;
+  color: #17120a;
+}
+
+.hkp-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 .7rem monospace;
+  color: #eee5ca;
+}
+
+.hkp-stats b {
+  color: #f5cd6b;
+}
+
+.hkp-board-wrap {
+  padding: 7px;
+  border-radius: 14px;
+  background: #14110f;
+  border: 2px solid rgba(232, 184, 74, 0.42);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+.hkp-board {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.hkp-tile {
+  position: relative;
+  border: none;
+  border-radius: 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  transition: transform 0.09s ease, filter 0.12s ease;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.34), inset 0 -3px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.hkp-tile:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.hkp-tile:active {
+  transform: scale(0.95);
+}
+
+.hkp-tile.empty {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
+}
+
+.hkp-tile.correct {
+  outline: 2px solid rgba(255, 245, 204, 0.55);
+  outline-offset: -3px;
+}
+
+/* Paleta oficial Hikland en ciclo armónico: Terracota, Turquesa, Ámbar Dorado, Crema */
+.hkp-tile.c0 { background: linear-gradient(155deg, #d86238, #b03d1c); color: #fff8eb; }
+.hkp-tile.c1 { background: linear-gradient(155deg, #3bbfb7, #1f8a85); color: #f4fffe; }
+.hkp-tile.c2 { background: linear-gradient(155deg, #f2b749, #c98618); color: #1f1406; }
+.hkp-tile.c3 { background: linear-gradient(155deg, #f3e9d2, #d4c49f); color: #241d15; }
+
+.hkp-num {
+  font-weight: 900;
+  line-height: 1;
+}
+
+.hkp-word {
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.78;
+  margin-top: 2px;
+  text-transform: lowercase;
+}
+
+.hkp-n3 .hkp-num { font-size: 1.7rem; }
+.hkp-n3 .hkp-word { font-size: .62rem; }
+.hkp-n4 .hkp-num { font-size: 1.32rem; }
+.hkp-n4 .hkp-word { font-size: .5rem; }
+.hkp-n5 .hkp-num { font-size: 1.05rem; }
+.hkp-n5 .hkp-word { font-size: .42rem; }
+
+.hkp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hkp-status {
+  font: 700 .72rem system-ui, sans-serif;
+  color: #6ce3dc;
+}
+
+.hkp-status.win {
+  color: #fde047;
+}
+
+.hkp-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.hkp-btn {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(232, 184, 74, 0.55);
+  background: rgba(232, 165, 42, 0.18);
+  color: #f6e7bf;
+  font: 800 .68rem monospace;
+  cursor: pointer;
+}
+
+.hkp-btn:hover {
+  background: rgba(232, 165, 42, 0.32);
+}
+
+.hkp-btn.ghost {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d8d0c0;
+}
