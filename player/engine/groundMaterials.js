@@ -172,6 +172,44 @@ export function createTerrainMaterial(quality = 'media') {
         }
         float hkFbm2(vec2 p) {
           return hkNoise(p) * 0.65 + hkNoise(p * 2.13 + vec2(11.7, 5.3)) * 0.35;
+        }
+        vec2 hkHash2(vec2 p) {
+          p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+          return fract(sin(p) * 43758.5453123);
+        }
+        // Losa/adoquín rústico irregular (Voronoi 3x3 rápido): x=distancia a junta, y=id de piedra, z=distancia al centro
+        vec3 hkCobble(vec2 x) {
+          vec2 n = floor(x);
+          vec2 f = fract(x);
+          vec2 mg, mr;
+          float md = 8.0;
+          float cellId = 0.0;
+          for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+              vec2 g = vec2(float(i), float(j));
+              vec2 o = hkHash2(n + g) * 0.78 + 0.11;
+              vec2 r = g + o - f;
+              float d = dot(r, r);
+              if (d < md) {
+                md = d;
+                mr = r;
+                mg = g;
+                cellId = hkHash(n + g);
+              }
+            }
+          }
+          float edge = 8.0;
+          for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+              vec2 g = mg + vec2(float(i), float(j));
+              vec2 o = hkHash2(n + g) * 0.78 + 0.11;
+              vec2 r = g + o - f;
+              if (dot(mr - r, mr - r) > 0.0001) {
+                edge = min(edge, dot(0.5 * (mr + r), normalize(r - mr)));
+              }
+            }
+          }
+          return vec3(edge, cellId, sqrt(md));
         }`
       )
       .replace(
@@ -187,29 +225,41 @@ export function createTerrainMaterial(quality = 'media') {
         float gMacro = hkFbm2(wp * 0.09);
         float gBlade = hkNoise(wp * 2.35);
         float gFine = ${highDetail ? 'hkNoise(wp * 6.8)' : '0.5'};
-        vec3 grassSpring = mix(vec3(0.24, 0.48, 0.19), vec3(0.42, 0.68, 0.26), gMacro);
-        vec3 grassAutumn = mix(vec3(0.46, 0.44, 0.19), vec3(0.62, 0.50, 0.22), gMacro);
+        vec3 grassSpring = mix(vec3(0.28, 0.46, 0.17), vec3(0.45, 0.62, 0.23), gMacro);
+        vec3 grassAutumn = mix(vec3(0.46, 0.42, 0.18), vec3(0.62, 0.48, 0.21), gMacro);
         vec3 grassWinter = mix(vec3(0.50, 0.56, 0.53), vec3(0.76, 0.80, 0.82), gMacro);
         vec3 grassBase = uSeasonMode > 2.5 ? grassWinter : (uSeasonMode > 1.5 ? grassAutumn : grassSpring);
         vec3 colGrass = grassBase * (0.82 + gBlade * 0.24 + (gFine - 0.5) * 0.14);
 
-        // 2. GRAVA Y ROCA: piedritas angulosas + vetas minerales + polvo de sendero
+        // 2. GRAVA Y ROCA: piedritas angulosas + tierra cálida de sendero
         float grMacro = hkFbm2(wp * 0.14);
         float grPebble = hkNoise(wp * 3.8);
         float grSpeck = ${highDetail ? 'hkHash(floor(wp * 8.5))' : '0.5'};
-        vec3 gravelBase = mix(vec3(0.42, 0.39, 0.36), vec3(0.58, 0.54, 0.49), grMacro);
+        vec3 gravelBase = mix(vec3(0.41, 0.36, 0.31), vec3(0.57, 0.50, 0.43), grMacro);
         float pebbleLift = smoothstep(0.62, 0.92, grPebble) * 0.18 - smoothstep(0.08, 0.32, 1.0 - grPebble) * 0.12;
         vec3 colGravel = gravelBase * (0.86 + pebbleLift + (grSpeck - 0.5) * 0.16);
 
-        // 3. PAVIMENTO URBANO / ADOQUÍN: losas arquitectónicas limpias + grano de asfalto/piedra
-        vec2 tileUv = wp * 0.62;
-        vec2 tileF = fract(tileUv);
-        float mortar = smoothstep(0.0, 0.045, tileF.x) * smoothstep(0.0, 0.045, tileF.y)
-                     * smoothstep(0.0, 0.045, 1.0 - tileF.x) * smoothstep(0.0, 0.045, 1.0 - tileF.y);
-        float slabVar = hkHash(floor(tileUv)) * 0.12;
-        float paveGrain = hkNoise(wp * 4.5) * 0.14;
-        vec3 colPavement = vec3(0.44 + slabVar + paveGrain, 0.45 + slabVar + paveGrain, 0.47 + slabVar + paveGrain);
-        colPavement *= mix(0.76, 1.02, mortar);
+        // 3. PAVIMENTO RÚSTICO / LAJAS DE PIEDRA: empedrado irregular estilo RPG con juntas terrosas y musgo sutil
+        vec2 warp = (vec2(hkNoise(wp * 0.35), hkNoise(wp * 0.35 + vec2(7.3, 19.1))) - 0.5) * 0.28;
+        vec3 cobble = hkCobble(wp * 0.68 + warp);
+        float edgeDist = cobble.x;
+        float stoneId = cobble.y;
+        float centerDist = cobble.z;
+        float stoneMask = smoothstep(0.032, 0.095, edgeDist);
+        float bevel = smoothstep(0.03, 0.19, edgeDist);
+        float pMacro = hkFbm2(wp * 0.22);
+        float pGrain = ${highDetail ? 'hkNoise(wp * 5.2)' : '0.5'};
+        vec3 stoneWarm = vec3(0.55, 0.51, 0.45);   // #8c8273 taupe cálido
+        vec3 stoneCool = vec3(0.44, 0.42, 0.39);   // #706b63 gris piedra
+        vec3 stoneOchre = vec3(0.58, 0.52, 0.42);  // #94856b ocre suave
+        vec3 slabCol = mix(stoneCool, stoneWarm, stoneId);
+        slabCol = mix(slabCol, stoneOchre, smoothstep(0.62, 0.94, hkHash(vec2(stoneId * 31.7, 4.3))) * 0.65);
+        slabCol *= 0.88 + pMacro * 0.16 + (pGrain - 0.5) * 0.14;
+        slabCol *= 0.90 + bevel * 0.14 - centerDist * 0.08;
+        // Juntas oscuras de tierra/mortero con toque sutil de musgo
+        float mossPatch = smoothstep(0.52, 0.86, hkFbm2(wp * 0.48 + vec2(3.1, 9.7)));
+        vec3 mortarCol = mix(vec3(0.20, 0.18, 0.15), vec3(0.22, 0.26, 0.16), mossPatch * 0.55);
+        vec3 colPavement = mix(mortarCol, slabCol, stoneMask);
 
         // 4. ARENA (Desierto y Playa): ondas esculpidas por el viento + destello mineral sutil
         float ripplePhase = wp.x * 1.45 + wp.y * 0.72 + hkNoise(wp * 0.18) * 3.8;
@@ -228,7 +278,7 @@ export function createTerrainMaterial(quality = 'media') {
         diffuseColor.rgb = mix(diffuseColor.rgb * surfaceCol * 1.65, surfaceCol, 0.62) * slopeDark;`
       );
   };
-  mat.customProgramCacheKey = () => 'hikland_multisurface_ground_' + (highDetail ? 'hi' : 'lo');
+  mat.customProgramCacheKey = () => 'hikland_multisurface_ground_rustic_' + (highDetail ? 'hi' : 'lo');
   return mat;
 }
 

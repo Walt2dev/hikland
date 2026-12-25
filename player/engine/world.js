@@ -15,7 +15,7 @@ import { getUrbanMaterial, getSkyTexture } from './urbanTextures.js';
 import { SEASON_PALETTES } from './seasons.js';
 import { COZY_PALETTE } from './cozyPalette.js';
 import { addTreesToChunk, pickTreeType, setTreeSeason, updateTreeLOD, updateTreeSeason } from './trees.js?v=20261224trees';
-import { createTerrainMaterial, computeSurfaceWeights, createParkGrassTexture } from './groundMaterials.js?v=20261224ground';
+import { createTerrainMaterial, computeSurfaceWeights, createParkGrassTexture } from './groundMaterials.js?v=20261231rustic';
 import { buildChunkVegetation, updateVegetationLOD, setVegetationSeason } from './vegetation.js?v=20261224grass';
 import {
   buildUrbanNetwork,
