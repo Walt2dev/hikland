@@ -2,13 +2,13 @@
 
 import * as THREE from 'three';
 import { createTerrain, clamp, lerp, SEA_LEVEL, hashSeed, roadMask } from './engine/terrain.js?v=20261224courts';
-import { World, CHUNK_SIZE } from './engine/world.js?v=20261231zoo';
+import { World, CHUNK_SIZE } from './engine/world.js?v=20261231port';
 import { createTerracedRidge } from './engine/terracedRidge.js?v=20261219plantcard';
 import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mountains';
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
 import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
-import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261227campanilla';
+import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261231port';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
 import { VehicleManager } from './engine/vehicles.js?v=20261229nolight';
 import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
@@ -489,6 +489,7 @@ let ensenaruaCity = null;
 let golemsCity = null;
 let chessPlaza = null;
 let zooAbundancia = null;
+let activeBoat = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -7259,7 +7260,23 @@ function loop(external = false) {
   if (mountainRanges) mountainRanges.update(dt, { x: focusX, z: focusZ });
   if (mineralSystem) mineralSystem.update(dt, { x: focusX, z: focusZ });
   if (rallyFauna && !paused) rallyFauna.update(dt, { x: focusX, z: focusZ });
-  if (ensenaruaCoast) ensenaruaCoast.update(dt, { x: focusX, z: focusZ });
+  if (ensenaruaCoast) {
+    const pilotInput = activeBoat && !paused ? {
+      forward: !!(controls && (controls.keys.has('KeyW') || controls.keys.has('ArrowUp'))),
+      back: !!(controls && (controls.keys.has('KeyS') || controls.keys.has('ArrowDown'))),
+      left: !!(controls && (controls.keys.has('KeyA') || controls.keys.has('ArrowLeft'))),
+      right: !!(controls && (controls.keys.has('KeyD') || controls.keys.has('ArrowRight')))
+    } : null;
+    ensenaruaCoast.update(dt, { x: focusX, z: focusZ }, pilotInput);
+    if (activeBoat) {
+      player.x = activeBoat.x;
+      player.z = activeBoat.z;
+      player.y = activeBoat.group.position.y + 1.35;
+      player.vy = 0;
+      player.yaw = activeBoat.ry;
+      player.onGround = true;
+    }
+  }
   if (wildlife && !paused) {
     const wildlifeNight = state.dayTime < 0.22 || state.dayTime >= 0.78;
     wildlife.update(dt, { x: focusX, y: focusY, z: focusZ }, wildlifeNight);
@@ -8923,10 +8940,35 @@ function interact() {
     return;
   }
 
+  if (activeBoat) {
+    activeBoat.piloted = false;
+    activeBoat.speed = 0;
+    const disembarkX = activeBoat.x + Math.cos(activeBoat.ry) * 3.8;
+    const disembarkZ = activeBoat.z - Math.sin(activeBoat.ry) * 3.8;
+    const oldName = activeBoat.label;
+    activeBoat = null;
+    player.x = disembarkX;
+    player.z = disembarkZ;
+    player.y = Math.max(2.6, world ? world.getGround(disembarkX, disembarkZ, player.y + 2) : 2.6);
+    player.vy = 0;
+    showClueToast('Desembarcaste', `Dejaste el ${oldName} anclado.`);
+    return;
+  }
+
   if (zooAbundancia && zooAbundancia.isNearPlaque(player.x, player.z, 5.8)) {
     document.exitPointerLock();
     zooAbundancia.openNearest();
     return;
+  }
+
+  if (ensenaruaCoast && ensenaruaCoast.getNearestBoat) {
+    const nearBoat = ensenaruaCoast.getNearestBoat(player.x, player.z, 12.5);
+    if (nearBoat) {
+      activeBoat = nearBoat;
+      nearBoat.piloted = true;
+      showClueToast(`${nearBoat.label} · GRATIS`, `Velocidad máx: ${nearBoat.maxSpeed} m/s · Usa WASD para navegar y [E] para bajar.`);
+      return;
+    }
   }
 
   if (enterpriseMarket && enterpriseMarket.isNearCafetal(player.x, player.z, 9.0) && coreEconomy) {

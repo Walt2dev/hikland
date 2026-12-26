@@ -200,18 +200,11 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     addedColliders.push(c);
   };
 
-  const addWalkRect = (cx, cz, halfW, halfD, y, maxRise = 2.6) => {
+  const addWalkRect = (cx, cz, halfW, halfD, y, maxRise = 4.5) => {
     if (!world || !world.staticPlatforms) return;
-    const r = Math.max(3.5, Math.min(halfW, halfD) * 0.9);
-    const stepX = Math.max(3.5, r * 1.15);
-    const stepZ = Math.max(3.5, r * 1.15);
-    for (let x = cx - halfW + r * 0.4; x <= cx + halfW - r * 0.4 + 0.1; x += stepX) {
-      for (let z = cz - halfD + r * 0.4; z <= cz + halfD - r * 0.4 + 0.1; z += stepZ) {
-        const p = { x, z, r, y, maxRise, chunkKey: 'ensenarua_coast' };
-        world.staticPlatforms.push(p);
-        addedPlatforms.push(p);
-      }
-    }
+    const p = { rect: true, x: cx, z: cz, hw: halfW + 0.35, hd: halfD + 0.35, r: Math.hypot(halfW, halfD), y, maxRise, chunkKey: 'ensenarua_coast' };
+    world.staticPlatforms.push(p);
+    addedPlatforms.push(p);
   };
 
   // =========================================================================
@@ -347,19 +340,39 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   }
 
   // =========================================================================
-  // 2. FLOTA DE BARCOS EN EL MUELLE DE ENSENARUA (Animados con el oleaje)
+  // 2. FLOTA DE BARCOS EN EL MUELLE DE ENSENARUA (Pilotables GRATIS con motor propio)
   // =========================================================================
-  const registerBoat = (group, x, z, ry, bobAmp = 0.12, rollAmp = 0.045) => {
+  const BOAT_SPECS = {
+    panga: { label: 'Panga Pesquera', maxSpeed: 18, accel: 11, turnRate: 2.35, radius: 3.4 },
+    yacht: { label: 'Yate Deportivo', maxSpeed: 26, accel: 14, turnRate: 1.95, radius: 5.8 },
+    sailboat: { label: 'Velero Oceánico', maxSpeed: 13, accel: 6.5, turnRate: 1.55, radius: 4.8 },
+    trawler: { label: 'Barco Camaronero', maxSpeed: 10.5, accel: 4.8, turnRate: 1.15, radius: 6.8 },
+    catamaran: { label: 'Catamarán Turístico', maxSpeed: 21, accel: 10.5, turnRate: 1.65, radius: 5.6 }
+  };
+
+  const registerBoat = (group, x, z, ry, bobAmp = 0.12, rollAmp = 0.045, type = 'panga') => {
+    const spec = BOAT_SPECS[type] || BOAT_SPECS.panga;
     group.position.set(x, 0.05, z);
     group.rotation.y = ry;
     root.add(group);
     animatedBoats.push({
       group,
+      type,
+      label: spec.label,
+      maxSpeed: spec.maxSpeed,
+      accel: spec.accel,
+      turnRate: spec.turnRate,
+      radius: spec.radius,
+      x,
+      z,
+      speed: 0,
+      ry,
       baseY: 0.05,
       baseRy: ry,
       phase: (x * 0.17 + z * 0.23) % (Math.PI * 2),
       bobAmp,
-      rollAmp
+      rollAmp,
+      piloted: false
     });
   };
 
@@ -455,17 +468,145 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     return b;
   };
 
-  // Colocar los 10 barcos atracados en los espigones y la bahía de Ensenarua
-  registerBoat(createTrawler(), 776, 44, Math.PI * 0.5, 0.11, 0.038);
-  registerBoat(createYacht(mats.navy), 815, 44, -Math.PI * 0.5, 0.10, 0.036);
-  registerBoat(createYacht(mats.teal), 816, 62, -Math.PI * 0.5, 0.10, 0.034);
-  registerBoat(createSailboat(mats.white, mats.navy), 776, 64, Math.PI * 0.5, 0.13, 0.052);
-  registerBoat(createSailboat(mats.navy, mats.gold), 778, 82, Math.PI * 0.5, 0.12, 0.048);
-  registerBoat(createSailboat(mats.white, mats.coral), 842, 30, -0.55, 0.16, 0.06);
-  registerBoat(createPanga(mats.teal), 813, 81, -Math.PI * 0.5, 0.14, 0.055);
-  registerBoat(createPanga(mats.coral), 813, 87, -Math.PI * 0.5, 0.14, 0.058);
-  registerBoat(createPanga(mats.navy), 781, 88, Math.PI * 0.5, 0.13, 0.052);
-  registerBoat(createCatamaran(), 760, 26, 0.42, 0.11, 0.032);
+  // Colocar los 10 barcos atracados en los espigones y la bahía de Ensenarua (todos abordables GRATIS)
+  registerBoat(createTrawler(), 776, 44, Math.PI * 0.5, 0.11, 0.038, 'trawler');
+  registerBoat(createYacht(mats.navy), 815, 44, -Math.PI * 0.5, 0.10, 0.036, 'yacht');
+  registerBoat(createYacht(mats.teal), 816, 62, -Math.PI * 0.5, 0.10, 0.034, 'yacht');
+  registerBoat(createSailboat(mats.white, mats.navy), 776, 64, Math.PI * 0.5, 0.13, 0.052, 'sailboat');
+  registerBoat(createSailboat(mats.navy, mats.gold), 778, 82, Math.PI * 0.5, 0.12, 0.048, 'sailboat');
+  registerBoat(createSailboat(mats.white, mats.coral), 842, 30, -0.55, 0.16, 0.06, 'sailboat');
+  registerBoat(createPanga(mats.teal), 813, 81, -Math.PI * 0.5, 0.14, 0.055, 'panga');
+  registerBoat(createPanga(mats.coral), 813, 87, -Math.PI * 0.5, 0.14, 0.058, 'panga');
+  registerBoat(createPanga(mats.navy), 781, 88, Math.PI * 0.5, 0.13, 0.052, 'panga');
+  registerBoat(createCatamaran(), 760, 26, 0.42, 0.11, 0.032, 'catamaran');
+
+  // =========================================================================
+  // 2b. TERMINAL DE CONTENEDORES (4 GRÚAS STS AZULES ZPMC) + CRUCERO CARNIVAL PARADISE
+  //     A 100 m frente al Malecón (z ≈ -4)
+  // =========================================================================
+  const portGroup = new THREE.Group();
+  portGroup.name = 'terminal_cruceros_gruas_ensenarua';
+  root.add(portGroup);
+
+  const craneBlue = new THREE.MeshLambertMaterial({ color: 0x1e63b8 });
+  const craneDarkBlue = new THREE.MeshLambertMaterial({ color: 0x13427d });
+  const craneCabMat = new THREE.MeshLambertMaterial({ color: 0xf4f6f8 });
+  const cableMat = new THREE.MeshLambertMaterial({ color: 0x2c343d });
+  const cruiseNavy = new THREE.MeshLambertMaterial({ color: 0x132b57 });
+  const cruiseRed = new THREE.MeshLambertMaterial({ color: 0xc82333 });
+  const cruiseOrange = new THREE.MeshLambertMaterial({ color: 0xf26419 });
+  const cruiseYellow = new THREE.MeshLambertMaterial({ color: 0xf5b700 });
+  const cruiseSlideBlue = new THREE.MeshLambertMaterial({ color: 0x19a7ce });
+  const cruiseWinDark = new THREE.MeshLambertMaterial({ color: 0x1c2b3a });
+  extraMats.push(craneBlue, craneDarkBlue, craneCabMat, cableMat, cruiseNavy, cruiseRed, cruiseOrange, cruiseYellow, cruiseSlideBlue, cruiseWinDark);
+
+  // Muelle comercial sólido para las 4 grúas y el crucero (z: -16..8, x: 640..790)
+  const termY = 2.6;
+  addMesh(portGroup, geos.box, mats.concrete, 150, 4.8, 22, 715, termY - 2.4, -5);
+  addMesh(portGroup, geos.box, mats.stone, 150, 0.25, 22, 715, termY + 0.05, -5);
+  addWalkRect(715, -5, 75, 11, termY + 0.16, 4.5);
+
+  // Pasarela elevada conectando el muelle principal (795, 18) con la terminal de cruceros
+  addMesh(portGroup, geos.box, mats.concrete, 12, 0.45, 24, 789, termY - 0.15, 7);
+  addWalkRect(789, 7, 6, 12, termY + 0.1, 4.5);
+
+  // Contenedores apilados detrás de las 4 grúas
+  const contColors = [mats.red, mats.teal, mats.gold, mats.coral, craneBlue];
+  for (let i = 0; i < 6; i++) {
+    const cx = 656 + i * 20;
+    addMesh(portGroup, geos.box, contColors[i % contColors.length], 12, 2.8, 3.2, cx, termY + 1.5, 2.0);
+    if (i % 2 === 0) {
+      addMesh(portGroup, geos.box, contColors[(i + 2) % contColors.length], 12, 2.8, 3.2, cx, termY + 4.3, 2.0);
+    }
+  }
+
+  // 4 Grúas Portuarias STS (Ship-to-Shore) Azules ZPMC Fijas
+  const buildSTSCrane = (cx, cz) => {
+    const cg = new THREE.Group();
+    cg.position.set(cx, termY + 0.12, cz);
+    for (const sx of [-4.2, 4.2]) {
+      for (const sz of [-3.6, 3.6]) {
+        addMesh(cg, geos.box, craneBlue, 1.1, 26, 1.1, sx, 13, sz);
+      }
+      addMesh(cg, geos.box, craneDarkBlue, 1.0, 1.0, 7.6, sx, 7.5, 0);
+      addMesh(cg, geos.box, craneBlue, 1.2, 1.2, 8.2, sx, 16.5, 0);
+      addMesh(cg, geos.box, craneDarkBlue, 0.55, 11.2, 0.55, sx, 12, -1.7, 0.34, 0, 0);
+      addMesh(cg, geos.box, craneDarkBlue, 0.55, 11.2, 0.55, sx, 12, 1.7, -0.34, 0, 0);
+    }
+    addMesh(cg, geos.box, craneBlue, 9.8, 1.5, 8.4, 0, 26, 0);
+    for (const sx of [-2.8, 2.8]) {
+      addMesh(cg, geos.box, craneBlue, 0.9, 13.5, 0.9, sx, 32, 0.8, -0.14, 0, 0);
+      addMesh(cg, geos.box, craneBlue, 0.9, 13.5, 0.9, sx, 32, -0.8, 0.14, 0, 0);
+    }
+    addMesh(cg, geos.box, craneDarkBlue, 6.8, 1.1, 1.4, 0, 38.2, 0);
+    addMesh(cg, geos.box, craneBlue, 1.8, 1.25, 36, -2.2, 18.2, -11);
+    addMesh(cg, geos.box, craneBlue, 1.8, 1.25, 36, 2.2, 18.2, -11);
+    addMesh(cg, geos.box, craneDarkBlue, 6.2, 0.6, 36, 0, 17.6, -11);
+    for (const sx of [-2.2, 2.2]) {
+      addMesh(cg, geos.cyl, cableMat, 0.14, 30, 0.14, sx, 28, -13, 0.84, 0, 0, false);
+      addMesh(cg, geos.cyl, cableMat, 0.14, 21, 0.14, sx, 28, 6.5, -0.52, 0, 0, false);
+    }
+    addMesh(cg, geos.box, craneCabMat, 2.8, 2.2, 2.8, 0, 16.0, -14);
+    addMesh(cg, geos.box, mats.glass, 2.5, 1.1, 2.5, 0, 15.8, -14.3);
+    addMesh(cg, geos.box, craneDarkBlue, 2.6, 0.5, 2.2, 0, 12.2, -14);
+    addMesh(cg, geos.sphere, mats.lantern, 0.45, 0.45, 0.45, 0, 39.2, 0, 0, 0, 0, false);
+    portGroup.add(cg);
+    addSolid(cx, termY + 4, cz, 4.6, 4, 4.2);
+  };
+
+  for (let i = 0; i < 4; i++) {
+    buildSTSCrane(664 + i * 32, -9);
+  }
+
+  // Crucero Carnival Paradise (Clase Fantasy 1998) atracado a ~100 m frente al Malecón
+  const cruiseGroup = new THREE.Group();
+  cruiseGroup.name = 'carnival_paradise_cruise';
+  cruiseGroup.position.set(716, 0.08, -34);
+  cruiseGroup.rotation.y = Math.PI * 0.5;
+
+  addMesh(cruiseGroup, geos.box, cruiseNavy, 20, 7.6, 108, 0, 3.8, 0, 0, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, cruiseRed, 20.3, 1.15, 109, 0, 7.2, 0, 0, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, mats.white, 20.4, 0.9, 109, 0, 8.2, 0, 0, 0, 0, false);
+  addMesh(cruiseGroup, geos.cone, cruiseNavy, 14.2, 22, 14.2, 0, 4.2, 62, Math.PI / 2, Math.PI / 4, 0, false);
+  addMesh(cruiseGroup, geos.box, mats.white, 19.6, 4.2, 10, 0, 9.8, -51, 0, 0, 0, false);
+
+  const decks = [
+    { w: 19.6, h: 3.4, d: 96, y: 10.3, z: -2 },
+    { w: 18.8, h: 3.4, d: 86, y: 13.6, z: -4 },
+    { w: 17.6, h: 3.2, d: 74, y: 16.8, z: -5 },
+    { w: 16.0, h: 2.9, d: 60, y: 19.7, z: -4 }
+  ];
+  for (const dk of decks) {
+    addMesh(cruiseGroup, geos.box, mats.white, dk.w, dk.h, dk.d, 0, dk.y, dk.z, 0, 0, 0, false);
+    for (const sx of [-1, 1]) {
+      addMesh(cruiseGroup, geos.box, cruiseWinDark, 0.25, dk.h * 0.42, dk.d * 0.92, sx * (dk.w * 0.5 + 0.05), dk.y + 0.3, dk.z, 0, 0, 0, false);
+    }
+  }
+  addMesh(cruiseGroup, geos.box, mats.white, 24.4, 2.2, 6.2, 0, 17.8, 33, 0, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, mats.glass, 24.6, 1.0, 5.2, 0, 18.0, 34, 0, 0, 0, false);
+
+  for (const sx of [-1, 1]) {
+    for (let z = -34; z <= 22; z += 9.2) {
+      addMesh(cruiseGroup, geos.box, cruiseOrange, 1.5, 1.35, 6.2, sx * 10.2, 10.4, z, 0, 0, 0, false);
+    }
+  }
+  // Chimenea icónica "Cola de Ballena" de Carnival
+  addMesh(cruiseGroup, geos.box, cruiseRed, 4.6, 9.2, 9.4, 0, 25.0, -10, -0.18, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, mats.white, 4.75, 2.4, 9.6, 0, 27.0, -10.35, -0.18, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, cruiseNavy, 4.85, 2.2, 9.8, 0, 29.2, -10.75, -0.18, 0, 0, false);
+  for (const sx of [-1, 1]) {
+    addMesh(cruiseGroup, geos.box, cruiseNavy, 4.6, 1.4, 6.5, sx * 3.1, 29.4, -11.2, -0.18, 0, sx * 0.25, false);
+    addMesh(cruiseGroup, geos.box, cruiseRed, 3.2, 0.9, 5.2, sx * 2.8, 28.4, -11.0, -0.18, 0, sx * 0.25, false);
+  }
+  // Toboganes acuáticos en cubierta superior
+  addMesh(cruiseGroup, geos.cyl, cruiseSlideBlue, 0.95, 11, 0.95, 2.8, 24.0, -28, 0.65, 0, -0.35, false);
+  addMesh(cruiseGroup, geos.cyl, cruiseYellow, 0.85, 9, 0.85, -2.8, 23.2, -31, 0.58, 0, 0.32, false);
+  addMesh(cruiseGroup, geos.box, mats.white, 6.5, 0.5, 10, 0, 21.5, -23, 0, 0, 0, false);
+  addMesh(cruiseGroup, geos.box, cruiseSlideBlue, 4.6, 0.3, 7.2, 0, 21.7, -23, 0, 0, 0, false);
+  for (let z = -36; z <= 28; z += 16) {
+    addMesh(cruiseGroup, geos.sphere, mats.lantern, 0.55, 0.55, 0.55, 0, 22.1, z, 0, 0, 0, false);
+  }
+  portGroup.add(cruiseGroup);
 
   // =========================================================================
   // 3. PLAYA HERMOSA DE ENSENARUA (Palapas, Palmeras, Salvavidas y Olas!)
@@ -953,21 +1094,64 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   ];
   peopleSpots.forEach(([px, pz, idx, ry]) => spawnBeachgoer(px, pz, idx, ry));
 
+  function getNearestBoat(px, pz, maxDist = 11.0) {
+    let best = null;
+    let bestD = maxDist;
+    for (const b of animatedBoats) {
+      const d = Math.hypot(px - b.x, pz - b.z);
+      if (d < bestD) { bestD = d; best = b; }
+    }
+    return best;
+  }
+
   // ---------- ANIMACIÓN FLUIDA CON CULLING POR DISTANCIA ----------
   let time = 0;
-  function update(dt, focus) {
+  function update(dt, focus, pilotInput = null) {
     if (focus && Number.isFinite(focus.x) && Number.isFinite(focus.z)) {
-      if (Math.hypot(focus.x - 1020, focus.z - 95) > 460) return;
+      if (Math.hypot(focus.x - 940, focus.z - 60) > 560) return;
     }
     time += dt;
 
-    // 1) Barcos meciéndose suavemente en el puerto
+    // 0) Crucero Carnival Paradise con cabeceo oceánico suave
+    if (cruiseGroup) {
+      cruiseGroup.position.y = 0.08 + Math.sin(time * 0.72) * 0.18;
+      cruiseGroup.rotation.z = Math.sin(time * 0.48) * 0.008;
+    }
+
+    // 1) Barcos con oleaje + motorización real cuando el jugador pilota uno
     for (let i = 0; i < animatedBoats.length; i++) {
       const b = animatedBoats[i];
-      const t = time * 1.35 + b.phase;
-      b.group.position.y = b.baseY + Math.sin(t) * b.bobAmp;
-      b.group.rotation.z = Math.sin(t * 0.9 + 0.6) * b.rollAmp;
-      b.group.rotation.x = Math.cos(t * 0.72) * (b.rollAmp * 0.55);
+      if (b.piloted && pilotInput) {
+        const throttle = (pilotInput.forward ? 1 : 0) - (pilotInput.back ? 1 : 0);
+        const steer = (pilotInput.left ? 1 : 0) - (pilotInput.right ? 1 : 0);
+        if (throttle !== 0) {
+          b.speed += throttle * b.accel * dt;
+        } else {
+          b.speed *= Math.max(0, 1 - dt * 1.5);
+        }
+        b.speed = Math.max(-b.maxSpeed * 0.45, Math.min(b.maxSpeed, b.speed));
+        if (Math.abs(steer) > 0.01) {
+          b.ry += steer * b.turnRate * dt * (b.speed >= -0.5 ? 1 : -1);
+        }
+        const nx = b.x + Math.sin(b.ry) * b.speed * dt;
+        const nz = b.z + Math.cos(b.ry) * b.speed * dt;
+        const gy = terrain && terrain.heightAt ? terrain.heightAt(nx, nz) : -1;
+        if (gy < 0.25) {
+          b.x = nx;
+          b.z = nz;
+        } else {
+          b.speed *= -0.25;
+        }
+        const t = time * 1.9 + b.phase;
+        b.group.position.set(b.x, b.baseY + Math.sin(t) * (b.bobAmp * 0.65), b.z);
+        b.group.rotation.y = b.ry;
+        b.group.rotation.z = Math.sin(t * 0.8) * b.rollAmp * 0.5 - steer * Math.min(1, Math.abs(b.speed) / b.maxSpeed) * 0.085;
+      } else {
+        const t = time * 1.35 + b.phase;
+        b.group.position.y = b.baseY + Math.sin(t) * b.bobAmp;
+        b.group.rotation.z = Math.sin(t * 0.9 + 0.6) * b.rollAmp;
+        b.group.rotation.x = Math.cos(t * 0.72) * (b.rollAmp * 0.55);
+      }
     }
 
     // 2) Olas oceánicas rodando hacia Playa Hermosa y Playa Blanca Campanilla
@@ -1084,6 +1268,8 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   return {
     group: root,
     spots: ENSENARUA_COAST_SPOTS,
+    boats: animatedBoats,
+    getNearestBoat,
     boatCount: animatedBoats.length,
     waveCount: animatedWaves.length,
     update,

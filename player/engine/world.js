@@ -2307,9 +2307,13 @@ export class World {
     for (const p of this.staticPlatforms) {
       if (p.y <= ground) continue;
       if (p.maxRise && Number.isFinite(currentY) && p.y > feetY + p.maxRise) continue;
-      const dx = x - p.x;
-      const dz = z - p.z;
-      if (dx * dx + dz * dz <= p.r * p.r) ground = p.y;
+      if (p.rect) {
+        if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hd) ground = p.y;
+      } else {
+        const dx = x - p.x;
+        const dz = z - p.z;
+        if (dx * dx + dz * dz <= p.r * p.r) ground = p.y;
+      }
     }
     for (const c of this.getCollidersNear({ x, z }, 2)) {
       if (c.max.y <= ground) continue;
