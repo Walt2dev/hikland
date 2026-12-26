@@ -19,7 +19,7 @@ import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
-import { LoftHouseSystem } from './engine/loftHouse.js?v=20261231loft';
+import { LoftHouseSystem } from './engine/loftHouse.js?v=20261231sec';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';

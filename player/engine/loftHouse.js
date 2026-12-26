@@ -473,14 +473,44 @@ export class LoftHouseSystem {
 
   _appendTerm(text) {
     if (!this.pcOutEl) return;
-    this.pcOutEl.textContent += text + '\n';
+    // Capa preventiva: salida estrictamente por textContent (cero XSS) + tope de memoria DOM
+    const next = this.pcOutEl.textContent + String(text) + '\n';
+    this.pcOutEl.textContent = next.length > 12000 ? next.slice(-12000) : next;
     this.pcOutEl.scrollTop = this.pcOutEl.scrollHeight;
   }
 
+  _sanitizeClientInput(raw) {
+    if (typeof raw !== 'string') return { ok: false, reason: 'Entrada inválida' };
+    const clean = raw.trim();
+    if (!clean || clean.length > 160) return { ok: false, reason: 'Longitud inválida (máx. 160 caracteres)' };
+    if (/[;&|`$><!\r\n\0'"()[\]{}]/.test(clean) || /(__proto__|constructor|prototype|<script|javascript:|onerror=)/i.test(clean)) {
+      return { ok: false, reason: 'Entrada bloqueada por capa preventiva (inyección / XSS / metacaracteres)' };
+    }
+    return { ok: true, clean };
+  }
+
   async _runTerminalCommand(raw) {
-    this._appendTerm(`C:\\HIKLAND> ${raw}`);
-    const parts = raw.split(/\s+/);
+    const check = this._sanitizeClientInput(raw);
+    const parts = raw.trim().split(/\s+/);
     const cmd = (parts[0] || '').toLowerCase();
+
+    // Capa preventiva: enmascara el token antes de imprimirlo en pantalla
+    const displayLine = cmd === 'puente' && parts[1] ? 'puente ********' : raw.trim();
+    this._appendTerm(`C:\\HIKLAND> ${displayLine}`);
+
+    if (!check.ok) {
+      this._appendTerm(`[SEGURIDAD PREVENTIVA] ${check.reason}\n`);
+      return;
+    }
+
+    // Capa correctiva: rate limit en cliente (máx 10 comandos / 5s)
+    const now = Date.now();
+    this._cmdTimes = (this._cmdTimes || []).filter((ts) => now - ts < 5000);
+    if (this._cmdTimes.length >= 10) {
+      this._appendTerm('[SEGURIDAD CORRECTIVA] Demasiados comandos en poco tiempo. Espera unos segundos.\n');
+      return;
+    }
+    this._cmdTimes.push(now);
 
     if (cmd === 'cls' || cmd === 'clear') {
       this.pcOutEl.textContent = '';
@@ -497,47 +527,67 @@ export class LoftHouseSystem {
   status               Estado del mundo y ubicación
   tp <zona>            Viajar rápido: muelle | zoo | ensenarua | golems | principado
   vestidor             Abre el Vestidor 3D de personaje
-  puente <token>       Conecta al puente local opcional (127.0.0.1:8765) para CMD real de tu PC
-  desconectar          Vuelve al modo Terminal Web seguro
+  puente <token>       Conecta al puente local endurecido (127.0.0.1:8765)
+  desconectar          Cierra y limpia el token de sesión en memoria
   cls / exit           Limpiar pantalla o cerrar PC\n`
       );
       return;
     }
     if (cmd === 'puente') {
       const tok = parts[1] || '';
-      if (!tok) {
-        this._appendTerm('Nota de seguridad: el navegador NO puede abrir cmd.exe por sí solo.\nSi deseas conectar tu PC local, inicia en tu equipo: node tools/hikland_cmd_bridge.mjs\ny escribe: puente <TOKEN>\n');
+      if (!tok || !/^[a-f0-9]{12,64}$/i.test(tok)) {
+        this._appendTerm('Inicia en local: node tools/hikland_cmd_bridge.mjs\ny luego escribe: puente <TOKEN_HEX>\n');
         return;
       }
       this.bridgeToken = tok;
       try {
-        const res = await fetch(`${this.bridgeUrl}/ping`, { headers: { 'x-hk-token': tok } });
+        const res = await fetch('http://127.0.0.1:8765/ping', {
+          headers: { 'x-hk-token': tok },
+          credentials: 'omit',
+          cache: 'no-store'
+        });
         if (res.ok) {
           this.bridgeConnected = true;
-          this.pcModeEl.textContent = 'CMD Local Conectado (127.0.0.1)';
-          this._appendTerm('Puente CMD local conectado. Ya puedes ejecutar comandos de Windows.\n');
+          this.pcModeEl.textContent = 'CMD Local Endurecido (127.0.0.1)';
+          this._appendTerm('Puente CMD local conectado con lista blanca segura.\n');
         } else {
-          this._appendTerm('Token inválido o puente rechazó la conexión.\n');
+          this.bridgeToken = '';
+          this._appendTerm(`[SEGURIDAD] Puente rechazó la conexión (HTTP ${res.status}).\n`);
         }
       } catch {
-        this._appendTerm('No se detectó puente en 127.0.0.1:8765. Ejecuta primero: node tools/hikland_cmd_bridge.mjs\n');
+        this.bridgeToken = '';
+        this._appendTerm('No se detectó puente activo en 127.0.0.1:8765.\n');
       }
       return;
     }
     if (cmd === 'desconectar') {
       this.bridgeConnected = false;
+      this.bridgeToken = '';
       this.pcModeEl.textContent = 'Modo Terminal Web';
-      this._appendTerm('Desconectado del puente local.\n');
+      this._appendTerm('Desconectado y token borrado de memoria.\n');
       return;
     }
 
     if (this.bridgeConnected) {
       try {
-        const res = await fetch(`${this.bridgeUrl}/exec`, {
+        const res = await fetch('http://127.0.0.1:8765/exec', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-hk-token': this.bridgeToken },
-          body: JSON.stringify({ command: raw })
+          credentials: 'omit',
+          cache: 'no-store',
+          body: JSON.stringify({ command: check.clean })
         });
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401 || res.status === 429) {
+            // Capa correctiva: auto-desconexión y borrado de token ante anomalía de sesión
+            this.bridgeConnected = false;
+            this.bridgeToken = '';
+            this.pcModeEl.textContent = 'Modo Terminal Web';
+          }
+          this._appendTerm(`[SEGURIDAD HTTP ${res.status}] ${data.error || 'Bloqueado'}\n`);
+          return;
+        }
         const data = await res.json();
         if (data.stdout) this._appendTerm(data.stdout);
         if (data.stderr) this._appendTerm(data.stderr);
@@ -545,6 +595,7 @@ export class LoftHouseSystem {
         return;
       } catch {
         this.bridgeConnected = false;
+        this.bridgeToken = '';
         this.pcModeEl.textContent = 'Modo Terminal Web';
         this._appendTerm('Se perdió la conexión con el puente CMD local.\n');
       }
@@ -555,14 +606,14 @@ export class LoftHouseSystem {
       return;
     }
     if (cmd === 'ver') {
-      this._appendTerm('Hikland OS v1.0 [Mundo Vivo · Terminal del Estudio]\n');
+      this._appendTerm('Hikland OS v1.0 [Terminal Segura del Estudio]\n');
       return;
     }
     if (this.onCommandAction) {
       const reply = this.onCommandAction(cmd, parts.slice(1));
       if (reply) { this._appendTerm(reply + '\n'); return; }
     }
-    this._appendTerm(`'${raw}' no se reconoce como comando interno o puente local. Escribe 'help'.\n`);
+    this._appendTerm(`'${check.clean}' no se reconoce como comando interno o puente local. Escribe 'help'.\n`);
   }
 
   openPC() {
@@ -578,6 +629,9 @@ export class LoftHouseSystem {
 
   closePC() {
     this.pcOpen = false;
+    this.bridgeConnected = false;
+    this.bridgeToken = '';
+    if (this.pcModeEl) this.pcModeEl.textContent = 'Modo Terminal Web';
     if (this.pcModalEl) this.pcModalEl.classList.remove('open');
   }
 
