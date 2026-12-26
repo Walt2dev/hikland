@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Novedades y Snapshots — Hikland</title>
+  <meta name="description" content="Snapshots de desarrollo y novedades oficiales de Hikland — Mundo Vivo 1.0." />
+  <link rel="icon" href="./favicon.png" type="image/png" />
+  <link rel="stylesheet" href="./landing.css?v=20261224mv3" />
+  <link rel="stylesheet" href="./portada/hikland-logo.css?v=20261231logo" />
+  <style>
+    .news-hero {
+      padding: 108px 0 34px;
+      border-bottom: 1px solid rgba(245, 208, 115, 0.22);
+      background: radial-gradient(circle at 20% 0%, rgba(232, 165, 42, 0.14), transparent 55%),
+                  radial-gradient(circle at 85% 20%, rgba(53, 194, 186, 0.12), transparent 50%);
+    }
+    .news-kicker {
+      display: inline-block;
+      font: 800 .72rem monospace;
+      letter-spacing: .14em;
+      color: #facc15;
+      margin-bottom: 8px;
+    }
+    .news-hero h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+      color: #fff;
+      margin: 0 0 10px;
+    }
+    .news-hero p {
+      max-width: 680px;
+      color: #b8c7dc;
+      font-size: .96rem;
+      line-height: 1.55;
+      margin: 0;
+    }
+    .snap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 36px 0 70px;
+    }
+    .snap-card {
+      border-radius: 16px;
+      border: 2px solid rgba(245, 208, 115, 0.55);
+      background: linear-gradient(165deg, rgba(24, 30, 48, 0.94), rgba(14, 18, 30, 0.96));
+      box-shadow: 0 0 0 2px #0b0e17, 0 14px 34px rgba(0, 0, 0, 0.48);
+      padding: 22px 24px;
+    }
+    .snap-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .snap-ver {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f59e0b, #c2410c);
+      border: 1.5px solid #fef08a;
+      color: #fff;
+      font: 900 .7rem monospace;
+      letter-spacing: .06em;
+    }
+    .snap-date {
+      font: 700 .74rem monospace;
+      color: #6ce3dc;
+    }
+    .snap-tag {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(245, 208, 115, 0.35);
+      background: rgba(255, 255, 255, 0.04);
+      color: #f3e9d2;
+      font: 700 .66rem system-ui, sans-serif;
+    }
+    .snap-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.28rem;
+      color: #fef08a;
+    }
+    .snap-card p {
+      margin: 0 0 12px;
+      color: #cfd9e8;
+      font-size: .9rem;
+      line-height: 1.55;
+    }
+    .snap-bullets {
+      margin: 0;
+      padding-left: 18px;
+      color: #e2e8f0;
+      font-size: .86rem;
+      line-height: 1.6;
+    }
+    .snap-bullets li {
+      margin-bottom: 4px;
+    }
+    .snap-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="Hikland, inicio">
+        <span class="brand-text">
+          <img class="brand-logo" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" />
+        </span>
+      </a>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Abrir menú">
+        <span></span>
+      </button>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Principal">
+        <a href="./index.html">Inicio</a>
+        <a href="./novedades.html" style="color:#facc15;font-weight:800;">Novedades</a>
+        <a href="./taller/index.html">Taller 3D</a>
+        <a href="./rally/index.html">Rally</a>
+        <a class="nav-ext" href="https://github.com/Walt2dev/hikland" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="btn btn-amber nav-cta" href="./launcher.html">Abrir Launcher ›</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="news-hero">
+      <div class="container">
+        <span class="news-kicker">BITÁCORA DE DESARROLLO · SNAPSHOTS EN VIVO</span>
+        <h1>Novedades de Hikland</h1>
+        <p>
+          Registro cronológico de cada snapshot, mejora visual, nuevo edificio explorable y sistema jugable
+          publicado en <strong>Hikland · Mundo Vivo 1.0</strong> a partir de hoy.
+        </p>
+      </div>
+    </section>
+
+    <section class="container snap-list" aria-label="Historial de snapshots">
+
+      <!-- SNAPSHOT #1 · 25 DIC 2026 -->
+      <article class="snap-card">
+        <div class="snap-meta">
+          <span class="snap-ver">SNAPSHOT 26w52d</span>
+          <span class="snap-date">25 DIC 2026 · PUERTO Y CRUCERO 3D</span>
+          <span class="snap-tag">Ensenarua</span>
+          <span class="snap-tag">Navegación</span>
+        </div>
+        <h2>Carnival Paradise explorable, 4 Grúas Azules ZPMC y Barcos Gratis</h2>
+        <p>
+          Gran expansión portuaria en la costa de Ensenarua separando claramente la terminal industrial del muelle turístico de cruceros.
+        </p>
+        <ul class="snap-bullets">
+          <li><strong>Muelle 100 % sólido</strong> mediante plataformas rectangulares continuas en <code>world.js</code> y <code>ensenaruaCoast.js</code>.</li>
+          <li><strong>Embarcaciones gratis con motor propio</strong>: acércate a cualquiera de los 10 barcos (Yate, Catamarán, Panga, Velero, Camaronero) y navega con <code>[E]</code> y <code>WASD</code>.</li>
+          <li><strong>4 grúas STS azules fijas</strong> en el muelle Oeste y <strong>Crucero Carnival Paradise (Clase Fantasy)</strong> en el muelle Este con chimenea cola de ballena, botes salvavidas y toboganes.</li>
+          <li><strong>Pasarela caminable e Interior 3D completo</strong> con Gran Atrio, Recepción, elevador panorámico, Comedor, Casino, Teatro y <strong>4 Cabinas reales visitables</strong>.</li>
+        </ul>
+        <div class="snap-actions">
+          <a class="btn btn-amber" href="./player/sandbox.html">Probar en Mundo Vivo (/muelle) ›</a>
+        </div>
+      </article>
+
+      <!-- SNAPSHOT #2 · 25 DIC 2026 -->
+      <article class="snap-card">
+        <div class="snap-meta">
+          <span class="snap-ver">SNAPSHOT 26w52c</span>
+          <span class="snap-date">25 DIC 2026 · LAUNCHER 16-BIT &amp; PORTADA</span>
+          <span class="snap-tag">UI Retro</span>
+          <span class="snap-tag">Pixel Art</span>
+        </div>
+        <h2>Mapa Overworld estilo Super Mario Bros. 3 y Rompecabezas Hikland</h2>
+        <p>
+          Rediseño visual unificado inspirado en clásicos de Super Nintendo y acceso directo a los modos 3D sin pantallas intermediarias.
+        </p>
+        <ul class="snap-bullets">
+          <li><strong>Mapa interactivo 16-bit (320×180)</strong> con caballero con escudo caminando entre Montañas con Cascada (Mundo Vivo), Dragón con Espadas (Aventura), Monster Truck &amp; Kart (Rally) y 2 jugadores con DualShock 4 (Multijugador).</li>
+          <li><strong>Logo animado HIKLAND SVG</strong> con máscara alfa real y trazos geométricos alineados al ángulo de cada letra.</li>
+          <li><strong>Rompecabezas numérico deslizante (3×3 / 4×4 / 5×5)</strong> integrado directamente en la portada con la paleta oficial de Hikland.</li>
+        </ul>
+        <div class="snap-actions">
+          <a class="btn btn-teal" href="./launcher.html">Abrir Mapa 16-Bit en Launcher ›</a>
+          <a class="btn btn-outline" href="./index.html">Jugar Rompecabezas en Inicio</a>
+        </div>
+      </article>
+
+      <!-- SNAPSHOT #3 · 25 DIC 2026 -->
+      <article class="snap-card">
+        <div class="snap-meta">
+          <span class="snap-ver">SNAPSHOT 26w52b</span>
+          <span class="snap-date">25 DIC 2026 · FAUNA &amp; AMBIENTE RÚSTICO</span>
+          <span class="snap-tag">Zoológico</span>
+          <span class="snap-tag">Shaders &amp; HUD</span>
+        </div>
+        <h2>Zoológico de la Abundancia interactivo, Suelo Voronoi y HUD RPG</h2>
+        <p>
+          El Zoológico se convierte en un recorrido educativo con 8 especies articuladas, mientras el suelo y los controles adoptan una estética RPG cálida.
+        </p>
+        <ul class="snap-bullets">
+          <li><strong>8 especies low-poly articuladas</strong> (Elefante, Jirafa, León, Cebra, Flamenco, Jaguar Mexicano, Zorro del Desierto y Venado Cola Blanca) con respiración, caminata y reacciones por temperamento.</li>
+          <li><strong>Atriles educativos y ficha de campo</strong> con origen real en la Tierra, lore en Hikland y recompensa de DracCoins (<code>+10 D</code>) por especie descubierta.</li>
+          <li><strong>Empedrado rústico Voronoi</strong> en GPU (0 descargas extra) y botones táctiles con doble anillo bronce/dorado.</li>
+        </ul>
+      </article>
+
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img class="footer-logo" src="./portada/logo-hikland.png" alt="HIKLAND" width="960" height="269" loading="lazy" />
+        <span>MUNDO VIVO 1.0 · HIKLAND.XYZ</span>
+      </div>
+      <p>© <span id="year">2026</span> Hikland. Construido con Three.js, WebAudio y servidor autoritativo.</p>
+      <nav class="footer-links" aria-label="Enlaces del pie">
+        <a href="./index.html">Inicio</a>
+        <a href="./launcher.html">Launcher</a>
+        <a href="./taller/index.html">Taller 3D</a>
+        <a href="https://github.com/Walt2dev/hikland" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./landing.js?v=20261224mv2" defer></script>
+  <script src="./portada/hikland-logo.js?v=20261231logo" defer></script>
+</body>
+</html>
