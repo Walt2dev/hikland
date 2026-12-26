@@ -481,8 +481,8 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   registerBoat(createCatamaran(), 760, 26, 0.42, 0.11, 0.032, 'catamaran');
 
   // =========================================================================
-  // 2b. TERMINAL DE CONTENEDORES (4 GRÚAS STS AZULES ZPMC) + CRUCERO CARNIVAL PARADISE
-  //     A 100 m frente al Malecón (z ≈ -4)
+  // 2b. TERMINAL DE CONTENEDORES OESTE (4 GRÚAS STS AZULES ZPMC FIJAS: x=560..695)
+  //     Totalmente separada del Muelle de Cruceros (85+ metros de distancia libre)
   // =========================================================================
   const portGroup = new THREE.Group();
   portGroup.name = 'terminal_cruceros_gruas_ensenarua';
@@ -498,29 +498,26 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   const cruiseYellow = new THREE.MeshLambertMaterial({ color: 0xf5b700 });
   const cruiseSlideBlue = new THREE.MeshLambertMaterial({ color: 0x19a7ce });
   const cruiseWinDark = new THREE.MeshLambertMaterial({ color: 0x1c2b3a });
-  extraMats.push(craneBlue, craneDarkBlue, craneCabMat, cableMat, cruiseNavy, cruiseRed, cruiseOrange, cruiseYellow, cruiseSlideBlue, cruiseWinDark);
+  const cruiseDoorGlow = new THREE.MeshBasicMaterial({ color: 0x5eead4 });
+  extraMats.push(craneBlue, craneDarkBlue, craneCabMat, cableMat, cruiseNavy, cruiseRed, cruiseOrange, cruiseYellow, cruiseSlideBlue, cruiseWinDark, cruiseDoorGlow);
 
-  // Muelle comercial sólido para las 4 grúas y el crucero (z: -16..8, x: 640..790)
+  // Muelle comercial Oeste para las 4 grúas de contenedores (x: 555..705, z: -16..8)
   const termY = 2.6;
-  addMesh(portGroup, geos.box, mats.concrete, 150, 4.8, 22, 715, termY - 2.4, -5);
-  addMesh(portGroup, geos.box, mats.stone, 150, 0.25, 22, 715, termY + 0.05, -5);
-  addWalkRect(715, -5, 75, 11, termY + 0.16, 4.5);
-
-  // Pasarela elevada conectando el muelle principal (795, 18) con la terminal de cruceros
-  addMesh(portGroup, geos.box, mats.concrete, 12, 0.45, 24, 789, termY - 0.15, 7);
-  addWalkRect(789, 7, 6, 12, termY + 0.1, 4.5);
+  addMesh(portGroup, geos.box, mats.concrete, 150, 4.8, 22, 630, termY - 2.4, -5);
+  addMesh(portGroup, geos.box, mats.stone, 150, 0.25, 22, 630, termY + 0.05, -5);
+  addWalkRect(630, -5, 75, 11, termY + 0.16, 4.5);
 
   // Contenedores apilados detrás de las 4 grúas
   const contColors = [mats.red, mats.teal, mats.gold, mats.coral, craneBlue];
   for (let i = 0; i < 6; i++) {
-    const cx = 656 + i * 20;
+    const cx = 568 + i * 20;
     addMesh(portGroup, geos.box, contColors[i % contColors.length], 12, 2.8, 3.2, cx, termY + 1.5, 2.0);
     if (i % 2 === 0) {
       addMesh(portGroup, geos.box, contColors[(i + 2) % contColors.length], 12, 2.8, 3.2, cx, termY + 4.3, 2.0);
     }
   }
 
-  // 4 Grúas Portuarias STS (Ship-to-Shore) Azules ZPMC Fijas
+  // 4 Grúas Portuarias STS (Ship-to-Shore) Azules ZPMC Fijas en el muelle Oeste
   const buildSTSCrane = (cx, cz) => {
     const cg = new THREE.Group();
     cg.position.set(cx, termY + 0.12, cz);
@@ -555,13 +552,36 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   };
 
   for (let i = 0; i < 4; i++) {
-    buildSTSCrane(664 + i * 32, -9);
+    buildSTSCrane(574 + i * 32, -9);
   }
 
-  // Crucero Carnival Paradise (Clase Fantasy 1998) atracado a ~100 m frente al Malecón
+  // Muelle Este de Cruceros (x: 705..900, z: -16..8) conectado al muelle principal (795, 18)
+  addMesh(portGroup, geos.box, mats.concrete, 195, 4.8, 22, 802.5, termY - 2.4, -5);
+  addMesh(portGroup, geos.box, mats.stone, 195, 0.25, 22, 802.5, termY + 0.05, -5);
+  addWalkRect(802.5, -5, 98, 11, termY + 0.16, 4.5);
+
+  // Pasarela conectando el muelle principal (795, 18) con el Muelle de Cruceros y Contenedores
+  addMesh(portGroup, geos.box, mats.concrete, 16, 0.45, 24, 795, termY - 0.15, 7);
+  addWalkRect(795, 7, 8, 12, termY + 0.12, 4.5);
+
+  // Pasarela de Embarque Caminable subiendo del Muelle (x=824, z=-7, y=2.6) a la Cubierta del Crucero (z=-17.5, y=8.95)
+  const gangSteps = 14;
+  for (let i = 0; i < gangSteps; i++) {
+    const f = (i + 0.5) / gangSteps;
+    const gy = termY + 0.16 + f * (8.95 - (termY + 0.16));
+    const gz = -7.2 - f * 10.2;
+    addMesh(portGroup, geos.box, mats.woodLight, 4.6, 0.28, 1.05, 824, gy - 0.14, gz);
+    addMesh(portGroup, geos.box, mats.navy, 0.14, 1.0, 1.05, 821.8, gy + 0.45, gz);
+    addMesh(portGroup, geos.box, mats.navy, 0.14, 1.0, 1.05, 826.2, gy + 0.45, gz);
+    addWalkRect(824, gz, 2.3, 0.75, gy, 2.4);
+  }
+
+  // Crucero Carnival Paradise (Clase Fantasy 1998) atracado en el Muelle Este (x=824, z=-28), sin tocar las grúas
+  const cruiseX = 824;
+  const cruiseZ = -28;
   const cruiseGroup = new THREE.Group();
   cruiseGroup.name = 'carnival_paradise_cruise';
-  cruiseGroup.position.set(716, 0.08, -34);
+  cruiseGroup.position.set(cruiseX, 0.08, cruiseZ);
   cruiseGroup.rotation.y = Math.PI * 0.5;
 
   addMesh(cruiseGroup, geos.box, cruiseNavy, 20, 7.6, 108, 0, 3.8, 0, 0, 0, 0, false);
@@ -569,6 +589,14 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
   addMesh(cruiseGroup, geos.box, mats.white, 20.4, 0.9, 109, 0, 8.2, 0, 0, 0, 0, false);
   addMesh(cruiseGroup, geos.cone, cruiseNavy, 14.2, 22, 14.2, 0, 4.2, 62, Math.PI / 2, Math.PI / 4, 0, false);
   addMesh(cruiseGroup, geos.box, mats.white, 19.6, 4.2, 10, 0, 9.8, -51, 0, 0, 0, false);
+
+  // Cubierta de Paseo caminable en el crucero (y = 8.95)
+  addMesh(cruiseGroup, geos.box, mats.woodLight, 20.6, 0.28, 106, 0, 8.8, 0, 0, 0, 0, false);
+  addWalkRect(cruiseX, cruiseZ, 53, 10.3, 8.95, 3.2);
+
+  // Portal luminoso de entrada al Interior del Crucero frente a la pasarela (lado muelle: x=824, z=-17.6, y=8.95)
+  addMesh(portGroup, geos.box, mats.gold, 4.8, 3.4, 0.4, 824, 10.65, -17.9);
+  addMesh(portGroup, geos.box, cruiseDoorGlow, 3.6, 2.8, 0.25, 824, 10.4, -17.85);
 
   const decks = [
     { w: 19.6, h: 3.4, d: 96, y: 10.3, z: -2 },
@@ -598,7 +626,7 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     addMesh(cruiseGroup, geos.box, cruiseNavy, 4.6, 1.4, 6.5, sx * 3.1, 29.4, -11.2, -0.18, 0, sx * 0.25, false);
     addMesh(cruiseGroup, geos.box, cruiseRed, 3.2, 0.9, 5.2, sx * 2.8, 28.4, -11.0, -0.18, 0, sx * 0.25, false);
   }
-  // Toboganes acuáticos en cubierta superior
+  // Toboganes acuáticos y alberca Lido en cubierta superior
   addMesh(cruiseGroup, geos.cyl, cruiseSlideBlue, 0.95, 11, 0.95, 2.8, 24.0, -28, 0.65, 0, -0.35, false);
   addMesh(cruiseGroup, geos.cyl, cruiseYellow, 0.85, 9, 0.85, -2.8, 23.2, -31, 0.58, 0, 0.32, false);
   addMesh(cruiseGroup, geos.box, mats.white, 6.5, 0.5, 10, 0, 21.5, -23, 0, 0, 0, false);
@@ -1104,6 +1132,10 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     return best;
   }
 
+  function isNearCruiseDoor(px, pz, py) {
+    return Math.hypot(px - 824, pz - (-17.5)) < 4.8 && Math.abs((py || 8.95) - 8.95) < 3.6;
+  }
+
   // ---------- ANIMACIÓN FLUIDA CON CULLING POR DISTANCIA ----------
   let time = 0;
   function update(dt, focus, pilotInput = null) {
@@ -1270,6 +1302,7 @@ export function createEnsenaruaCoast({ scene, terrain, world } = {}) {
     spots: ENSENARUA_COAST_SPOTS,
     boats: animatedBoats,
     getNearestBoat,
+    isNearCruiseDoor,
     boatCount: animatedBoats.length,
     waveCount: animatedWaves.length,
     update,

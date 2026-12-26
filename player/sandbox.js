@@ -8,7 +8,8 @@ import { createMountainRanges } from './engine/mountainRanges.js?v=20261224mount
 import { MineralSystem } from './engine/minerals.js?v=20261224mountains';
 import { RallyFaunaWorldSystem } from './engine/rallyFaunaBridge.js?v=20261224photofix';
 import { createPrincipadoExpansion } from './engine/principadoExpansion.js?v=20261221anillo';
-import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261231port';
+import { createEnsenaruaCoast } from './engine/ensenaruaCoast.js?v=20261231cruise';
+import { CruiseInteriorSystem } from './engine/cruiseInterior.js?v=20261231cruise';
 import { getTowerMaterial } from './engine/buildingTextures.js?v=20261224floors';
 import { VehicleManager } from './engine/vehicles.js?v=20261229nolight';
 import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
@@ -490,6 +491,7 @@ let golemsCity = null;
 let chessPlaza = null;
 let zooAbundancia = null;
 let activeBoat = null;
+let cruiseInterior = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1172,6 +1174,7 @@ async function buildWorld(opts = {}) {
   resetMobs();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (cruiseInterior) { cruiseInterior.dispose(); cruiseInterior = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
@@ -1932,6 +1935,10 @@ async function buildWorld(opts = {}) {
   golemsCity = new GolemsCitySystem({ scene, terrain });
   if (chessPlaza) { chessPlaza.dispose(); chessPlaza = null; }
   chessPlaza = new ChessPlazaSystem({ scene, terrain, onToast: (t, m) => showClueToast(t, m) });
+  if (cruiseInterior) { cruiseInterior.dispose(); cruiseInterior = null; }
+  cruiseInterior = new CruiseInteriorSystem(scene, {
+    onToast: (t, m) => showClueToast(t, m)
+  });
   if (zooAbundancia) { zooAbundancia.dispose(); zooAbundancia = null; }
   zooAbundancia = new ZooAbundanciaSystem({
     scene,
@@ -2885,6 +2892,7 @@ async function buildSectorWorld(slide) {
   const sector = await res.json();
   if (principadoExpansion) { principadoExpansion.dispose(); if (window.hiklandPrincipado === principadoExpansion) delete window.hiklandPrincipado; principadoExpansion = null; }
   if (ensenaruaCoast) { ensenaruaCoast.dispose(); ensenaruaCoast = null; }
+  if (cruiseInterior) { cruiseInterior.dispose(); cruiseInterior = null; }
   if (livingCommerce) { livingCommerce.dispose(); livingCommerce = null; }
   if (circularEconomy) { circularEconomy.dispose(); circularEconomy = null; }
   if (clothingShops) { clothingShops.dispose(); clothingShops = null; }
@@ -7268,7 +7276,22 @@ function loop(external = false) {
       right: !!(controls && (controls.keys.has('KeyD') || controls.keys.has('ArrowRight')))
     } : null;
     ensenaruaCoast.update(dt, { x: focusX, z: focusZ }, pilotInput);
-    if (activeBoat) {
+    if (cruiseInterior && cruiseInterior.active) {
+    if (cruiseInterior.isNearExit(player)) {
+      cruiseInterior.exit(player);
+      showClueToast('Cubierta del Carnival Paradise', 'Volviste a la cubierta exterior frente al muelle.');
+      return;
+    }
+    showClueToast(cruiseInterior.currentZoneName || 'Interior del Crucero', 'Baja por las escaleras y camina hacia el portal Sur "SALIDA A CUBIERTA [E]" para salir.');
+    return;
+  }
+
+  if (ensenaruaCoast && ensenaruaCoast.isNearCruiseDoor && ensenaruaCoast.isNearCruiseDoor(player.x, player.z, player.y) && cruiseInterior) {
+    cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI });
+    return;
+  }
+
+  if (activeBoat) {
       player.x = activeBoat.x;
       player.z = activeBoat.z;
       player.y = activeBoat.group.position.y + 1.35;
@@ -7294,6 +7317,12 @@ function loop(external = false) {
   if (roofLoot) roofLoot.update(dt, performance.now(), player);
   if (houseAuras) houseAuras.update(dt);
   if (houseInterior && houseInterior.active) houseInterior.update(dt, player);
+  if (cruiseInterior && cruiseInterior.active) {
+    cruiseInterior.update(dt, player);
+  } else if (cruiseInterior && cruiseInterior.setDoorPrompt && ensenaruaCoast && ensenaruaCoast.isNearCruiseDoor) {
+    const nearCruise = ensenaruaCoast.isNearCruiseDoor(player.x, player.z, player.y);
+    cruiseInterior.setDoorPrompt(nearCruise, () => cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI }));
+  }
   if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
   if (mexicanLore && !paused) mexicanLore.update(dt, player);
   if (ensenaruaCity && !paused) ensenaruaCity.update(dt);
@@ -7741,6 +7770,22 @@ function updatePlayerOnFoot(dt) {
     player.x += move.x * intSpeed * dt;
     player.z += move.z * intSpeed * dt;
     houseInterior.clampPlayerPosition(player);
+    state.swimming = false;
+    state.playerMotion = moving ? 'walk' : 'idle';
+    state.playerMotionSpeed = moving ? intSpeed : 0;
+    if (moving) player.yaw = dampAngle(player.yaw, Math.atan2(move.x, move.z), 12, dt);
+    if (player.group) {
+      player.group.position.set(player.x, player.y, player.z);
+      player.group.rotation.y = player.yaw;
+    }
+    return;
+  }
+
+  if (cruiseInterior && cruiseInterior.active) {
+    const intSpeed = (keys.ShiftLeft || keys.ShiftRight) ? 6.4 : 4.4;
+    player.x += move.x * intSpeed * dt;
+    player.z += move.z * intSpeed * dt;
+    cruiseInterior.clampPlayerPosition(player);
     state.swimming = false;
     state.playerMotion = moving ? 'walk' : 'idle';
     state.playerMotionSpeed = moving ? intSpeed : 0;
@@ -8641,14 +8686,20 @@ function updateCamera(dt) {
   }
   const right = new THREE.Vector3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
   const inHouse = !!(houseInterior && houseInterior.active);
-  const effDist = inHouse ? Math.min(dist, 3.1) : dist;
-  let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, inHouse ? 0.15 : rightOffset);
+  const inCruise = !!(cruiseInterior && cruiseInterior.active);
+  const effDist = (inHouse || inCruise) ? Math.min(dist, 3.2) : dist;
+  let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, (inHouse || inCruise) ? 0.15 : rightOffset);
   if (inHouse) {
     const b = houseInterior.bounds;
     const cy = houseInterior.getCameraClampY ? houseInterior.getCameraClampY(player.y) : { minY: houseInterior.floorY + 0.65, maxY: houseInterior.floorY + 3.35 };
     desired.x = clamp(desired.x, b.minX + 0.15, b.maxX - 0.15);
     desired.z = clamp(desired.z, b.minZ + 0.15, b.maxZ - 0.15);
     desired.y = clamp(desired.y, cy.minY, cy.maxY);
+  } else if (inCruise) {
+    const b = cruiseInterior.bounds;
+    desired.x = clamp(desired.x, b.minX + 0.35, b.maxX - 0.35);
+    desired.z = clamp(desired.z, b.minZ + 0.35, b.maxZ - 0.35);
+    desired.y = clamp(desired.y, cruiseInterior.floorY + 0.85, cruiseInterior.upperY + 3.6);
   } else {
     desired = avoidCameraCollision(target, desired);
     const camGround = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
@@ -8937,6 +8988,21 @@ function interact() {
   if (chessPlaza && chessPlaza.isNearBoard(player.x, player.z, 14.0)) {
     document.exitPointerLock();
     chessPlaza.openModal('Vecino de Ensenarua');
+    return;
+  }
+
+  if (cruiseInterior && cruiseInterior.active) {
+    if (cruiseInterior.isNearExit(player)) {
+      cruiseInterior.exit(player);
+      showClueToast('Cubierta del Carnival Paradise', 'Volviste a la cubierta exterior frente al muelle.');
+      return;
+    }
+    showClueToast(cruiseInterior.currentZoneName || 'Interior del Crucero', 'Baja por las escaleras y camina hacia el portal Sur "SALIDA A CUBIERTA [E]" para salir.');
+    return;
+  }
+
+  if (ensenaruaCoast && ensenaruaCoast.isNearCruiseDoor && ensenaruaCoast.isNearCruiseDoor(player.x, player.z, player.y) && cruiseInterior) {
+    cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI });
     return;
   }
 
