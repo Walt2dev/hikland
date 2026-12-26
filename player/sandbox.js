@@ -17,7 +17,8 @@ import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
-import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231idle';
+import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
+import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -492,6 +493,7 @@ let chessPlaza = null;
 let zooAbundancia = null;
 let activeBoat = null;
 let cruiseInterior = null;
+let wardrobeEditor = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -5403,6 +5405,22 @@ function bindEvents() {
   });
   const pauseMapBtn = $('pause-map');
   if (pauseMapBtn) pauseMapBtn.addEventListener('click', () => { hidePause(); toggleMap(true); });
+  const pauseWardrobeBtn = $('pause-wardrobe');
+  if (pauseWardrobeBtn) {
+    pauseWardrobeBtn.addEventListener('click', () => {
+      hidePause();
+      document.exitPointerLock();
+      if (!wardrobeEditor) {
+        wardrobeEditor = new WardrobeEditorModal({
+          onApply: async (saved) => {
+            await createPlayerCharacter({ id: 'custom', name: 'Viajero', file: null }, null, saved);
+            showClueToast('Vestidor aplicado', 'Tu nuevo estilo y complexión ya están activos en el mundo 3D.');
+          }
+        });
+      }
+      wardrobeEditor.open();
+    });
+  }
   $('menu-graphics').addEventListener('click', openGraphicsMenu);
   $('pause-graphics').addEventListener('click', openGraphicsMenu);
   const pauseAudioBtn = $('pause-audio');

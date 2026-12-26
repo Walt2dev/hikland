@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SKIN_LAYOUT } from './skinTemplate.js';
 import { createFaceExpressionRig } from './faceExpressionRig.js?v=20261218face2';
 import { createDixarHumanoid } from './dixarHumanoid.js?v=20261231sharp';
-import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231shoulder';
+import { findCastForNpc, createStylizedCastHumanoid } from './stylizedCastBuilder.js?v=20261231wardrobe';
 
 const gltfLoader = new GLTFLoader();
 let textureLoader = null;
@@ -109,10 +109,18 @@ export function createCustomHumanoid(texture, opts = {}) {
     if (!isNpc) {
       const heroCfg = findCastForNpc({ id: 'player_hero' });
       if (heroCfg) {
+        let savedWardrobe = {};
+        try {
+          const raw = JSON.parse(localStorage.getItem('hikland_player_wardrobe_v1') || '{}');
+          if (raw && typeof raw === 'object') savedWardrobe = raw;
+        } catch (e) { /* noop */ }
         return createStylizedCastHumanoid(heroCfg, {
           ...opts,
+          ...savedWardrobe,
           isPlayer: true,
-          hasScarf: opts.hasScarf !== undefined ? !!opts.hasScarf : true
+          hasScarf: opts.hasScarf !== undefined
+            ? !!opts.hasScarf
+            : (savedWardrobe.hasScarf !== undefined ? !!savedWardrobe.hasScarf : true)
         });
       }
     }

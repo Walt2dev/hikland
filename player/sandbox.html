@@ -2023,6 +2023,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;">
         <div style="display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;">
           <small style="color:#5ee7ff;font:800 .64rem monospace;letter-spacing:.1em;">EXPLORACIÓN Y MUNDO</small>
+          <button class="btn ghost small" id="pause-wardrobe" style="border-color:rgba(245,208,115,.65);color:#fef08a;">👔 Vestidor / Editar Skin</button>
           <button class="btn ghost small" id="pause-map">🗺 Mapa / Destinos (M)</button>
           <button class="btn ghost small" id="pause-codex">📚 Códice / Libros (C)</button>
           <button class="btn ghost small" id="pause-parallel-log">📋 Bitácora (J)</button>
@@ -2192,7 +2193,7 @@
   <input id="save-load-input" type="file" accept=".hik,application/json" />
   <div class="talk-letterbox top" aria-hidden="true"></div>
   <div class="talk-letterbox bot" aria-hidden="true"></div>
-  <script type="module" src="./sandbox.js?v=20261231cruise"></script>
+  <script type="module" src="./sandbox.js?v=20261231wardrobe"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

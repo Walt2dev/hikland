@@ -138,80 +138,139 @@ function makeJacketShell(rings, openStartDeg, openEndDeg, segs, baseHex, shadeFn
   return geo;
 }
 
+export const BODY_PRESETS = {
+  flaco:     { label: 'Flaco',     build: 0.78, shoulder: 0.88, belly: 0.78, armScale: 0.80 },
+  delgado:   { label: 'Delgado',   build: 0.87, shoulder: 0.94, belly: 0.88, armScale: 0.88 },
+  esbelto:   { label: 'Esbelto',   build: 0.95, shoulder: 1.05, belly: 0.90, armScale: 0.98 },
+  normal:    { label: 'Clásico',   build: 1.00, shoulder: 1.06, belly: 1.00, armScale: 1.00 },
+  gordito:   { label: 'Gordito',   build: 1.18, shoulder: 1.12, belly: 1.32, armScale: 1.14 },
+  obeso:     { label: 'Obeso',     build: 1.34, shoulder: 1.18, belly: 1.58, armScale: 1.26 },
+  muy_gordo: { label: 'Muy Gordo', build: 1.50, shoulder: 1.24, belly: 1.88, armScale: 1.38 }
+};
+
 export function createStylizedCastHumanoid(cfg, opts = {}) {
-  const isF = (opts.gender ? opts.gender === 'female' : cfg.gender === 'female');
+  const merged = { ...cfg, ...opts };
+  const isF = (merged.gender === 'female');
   const g = new THREE.Group();
-  g.name = 'hikland_cast_' + cfg.id;
-  const b = (cfg.build || 1) * (isF ? 0.93 : 1.0);
-  const sh = (isF ? 0.184 : 0.218) * (cfg.shoulder || 1);
+  g.name = 'hikland_cast_' + (merged.id || 'hero');
 
-  const jacketHex = opts.topColor !== undefined ? opts.topColor : (opts.color !== undefined ? new THREE.Color(opts.color).getHex() : cfg.jacket);
-  const accentHex = opts.accentColor !== undefined ? opts.accentColor : cfg.accent;
-  const hasScarf = opts.hasScarf !== undefined ? !!opts.hasScarf : (cfg.id === 'player_hero' || !!opts.isPlayer);
+  const bodyPreset = BODY_PRESETS[merged.bodyType] || null;
+  const b = (bodyPreset ? bodyPreset.build : (merged.build || 1)) * (isF ? 0.93 : 1.0);
+  const sh = (isF ? 0.184 : 0.218) * (bodyPreset ? bodyPreset.shoulder : (merged.shoulder || 1));
+  const belly = bodyPreset ? bodyPreset.belly : 1.0;
+  const armB = bodyPreset ? bodyPreset.armScale : b;
 
-  const skinMat = makeMat(cfg.skin, { vertexColors: true, roughness: 0.66 });
-  const innerMat = makeMat(cfg.inner, { vertexColors: true, roughness: 0.84 });
-  const jackMat = makeMat(jacketHex, { vertexColors: true, roughness: 0.68 });
-  const pantsMat = makeMat(cfg.pants, { vertexColors: true, roughness: 0.82 });
-  const hairMat = makeMat(cfg.hair, { vertexColors: true, roughness: 0.72 });
+  const jacketHex = merged.topColor !== undefined ? merged.topColor : (merged.color !== undefined ? new THREE.Color(merged.color).getHex() : merged.jacket);
+  const innerHex = merged.inner !== undefined ? merged.inner : 0xf7f4ec;
+  const pantsHex = merged.pants !== undefined ? merged.pants : 0x4474a3;
+  const shoesHex = merged.shoes !== undefined ? merged.shoes : 0x4d3b33;
+  const soleHex = merged.sole !== undefined ? merged.sole : 0xece6da;
+  const accentHex = merged.accentColor !== undefined ? merged.accentColor : (merged.accent !== undefined ? merged.accent : 0x6ba2d6);
+  const hasScarf = opts.hasScarf !== undefined ? !!opts.hasScarf : (merged.hasScarf !== undefined ? !!merged.hasScarf : (merged.id === 'player_hero' || !!opts.isPlayer));
 
-  const outfit = cfg.outfitStyle || 'urban';
-  const isBeach = outfit === 'beach';
-  const isFormal = outfit === 'formal';
-  const isCasual = outfit === 'casual';
+  const topStyle = merged.topStyle || null;
+  const bottomStyle = merged.bottomStyle || null;
+  const shoeStyle = merged.shoeStyle || 'tenis';
 
-  // Geometría articulada de pierna: muslo + rodilla + pantorrilla + tobillo/pie
+  const outfit = merged.outfitStyle || 'urban';
+  const isShorts = bottomStyle ? (bottomStyle === 'shorts') : (outfit === 'beach');
+  const isCargo = bottomStyle === 'pantalon_cargo';
+  const isSlim = bottomStyle === 'pantalon_slim';
+  const pantWidth = isSlim ? 0.86 : (isCargo ? 1.10 : 1.0);
+
+  const skinMat = makeMat(merged.skin, { vertexColors: true, roughness: 0.66 });
+  const innerMat = makeMat(innerHex, { vertexColors: true, roughness: 0.84 });
+  const jackMat = makeMat(jacketHex, {
+    vertexColors: true,
+    roughness: topStyle === 'chamarra_cuero' ? 0.36 : (topStyle === 'saco' ? 0.58 : 0.68),
+    metalness: topStyle === 'chamarra_cuero' ? 0.18 : 0.03
+  });
+  const pantsMat = makeMat(pantsHex, { vertexColors: true, roughness: 0.82 });
+  const hairMat = makeMat(merged.hair, { vertexColors: true, roughness: 0.72 });
+
+  const isBeach = topStyle ? (topStyle === 'camisa_playera') : (outfit === 'beach');
+  const isFormal = topStyle ? (topStyle === 'saco' || topStyle === 'cuello_solapa') : (outfit === 'formal');
+  const isCasual = topStyle ? (topStyle === 'playera' || topStyle === 'cuello_v' || topStyle === 'deportiva') : (outfit === 'casual');
+
+  // Geometría articulada de pierna adaptada a complexión + pantalón recto/slim/cargo/shorts
   const thighGeo = tubeAO([
-    { y: -0.39, rx: 0.072 * b, rz: 0.074 * b, oz: 0.004 },
-    { y: -0.18, rx: 0.094 * b, rz: 0.096 * b, oz: 0.004 },
-    { y: 0.02,  rx: 0.102 * b, rz: 0.102 * b }
-  ], 10, cfg.pants, (x, y) => 0.88 + (y + 0.39) * 0.24);
+    { y: -0.39, rx: 0.072 * b * pantWidth, rz: 0.074 * b * pantWidth, oz: 0.004 },
+    { y: -0.18, rx: 0.094 * b * pantWidth, rz: 0.096 * b * pantWidth, oz: 0.004 },
+    { y: 0.02,  rx: 0.102 * b * pantWidth, rz: 0.102 * b * pantWidth }
+  ], 10, pantsHex, (x, y) => 0.88 + (y + 0.39) * 0.24);
   const shinPantsGeo = tubeAO([
-    { y: -0.40, rx: 0.056 * b, rz: 0.060 * b },
-    { y: -0.22, rx: 0.072 * b, rz: 0.076 * b, oz: -0.006 },
-    { y: 0.00,  rx: 0.070 * b, rz: 0.072 * b, oz: 0.006 }
-  ], 10, cfg.pants, (x, y) => 0.86 + (y + 0.40) * 0.24);
+    { y: -0.40, rx: 0.056 * b * pantWidth, rz: 0.060 * b * pantWidth },
+    { y: -0.22, rx: 0.072 * b * pantWidth, rz: 0.076 * b * pantWidth, oz: -0.006 },
+    { y: 0.00,  rx: 0.070 * b * pantWidth, rz: 0.072 * b * pantWidth, oz: 0.006 }
+  ], 10, pantsHex, (x, y) => 0.86 + (y + 0.40) * 0.24);
   const shinSkinGeo = tubeAO([
     { y: -0.40, rx: 0.052 * b, rz: 0.056 * b },
     { y: -0.22, rx: 0.068 * b, rz: 0.072 * b, oz: -0.006 },
     { y: 0.00,  rx: 0.068 * b, rz: 0.070 * b, oz: 0.006 }
-  ], 10, cfg.skin, (x, y) => 0.90 + (y + 0.40) * 0.22);
+  ], 10, merged.skin, (x, y) => 0.90 + (y + 0.40) * 0.22);
   const kneeCapGeo = new THREE.SphereGeometry(0.068 * b, 7, 5);
-  const shoeSoleGeo = beveledBox(0.112, 0.030, 0.242, 0.028, 0.006);
-  const shoeUpperGeo = beveledBox(0.104, 0.064, 0.222, 0.026, 0.011, cfg.shoes, (x, y) => 0.84 + (y + 0.03) * 3);
-  const shoeSoleMat = makeMat(cfg.sole, { roughness: 0.88 });
-  const shoeUpperMat = makeMat(cfg.shoes, { vertexColors: true, roughness: 0.62 });
+
+  const isSandals = shoeStyle === 'sandalias';
+  const isBoots = shoeStyle === 'botas';
+  const isDressShoes = shoeStyle === 'zapatos';
+  const shoeSoleGeo = beveledBox(0.114, isBoots ? 0.040 : 0.028, 0.244, 0.028, 0.006);
+  const shoeUpperGeo = beveledBox(
+    0.106,
+    isBoots ? 0.135 : (isSandals ? 0.026 : 0.064),
+    isDressShoes ? 0.238 : 0.222,
+    0.026,
+    0.011,
+    isSandals ? merged.skin : shoesHex,
+    (x, y) => 0.84 + (y + 0.03) * 3
+  );
+  const shoeSoleMat = makeMat(isDressShoes ? 0x1a1512 : soleHex, { roughness: isDressShoes ? 0.35 : 0.88 });
+  const shoeUpperMat = makeMat(isSandals ? merged.skin : shoesHex, {
+    vertexColors: true,
+    roughness: isDressShoes ? 0.28 : (isBoots ? 0.72 : 0.62),
+    metalness: isDressShoes ? 0.15 : 0.02
+  });
+  const strapMat = makeMat(shoesHex, { roughness: 0.7 });
 
   const pelvisPivot = new THREE.Group();
   pelvisPivot.position.set(0, 0.88, 0);
   g.add(pelvisPivot);
 
   const pelvisMesh = new THREE.Mesh(tubeAO([
-    { y: -0.07, rx: (isF ? 0.194 : 0.172) * b, rz: (isF ? 0.128 : 0.120) * b },
-    { y: 0.06,  rx: (isF ? 0.160 : 0.160) * b, rz: 0.112 * b }
-  ], 10, cfg.pants, (x, y) => y < -0.02 ? 0.84 : 0.96), pantsMat);
+    { y: -0.07, rx: (isF ? 0.194 : 0.172) * b * Math.max(1, belly * 0.85), rz: (isF ? 0.128 : 0.120) * b * Math.max(1, belly * 0.92) },
+    { y: 0.06,  rx: (isF ? 0.160 : 0.160) * b * Math.max(1, belly * 0.88), rz: 0.112 * b * Math.max(1, belly * 0.96) }
+  ], 10, pantsHex, (x, y) => y < -0.02 ? 0.84 : 0.96), pantsMat);
   pelvisPivot.add(pelvisMesh);
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.162 * b, 0.166 * b, 0.042, 12), makeMat(0x2d2420, { roughness: 0.56 }));
-  belt.scale.set(1, 1, 0.72); belt.position.set(0, 0.06, 0); pelvisPivot.add(belt);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.162 * b * Math.max(1, belly * 0.88), 0.166 * b * Math.max(1, belly * 0.88), 0.042, 12), makeMat(0x2d2420, { roughness: 0.56 }));
+  belt.scale.set(1, 1, 0.72 * Math.max(1, belly * 0.92)); belt.position.set(0, 0.06, 0); pelvisPivot.add(belt);
 
   const legs = [];
   for (const s of [-1, 1]) {
     const thigh = new THREE.Group();
-    thigh.position.set(s * (isF ? 0.098 : 0.106), -0.02, 0);
+    thigh.position.set(s * (isF ? 0.098 : 0.106) * Math.max(0.92, b * 0.88), -0.02, 0);
     thigh.add(new THREE.Mesh(thighGeo, pantsMat));
+    if (isCargo) {
+      const pocket = new THREE.Mesh(beveledBox(0.036, 0.11, 0.095, 0.008, 0.004, pantsHex, () => 0.90), pantsMat);
+      pocket.position.set(s * 0.096 * b * pantWidth, -0.19, 0.01);
+      thigh.add(pocket);
+    }
 
     const knee = new THREE.Group();
     knee.position.set(0, -0.39, 0);
-    knee.add(new THREE.Mesh(kneeCapGeo, isBeach ? skinMat : pantsMat));
-    knee.add(new THREE.Mesh(isBeach ? shinSkinGeo : shinPantsGeo, isBeach ? skinMat : pantsMat));
+    knee.add(new THREE.Mesh(kneeCapGeo, isShorts ? skinMat : pantsMat));
+    knee.add(new THREE.Mesh(isShorts ? shinSkinGeo : shinPantsGeo, isShorts ? skinMat : pantsMat));
 
     const foot = new THREE.Group();
     foot.position.set(0, -0.40, 0);
     const sole = new THREE.Mesh(shoeSoleGeo, shoeSoleMat);
     sole.position.set(0, -0.055, 0.034);
     const upper = new THREE.Mesh(shoeUpperGeo, shoeUpperMat);
-    upper.position.set(0, -0.018, 0.030);
+    upper.position.set(0, isBoots ? 0.018 : -0.018, isBoots ? 0.014 : 0.030);
     foot.add(sole, upper);
+    if (isSandals) {
+      const strap = new THREE.Mesh(beveledBox(0.112, 0.022, 0.065, 0.006, 0.003), strapMat);
+      strap.position.set(0, -0.014, 0.052);
+      foot.add(strap);
+    }
 
     knee.add(foot);
     thigh.add(knee);
@@ -224,37 +283,80 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   // Solo chestGroup se expande al respirar (brazos, cuello y cabeza NO se deforman!)
   const chestGroup = new THREE.Group();
   upperBody.add(chestGroup);
+  const pufferBoost = topStyle === 'chamarra_frio' ? 1.14 : 1.0;
   const innerRings = isF ? [
-    { y: 0, rx: 0.130 * b, rz: 0.094 * b, oz: -0.004 }, { y: 0.13, rx: 0.152 * b, rz: 0.118 * b, oz: 0.008 },
-    { y: 0.25, rx: 0.180 * b, rz: 0.152 * b, oz: 0.024 }, { y: 0.38, rx: sh * 0.92, rz: 0.118 * b, oz: 0.004 }, { y: 0.44, rx: 0.114 * b, rz: 0.090 * b, oz: -0.004 }
+    { y: 0,    rx: 0.130 * b * Math.max(1, belly * 0.90) * pufferBoost, rz: 0.094 * belly * pufferBoost, oz: (belly - 1) * 0.035 - 0.004 },
+    { y: 0.13, rx: 0.152 * b * Math.max(1, belly * 0.96) * pufferBoost, rz: 0.118 * belly * pufferBoost, oz: (belly - 1) * 0.052 + 0.008 },
+    { y: 0.25, rx: 0.180 * b * pufferBoost, rz: 0.152 * (0.65 + belly * 0.35) * pufferBoost, oz: (belly - 1) * 0.025 + 0.024 },
+    { y: 0.38, rx: sh * 0.92 * pufferBoost, rz: 0.118 * (0.75 + belly * 0.25) * pufferBoost, oz: 0.004 },
+    { y: 0.44, rx: 0.114 * b, rz: 0.090 * b, oz: -0.004 }
   ] : [
-    { y: 0, rx: 0.154 * b, rz: 0.106 * b, oz: -0.004 }, { y: 0.14, rx: 0.174 * b, rz: 0.122 * b, oz: 0.006 },
-    { y: 0.27, rx: 0.200 * b, rz: 0.136 * b, oz: 0.014 }, { y: 0.39, rx: sh * 0.94, rz: 0.122 * b, oz: 0.006 }, { y: 0.45, rx: 0.126 * b, rz: 0.096 * b, oz: -0.002 }
+    { y: 0,    rx: 0.154 * b * Math.max(1, belly * 0.92) * pufferBoost, rz: 0.106 * belly * pufferBoost, oz: (belly - 1) * 0.042 - 0.004 },
+    { y: 0.14, rx: 0.174 * b * Math.max(1, belly * 0.98) * pufferBoost, rz: 0.122 * belly * pufferBoost, oz: (belly - 1) * 0.058 + 0.006 },
+    { y: 0.27, rx: 0.200 * b * pufferBoost, rz: 0.136 * (0.68 + belly * 0.32) * pufferBoost, oz: (belly - 1) * 0.028 + 0.014 },
+    { y: 0.39, rx: sh * 0.94 * pufferBoost, rz: 0.122 * (0.78 + belly * 0.22) * pufferBoost, oz: 0.006 },
+    { y: 0.45, rx: 0.126 * b, rz: 0.096 * b, oz: -0.002 }
   ];
 
   if (isCasual) {
     chestGroup.add(new THREE.Mesh(tubeAO(innerRings, 12, jacketHex, (x, y) => 0.90 + y * 0.24 - (y < 0.05 ? 0.10 : 0)), jackMat));
-    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat); rib.position.set(0, 0.44, 0.002); chestGroup.add(rib);
+    if (topStyle === 'cuello_v') {
+      // Cuello en V contrastante
+      for (const s of [-1, 1]) {
+        const vBar = new THREE.Mesh(beveledBox(0.028, 0.115, 0.022, 0.006, 0.003), innerMat);
+        vBar.position.set(s * 0.040, 0.395, 0.126 * (0.7 + belly * 0.3));
+        vBar.rotation.z = s * 0.36;
+        chestGroup.add(vBar);
+      }
+    } else {
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.036, 12), innerMat);
+      rib.position.set(0, 0.44, 0.002);
+      chestGroup.add(rib);
+    }
+    if (topStyle === 'deportiva') {
+      // Franja deportiva atlética en pecho
+      const stripe = new THREE.Mesh(beveledBox(0.32 * b * pufferBoost, 0.056, 0.26 * (0.7 + belly * 0.3), 0.012, 0.005), innerMat);
+      stripe.position.set(0, 0.29, (belly - 1) * 0.03);
+      chestGroup.add(stripe);
+    }
   } else {
-    chestGroup.add(new THREE.Mesh(tubeAO(innerRings, 12, cfg.inner, (x, y) => 0.94 + y * 0.16), innerMat));
-    const openHalf = isFormal ? 16 : 28;
+    chestGroup.add(new THREE.Mesh(tubeAO(innerRings, 12, innerHex, (x, y) => 0.94 + y * 0.16), innerMat));
+    const openHalf = topStyle === 'chamarra_frio' ? 8 : (topStyle === 'chamarra_cuero' ? 14 : (isFormal ? 16 : 28));
     chestGroup.add(new THREE.Mesh(makeJacketShell(innerRings, 90 - openHalf, 90 + openHalf, 12, jacketHex, (x, y) => 0.88 + y * 0.25), jackMat));
     for (const s of [-1, 1]) {
       const lapel = new THREE.Mesh(beveledBox(isFormal ? 0.062 : 0.052, isFormal ? 0.175 : 0.135, 0.032, 0.012, 0.007, jacketHex, () => 1.02), jackMat);
-      lapel.position.set(s * (isFormal ? 0.064 : 0.088), isFormal ? 0.355 : 0.375, 0.120 * b);
+      lapel.position.set(s * (isFormal ? 0.064 : 0.088), isFormal ? 0.355 : 0.375, 0.120 * belly * pufferBoost);
       lapel.rotation.z = s * (isFormal ? 0.20 : 0.26); lapel.rotation.y = s * 0.32;
       chestGroup.add(lapel);
     }
-    const backCollar = new THREE.Mesh(beveledBox(0.19, 0.062, 0.048, 0.018, 0.009, jacketHex, () => 0.94), jackMat);
-    backCollar.position.set(0, 0.435, -0.095); chestGroup.add(backCollar);
-    if (isFormal) {
+    const backCollar = new THREE.Mesh(beveledBox(0.19, topStyle === 'chamarra_frio' ? 0.105 : 0.062, 0.052, 0.018, 0.009, jacketHex, () => 0.94), jackMat);
+    backCollar.position.set(0, topStyle === 'chamarra_frio' ? 0.45 : 0.435, -0.095);
+    chestGroup.add(backCollar);
+
+    if (topStyle === 'chamarra_frio') {
+      // Costuras horizontales acolchadas de chamarra de frío + cuello suave
+      for (const py of [0.10, 0.21, 0.32]) {
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.185 * b, 0.014, 6, 14), jackMat);
+        rib.rotation.x = Math.PI * 0.5;
+        rib.scale.set(1, 0.72 * belly, 1);
+        rib.position.set(0, py, (belly - 1) * 0.03);
+        chestGroup.add(rib);
+      }
+    } else if (topStyle === 'chamarra_cuero') {
+      // Cierre metálico diagonal biker
+      const zipMat = makeMat(0xcfd8e3, { roughness: 0.25, metalness: 0.8 });
+      const zip = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.32, 0.022), zipMat);
+      zip.position.set(0.048, 0.23, 0.125 * belly);
+      zip.rotation.z = -0.08;
+      chestGroup.add(zip);
+    } else if (isFormal && topStyle !== 'cuello_solapa') {
       const tieMat = makeMat(accentHex, { roughness: 0.45 });
       if (isF) {
         const nk = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.009, 6, 14), tieMat);
         nk.rotation.x = Math.PI * 0.42; nk.position.set(0, 0.415, 0.028); chestGroup.add(nk);
       } else {
         const blade = new THREE.Mesh(beveledBox(0.036, 0.23, 0.018, 0.008, 0.004), tieMat);
-        blade.position.set(0, 0.28, 0.132 * b); chestGroup.add(blade);
+        blade.position.set(0, 0.28, 0.132 * belly); chestGroup.add(blade);
       }
     }
   }
@@ -269,11 +371,11 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
     upperBody.add(collarRing);
 
     const knot = new THREE.Mesh(beveledBox(0.088, 0.064, 0.068, 0.018, 0.009), scarfMat);
-    knot.position.set(0.035, 0.428, 0.122 * b);
+    knot.position.set(0.035, 0.428, 0.122 * belly);
     upperBody.add(knot);
 
     scarfTail = new THREE.Group();
-    scarfTail.position.set(0.045, 0.418, -0.108 * b);
+    scarfTail.position.set(0.045, 0.418, -0.108 * belly);
     const tailMain = new THREE.Mesh(beveledBox(0.095, 0.34, 0.024, 0.010, 0.005), scarfMat);
     tailMain.position.set(0, -0.17, -0.025);
     const tailTip = new THREE.Mesh(beveledBox(0.086, 0.18, 0.020, 0.008, 0.004), scarfMat);
@@ -283,67 +385,69 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
     upperBody.add(scarfTail);
 
     const frontTail = new THREE.Mesh(beveledBox(0.072, 0.22, 0.020, 0.008, 0.004), scarfMat);
-    frontTail.position.set(-0.042, 0.325, 0.140 * b);
+    frontTail.position.set(-0.042, 0.325, 0.140 * belly);
     frontTail.rotation.z = -0.12;
     frontTail.rotation.x = -0.08;
     upperBody.add(frontTail);
   }
 
-  const shortSleeve = isBeach || cfg.style === 'vest';
-  const sleeveHex = cfg.style === 'vest' && !isFormal && !isCasual ? cfg.skin : jacketHex;
-  const sleeveMat = sleeveHex === cfg.skin ? skinMat : jackMat;
-  const armJointGeo = new THREE.SphereGeometry(0.066 * b, 8, 6);
-  const upperArmGeo = tubeAO([{ y: 0, rx: 0.058 * b, rz: 0.058 * b }, { y: -0.14, rx: 0.056 * b, rz: 0.054 * b, oz: 0.005 }, { y: -0.25, rx: 0.048 * b, rz: 0.048 * b }], 8, sleeveHex, (x, y) => (y > -0.06 ? 0.88 : 0.98));
-  const foreArmGeo = tubeAO([{ y: 0, rx: 0.048 * b, rz: 0.048 * b }, { y: -0.14, rx: 0.042 * b, rz: 0.042 * b }, { y: -0.24, rx: 0.035 * b, rz: 0.035 * b }], 8, shortSleeve ? cfg.skin : sleeveHex, (x, y) => 0.92 + (y + 0.24) * 0.28);
+  const shortSleeve = topStyle
+    ? (topStyle === 'playera' || topStyle === 'cuello_v' || topStyle === 'camisa_playera' || topStyle === 'deportiva')
+    : (isBeach || merged.style === 'vest');
+  const sleeveHex = (merged.style === 'vest' && !isFormal && !isCasual && !topStyle) ? merged.skin : jacketHex;
+  const sleeveMat = sleeveHex === merged.skin ? skinMat : jackMat;
+  const armJointGeo = new THREE.SphereGeometry(0.066 * armB * pufferBoost, 8, 6);
+  const upperArmGeo = tubeAO([{ y: 0, rx: 0.058 * armB * pufferBoost, rz: 0.058 * armB * pufferBoost }, { y: -0.14, rx: 0.056 * armB * pufferBoost, rz: 0.054 * armB * pufferBoost, oz: 0.005 }, { y: -0.25, rx: 0.048 * armB, rz: 0.048 * armB }], 8, sleeveHex, (x, y) => (y > -0.06 ? 0.88 : 0.98));
+  const foreArmGeo = tubeAO([{ y: 0, rx: 0.048 * armB, rz: 0.048 * armB }, { y: -0.14, rx: 0.042 * armB, rz: 0.042 * armB }, { y: -0.24, rx: 0.035 * armB, rz: 0.035 * armB }], 8, shortSleeve ? merged.skin : sleeveHex, (x, y) => 0.92 + (y + 0.24) * 0.28);
 
   const arms = [];
   const elbows = [];
   for (const s of [-1, 1]) {
     const arm = new THREE.Group();
     // Hombro integrado limpiamente sin hueco oscuro y brazos relajados afuera del torso
-    arm.position.set(s * (sh + 0.020), 0.380, 0);
-    arm.rotation.z = s * 0.12;
+    arm.position.set(s * (sh * pufferBoost + 0.020), 0.380, 0);
+    arm.rotation.z = s * (0.12 + (belly - 1) * 0.14);
     const cap = new THREE.Mesh(armJointGeo, sleeveMat); cap.scale.set(1.16, 1.0, 1.0); cap.position.set(-s * 0.016, 0.004, 0);
     arm.add(cap, new THREE.Mesh(upperArmGeo, sleeveMat));
     const fore = new THREE.Group(); fore.position.set(0, -0.245, 0); fore.rotation.x = -0.20;
     fore.add(new THREE.Mesh(foreArmGeo, shortSleeve ? skinMat : sleeveMat));
-    const hand = new THREE.Mesh(beveledBox(0.062, 0.086, 0.042, 0.018, 0.008, cfg.skin, () => 0.96), skinMat);
+    const hand = new THREE.Mesh(beveledBox(0.062, 0.086, 0.042, 0.018, 0.008, merged.skin, () => 0.96), skinMat);
     hand.position.set(0, -0.285, 0.006);
     fore.add(hand); arm.add(fore); arms.push(arm); elbows.push(fore); upperBody.add(arm);
   }
 
-  const neck = new THREE.Mesh(tubeAO([{ y: 0, rx: 0.068, rz: 0.064 }, { y: 0.11, rx: 0.056, rz: 0.054 }], 8, cfg.skin, (x, y) => (y > 0.07 ? 0.80 : 0.92)), skinMat);
+  const neck = new THREE.Mesh(tubeAO([{ y: 0, rx: 0.068, rz: 0.064 }, { y: 0.11, rx: 0.056, rz: 0.054 }], 8, merged.skin, (x, y) => (y > 0.07 ? 0.80 : 0.92)), skinMat);
   neck.position.set(0, 0.435, -0.004); upperBody.add(neck);
 
   // Cabeza 6.8 HEADS
   const head = new THREE.Group();
   head.position.set(0, 0.615, 0.014);
-  head.scale.setScalar(cfg.headScale || 1.13);
+  head.scale.setScalar(merged.headScale || 1.13);
   head.add(new THREE.Mesh(tubeAO([
     { y: -0.098, rx: 0.042, rz: 0.040, oz: 0.020 }, { y: -0.072, rx: 0.082, rz: 0.076, oz: 0.016 },
     { y: -0.028, rx: 0.108, rz: 0.100, oz: 0.010 }, { y: 0.022, rx: 0.114, rz: 0.106, oz: 0.002 },
     { y: 0.078, rx: 0.106, rz: 0.102, oz: -0.004 }, { y: 0.116, rx: 0.068, rz: 0.066, oz: -0.008 }
-  ], 10, cfg.skin, (x, y, z) => (y < -0.06 ? 0.88 : 1) * (y > 0.068 ? 0.92 : 1) * (z < -0.05 ? 0.93 : 1)), skinMat));
+  ], 10, merged.skin, (x, y, z) => (y < -0.06 ? 0.88 : 1) * (y > 0.068 ? 0.92 : 1) * (z < -0.05 ? 0.93 : 1)), skinMat));
 
-  const nose = new THREE.Mesh(beveledBox(0.022, 0.032, 0.026, 0.008, 0.004, cfg.skin, () => 1.04), skinMat);
+  const nose = new THREE.Mesh(beveledBox(0.022, 0.032, 0.026, 0.008, 0.004, merged.skin, () => 1.04), skinMat);
   nose.position.set(0, -0.018, 0.112); nose.rotation.x = -0.18; head.add(nose);
 
-  const isSerious = cfg.expression === 'serious';
+  const isSerious = merged.expression === 'serious';
   const eyeGroups = [];
   for (const s of [-1, 1]) {
     const eg = new THREE.Group(); eg.position.set(s * 0.044, 0.008, 0.099); eg.rotation.y = s * 0.18;
     const sc = new THREE.Mesh(new THREE.CircleGeometry(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xfbf8f2 })); sc.scale.set(1.06, isSerious ? 0.88 : (isF ? 1.14 : 1.02), 1);
-    const ir = new THREE.Mesh(new THREE.CircleGeometry(0.0155, 8), new THREE.MeshBasicMaterial({ color: cfg.eye })); ir.position.set(0, -0.001, 0.0015);
+    const ir = new THREE.Mesh(new THREE.CircleGeometry(0.0155, 8), new THREE.MeshBasicMaterial({ color: merged.eye || 0x2b5a8a })); ir.position.set(0, -0.001, 0.0015);
     const pu = new THREE.Mesh(new THREE.CircleGeometry(0.0088, 7), new THREE.MeshBasicMaterial({ color: 0x151820 })); pu.position.set(0, -0.001, 0.003);
     const gl = new THREE.Mesh(new THREE.CircleGeometry(0.0052, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); gl.position.set(0.0055, 0.0065, 0.0042);
     const lid = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.008, 0.008), new THREE.MeshBasicMaterial({ color: 0x201916 })); lid.position.set(0, isSerious ? 0.019 : (isF ? 0.025 : 0.022), 0.003); lid.rotation.z = s * (isSerious ? -0.14 : -0.07);
     eg.add(sc, ir, pu, gl, lid); eyeGroups.push(eg); head.add(eg);
-    const brow = new THREE.Mesh(beveledBox(0.046, 0.012, 0.014, 0.004, 0.002, cfg.hair, () => 0.94), hairMat);
+    const brow = new THREE.Mesh(beveledBox(0.046, 0.012, 0.014, 0.004, 0.002, merged.hair, () => 0.94), hairMat);
     brow.position.set(s * 0.045, isSerious ? 0.036 : 0.044, 0.100); brow.rotation.y = s * 0.18; brow.rotation.z = s * (isSerious ? -0.18 : 0.09);
     head.add(brow);
   }
   const mouthMat = new THREE.MeshBasicMaterial({ color: isF ? 0xaa4f4a : 0x8f453e });
-  const mw = cfg.expression === 'grin' ? 0.032 : 0.026, mh = cfg.expression === 'grin' ? 0.011 : 0.008;
+  const mw = merged.expression === 'grin' ? 0.032 : 0.026, mh = merged.expression === 'grin' ? 0.011 : 0.008;
   for (const s of [-1, 1]) {
     const seg = new THREE.Mesh(new THREE.BoxGeometry(mw, mh, 0.010), mouthMat);
     seg.position.set(s * (mw * 0.44), -0.056 + (isSerious ? 0 : 0.003), 0.095); seg.rotation.z = s * (isSerious ? -0.06 : 0.16); seg.rotation.y = s * 0.16;
@@ -351,23 +455,23 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   }
 
   // Barba / bigote
-  const fh = cfg.facialHair || 'none';
+  const fh = merged.facialHair || 'none';
   if (fh !== 'none' && !isF) {
     if (fh === 'mustache' || fh === 'goatee' || fh === 'beard') {
-      const m = new THREE.Mesh(beveledBox(0.068, 0.017, 0.022, 0.006, 0.004, cfg.hair, () => 0.90), hairMat);
+      const m = new THREE.Mesh(beveledBox(0.068, 0.017, 0.022, 0.006, 0.004, merged.hair, () => 0.90), hairMat);
       m.position.set(0, -0.042, 0.104); head.add(m);
     }
     if (fh === 'goatee' || fh === 'beard') {
-      const ch = new THREE.Mesh(beveledBox(fh === 'beard' ? 0.118 : 0.056, fh === 'beard' ? 0.062 : 0.044, 0.052, 0.016, 0.008, cfg.hair, () => 0.86), hairMat);
+      const ch = new THREE.Mesh(beveledBox(fh === 'beard' ? 0.118 : 0.056, fh === 'beard' ? 0.062 : 0.044, 0.052, 0.016, 0.008, merged.hair, () => 0.86), hairMat);
       ch.position.set(0, -0.082, 0.072); head.add(ch);
     }
     if (fh === 'beard') for (const s of [-1, 1]) {
-      const jb = new THREE.Mesh(beveledBox(0.040, 0.078, 0.098, 0.014, 0.007, cfg.hair, () => 0.84), hairMat);
+      const jb = new THREE.Mesh(beveledBox(0.040, 0.078, 0.098, 0.014, 0.007, merged.hair, () => 0.84), hairMat);
       jb.position.set(s * 0.086, -0.052, 0.036); jb.rotation.z = s * -0.14; head.add(jb);
     }
   }
   // Lentes
-  const gl = cfg.glasses || 'none';
+  const gl = merged.glasses || 'none';
   if (gl !== 'none') {
     const fMat = makeMat(gl === 'shades' ? 0x171a22 : 0x3b2f26, { roughness: 0.35, metalness: 0.4 });
     const lMat = gl === 'shades'
@@ -382,32 +486,32 @@ export function createStylizedCastHumanoid(cfg, opts = {}) {
   }
 
   // Cabello (10 estilos)
-  const ht = cfg.hairType || 'short', hs = (x, y, z) => 0.86 + Math.max(0, y + 0.05) * 1.4 + (z > 0 ? 0.06 : -0.05);
-  const cap = new THREE.Mesh(beveledBox(ht === 'buzz' ? 0.232 : 0.250, ht === 'buzz' ? 0.086 : 0.118, 0.238, 0.056, ht === 'buzz' ? 0.010 : 0.018, cfg.hair, hs), hairMat);
+  const ht = merged.hairType || 'short', hs = (x, y, z) => 0.86 + Math.max(0, y + 0.05) * 1.4 + (z > 0 ? 0.06 : -0.05);
+  const cap = new THREE.Mesh(beveledBox(ht === 'buzz' ? 0.232 : 0.250, ht === 'buzz' ? 0.086 : 0.118, 0.238, 0.056, ht === 'buzz' ? 0.010 : 0.018, merged.hair, hs), hairMat);
   cap.position.set(0, ht === 'buzz' ? 0.082 : 0.088, -0.008); head.add(cap);
   if (ht !== 'buzz') {
-    const back = new THREE.Mesh(beveledBox(ht === 'long' ? 0.252 : 0.236, ht === 'long' ? 0.34 : (ht === 'bob' || isF ? 0.22 : 0.15), 0.105, 0.036, 0.016, cfg.hair, hs), hairMat);
+    const back = new THREE.Mesh(beveledBox(ht === 'long' ? 0.252 : 0.236, ht === 'long' ? 0.34 : (ht === 'bob' || isF ? 0.22 : 0.15), 0.105, 0.036, 0.016, merged.hair, hs), hairMat);
     back.position.set(0, ht === 'long' ? -0.065 : (ht === 'bob' || isF ? -0.008 : 0.022), -0.082); head.add(back);
     for (const s of [-1, 1]) {
-      const lock = new THREE.Mesh(beveledBox(0.048, ht === 'long' ? 0.295 : (ht === 'bob' || ht === 'wavy' ? 0.195 : 0.098), 0.074, 0.016, 0.009, cfg.hair, hs), hairMat);
+      const lock = new THREE.Mesh(beveledBox(0.048, ht === 'long' ? 0.295 : (ht === 'bob' || ht === 'wavy' ? 0.195 : 0.098), 0.074, 0.016, 0.009, merged.hair, hs), hairMat);
       lock.position.set(s * 0.110, ht === 'long' ? -0.050 : (ht === 'bob' || ht === 'wavy' ? -0.002 : 0.032), 0.024); head.add(lock);
     }
   }
   if (ht === 'pomp') {
-    const p = new THREE.Mesh(beveledBox(0.185, 0.078, 0.145, 0.028, 0.014, cfg.hair, hs), hairMat); p.position.set(0.012, 0.132, 0.056); p.rotation.x = -0.20; head.add(p);
+    const p = new THREE.Mesh(beveledBox(0.185, 0.078, 0.145, 0.028, 0.014, merged.hair, hs), hairMat); p.position.set(0.012, 0.132, 0.056); p.rotation.x = -0.20; head.add(p);
   } else if (ht === 'spiky') {
     for (let k = -1; k <= 1; k++) {
-      const sp = new THREE.Mesh(beveledBox(0.062, 0.088, 0.072, 0.014, 0.007, cfg.hair, hs), hairMat);
+      const sp = new THREE.Mesh(beveledBox(0.062, 0.088, 0.072, 0.014, 0.007, merged.hair, hs), hairMat);
       sp.position.set(k * 0.056, 0.146 + (k === 0 ? 0.018 : 0), 0.036); sp.rotation.z = k * -0.28; head.add(sp);
     }
   } else if (ht === 'ponytail') {
-    const tail = new THREE.Mesh(beveledBox(0.082, 0.245, 0.072, 0.028, 0.012, cfg.hair, hs), hairMat);
+    const tail = new THREE.Mesh(beveledBox(0.082, 0.245, 0.072, 0.028, 0.012, merged.hair, hs), hairMat);
     tail.position.set(0, -0.025, -0.165); tail.rotation.x = 0.22; head.add(tail);
   } else if (ht === 'bun') {
-    const bun = new THREE.Mesh(beveledBox(0.118, 0.106, 0.108, 0.044, 0.018, cfg.hair, hs), hairMat);
+    const bun = new THREE.Mesh(beveledBox(0.118, 0.106, 0.108, 0.044, 0.018, merged.hair, hs), hairMat);
     bun.position.set(0, 0.165, -0.042); head.add(bun);
   } else if (ht !== 'buzz') {
-    const fr = new THREE.Mesh(beveledBox(0.185, 0.056, 0.068, 0.020, 0.010, cfg.hair, hs), hairMat);
+    const fr = new THREE.Mesh(beveledBox(0.185, 0.056, 0.068, 0.020, 0.010, merged.hair, hs), hairMat);
     fr.position.set(0.018, 0.094, 0.084); fr.rotation.z = -0.12; head.add(fr);
   }
 
