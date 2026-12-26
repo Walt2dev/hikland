@@ -19,6 +19,7 @@ import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
 import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
+import { LoftHouseSystem } from './engine/loftHouse.js?v=20261231loft';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -494,6 +495,7 @@ let zooAbundancia = null;
 let activeBoat = null;
 let cruiseInterior = null;
 let wardrobeEditor = null;
+let loftHouse = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1056,7 +1058,13 @@ async function startGame() {
     world.update({ x: player.x, z: player.z });
     const garageCar = await spawnGarageVehicle();
     const loadedFromFile = applyPendingSave();
-    if (!loadedFromFile) applyAutoSave();
+    if (!loadedFromFile) {
+      applyAutoSave();
+      // Inicia en el Loft del jugador en partidas nuevas (sala, cocina, oficina/estudio arriba, PC y balcón)
+      if (!localStorage.getItem('hikland_autosave_v1') && loftHouse) {
+        loftHouse.enter(player);
+      }
+    }
     world.update({ x: player.x, z: player.z });
     updateJournal();
     updateHUD();
@@ -1193,6 +1201,7 @@ async function buildWorld(opts = {}) {
     regionalNpcs = [];
   }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
+  if (loftHouse) { loftHouse.dispose(); loftHouse = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
   if (world && world.disposeNightLights) world.disposeNightLights();
@@ -1940,6 +1949,50 @@ async function buildWorld(opts = {}) {
   if (cruiseInterior) { cruiseInterior.dispose(); cruiseInterior = null; }
   cruiseInterior = new CruiseInteriorSystem(scene, {
     onToast: (t, m) => showClueToast(t, m)
+  });
+  if (loftHouse) { loftHouse.dispose(); loftHouse = null; }
+  loftHouse = new LoftHouseSystem({
+    scene,
+    terrain,
+    world,
+    onToast: (t, m) => showClueToast(t, m),
+    onCommandAction: (cmd, args) => {
+      if (cmd === 'status') {
+        return `DracCoins: ${player.draccoins || 0} D | Hora Hikland: 06:55 | Semilla: ${state.seedText || 'marcopolo'}`;
+      }
+      if (cmd === 'vestidor') {
+        loftHouse.closePC();
+        if (!wardrobeEditor) {
+          wardrobeEditor = new WardrobeEditorModal({
+            onApply: async (saved) => { await createPlayerCharacter({ id: 'custom', name: 'Viajero', file: null }, null, saved); }
+          });
+        }
+        wardrobeEditor.open();
+        return 'Abriendo Vestidor 3D...';
+      }
+      if (cmd === 'tp') {
+        const dest = (args[0] || '').toLowerCase();
+        const zones = {
+          muelle: [795, 96],
+          zoo: [145, -510],
+          ensenarua: [920, 140],
+          golems: [-492, 650],
+          principado: [0, 0],
+          playa: [964, 118]
+        };
+        if (zones[dest]) {
+          loftHouse.exit(player);
+          player.x = zones[dest][0];
+          player.z = zones[dest][1];
+          player.y = (world && world.getGround ? world.getGround(player.x, player.z, 10) : 2) + 0.35;
+          player.vy = 0;
+          state.snapCamera = true;
+          return `Viajando a ${dest} (${player.x}, ${player.z})...`;
+        }
+        return 'Zonas válidas: muelle | zoo | ensenarua | golems | principado | playa';
+      }
+      return null;
+    }
   });
   if (zooAbundancia) { zooAbundancia.dispose(); zooAbundancia = null; }
   zooAbundancia = new ZooAbundanciaSystem({
@@ -2911,6 +2964,7 @@ async function buildSectorWorld(slide) {
     regionalNpcs = [];
   }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
+  if (loftHouse) { loftHouse.dispose(); loftHouse = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
   world = new SectorWorld(scene, sector, { seedHash: hashSeed('quest:' + state.questId) });
@@ -6507,6 +6561,16 @@ function runChatCommand(text) {
     return;
   }
 
+  if (cmd === '/loft' || cmd === '/casa') {
+    if (state.mode === 'drive') exitVehicle();
+    if (loftHouse) {
+      loftHouse.enter(player);
+      state.snapCamera = true;
+      appendChat('Entraste a tu Loft (Sala, Cocina, Oficina-Estudio, PC y Balcón).');
+    }
+    return;
+  }
+
   if (cmd === '/ciudad' || cmd === '/union') {
     if (state.mode === 'drive') exitVehicle();
     player.x = -492;
@@ -7341,6 +7405,7 @@ function loop(external = false) {
     const nearCruise = ensenaruaCoast.isNearCruiseDoor(player.x, player.z, player.y);
     cruiseInterior.setDoorPrompt(nearCruise, () => cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI }));
   }
+  if (loftHouse) loftHouse.update(player);
   if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
   if (mexicanLore && !paused) mexicanLore.update(dt, player);
   if (ensenaruaCity && !paused) ensenaruaCity.update(dt);
@@ -7804,6 +7869,23 @@ function updatePlayerOnFoot(dt) {
     player.x += move.x * intSpeed * dt;
     player.z += move.z * intSpeed * dt;
     cruiseInterior.clampPlayerPosition(player);
+    state.swimming = false;
+    state.playerMotion = moving ? 'walk' : 'idle';
+    state.playerMotionSpeed = moving ? intSpeed : 0;
+    if (moving) player.yaw = dampAngle(player.yaw, Math.atan2(move.x, move.z), 12, dt);
+    if (player.group) {
+      player.group.position.set(player.x, player.y, player.z);
+      player.group.rotation.y = player.yaw;
+    }
+    return;
+  }
+
+  if (loftHouse && loftHouse.active) {
+    if (loftHouse.pcOpen) return;
+    const intSpeed = (keys.ShiftLeft || keys.ShiftRight) ? 5.8 : 4.0;
+    player.x += move.x * intSpeed * dt;
+    player.z += move.z * intSpeed * dt;
+    loftHouse.clampPlayerPosition(player);
     state.swimming = false;
     state.playerMotion = moving ? 'walk' : 'idle';
     state.playerMotionSpeed = moving ? intSpeed : 0;
@@ -8705,8 +8787,9 @@ function updateCamera(dt) {
   const right = new THREE.Vector3(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
   const inHouse = !!(houseInterior && houseInterior.active);
   const inCruise = !!(cruiseInterior && cruiseInterior.active);
-  const effDist = (inHouse || inCruise) ? Math.min(dist, 3.2) : dist;
-  let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, (inHouse || inCruise) ? 0.15 : rightOffset);
+  const inLoft = !!(loftHouse && loftHouse.active);
+  const effDist = (inHouse || inCruise || inLoft) ? Math.min(dist, 3.0) : dist;
+  let desired = target.clone().addScaledVector(forward3, -effDist).addScaledVector(right, (inHouse || inCruise || inLoft) ? 0.15 : rightOffset);
   if (inHouse) {
     const b = houseInterior.bounds;
     const cy = houseInterior.getCameraClampY ? houseInterior.getCameraClampY(player.y) : { minY: houseInterior.floorY + 0.65, maxY: houseInterior.floorY + 3.35 };
@@ -8718,6 +8801,11 @@ function updateCamera(dt) {
     desired.x = clamp(desired.x, b.minX + 0.35, b.maxX - 0.35);
     desired.z = clamp(desired.z, b.minZ + 0.35, b.maxZ - 0.35);
     desired.y = clamp(desired.y, cruiseInterior.floorY + 0.85, cruiseInterior.upperY + 3.6);
+  } else if (inLoft) {
+    const b = loftHouse.bounds;
+    desired.x = clamp(desired.x, b.minX + 0.25, b.maxX - 0.25);
+    desired.z = clamp(desired.z, b.minZ + 0.25, b.maxZ - 0.25);
+    desired.y = clamp(desired.y, loftHouse.floorY + 0.75, loftHouse.upperY + 3.1);
   } else {
     desired = avoidCameraCollision(target, desired);
     const camGround = (world.sampleHeight ? world.sampleHeight(desired.x, desired.z) : world.terrain.heightAt(desired.x, desired.z)) + 0.55;
@@ -9006,6 +9094,26 @@ function interact() {
   if (chessPlaza && chessPlaza.isNearBoard(player.x, player.z, 14.0)) {
     document.exitPointerLock();
     chessPlaza.openModal('Vecino de Ensenarua');
+    return;
+  }
+
+  if (loftHouse && loftHouse.active) {
+    if (loftHouse.isNearPC(player)) {
+      document.exitPointerLock();
+      loftHouse.openPC();
+      return;
+    }
+    if (loftHouse.isNearInteriorExit(player)) {
+      loftHouse.exit(player);
+      showClueToast('Saliste de tu Loft', 'Puedes volver a entrar por la puerta o escribiendo /loft.');
+      return;
+    }
+    showClueToast(loftHouse.currentZone || 'Mi Loft', 'Sube la escalera hacia la Oficina / PC [E], sal al balcón o ve a la puerta Sur para salir.');
+    return;
+  }
+
+  if (loftHouse && loftHouse.isNearExteriorDoor(player.x, player.z)) {
+    loftHouse.enter(player);
     return;
   }
 
