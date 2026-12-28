@@ -20,6 +20,7 @@ import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
 import { LoftHouseSystem } from './engine/loftHouse.js?v=20261231sec';
+import { HiklandPillarsSystem } from './engine/hiklandPillars.js?v=20261231pillars';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -496,6 +497,7 @@ let activeBoat = null;
 let cruiseInterior = null;
 let wardrobeEditor = null;
 let loftHouse = null;
+let hiklandPillars = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -1060,6 +1062,22 @@ async function startGame() {
     const loadedFromFile = applyPendingSave();
     if (!loadedFromFile) {
       applyAutoSave();
+      // Recursos iniciales para divertirse desde el primer minuto (cámara, linterna con pilas, DracCoins, 4x4 y avioneta)
+      if ((player.draccoins || 0) < 250) {
+        player.draccoins = 250;
+        try { persistPlayer(player); } catch {}
+      }
+      if (flashlight && flashlight.batteries < 5) flashlight.addBattery(5 - (flashlight.batteries || 0));
+      if (vehicles && vehicles.getPreset) {
+        for (const [presetId, sx, sz, ry] of [['atv4x4', 8, -10, 0.3], ['avioneta', 28, -22, -0.4]]) {
+          const pr = vehicles.getPreset(presetId);
+          if (pr) {
+            const sy = world.getGround ? world.getGround(sx, sz, 10) : terrain.heightAt(sx, sz);
+            const v = vehicles.spawnCustom({ name: pr.name, params: { ...pr, presetId: pr.id } }, sx, sz, ry, 'starter', sy);
+            if (v) { v.ownedByPlayer = true; v.fuel = v.capacity; placeParkedCarSafely(v); }
+          }
+        }
+      }
       // Inicia en el Loft del jugador en partidas nuevas (sala, cocina, oficina/estudio arriba, PC y balcón)
       if (!localStorage.getItem('hikland_autosave_v1') && loftHouse) {
         loftHouse.enter(player);
@@ -1202,6 +1220,7 @@ async function buildWorld(opts = {}) {
   }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (loftHouse) { loftHouse.dispose(); loftHouse = null; }
+  if (hiklandPillars) { hiklandPillars.dispose(); hiklandPillars = null; }
   state.seedText = opts.seed || state.seedText;
   terrain = createTerrain(state.seedText);
   if (world && world.disposeNightLights) world.disposeNightLights();
@@ -1364,6 +1383,7 @@ async function buildWorld(opts = {}) {
       const env = currentEcologyEnv();
       const report = floraSystem.getEcologyReport ? floraSystem.getEcologyReport({ spec }, env) : null;
       const scanRes = exoskeleton ? exoskeleton.recordFloraScan(spec, report || {}) : null;
+      if (hiklandPillars) hiklandPillars.recordDiscovery('flora');
       if (exoskeleton && scene) {
         exoskeleton.spawnScanBeam(scene, new THREE.Vector3(player.x, player.y + 1.25, player.z), new THREE.Vector3(player.x + Math.sin(player.yaw) * 1.6, player.y + 0.3, player.z + Math.cos(player.yaw) * 1.6));
       }
@@ -2000,8 +2020,24 @@ async function buildWorld(opts = {}) {
     terrain,
     onDiscover: (sp, count, total) => {
       if (player) { player.draccoins = (player.draccoins || 0) + 10; updateHUD(); }
+      if (hiklandPillars) hiklandPillars.recordDiscovery('zoo');
       const done = count >= total ? ' ¡Completaste todo el recorrido del Zoológico!' : '';
       showClueToast(`${sp.icon} ${sp.name} (${count}/${total})`, `+10 D · ${sp.realOrigin}${done}`);
+    }
+  });
+  if (hiklandPillars) { hiklandPillars.dispose(); hiklandPillars = null; }
+  hiklandPillars = new HiklandPillarsSystem({
+    scene,
+    terrain,
+    world,
+    getPlayer: () => player,
+    onToast: (t, m) => showClueToast(t, m),
+    onAwardCoins: (amt) => { if (amt > 0) { awardDraccoins(player, amt); updateHUD(); } },
+    onExitInterior: () => {
+      if (loftHouse && loftHouse.active) loftHouse.exit(player);
+      if (cruiseInterior && cruiseInterior.active) cruiseInterior.exit(player);
+      if (houseInterior && houseInterior.active) houseInterior.exit(player);
+      if (state.mode === 'drive') exitVehicle();
     }
   });
   syncCommunityMonuments();
@@ -2965,6 +3001,7 @@ async function buildSectorWorld(slide) {
   }
   if (terracedRidge) { terracedRidge.dispose(); if (window.hiklandPilot === terracedRidge) delete window.hiklandPilot; terracedRidge = null; }
   if (loftHouse) { loftHouse.dispose(); loftHouse = null; }
+  if (hiklandPillars) { hiklandPillars.dispose(); hiklandPillars = null; }
   if (world && world.disposeNightLights) world.disposeNightLights();
   if (houseAuras) { houseAuras.dispose(); houseAuras = null; }
   world = new SectorWorld(scene, sector, { seedHash: hashSeed('quest:' + state.questId) });
@@ -5457,6 +5494,35 @@ function bindEvents() {
       coreEconomy.openModal('minero');
     }
   });
+  const openPillarsTab = (tab) => {
+    if (!hiklandPillars) return;
+    hidePause();
+    document.exitPointerLock();
+    hiklandPillars.openModal(tab, {
+      openMap: () => toggleMap(true),
+      spawnVehicleAt: (presetId, x, z, ry, yOverride) => {
+        if (!vehicles || !vehicles.getPreset) return;
+        const pr = vehicles.getPreset(presetId);
+        if (!pr) return;
+        const gy = Number.isFinite(yOverride) ? yOverride : (world.getGround ? world.getGround(x, z, 20) : terrain.heightAt(x, z));
+        const car = vehicles.spawnCustom({ name: pr.name, params: { ...pr, presetId: pr.id } }, x, z, ry, 'circuit', gy);
+        if (car) {
+          car.ownedByPlayer = true;
+          car.fuel = car.capacity;
+          enterVehicle(car);
+        }
+      }
+    });
+  };
+  for (const [id, tab] of [
+    ['pause-pillars-explore', 'explorar'],
+    ['pause-pillars-challenges', 'desafios'],
+    ['pause-pillars-compete', 'competir'],
+    ['pause-pillars-hike', 'excursiones']
+  ]) {
+    const b = $(id);
+    if (b) b.addEventListener('click', () => openPillarsTab(tab));
+  }
   const pauseMapBtn = $('pause-map');
   if (pauseMapBtn) pauseMapBtn.addEventListener('click', () => { hidePause(); toggleMap(true); });
   const pauseWardrobeBtn = $('pause-wardrobe');
@@ -6318,6 +6384,10 @@ function bindEvents() {
       return;
     }
     if (e.code === 'KeyE' && !e.repeat) interact();
+    else if (e.code === 'KeyB' && !e.repeat && hiklandPillars) {
+      if (hiklandPillars.activity && hiklandPillars.activity.type === 'arena') hiklandPillars.throwSandBomb();
+      else hiklandPillars.toggleSlide(player);
+    }
     else if (e.code === 'KeyR') reloadWeapon();
     else if (e.code === 'KeyJ') toggleJournal();
     else if (e.code === 'KeyG') {
@@ -7358,22 +7428,7 @@ function loop(external = false) {
       right: !!(controls && (controls.keys.has('KeyD') || controls.keys.has('ArrowRight')))
     } : null;
     ensenaruaCoast.update(dt, { x: focusX, z: focusZ }, pilotInput);
-    if (cruiseInterior && cruiseInterior.active) {
-    if (cruiseInterior.isNearExit(player)) {
-      cruiseInterior.exit(player);
-      showClueToast('Cubierta del Carnival Paradise', 'Volviste a la cubierta exterior frente al muelle.');
-      return;
-    }
-    showClueToast(cruiseInterior.currentZoneName || 'Interior del Crucero', 'Baja por las escaleras y camina hacia el portal Sur "SALIDA A CUBIERTA [E]" para salir.');
-    return;
-  }
-
-  if (ensenaruaCoast && ensenaruaCoast.isNearCruiseDoor && ensenaruaCoast.isNearCruiseDoor(player.x, player.z, player.y) && cruiseInterior) {
-    cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI });
-    return;
-  }
-
-  if (activeBoat) {
+    if (activeBoat) {
       player.x = activeBoat.x;
       player.z = activeBoat.z;
       player.y = activeBoat.group.position.y + 1.35;
@@ -7406,6 +7461,12 @@ function loop(external = false) {
     cruiseInterior.setDoorPrompt(nearCruise, () => cruiseInterior.enter(player, { x: 824, y: 8.95, z: -16.5, yaw: Math.PI }));
   }
   if (loftHouse) loftHouse.update(player);
+  if (hiklandPillars && !paused) {
+    const actor = state.mode === 'drive' && vehicles && vehicles.active
+      ? { x: vehicles.active.x, y: vehicles.active.group.position.y, z: vehicles.active.z, yaw: vehicles.active.ry, onGround: false }
+      : player;
+    hiklandPillars.update(dt, actor);
+  }
   if (enterpriseMarket && !paused) enterpriseMarket.update(dt);
   if (mexicanLore && !paused) mexicanLore.update(dt, player);
   if (ensenaruaCity && !paused) ensenaruaCity.update(dt);
@@ -15020,11 +15081,13 @@ function photographAimedWildAnimal(photoId) {
     photographedAt: prev.photographedAt || Date.now()
   };
   saveWildAnimalAlbum(album);
+  if (hiklandPillars) hiklandPillars.recordDiscovery('fauna');
   return album[hit.kind];
 }
 
 function captureWildAnimal(hit) {
   if (!hit || !hit.entity) return;
+  if (hiklandPillars) hiklandPillars.recordDiscovery('pet');
   const prevRescues = getTotalRescuedPetsCount();
   const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland', fact: 'Fauna viva de Hikland.' };
   const album = loadWildAnimalAlbum();
