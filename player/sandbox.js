@@ -17279,5 +17279,18 @@ window.__hiklandSandbox = {
 };
 
 // ---------- BOOT ----------
-initCore();
-initMenu();
+try {
+  initCore();
+  initMenu();
+} catch (err) {
+  console.error('[Hikland BOOT]', err);
+  const el = document.getElementById('loading');
+  if (el) {
+    el.classList.remove('hidden');
+    el.innerHTML = `<div style="max-width:520px;padding:18px 22px;text-align:center;line-height:1.45;">
+      <div style="font-weight:800;color:#fca5a5;margin-bottom:8px;">Error al iniciar Hikland Sandbox</div>
+      <div style="font-family:monospace;font-size:12px;color:#e5e7eb;word-break:break-word;margin-bottom:12px;">${String(err && (err.message || err)).replace(/[<>]/g, '')}</div>
+      <button type="button" onclick="location.reload()" style="padding:8px 16px;border-radius:10px;border:1px solid #f59e0b;background:#1f2937;color:#fde68a;font-weight:700;cursor:pointer;">Reintentar</button>
+    </div>`;
+  }
+}

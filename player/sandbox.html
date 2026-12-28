@@ -2203,7 +2203,24 @@
   <input id="save-load-input" type="file" accept=".hik,application/json" />
   <div class="talk-letterbox top" aria-hidden="true"></div>
   <div class="talk-letterbox bot" aria-hidden="true"></div>
-  <script type="module" src="./sandbox.js?v=20261231emit"></script>
+  <script>
+    (function () {
+      function showBootErr(msg) {
+        var el = document.getElementById('loading');
+        if (!el || el.classList.contains('hidden')) return;
+        el.innerHTML = '<div style="max-width:520px;padding:18px 22px;text-align:center;line-height:1.45;">'
+          + '<div style="font-weight:800;color:#fca5a5;margin-bottom:8px;">Error al cargar Hikland Sandbox</div>'
+          + '<div style="font-family:monospace;font-size:12px;color:#e5e7eb;word-break:break-word;margin-bottom:12px;">'
+          + String(msg || 'Error desconocido').replace(/[<>]/g, '')
+          + '</div>'
+          + '<button type="button" onclick="location.reload()" style="padding:8px 16px;border-radius:10px;border:1px solid #f59e0b;background:#1f2937;color:#fde68a;font-weight:700;cursor:pointer;">Reintentar</button>'
+          + '</div>';
+      }
+      window.addEventListener('error', function (e) { showBootErr((e && (e.message || (e.target && e.target.src))) || 'Error de script'); }, true);
+      window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; showBootErr((r && (r.message || r)) || 'Promesa rechazada'); });
+    })();
+  </script>
+  <script type="module" src="./sandbox.js?v=20261231emit2"></script>
   <script type="module">
     import { trackGameSession } from './engine/accountTracker.js';
     trackGameSession('hikland.aventura');

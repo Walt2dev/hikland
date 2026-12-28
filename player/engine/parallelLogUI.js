@@ -1,7 +1,7 @@
 // parallelLogUI.js - Interfaz de la Bitacora de Exploracion (Planes Paralelos,
 // Matriz de Sinergia de Datos, Consola de Codigo del Exoesqueleto y Pistas).
 
-import { DISCIPLINES } from './exoskeleton.js?v=20261223exo3d';
+import { DISCIPLINES } from './exoskeleton.js?v=20261231emit';
 import { SYNERGY_MATRIX } from './parallelLog.js?v=20261222curiosidad';
 
 let stylesInjected = false;
