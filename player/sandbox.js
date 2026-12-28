@@ -152,7 +152,7 @@ import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HT
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261231chip';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
-import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261231shatter';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261231emit';
 import { PoeticJourneySystem } from './engine/poeticJourney.js?v=20261231poetic';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261226burnout';

@@ -462,6 +462,7 @@ export class ExoskeletonSystem {
     this.storageKey = options.storageKey || STORAGE_KEY;
     this.onChange = options.onChange || (() => {});
     this.onToast = options.onToast || (() => {});
+    this._listeners = new Map();
     this.state = this.load();
 
     // Runtime states
@@ -643,6 +644,22 @@ export class ExoskeletonSystem {
     if (this.shrine && this.shrine.suit) {
       this.shrine.suit.group.visible = !showSuit;
       if (this.shrine.beam) this.shrine.beam.material.opacity = showSuit ? 0.08 : 0.24;
+    }
+  }
+
+  on(event, fn) {
+    if (typeof fn !== 'function') return () => {};
+    if (!this._listeners.has(event)) this._listeners.set(event, new Set());
+    const set = this._listeners.get(event);
+    set.add(fn);
+    return () => set.delete(fn);
+  }
+
+  emit(event, payload) {
+    const set = this._listeners.get(event);
+    if (!set) return;
+    for (const fn of set) {
+      try { fn(payload); } catch (e) { console.error('[ExoskeletonSystem] listener error:', event, e); }
     }
   }
 
