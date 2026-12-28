@@ -98,6 +98,9 @@ function defaultState() {
     version: 2,
     discovered: false,
     equipped: false,
+    shatterOccurred: false,
+    firstFlightSeconds: 0,
+    parts: { wings: true, boots: true, chest: true, core: true },
     firmwareVersion: 1,
     firmwareMinor: 0,
     perspectivePoints: 0,
@@ -624,14 +627,57 @@ export class ExoskeletonSystem {
 
   syncVisualVisibility() {
     const showSuit = !!this.state.equipped;
+    const p = this.state.parts || { wings: true, boots: true, chest: true, core: true };
+    const activeByPart = (part) => {
+      if (!showSuit) return false;
+      const tag = part && part.userData && part.userData.exoPart;
+      if (!tag || p[tag] === undefined) return true;
+      return !!p[tag];
+    };
     for (const part of this.visualParts) {
-      if (part) part.visible = showSuit;
+      if (part) part.visible = activeByPart(part);
+    }
+    for (const w of this.visualWings) {
+      if (w) w.visible = showSuit && !!p.wings;
     }
     if (this.shrine && this.shrine.suit) {
-      // Mientras lo traes puesto, el pedestal muestra solo el holograma del haz
       this.shrine.suit.group.visible = !showSuit;
       if (this.shrine.beam) this.shrine.beam.material.opacity = showSuit ? 0.08 : 0.24;
     }
+  }
+
+  getRestoredCount() {
+    const p = this.state.parts || {};
+    return ['wings', 'boots', 'chest', 'core'].filter((k) => !!p[k]).length;
+  }
+
+  shatter(ctx = {}) {
+    if (this.state.shatterOccurred) return false;
+    this.state.shatterOccurred = true;
+    this.state.parts = { wings: false, boots: false, chest: false, core: false };
+    this.jetFlightActive = false;
+    this.jetBoostTimer = 0;
+    this.syncVisualVisibility();
+    this.save();
+    if (ctx.scene && ctx.player) {
+      this.spawnSonicWaveMesh(ctx.scene, ctx.player.x, ctx.player.y + 1.0, ctx.player.z, 14, 0xff8c24);
+    }
+    this.emit('shattered', { parts: this.state.parts });
+    return true;
+  }
+
+  restorePart(partId, ctx = {}) {
+    if (!this.state.parts || !Object.prototype.hasOwnProperty.call(this.state.parts, partId)) return false;
+    if (this.state.parts[partId]) return false;
+    this.state.parts[partId] = true;
+    this.state.energy = this.state.maxEnergy;
+    this.syncVisualVisibility();
+    this.save();
+    if (ctx.scene && ctx.player) {
+      this.spawnSonicWaveMesh(ctx.scene, ctx.player.x, ctx.player.y + 1.0, ctx.player.z, 9, 0x6ee7b7);
+    }
+    this.emit('part_restored', { partId, count: this.getRestoredCount() });
+    return true;
   }
 
   levelFor(discipline) {
@@ -986,6 +1032,7 @@ export class ExoskeletonSystem {
         torso.group.position.set(0, 0.04, 0);
       }
       parts.body.add(torso.group);
+      torso.group.userData.exoPart = 'chest';
       this.visualParts.push(torso.group);
       this.visualRings.push(...torso.rings);
       this.visualCores.push(...torso.cores);
@@ -998,6 +1045,7 @@ export class ExoskeletonSystem {
         head.group.position.set(0, 0.015, 0.01);
       }
       parts.head.add(head.group);
+      head.group.userData.exoPart = 'core';
       this.visualParts.push(head.group);
       this.visualVisor = head.visor;
 
@@ -1007,6 +1055,7 @@ export class ExoskeletonSystem {
         armL.position.set(0, 0.01, 0);
       }
       parts.armL.add(armL);
+      armL.userData.exoPart = 'chest';
       this.visualParts.push(armL);
 
       const armR = buildArmArmor(mats, 1);
@@ -1015,6 +1064,7 @@ export class ExoskeletonSystem {
         armR.position.set(0, 0.01, 0);
       }
       parts.armR.add(armR);
+      armR.userData.exoPart = 'chest';
       this.visualParts.push(armR);
 
       const legL = buildLegArmor(mats, -1);
@@ -1023,6 +1073,7 @@ export class ExoskeletonSystem {
         legL.group.position.set(0, 0.02, 0);
       }
       parts.legL.add(legL.group);
+      legL.group.userData.exoPart = 'boots';
       this.visualParts.push(legL.group);
       this.visualFlames.push(legL.flame);
 
@@ -1032,6 +1083,7 @@ export class ExoskeletonSystem {
         legR.group.position.set(0, 0.02, 0);
       }
       parts.legR.add(legR.group);
+      legR.group.userData.exoPart = 'boots';
       this.visualParts.push(legR.group);
       this.visualFlames.push(legR.flame);
     } else {
@@ -1304,6 +1356,12 @@ export class ExoskeletonSystem {
     const req = this.requireEquipped();
     if (!req.ok) return req;
     const { scene, player, audio } = ctx;
+    if (this.state.shatterOccurred && !(this.state.parts && this.state.parts.wings)) {
+      return {
+        ok: false,
+        reason: `Alas fracturadas (${this.getRestoredCount()}/4 piezas). Restaura las Alas en la Aldea de las Aves (Ensenarua) y las demás piezas en Abundancia y Golems de la Unión.`
+      };
+    }
     if (this.jetFlightActive) {
       this.setJetFlight(false);
       this.emit('module_used', { module: 'jet_boost', active: false });
@@ -1586,6 +1644,14 @@ export class ExoskeletonSystem {
         this.bioDomeActive = false;
         this.bioDomeTimer = 0;
         if (this.bioDomeMesh) this.bioDomeMesh.visible = false;
+      }
+    }
+
+    // Evento narrativo: tras 10 segundos del primer vuelo, el exoesqueleto se fractura y reparte sus piezas por las aldeas
+    if (this.state.equipped && this.jetFlightActive && !this.state.shatterOccurred) {
+      this.state.firstFlightSeconds = (this.state.firstFlightSeconds || 0) + dt;
+      if (this.state.firstFlightSeconds >= 10.0) {
+        this.shatter({ scene: this.scene, player });
       }
     }
 

@@ -141,7 +141,7 @@ function defaultProgress() {
 }
 
 export class HiklandPillarsSystem {
-  constructor({ scene, terrain, world, getPlayer, onToast, onAwardCoins, onExitInterior }) {
+  constructor({ scene, terrain, world, getPlayer, onToast, onAwardCoins, onExitInterior, onActivityReward, getJourneyHtml }) {
     this.scene = scene;
     this.terrain = terrain;
     this.world = world;
@@ -149,6 +149,8 @@ export class HiklandPillarsSystem {
     this.onToast = typeof onToast === 'function' ? onToast : () => {};
     this.onAwardCoins = typeof onAwardCoins === 'function' ? onAwardCoins : () => {};
     this.onExitInterior = typeof onExitInterior === 'function' ? onExitInterior : () => {};
+    this.onActivityReward = typeof onActivityReward === 'function' ? onActivityReward : () => {};
+    this.getJourneyHtml = typeof getJourneyHtml === 'function' ? getJourneyHtml : null;
 
     this.state = this._load();
     this.modalOpen = false;
@@ -695,6 +697,7 @@ export class HiklandPillarsSystem {
           this.state.medals.gold += 1;
           this.unlockBadge(SAND_ARENA_SPEC.badgeId);
           this.onAwardCoins(SAND_ARENA_SPEC.reward);
+          this.onActivityReward(SAND_ARENA_SPEC.id);
           this._save();
           this.clearActivity();
           this._showPodiumModal('🏆 ¡Campeón de Bombas de Arena!', [
@@ -723,6 +726,7 @@ export class HiklandPillarsSystem {
       this.state.hikesCompleted = (this.state.hikesCompleted || 0) + 1;
       this.unlockBadge(c.badgeId);
       this.onAwardCoins(c.reward);
+      this.onActivityReward(c.id);
       this._save();
       this.clearActivity();
       this._showPodiumModal(`🥾 Excursión Completada · ${c.name}`, [
@@ -738,6 +742,7 @@ export class HiklandPillarsSystem {
     this.unlockBadge(c.badgeId);
     const bonus = place === 1 ? c.reward : Math.round(c.reward * 0.65);
     this.onAwardCoins(bonus);
+    this.onActivityReward(c.id);
     this._save();
 
     const standings = [
@@ -945,6 +950,7 @@ export class HiklandPillarsSystem {
             <b>🏅 Medallero y Récords</b>
             <small>🥇 Oro: <b>${s.medals.gold}</b> · 🥈 Plata: <b>${s.medals.silver}</b> · 🥉 Bronce: <b>${s.medals.bronze}</b><br>🏆 Bombas de Arena ganadas: <b>${s.arenaWins || 0}</b> · Hikes: <b>${s.hikesCompleted || 0}</b></small>
           </div>
+          ${this.getJourneyHtml ? `<div class="hkpil-item" style="grid-column:1 / -1;"><b>📜 Carmen Sine Fine · Inicio y Piezas del Exoesqueleto</b>${this.getJourneyHtml()}</div>` : ''}
         </div>
         <div class="hkpil-badges">
           ${BADGE_DEFS.map((b) => `

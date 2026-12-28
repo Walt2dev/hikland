@@ -20,7 +20,7 @@ import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
 import { LoftHouseSystem } from './engine/loftHouse.js?v=20261231sec';
-import { HiklandPillarsSystem } from './engine/hiklandPillars.js?v=20261231pillars';
+import { HiklandPillarsSystem } from './engine/hiklandPillars.js?v=20261231poetic';
 import { listAvatars, saveAvatar, renameAvatar, deleteAvatar, getActiveAvatarId, setActiveAvatarId, downloadSkinTemplate } from './engine/avatars.js?v=20261205';
 import { createGamepadManager } from './engine/gamepad.js?v=20261201c';
 import { createUiNav } from './engine/uiNav.js';
@@ -152,7 +152,8 @@ import { SHOP_META, getShopItems, getShopItem, getCafeteriaMenu, CAFE_HISTORY_HT
 import { playInstrumentSound } from './engine/instrumentAudio.js?v=20261216music';
 import { NahualGuide } from './engine/nahualGuide.js?v=20261231chip';
 import { ADVENTURE_ID, ADVENTURE_TOTAL_SLIDES, loadAdventureSave, saveAdventureProgress, recordAdventureSlideComplete, resetAdventureProgress, getAdventureHaloProgress } from './engine/adventure.js?v=20261221anillo';
-import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261224dixar3d';
+import { ExoskeletonSystem, DISCIPLINES, SHOP_KNOWLEDGE_PRINCIPLES } from './engine/exoskeleton.js?v=20261231shatter';
+import { PoeticJourneySystem } from './engine/poeticJourney.js?v=20261231poetic';
 import { LivingCommerceSystem, BUSINESS_TYPES, ERAS, PROFESSIONS_12 } from './engine/livingCommerce.js?v=20261224dixar3d';
 import { VehicleWorkshopSystem } from './engine/vehicleWorkshop.js?v=20261226burnout';
 import { CircularEconomySystem } from './engine/circularEconomy.js?v=20261224fase1';
@@ -498,6 +499,7 @@ let cruiseInterior = null;
 let wardrobeEditor = null;
 let loftHouse = null;
 let hiklandPillars = null;
+let poeticJourney = null;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -692,6 +694,14 @@ function initCore() {
       updateExoHud();
       if (parallelLogUI && parallelLogUI.opened) parallelLogUI.render();
     }
+  });
+  poeticJourney = new PoeticJourneySystem();
+  exoskeleton.on('shattered', () => {
+    if (parachute && !player.onGround) parachute.deploy();
+    if (poeticJourney) poeticJourney.markShattered();
+  });
+  exoskeleton.on('part_restored', ({ partId, count }) => {
+    if (poeticJourney) poeticJourney.markPieceRestored(partId, count);
   });
   parallelLog = new ParallelLogSystem({
     storageKey: params.get('quest') === ADVENTURE_ID ? 'hikland_plog_aventura_v1' : 'hikland_parallel_log_v1',
@@ -1062,25 +1072,24 @@ async function startGame() {
     const loadedFromFile = applyPendingSave();
     if (!loadedFromFile) {
       applyAutoSave();
-      // Recursos iniciales para divertirse desde el primer minuto (cámara, linterna con pilas, DracCoins, 4x4 y avioneta)
-      if ((player.draccoins || 0) < 250) {
-        player.draccoins = 250;
+      // Nada empieza completo: cámara, linterna con 2 pilas, 60 D y 4x4 inicial; el resto se conquista en las aldeas
+      if ((player.draccoins || 0) < 60) {
+        player.draccoins = 60;
         try { persistPlayer(player); } catch {}
       }
-      if (flashlight && flashlight.batteries < 5) flashlight.addBattery(5 - (flashlight.batteries || 0));
+      if (flashlight && flashlight.batteries < 2) flashlight.addBattery(2 - (flashlight.batteries || 0));
       if (vehicles && vehicles.getPreset) {
-        for (const [presetId, sx, sz, ry] of [['atv4x4', 8, -10, 0.3], ['avioneta', 28, -22, -0.4]]) {
-          const pr = vehicles.getPreset(presetId);
-          if (pr) {
-            const sy = world.getGround ? world.getGround(sx, sz, 10) : terrain.heightAt(sx, sz);
-            const v = vehicles.spawnCustom({ name: pr.name, params: { ...pr, presetId: pr.id } }, sx, sz, ry, 'starter', sy);
-            if (v) { v.ownedByPlayer = true; v.fuel = v.capacity; placeParkedCarSafely(v); }
-          }
+        const pr = vehicles.getPreset('atv4x4');
+        if (pr) {
+          const sy = world.getGround ? world.getGround(8, -10, 10) : terrain.heightAt(8, -10);
+          const v = vehicles.spawnCustom({ name: pr.name, params: { ...pr, presetId: pr.id } }, 8, -10, 0.3, 'starter', sy);
+          if (v) { v.ownedByPlayer = true; v.fuel = v.capacity; placeParkedCarSafely(v); }
         }
       }
-      // Inicia en el Loft del jugador en partidas nuevas (sala, cocina, oficina/estudio arriba, PC y balcón)
+      // Inicia en el Loft del jugador en partidas nuevas y recita el primer verso en latín
       if (!localStorage.getItem('hikland_autosave_v1') && loftHouse) {
         loftHouse.enter(player);
+        if (poeticJourney) poeticJourney.showVerse('inicio', 'CARMEN SINE FINE · INICIO');
       }
     }
     world.update({ x: player.x, z: player.z });
@@ -1384,6 +1393,7 @@ async function buildWorld(opts = {}) {
       const report = floraSystem.getEcologyReport ? floraSystem.getEcologyReport({ spec }, env) : null;
       const scanRes = exoskeleton ? exoskeleton.recordFloraScan(spec, report || {}) : null;
       if (hiklandPillars) hiklandPillars.recordDiscovery('flora');
+      if (poeticJourney) poeticJourney.markPhoto();
       if (exoskeleton && scene) {
         exoskeleton.spawnScanBeam(scene, new THREE.Vector3(player.x, player.y + 1.25, player.z), new THREE.Vector3(player.x + Math.sin(player.yaw) * 1.6, player.y + 0.3, player.z + Math.cos(player.yaw) * 1.6));
       }
@@ -2021,6 +2031,9 @@ async function buildWorld(opts = {}) {
     onDiscover: (sp, count, total) => {
       if (player) { player.draccoins = (player.draccoins || 0) + 10; updateHUD(); }
       if (hiklandPillars) hiklandPillars.recordDiscovery('zoo');
+      if (exoskeleton && exoskeleton.state.shatterOccurred) {
+        exoskeleton.restorePart('boots', { scene, player }); // Zoológico (Abundancia) -> Botas Cinéticas
+      }
       const done = count >= total ? ' ¡Completaste todo el recorrido del Zoológico!' : '';
       showClueToast(`${sp.icon} ${sp.name} (${count}/${total})`, `+10 D · ${sp.realOrigin}${done}`);
     }
@@ -2033,6 +2046,14 @@ async function buildWorld(opts = {}) {
     getPlayer: () => player,
     onToast: (t, m) => showClueToast(t, m),
     onAwardCoins: (amt) => { if (amt > 0) { awardDraccoins(player, amt); updateHUD(); } },
+    getJourneyHtml: () => (poeticJourney ? poeticJourney.getChecklistHtml(exoskeleton ? exoskeleton.state : null) : ''),
+    onActivityReward: (actId) => {
+      if (!exoskeleton || !exoskeleton.state.shatterOccurred) return;
+      if (actId === 'hike_ensenarua' || actId === 'flight_cumbres') exoskeleton.restorePart('wings', { scene, player });
+      else if (actId === 'hike_abundancia' || actId === 'slide_cerro') exoskeleton.restorePart('boots', { scene, player });
+      else if (actId === 'arena_bombas' || actId === 'offroad_dunas') exoskeleton.restorePart('chest', { scene, player });
+      else if (actId === 'foot_sendero') exoskeleton.restorePart('core', { scene, player });
+    },
     onExitInterior: () => {
       if (loftHouse && loftHouse.active) loftHouse.exit(player);
       if (cruiseInterior && cruiseInterior.active) cruiseInterior.exit(player);
@@ -14106,7 +14127,10 @@ function useTorch() {
 function toggleFlashlight() {
   if (!flashlight || state.mode !== 'foot') return;
   const res = flashlight.toggle();
-  if (res.ok && res.enabled) completeTutorialStep('flashlight');
+  if (res.ok && res.enabled) {
+    completeTutorialStep('flashlight');
+    if (poeticJourney) poeticJourney.markFlashlight();
+  }
   if (!res.ok) {
     showClueToast('Linterna sin carga', 'Recoge pilas por el mapa o compra en el inventario (I).');
   } else if (res.enabled) {
@@ -15082,12 +15106,21 @@ function photographAimedWildAnimal(photoId) {
   };
   saveWildAnimalAlbum(album);
   if (hiklandPillars) hiklandPillars.recordDiscovery('fauna');
+  if (poeticJourney) poeticJourney.markPhoto();
+  // Si fotografía aves o está en la Aldea de las Aves (Ensenarua) con el traje fracturado, restaura las Alas
+  if (exoskeleton && exoskeleton.state.shatterOccurred && (hit.kind === 'bird' || hit.kind === 'seal' || (player.x > 650))) {
+    exoskeleton.restorePart('wings', { scene, player });
+  }
   return album[hit.kind];
 }
 
 function captureWildAnimal(hit) {
   if (!hit || !hit.entity) return;
   if (hiklandPillars) hiklandPillars.recordDiscovery('pet');
+  if (poeticJourney) poeticJourney.markPetHome();
+  if (exoskeleton && exoskeleton.state.shatterOccurred) {
+    exoskeleton.restorePart('core', { scene, player });
+  }
   const prevRescues = getTotalRescuedPetsCount();
   const meta = WILD_ANIMAL_META[hit.kind] || { name: 'Animal silvestre', habitat: 'Hikland', fact: 'Fauna viva de Hikland.' };
   const album = loadWildAnimalAlbum();
@@ -15659,6 +15692,10 @@ function deliverPetToHouse(house, opts = {}) {
     } else {
       showClueToast('🟢 Aura Verde · Mascota en casa', creature.name + ' ya vive en ' + record.name + '. Habla con un vecino (K) para venderla y que adopte a la mascota (Aura Morada).' + leftTxt);
       adventureFlag('av3_pet_deliver', 'Miztli: La mascota está a salvo. Una vida ha vuelto a casa.');
+      if (poeticJourney) poeticJourney.markPetHome();
+      if (exoskeleton && exoskeleton.state.shatterOccurred) {
+        exoskeleton.restorePart('core', { scene, player });
+      }
     }
   }
   if (houseAuras) houseAuras.refresh();
@@ -16613,6 +16650,9 @@ function useExoBioPurify() {
 function interactExoskeletonShrine() {
   if (!exoskeleton) return;
   if (!exoskeleton.isEquipped) {
+    if (exoskeleton.state.shatterOccurred && exoskeleton.state.parts && !exoskeleton.state.parts.chest) {
+      exoskeleton.restorePart('chest', { scene, player });
+    }
     const res = exoskeleton.equip({ scene, player, audio });
     showOnomatopoeia('¡EXO ACTIVO!', { color: '#5ee7ff', cue: 'discover' });
     showClueToast(
