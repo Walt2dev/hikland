@@ -62,7 +62,7 @@ import {
   PROFILE_LABELS
 } from './engine/graphics.js?v=20261230doom';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261230doom';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261230ux';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { SacredGarden } from './engine/sacredGarden.js';
