@@ -30,7 +30,7 @@ export const DEFAULT_GRAPHICS = {
   outlineThickness: 0.008,
   outlineColor: '#0f1a29',
   comic: false,
-  flatCartoon: false,
+  flatCartoon: 'off',
   clouds: true,
   vignette: 0.35,
   fpsLimit: 0,

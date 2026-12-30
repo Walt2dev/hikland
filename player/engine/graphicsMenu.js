@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261230flat';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261230doom';
 
 let injected = false;
 
@@ -133,6 +133,13 @@ function ensureModal() {
         <label>Grosor del contorno <span data-graphics-outline-thickness-label>0.008</span>
           <input type="range" data-graphics="outlineThickness" min="0.001" max="0.03" step="0.001" value="0.008" />
         </label>
+        <label>Motor de estilo visual
+          <select data-graphics="flatCartoon">
+            <option value="off">Estándar (Original)</option>
+            <option value="cartoon">Modern Flat Cartoon (Cel-Shaded + Tinta)</option>
+            <option value="doom">DOOM Retro / Brutal (Pixel + Paleta + Scanlines)</option>
+          </select>
+        </label>
         <label>Color del contorno
           <input type="color" data-graphics="outlineColor" value="#0f1a29" />
         </label>
@@ -140,7 +147,6 @@ function ensureModal() {
       <label class="graphics-check"><input type="checkbox" data-graphics="showFps"> Mostrar FPS y métricas</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="autoQuality"> Ajuste automático de calidad</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="comic"> Modo cómic (sin sombras ni espejos)</label>
-      <label class="graphics-check"><input type="checkbox" data-graphics="flatCartoon"> Pack Modern Flat Cartoon (texturas planas y color vibrante)</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="outline"> Contorno de dibujo (cel)</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="clouds"> Nubes</label>
       <div class="graphics-warning" data-graphics-warning></div>

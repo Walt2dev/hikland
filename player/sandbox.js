@@ -16,7 +16,7 @@ import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
 import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
 import { DialogueEngine } from './engine/dialogue.js?v=20261230uniq';
-import { FlatCartoonStylePack } from './engine/flatCartoonPack.js?v=20261230flat';
+import { FlatCartoonStylePack } from './engine/flatCartoonPack.js?v=20261230doom';
 import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
@@ -60,9 +60,9 @@ import {
   densityConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261230flat';
+} from './engine/graphics.js?v=20261230doom';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261230flat';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261230doom';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { SacredGarden } from './engine/sacredGarden.js';
@@ -700,8 +700,8 @@ function initCore() {
   });
   poeticJourney = new PoeticJourneySystem();
   flatCartoonPack = new FlatCartoonStylePack();
-  if (state.graphics && typeof state.graphics.flatCartoon === 'undefined') {
-    state.graphics.flatCartoon = flatCartoonPack.isEnabled();
+  if (state.graphics && (state.graphics.flatCartoon === undefined || state.graphics.flatCartoon === false || state.graphics.flatCartoon === true)) {
+    state.graphics.flatCartoon = flatCartoonPack.getMode();
   }
   exoskeleton.on('shattered', () => {
     if (parachute && !player.onGround) parachute.deploy();
@@ -1180,7 +1180,7 @@ function ensureSky() {
     });
     if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
   if (flatCartoonPack && scene) {
-    flatCartoonPack.setEnabled(!!state.graphics.flatCartoon, scene);
+    flatCartoonPack.setMode(state.graphics.flatCartoon, { scene, renderer, hemi, sun });
   }
   }
   return sky;
@@ -2531,7 +2531,7 @@ function applyGraphicsSettings(settings) {
   }
   if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
   if (flatCartoonPack && scene) {
-    flatCartoonPack.setEnabled(!!state.graphics.flatCartoon, scene);
+    flatCartoonPack.setMode(state.graphics.flatCartoon, { scene, renderer, hemi, sun });
   }
   if (perf) {
     perf.setVisible(state.graphics.showFps);
@@ -3766,7 +3766,7 @@ async function createPlayerCharacter(entry, texture, appearanceOverride = null) 
   player.group.rotation.y = player.yaw;
   scene.add(player.group);
   flattenMaterials(player.group);
-  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(player.group, true);
+  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(player.group, flatCartoonPack.getMode());
   attachPlayerWeapon();
   if (exoskeleton) exoskeleton.attachVisual(player.characterApi, scene);
   if (livingCommerce) livingCommerce.applyStyleToCharacter(player.characterApi);
@@ -4609,7 +4609,7 @@ function flattenMaterials(root) {
 
 function onChunkLoad(chunk) {
   flattenMaterials(chunk.group);
-  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(chunk.group, true);
+  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(chunk.group, flatCartoonPack.getMode());
   if (ammoSystem) ammoSystem.registerChunk(chunk);
   if (draccoinSystem) draccoinSystem.registerChunk(chunk);
   if (batterySystem) batterySystem.registerChunk(chunk);
@@ -7673,7 +7673,9 @@ function loop(external = false) {
     const specVig = $('spectral-vignette');
     if (specVig) specVig.classList.toggle('show', !!exoskeleton.spectralActive && !state.photoMode);
     if (!state.photoMode && renderer) {
-      const targetFilter = exoskeleton.getSpectralCssFilter();
+      const spectral = exoskeleton.getSpectralCssFilter();
+      const styleF = flatCartoonPack ? flatCartoonPack.getCssFilter() : '';
+      const targetFilter = [styleF, spectral].filter(Boolean).join(' ');
       if (renderer.domElement.style.filter !== targetFilter) {
         renderer.domElement.style.filter = targetFilter;
       }
