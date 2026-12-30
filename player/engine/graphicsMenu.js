@@ -1,4 +1,4 @@
-import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261224perf';
+import { PROFILE_LABELS, profileOf, settingsForProfile, normalizeGraphics } from './graphics.js?v=20261230flat';
 
 let injected = false;
 
@@ -140,6 +140,7 @@ function ensureModal() {
       <label class="graphics-check"><input type="checkbox" data-graphics="showFps"> Mostrar FPS y métricas</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="autoQuality"> Ajuste automático de calidad</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="comic"> Modo cómic (sin sombras ni espejos)</label>
+      <label class="graphics-check"><input type="checkbox" data-graphics="flatCartoon"> Pack Modern Flat Cartoon (texturas planas y color vibrante)</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="outline"> Contorno de dibujo (cel)</label>
       <label class="graphics-check"><input type="checkbox" data-graphics="clouds"> Nubes</label>
       <div class="graphics-warning" data-graphics-warning></div>
@@ -179,6 +180,7 @@ function readForm(modal) {
     showFps: value('showFps'),
     autoQuality: value('autoQuality'),
     comic: value('comic'),
+    flatCartoon: value('flatCartoon'),
     outline: value('outline'),
     outlineThickness: value('outlineThickness'),
     outlineColor: value('outlineColor'),
@@ -194,7 +196,7 @@ function writeForm(modal, settings) {
     if (input.type === 'checkbox') input.checked = !!value;
     else input.value = typeof value === 'boolean' ? String(value) : String(value);
   };
-  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic', 'outline', 'outlineThickness', 'outlineColor', 'clouds']) set(key, s[key]);
+  for (const key of ['resolution', 'shadows', 'view', 'renderDistance', 'particles', 'effects', 'antialias', 'postprocess', 'vignette', 'fpsLimit', 'showFps', 'autoQuality', 'comic', 'flatCartoon', 'outline', 'outlineThickness', 'outlineColor', 'clouds']) set(key, s[key]);
   const profile = profileOf(s);
   modal.querySelector('[data-graphics="profile"]').value = profile;
   modal.querySelector('[data-graphics-profile]').textContent = PROFILE_LABELS[profile] || 'Personalizada';
@@ -225,6 +227,7 @@ export function openGraphicsPanel(options = {}) {
         fpsLimit: settings.fpsLimit,
         vignette: settings.vignette,
         comic: settings.comic,
+        flatCartoon: settings.flatCartoon,
         clouds: settings.clouds
       };
       writeForm(modal, settings);

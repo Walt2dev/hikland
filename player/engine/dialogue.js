@@ -44,6 +44,8 @@ export class DialogueEngine {
     this.storageKey = 'hikland_sandbox_' + (opts.storageId || seedHash);
     this.storyUrl = opts.storyUrl || './content/story.json';
     this.storyData = opts.storyData || null;
+    this._npcPersonas = new Map();
+    this._usedAmbientOpeners = new Set();
     this.load();
   }
 
@@ -188,24 +190,122 @@ export class DialogueEngine {
     return newClues;
   }
 
-  ambientConversation(role, ctx) {
-    const lines = [];
-    if (role === 'ambient_city') {
-      lines.push(`Buenas, ${ctx.player}. ${ctx.timeOfDay} y el Anillo del Eterno Ahora sigue dormido.`);
-      if (ctx.lastAction === 'stole_car') lines.push('Ese motor que traes... no suena a fábrica, pero el cielo no juzga.');
-      else if (ctx.hasWeapon === 'arma en mano') lines.push('Guarda eso. En el Eterno Ahora las historias se abren con preguntas, no con balas.');
-      else lines.push('Dicen que sus doce luces no se encienden con fuerza, sino con memoria.');
-      lines.push('El sol y la luna se turnan; quien no escucha, se queda a oscuras.');
-      lines.push('Busca a quien guarda nombres en la plaza y a quien cuenta hojas en el jardín.');
-    } else if (role === 'ambient_village') {
-      lines.push(`Hola, ${ctx.player}. ${ctx.timeOfDay} y el cielo está inquieto.`);
-      if (ctx.stoleCar === 'si') lines.push('Escuché un auto ajeno bajar por el camino. Mejor no cuentes nada.');
-      else lines.push('Las seis risas del cielo se esconden de un carnero celoso.');
-      lines.push('La chispa que cae también busca hogar entre los que no descansan.');
-      lines.push('Si ves un buitre de estrellas, no lo espantes: está contando hojas.');
-    } else {
-      lines.push('...');
+  ambientConversation(role, ctx, npc = null) {
+    const npcKey = npc
+      ? String(npc.id || npc.storyId || npc.name || `${role}_${Math.round(npc.x || 0)}_${Math.round(npc.z || 0)}`)
+      : `${role}_${Math.random().toString(36).slice(2, 8)}`;
+
+    let persona = this._npcPersonas.get(npcKey);
+    if (!persona) {
+      const hash = (s) => {
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) {
+          h ^= s.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0);
+      };
+      const seed = hash(npcKey + '|' + String(this.seedHash || 'hk'));
+      const greetings = [
+        `¡Qué tal, ${ctx.player}! Qué ${ctx.timeOfDay} tan particular tenemos hoy.`,
+        `Oye, ${ctx.player}... se te nota en los pasos que vienes de lejos.`,
+        `Buen día, ${ctx.player}. Apenas me iba a tomar un café y apareces tú.`,
+        `Ey, ${ctx.player}. Hacía rato que nadie se detenía a saludar por esta esquina.`,
+        `Qué gusto verte, ${ctx.player}. El aire huele a aventura nueva.`,
+        `¡Saludos, ${ctx.player}! Dicen que los curiosos siempre encuentran algo antes del anochecer.`,
+        `Hola, ${ctx.player}. Estaba mirando cómo cambian las sombras de los edificios.`,
+        `Buenas, ${ctx.player}. Si buscas historias, en cada cuadra hay una distinta.`,
+        `Pasa, ${ctx.player}. Aquí el reloj avanza cuando la gente se atreve a mirar arriba.`,
+        `Qué sorpresa, ${ctx.player}. ¿Vienes a explorar o solo a disfrutar el paisaje?`,
+        `Eh, ${ctx.player}, cuida dónde pisas: a veces Miztli deja huellas brillantes por aquí.`,
+        `¡Hola! Tú eres ${ctx.player}, ¿verdad? Tu nombre ya se escucha en la plaza.`
+      ];
+      const cityVoices = [
+        'Trabajo contando los pasos entre la plaza y el puerto; siempre me sobran siete.',
+        'Desde que las aves volvieron al malecón, hasta los motores suenan más tranquilos.',
+        'Dicen que el Anillo del Principado guarda doce memorias, una por cada aldea.',
+        'En el taller de la avenida me juran que la luz azul solo despierta con hechos reales.',
+        'Si alguna vez pierdes el rumbo, sube a una colina: desde arriba todo encaja.',
+        'Los panaderos de la esquina dicen que el olor a canela trae buena suerte al viajero.',
+        'Me gusta coleccionar postales viejas de antes de que el cielo se quedara quieto.',
+        'Un músico callejero tocó tres notas ayer y todas las palomas volaron en círculo.',
+        'A veces los semáforos cambian aunque no pase nadie, como si esperaran un recuerdo.',
+        'Entre las tiendas de ropa guardan bocetos antiguos de los trajes del principado.',
+        'El viento trae sal desde Ensenarua y tierra seca desde el cerro; qué mezcla tan viva.',
+        'Yo creo que las estrellas de Espiga nos están saludando desde allá arriba.'
+      ];
+      const villageVoices = [
+        'Aquí cuidamos los senderos de piedra; cada curva tiene el nombre de alguien.',
+        'Las seis risas del cielo se esconden de un carnero celoso cuando cae la noche.',
+        'Ayer una liebre se detuvo a escuchar cómo cantaba el arroyo durante cinco minutos.',
+        'En el mirador el viento viene de dos lados: húmedo del mar y tibio de la sierra.',
+        'Si llevas linterna por la sombra, los grillos te siguen como si fueras faro.',
+        'Las hojas secas del camino cuentan qué tan rápido pasó el último explorador.',
+        'La gente de la aldea deja agua limpia en las esquinas para los perros y los gatos.',
+        'Antes de dormir siempre saludo al horizonte; es una costumbre de mis abuelos.',
+        'Una chispa que cayó en la montaña dejó piedras de colores que aún brillan de noche.',
+        'Si ves a un zorro o a un águila, mejor tómales una foto en silencio; se asustan rápido.',
+        'Los árboles más viejos de la ladera crecieron antes de que existiera el camino.',
+        'Aquí medimos el día por el color de las nubes y no por el reloj de pared.'
+      ];
+      const closingHooks = [
+        'Pregunta en el zoológico por las especies que llegaron de lejos.',
+        'Cuando puedas, date una vuelta por el malecón de Ensenarua al atardecer.',
+        'En Golems de la Unión se cuenta la historia del exoesqueleto partido.',
+        'Si encuentras una mascota perdida, llévala a tu loft; te va a alegrar la casa.',
+        'Prueba deslizarte por las pendientes del cerro cuando tengas impulso.',
+        'Un buen explorador escucha el viento antes de sacar el mapa.'
+      ];
+
+      const openersPool = greetings.filter((_, i) => !this._usedAmbientOpeners.has(i));
+      const pickedIdx = openersPool.length
+        ? greetings.indexOf(openersPool[seed % openersPool.length])
+        : (seed % greetings.length);
+      this._usedAmbientOpeners.add(pickedIdx);
+      if (this._usedAmbientOpeners.size >= greetings.length) this._usedAmbientOpeners.clear();
+
+      const voices = role === 'ambient_village' ? villageVoices : cityVoices;
+      persona = {
+        openerIdx: pickedIdx,
+        voiceIdx: (seed >>> 4) % voices.length,
+        hookIdx: (seed >>> 8) % closingHooks.length,
+        role,
+        seed
+      };
+      this._npcPersonas.set(npcKey, persona);
+      persona._opener = greetings[persona.openerIdx];
+      persona._voice = voices[persona.voiceIdx];
+      persona._hook = closingHooks[persona.hookIdx];
     }
+
+    const lines = [persona._opener];
+    if (ctx.lastAction === 'stole_car') {
+      lines.push('Por cierto, ese motor sonó fuerte hace un momento... ojalá sea prestado.');
+    } else if (ctx.hasWeapon === 'arma en mano') {
+      lines.push('Guarda eso un segundo; aquí la gente habla más si no se siente apuntada.');
+    } else {
+      lines.push(persona._voice);
+    }
+    lines.push(persona._hook);
     return { turns: lines, locked: false, node: null };
+  }
+
+  nextAmbientTopic(ctx, npc = null) {
+    const topics = [
+      'El viento del Pacífico trae noticias de Ensenarua: dicen que La Bufadora rugió más fuerte esta mañana.',
+      'En Golems de la Unión, el Tren Ligero sigue cruzando sobre Ávila Camacho mientras los vecinos saltan en la Cuadra de Papeles.',
+      'Si alguna vez ves a Miztli dejando huellas azules en el suelo, síguela sin dudarlo.',
+      'Dicen que el Anillo del Principado algún día nos llevará hacia las dos estrellas de Espiga.',
+      'En el Zoológico de la Abundancia cada animal tiene una historia de su lugar real en el mundo.',
+      'Me encanta caminar sin prisa cuando el sol pinta las fachadas de naranja y violeta.',
+      'A veces un buen café en la esquina vale más que mil mapas.',
+      'Los antiguos decían que el que fotografía una hoja aprende a mirar el bosque entero.',
+      'Si tu exoesqueleto falla en pleno vuelo, recuerda que las cuatro aldeas pueden reconstruirlo.',
+      'Cada calle de esta ciudad guarda un nombre que valió la pena recordar.'
+    ];
+    const seedStr = String((npc && (npc.id || npc.name)) || 'npc') + '|' + Math.floor(Math.random() * 10000);
+    let h = 0;
+    for (let i = 0; i < seedStr.length; i++) h = (h * 31 + seedStr.charCodeAt(i)) >>> 0;
+    return topics[h % topics.length];
   }
 }

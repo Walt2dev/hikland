@@ -15,7 +15,8 @@ import { VehicleManager } from './engine/vehicles.js?v=20261229nolight';
 import { VehicleFxSystem } from './engine/vehicleFx.js?v=20261226burnout';
 import { loadGarageDesign } from './engine/garageStore.js?v=20261225fleet60';
 import { resolveWorldCollision } from './engine/vehicleCollision.js';
-import { DialogueEngine } from './engine/dialogue.js?v=20261221anillo';
+import { DialogueEngine } from './engine/dialogue.js?v=20261230uniq';
+import { FlatCartoonStylePack } from './engine/flatCartoonPack.js?v=20261230flat';
 import { SectorWorld } from './engine/sectorWorld.js';
 import { createCharacter, loadCharacterManifest, loadPngTexture, loadPngTextureFromUrl, loadGlbGroup } from './engine/characters.js?v=20261231wardrobe';
 import { WardrobeEditorModal } from './engine/wardrobeEditor.js?v=20261231wardrobe';
@@ -59,9 +60,9 @@ import {
   densityConfigFor,
   particleBudgetFor,
   PROFILE_LABELS
-} from './engine/graphics.js?v=20261224perf';
+} from './engine/graphics.js?v=20261230flat';
 import { PerformanceMonitor } from './engine/performance.js';
-import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261224perf';
+import { openGraphicsPanel } from './engine/graphicsMenu.js?v=20261230flat';
 import { applyVignette } from './engine/vignette.js';
 import { TracerPool } from './engine/tracers.js';
 import { SacredGarden } from './engine/sacredGarden.js';
@@ -500,6 +501,8 @@ let wardrobeEditor = null;
 let loftHouse = null;
 let hiklandPillars = null;
 let poeticJourney = null;
+let flatCartoonPack = null;
+let _playerCharBuildSeq = 0;
 const momentsOfWonder = new MomentsOfWonder();
 let worldSync = null;
 let communityMonuments = new Map();
@@ -696,6 +699,10 @@ function initCore() {
     }
   });
   poeticJourney = new PoeticJourneySystem();
+  flatCartoonPack = new FlatCartoonStylePack();
+  if (state.graphics && typeof state.graphics.flatCartoon === 'undefined') {
+    state.graphics.flatCartoon = flatCartoonPack.isEnabled();
+  }
   exoskeleton.on('shattered', () => {
     if (parachute && !player.onGround) parachute.deploy();
     if (poeticJourney) poeticJourney.markShattered();
@@ -1172,6 +1179,9 @@ function ensureSky() {
       startDate: new Date()
     });
     if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
+  if (flatCartoonPack && scene) {
+    flatCartoonPack.setEnabled(!!state.graphics.flatCartoon, scene);
+  }
   }
   return sky;
 }
@@ -2520,6 +2530,9 @@ function applyGraphicsSettings(settings) {
     destructibles.particleBudget = pb <= 0 ? 0 : Math.max(4, Math.round(pb / 8));
   }
   if (sky && sky.setCloudsEnabled) sky.setCloudsEnabled(state.graphics.clouds !== false);
+  if (flatCartoonPack && scene) {
+    flatCartoonPack.setEnabled(!!state.graphics.flatCartoon, scene);
+  }
   if (perf) {
     perf.setVisible(state.graphics.showFps);
     perf.resetStability();
@@ -3705,33 +3718,65 @@ async function applyPlayerAppearanceLive(profile) {
 }
 
 async function createPlayerCharacter(entry, texture, appearanceOverride = null) {
+  const buildId = ++_playerCharBuildSeq;
   const savedAppearance = appearanceOverride || loadPlayerAppearance();
   const isCustom = !entry || entry.id === 'custom' || !entry.file;
   const hasUserTexture = !!texture;
-  if (player.group) {
-    scene.remove(player.group);
-    if (player.characterApi && player.characterApi.dispose) player.characterApi.dispose();
-  }
   const charOpts = isCustom
     ? { ...savedAppearance, isPlayer: true, detail: 'player', texture: null, useTexturePalette: false }
     : { texture, useTexturePalette: hasUserTexture, isPlayer: true };
+  let nextApi = null;
   try {
-    player.characterApi = await createCharacter(entry, charOpts);
+    nextApi = await createCharacter(entry, charOpts);
   } catch (e) {
     console.warn('No se pudo cargar el modelo, usando personaje base', e);
-    player.characterApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { ...savedAppearance, isPlayer: true, detail: 'player' });
+    nextApi = await createCharacter({ id: 'custom', name: 'Base', file: null }, { ...savedAppearance, isPlayer: true, detail: 'player' });
   }
+  // Si otra reconstrucción empezó mientras esperábamos, descartar esta para no dejar un avatar duplicado en escena.
+  if (buildId !== _playerCharBuildSeq) {
+    if (nextApi && nextApi.dispose) nextApi.dispose();
+    return;
+  }
+  // Limpiar cualquier avatar previo del jugador tanto en scene como montado en un vehículo.
+  if (player.group) {
+    if (player.group.parent) player.group.parent.remove(player.group);
+    if (player.characterApi && player.characterApi.dispose) player.characterApi.dispose();
+  }
+  if (scene) {
+    const stale = [];
+    scene.children.forEach((child) => {
+      if (child && child.userData && child.userData.isPlayerAvatar) stale.push(child);
+    });
+    for (const s of stale) scene.remove(s);
+  }
+  if (vehicles && vehicles.cars) {
+    for (const c of vehicles.cars) {
+      if (!c || !c.group) continue;
+      const stale = [];
+      c.group.children.forEach((child) => {
+        if (child && child.userData && child.userData.isPlayerAvatar) stale.push(child);
+      });
+      for (const s of stale) c.group.remove(s);
+    }
+  }
+  player.characterApi = nextApi;
   player.group = player.characterApi.group;
+  player.group.userData.isPlayerAvatar = true;
   player.group.position.set(player.x, player.y, player.z);
   player.group.rotation.y = player.yaw;
   scene.add(player.group);
   flattenMaterials(player.group);
+  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(player.group, true);
   attachPlayerWeapon();
   if (exoskeleton) exoskeleton.attachVisual(player.characterApi, scene);
   if (livingCommerce) livingCommerce.applyStyleToCharacter(player.characterApi);
   if (physiqueSystem && player.characterApi && player.characterApi.setPhysique) {
     player.characterApi.setPhysique(physiqueSystem.getState());
   }
+  if (state.mode === 'drive' && vehicles && vehicles.active && isRiderVehicle(vehicles.active)) {
+    mountPlayerOnCar(vehicles.active);
+  }
+  applyPlayerVisibility();
   if (params.get('facedebug') === '1' && typeof window !== 'undefined') {
     window.hiklandFace = {
       set: (name, weight = 1, options) => player.characterApi?.setExpression?.(name, weight, options),
@@ -4564,6 +4609,7 @@ function flattenMaterials(root) {
 
 function onChunkLoad(chunk) {
   flattenMaterials(chunk.group);
+  if (flatCartoonPack && flatCartoonPack.isEnabled()) flatCartoonPack.applyTo(chunk.group, true);
   if (ammoSystem) ammoSystem.registerChunk(chunk);
   if (draccoinSystem) draccoinSystem.registerChunk(chunk);
   if (batterySystem) batterySystem.registerChunk(chunk);
@@ -8617,6 +8663,13 @@ function applyPlayerVisibility() {
   const stealth = !!(itemEffects && itemEffects.flag('stealth'))
     || !!(exoskeleton && exoskeleton.spectralActive && exoskeleton.state.codeConfig.spectralBand === 'sigilo');
   if (player.group) player.group.visible = !state.firstPerson && !state.photoMode && !hasNahual && !closedCar && !stealth;
+  if (scene) {
+    for (const child of scene.children) {
+      if (child !== player.group && child && child.userData && child.userData.isPlayerAvatar) {
+        child.visible = false;
+      }
+    }
+  }
   if (nahualGroup) nahualGroup.visible = hasNahual && !state.firstPerson;
 }
 
@@ -11080,7 +11133,7 @@ function startDialogue(npc) {
   const ctx = currentContext();
   const conv = node
     ? dialogue.buildConversation(node, dialogue.context(ctx))
-    : dialogue.ambientConversation(npc.role, dialogue.context(ctx));
+    : dialogue.ambientConversation(npc.role, dialogue.context(ctx), npc);
 
   if (playerRoads) {
     const counts = playerRoads.getCounts();
@@ -11230,14 +11283,8 @@ function applyChoices(choice) {
   if (choice.action === 'keepTalking') {
     const d = state.dialogueState;
     if (d) {
-      const altTopics = [
-        buildNpcMemoryLine(),
-        'El viento del Pacífico trae noticias de Ensenarua: dicen que La Bufadora rugió más fuerte esta mañana.',
-        'En Golems de la Unión, el Tren Ligero sigue cruzando sobre Ávila Camacho mientras la gente salta en la Cuadra de Papeles.',
-        'Si alguna vez ves a Miztli dejando huellas azules en el suelo, síguela sin dudarlo.',
-        'Dicen que el Anillo del Principado conecta algún día con las dos estrellas de Espiga.'
-      ].filter(Boolean);
-      const nextLine = altTopics[Math.floor(Math.random() * altTopics.length)];
+      const mem = Math.random() < 0.35 ? buildNpcMemoryLine() : null;
+      const nextLine = mem || (dialogue && dialogue.nextAmbientTopic ? dialogue.nextAmbientTopic(currentContext(), d.npc) : 'Cada calle guarda una historia distinta.');
       d.turns = [nextLine];
       d.index = 0;
       renderDialogueTurn();
