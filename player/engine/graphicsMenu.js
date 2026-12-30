@@ -78,10 +78,11 @@ function ensureStyle() {
       box-shadow: 0 0 0 1px rgba(251, 191, 36, .35), 0 10px 24px rgba(0, 0, 0, .35);
     }
     .gfx-style-badge {
-      position: absolute; top: 8px; right: 8px;
+      position: absolute; top: 14px; right: 14px; z-index: 2;
       padding: 2px 7px; border-radius: 999px;
       background: #fbbf24; color: #111827;
       font-size: .58rem; font-weight: 900; letter-spacing: .06em;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
       opacity: 0; transform: scale(.9); transition: .15s ease;
     }
     .gfx-style-card.active .gfx-style-badge { opacity: 1; transform: scale(1); }
