@@ -24,7 +24,7 @@ import {
   getAmmoTypes,
   addAmmo
 } from './weapons.js';
-import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261216lowgfx';
+import { loadGraphics, viewConfigFor, shadowConfigFor, particleBudgetFor } from './graphics.js?v=20261230flat';
 import { TracerPool } from './tracers.js';
 import { PerformanceMonitor } from './performance.js';
 import { createSky } from './sky.js';
